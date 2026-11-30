@@ -19,7 +19,7 @@
 # Re-licensed from gpl-3.0 with author permission.
 # Permission comment link: https://github.com/markqvist/NomadNet/pull/46#issuecomment-1892712616
 
-"""Scroll bar sides, and the ``scrollbar_`` options of a widget that builds its own :class:`ScrollBar`."""
+"""Scroll bar sides, and the options of a widget that builds its own :class:`ScrollBar` or horizontal bar."""
 
 from __future__ import annotations
 
@@ -71,3 +71,45 @@ def _scrollbar_arguments(owner: str, options: Mapping[str, typing.Any]) -> dict[
             raise TypeError(f"{owner}() got an unexpected keyword argument {name!r}")
         arguments[name.removeprefix("scrollbar_")] = value
     return arguments
+
+
+class _HorizontalScrollBarOptions(typing.TypedDict, total=False):
+    """The :class:`HorizontalScrollBar` parameters, prefixed with ``overflow_scrollbar_``, of a widget that builds one.
+
+    ``visible`` and ``delegate_selectable`` are left out, as for :class:`_ScrollBarOptions`.
+    """
+
+    overflow_scrollbar_thumb_char: str
+    overflow_scrollbar_trough_char: str
+    overflow_scrollbar_side: Literal["top", "bottom"]
+    overflow_scrollbar_end_markers: tuple[str, str] | None
+    overflow_scrollbar_attr: Hashable
+    overflow_scrollbar_focus_attr: Hashable
+    overflow_scrollbar_thumb_attr: Hashable
+    overflow_scrollbar_thumb_focus_attr: Hashable
+    overflow_scrollbar_marker_dim_attr: Hashable
+
+
+class _BothScrollBarOptions(_ScrollBarOptions, _HorizontalScrollBarOptions, total=False):
+    """The options of a widget that builds a :class:`ScrollBar` and a :class:`HorizontalScrollBar`."""
+
+
+_HORIZONTAL_SCROLLBAR_OPTIONS: typing.Final = frozenset(_HorizontalScrollBarOptions.__optional_keys__)
+
+
+def _both_scrollbar_arguments(
+    owner: str,
+    options: Mapping[str, typing.Any],
+) -> tuple[dict[str, typing.Any], dict[str, typing.Any]]:
+    """Return the :class:`ScrollBar` and the :class:`HorizontalScrollBar` keyword arguments of `options`.
+
+    :param owner: name of the class that took `options`, for the error message.
+    :raises TypeError: a key of `options` is not a key of :class:`_BothScrollBarOptions`.
+    """
+    horizontal = {
+        name.removeprefix("overflow_scrollbar_"): value
+        for name, value in options.items()
+        if name in _HORIZONTAL_SCROLLBAR_OPTIONS
+    }
+    rest = {name: value for name, value in options.items() if name not in _HORIZONTAL_SCROLLBAR_OPTIONS}
+    return _scrollbar_arguments(owner, rest), horizontal

@@ -99,3 +99,16 @@ if typing.TYPE_CHECKING:
         """Accept the columns a wheel notch scrolls sideways, as an int only."""
         urwid.Table([urwid.TableColumn("Name")], overflow="scroll", overflow_wheel_step=3)
         urwid.Table([urwid.TableColumn("Name")], overflow_wheel_step="3")  # type: ignore[arg-type]
+
+    def overflow_scrollbar() -> None:
+        """Accept the horizontal bar options of a table, with the overflow_scrollbar_ prefix."""
+        table = urwid.Table(
+            [urwid.TableColumn("Name")],
+            overflow="scroll",
+            overflow_scrollbar=None,
+            overflow_scrollbar_side="top",
+            overflow_scrollbar_end_markers=("<", ">"),
+        )
+        assert_type(table.overflow_scrollbar, bool | None)
+        table.overflow_scrollbar = True
+        urwid.Table([urwid.TableColumn("Name")], overflow_scrollbar_side="left")  # type: ignore[arg-type]

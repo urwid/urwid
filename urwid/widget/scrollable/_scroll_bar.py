@@ -600,15 +600,7 @@ class ScrollBar(WidgetDecoration[WrappedScrollableWidget]):
         return handled
 
     def _move_thumb(self, layout: _ScrollbarLayout, event: str, row: int, focus: bool) -> bool:
-        """Move the thumb for a mouse event of button 1 on the track.
-
-        A press on the thumb records where in the thumb it was pressed and scrolls nothing.
-        A press on the trough moves the thumb top to *row*, as far as the track allows,
-        and grabs the thumb where it is then under *row*.
-        A drag or a release puts the thumb so that the grabbed cell is at *row*, as far as the track allows.
-        It scrolls nothing at the row of the last move, so a pointer that has not moved scrolls nothing,
-        although the position drawn at a thumb row does not map back to itself.
-        It scrolls nothing either when the thumb would stay where it is drawn.
+        """Move the thumb for a mouse event of button 1 on the track, as :meth:`_PressTracker.thumb_target` says.
 
         :returns: whether the wrapped widget can be scrolled from the scrollbar.
         """
@@ -617,22 +609,8 @@ class ScrollBar(WidgetDecoration[WrappedScrollableWidget]):
         if not by_scrollpos and not (self._scroll_by_focus and isinstance(ow_base, ListBox)):
             return False
 
-        press = self._press
-        cell = row - layout.track_start
-        if is_mouse_press(event):
-            press.last_cell = row
-            press.grab = cell - layout.thumb_offset
-            if 0 <= press.grab < layout.thumb_length:
-                return True
-            press.grab = cell - min(cell, layout.thumb_travel)
-            offset = cell
-        else:
-            if row == press.last_cell:
-                return True
-            press.last_cell = row
-            offset = min(max(cell - press.grab, 0), layout.thumb_travel)
-            if offset == layout.thumb_offset:
-                return True
+        if (offset := self._press.thumb_target(event, row, layout)) is None:
+            return True
         newpos = _pos_at_thumb_offset(offset, layout.posmax, layout.thumb_travel)
 
         if by_scrollpos:

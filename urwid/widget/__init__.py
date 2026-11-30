@@ -59,7 +59,7 @@ from .padding import Padding, PaddingError, PaddingWarning, calculate_left_right
 from .pile import Pile, PileError, PileWarning
 from .popup import PopUpLauncher, PopUpPlacement, PopUpTarget
 from .progress_bar import ProgressBar
-from .scrollable import Scrollable, ScrollableError, ScrollBar
+from .scrollable import HorizontalScrollBar, Scrollable, ScrollableError, ScrollBar
 from .solid_fill import SolidFill
 from .spinner import Spinner
 from .table import Table, TableColumn, TableError, TableLayout, TableRow
@@ -146,6 +146,7 @@ __all__ = (
     "GridFlow",
     "GridFlowError",
     "GridFlowWarning",
+    "HorizontalScrollBar",
     "IntEdit",
     "LineBox",
     "ListBox",

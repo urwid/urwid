@@ -33,3 +33,11 @@ if typing.TYPE_CHECKING:
         """Accept the rows a wheel notch scrolls as a keyword-only int."""
         urwid.ScrollBar(listbox, wheel_step=3)
         urwid.ScrollBar(listbox, wheel_step="3")  # type: ignore[arg-type]
+
+    def horizontal(table: urwid.Table) -> None:
+        """Type a horizontal bar with the widget it wraps, and its protocol."""
+        assert_type(urwid.HorizontalScrollBar(table, side="top"), urwid.HorizontalScrollBar[urwid.Table])
+        urwid.HorizontalScrollBar(table, thumb_char=urwid.HorizontalScrollBar.Symbols.MEDIUM_SHADE)
+        urwid.HorizontalScrollBar(table, side="left")  # type: ignore[arg-type]
+        assert_type(table.get_hscrollpos((10,)), int)
+        assert_type(table.hscroll_viewport((10, 3)), tuple[int, int])
