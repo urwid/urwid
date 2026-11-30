@@ -22,14 +22,14 @@ from __future__ import annotations
 import typing
 import weakref
 
-from .constants import Sizing
-from .scrollable import HorizontalScrollBar
-from .widget import Widget
+from ..constants import Sizing
+from ..scrollable import HorizontalScrollBar
+from ..widget import Widget
 
 if typing.TYPE_CHECKING:
     from urwid import Canvas
 
-    from .table import Table
+    from ._table import Table
 
 
 class _TableColumnsView(Widget):
