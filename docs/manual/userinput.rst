@@ -339,8 +339,20 @@ one position off the screen if the user drags their mouse to the edge.
 
 A drag and its release go to the widget under the pointer, not to the one the
 press went to, so a widget that follows a drag does not see a release over
-another widget. An :class:`Edit` ignores a drag or a release that comes without
-a press of button 1 on it, so a press made over another widget does not move
-its cursor. The curses screen receives no drag reports from a terminal,
-only the press and the release. :class:`Edit` with ``mouse_select=True`` selects
-from the press and the release alone in that case.
+another widget. A widget that has to know when its drag ends calls
+:meth:`MainLoop.subscribe_mouse_release` from its ``mouse_event`` for the
+press. The callback is called once: after the release is dispatched, before the
+next press when the terminal did not report the release, or with ``None`` when
+the loop stops or is paused. The widget tells a release over itself from one
+elsewhere by whether its own ``mouse_event`` received it. Only a press or a
+release of the button that started the drag ends it, so a click of another
+button or a wheel step does not. A release of button 0 ends every drag, since
+it does not say which button was released: in X10 mouse reports that includes
+the release of a second button, and on the FreeBSD console the release sent
+after a wheel step.
+
+An :class:`Edit` ignores a drag or a release that comes without a press of
+button 1 on it, so a press made over another widget does not move its cursor.
+The curses screen receives no drag reports from a terminal, only the press and
+the release. :class:`Edit` with ``mouse_select=True`` selects from the press
+and the release alone in that case.

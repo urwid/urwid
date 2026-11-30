@@ -24,6 +24,7 @@ class _EditRender(_EditUndo):
     """Layout, cursor coordinates, mouse and rendering of :class:`Edit`."""
 
     _select_attr: Hashable | None
+    _select_drag: object | None
     _shift_view_to_cursor: bool
 
     #: Whether a drag with mouse button 1 selects text into :attr:`highlight`, see :meth:`mouse_event`.
@@ -166,9 +167,11 @@ class _EditRender(_EditUndo):
         - the release, of button 1 or of :attr:`MouseButton.UNKNOWN`, moves the cursor and sets :attr:`highlight`.
 
         A press and a release on the same character select nothing.
-        A release over another widget is not seen.
-        The drag is then dropped, with nothing selected, by the next key, a new text, the next press,
-        or a render without focus.
+        A release over another widget is not seen by this method.
+        In a running :class:`MainLoop` the drag is dropped, with nothing selected, at that release,
+        at a press that shows its release was lost, or when the loop stops or is paused,
+        as :meth:`MainLoop.subscribe_mouse_release` reports each one.
+        Without a running loop, the next key, a new text, the next press, or a render without focus drops it.
 
         >>> from urwid import Edit
         >>> size = (20,)
@@ -198,6 +201,12 @@ class _EditRender(_EditUndo):
             if not self.move_cursor_to_coords(size, col, row):
                 return False
             self._select_anchor = self._edit_pos
+            self._select_drag = drag = object()
+            # urwid.event_loop imports urwid.widget, so it cannot be imported at module scope here
+            from urwid.event_loop import get_running_loop_or_none
+
+            if (loop := get_running_loop_or_none()) is not None:
+                loop.subscribe_mouse_release(self._end_select_drag, drag)
             return True
         if self._select_anchor is None or not (
             (event.endswith("mouse drag") and button == MouseButton.LEFT)
@@ -215,6 +224,16 @@ class _EditRender(_EditUndo):
             selected, self._select_anchor = self._drag_range(), None
             self.highlight = selected
         return True
+
+    def _end_select_drag(self, drag: object, _key: tuple[str, int, int, int] | None) -> None:
+        """Drop the unfinished drag that started with the press *drag* names, with nothing selected.
+
+        The loop calls it once that drag ends.
+        A drag this widget saw the release of, or one a later press replaced, is left alone.
+        """
+        if drag is self._select_drag and self._select_anchor is not None:
+            self._select_anchor = None
+            self._invalidate()
 
     def _drag_range(self) -> tuple[int, int] | None:
         """Return the range the unfinished :attr:`mouse_select` drag selects, or ``None`` when it selects nothing.

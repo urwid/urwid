@@ -602,9 +602,10 @@ attribute it is drawn with, placed over the colours of a ``highlighter``.  The
 
 Copy is :attr:`Edit.selected_text`, and :meth:`Edit.insert_text` replaces the
 range; ``insert_text("")`` deletes it, inside :meth:`Edit.editing` for a cut
-that :meth:`Edit.undo` takes back.  A drag released over another widget is
-not seen by the edit: the range it shows stays unselected until the edit loses
-focus, gets a key, or is pressed again.  While the application has mouse
+that :meth:`Edit.undo` takes back.  A drag released over another widget
+selects nothing.  In a running :class:`MainLoop` the range it shows is dropped
+at that release; without one it stays drawn until the edit loses focus, gets a
+key, or is pressed again.  While the application has mouse
 tracking on, the terminal's own selection needs its modifier key, usually
 :kbd:`shift`.  The edit.py_ example program uses ``mouse_select``.
 
