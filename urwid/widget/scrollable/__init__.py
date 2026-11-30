@@ -23,9 +23,7 @@
 
 from __future__ import annotations
 
-from ._geometry import _pos_at_thumb_top as _pos_at_thumb_top
 from ._geometry import _ScrollbarLayout as _ScrollbarLayout
-from ._geometry import _thumb_top as _thumb_top
 from ._listbox import _listbox_ends_visible as _listbox_ends_visible
 from ._listbox import _scroll_listbox_to as _scroll_listbox_to
 from ._listbox import _scrolls_by_scrollpos as _scrolls_by_scrollpos
@@ -34,6 +32,7 @@ from ._options import SCROLLBAR_LEFT as SCROLLBAR_LEFT
 from ._options import SCROLLBAR_RIGHT as SCROLLBAR_RIGHT
 from ._options import _scrollbar_arguments as _scrollbar_arguments
 from ._options import _ScrollBarOptions as _ScrollBarOptions
+from ._press import _WHEEL_BUTTONS as _WHEEL_BUTTONS
 from ._protocol import SCROLL_LINE_DOWN as SCROLL_LINE_DOWN
 from ._protocol import SCROLL_LINE_UP as SCROLL_LINE_UP
 from ._protocol import SCROLL_PAGE_DOWN as SCROLL_PAGE_DOWN
@@ -44,7 +43,6 @@ from ._protocol import ScrollableError, SupportsRelativeScroll, SupportsScroll
 from ._protocol import WrappedScrollableWidget as WrappedScrollableWidget
 from ._protocol import WrappedScrollWidget as WrappedScrollWidget
 from ._protocol import orig_iter as orig_iter
-from ._scroll_bar import _WHEEL_BUTTONS as _WHEEL_BUTTONS
 from ._scroll_bar import ScrollBar
 from ._scrollable import Scrollable
 from ._symbols import ScrollbarSymbols

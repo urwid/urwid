@@ -30,9 +30,10 @@ from urwid.util import is_mouse_press
 from ..constants import MouseButton, Sizing
 from ..listbox import ListBox
 from ..widget_decoration import WidgetDecoration
-from ._geometry import _pos_at_thumb_top, _ScrollbarLayout, _thumb_top
+from ._geometry import _pos_at_thumb_offset, _ScrollbarLayout, _thumb_extent
 from ._listbox import _listbox_ends_visible, _scroll_listbox_to, _scrolls_by_scrollpos
 from ._options import SCROLLBAR_LEFT, SCROLLBAR_RIGHT
+from ._press import _PressTracker
 from ._protocol import ScrollableError, SupportsRelativeScroll, SupportsScroll, WrappedScrollableWidget, orig_iter
 from ._scrollable import Scrollable
 from ._symbols import ScrollbarSymbols
@@ -44,17 +45,6 @@ if typing.TYPE_CHECKING:
     from urwid import Canvas, CompositeCanvas
 
     from ..widget import AbstractFlowWidget
-
-
-# Mouse wheel buttons, vertical and horizontal: they send no release, so they never start or follow a drag.
-_WHEEL_BUTTONS: typing.Final = frozenset(
-    (
-        MouseButton.WHEEL_UP,
-        MouseButton.WHEEL_DOWN,
-        MouseButton.WHEEL_LEFT,
-        MouseButton.WHEEL_RIGHT,
-    )
-)
 
 
 class ScrollBar(WidgetDecoration[WrappedScrollableWidget]):
@@ -202,8 +192,7 @@ class ScrollBar(WidgetDecoration[WrappedScrollableWidget]):
             thumb_focus_attr = self._focus_attr if thumb_attr is None else thumb_attr
         self._thumb_focus_attr = thumb_focus_attr
         self._marker_dim_attr = marker_dim_attr
-        self._press_on_scrollbar: bool | None = None  # where the last unreleased press here went
-        self._press_on_marker = False  # the last unreleased press here went to an end marker
+        self._press = _PressTracker()
         self._original_widget_size = (0, 0)
         self._rendered_size: tuple[int, int] | None = None  # size of the last render, which set the size above
 
@@ -241,7 +230,7 @@ class ScrollBar(WidgetDecoration[WrappedScrollableWidget]):
         ow_size = (max(0, maxcol - self._scrollbar_width), maxrow)
         sb_width = maxcol - ow_size[0]
         markers = self._end_markers is not None and maxrow >= 4
-        trough_height = maxrow - 2 * markers
+        track_length = maxrow - 2 * markers
         ends_visible: tuple[bool, bool] | None = None  # set where the item counts cannot tell
 
         ow_base = self.scrolling_base_widget
@@ -289,25 +278,17 @@ class ScrollBar(WidgetDecoration[WrappedScrollableWidget]):
             posmax = max(0, ow_rows_max - maxrow)
             thumb_weight = min(1.0, maxrow / max(1, ow_rows_max))
 
-        # Thumb shrinks/grows according to the ratio of <number of visible lines> / <number of total lines>,
-        # keeping at least one row unless there are no rows at all.
         # pylint: disable-next=possibly-used-before-assignment
-        thumb_height = min(trough_height, max(1, round(thumb_weight * trough_height)))
-
-        # pylint: disable-next=possibly-used-before-assignment
-        top_height = _thumb_top(pos, posmax, trough_height - thumb_height)
-
-        # Bottom part is remaining space
-        bottom_height = trough_height - thumb_height - top_height
+        thumb_offset, thumb_length = _thumb_extent(thumb_weight, pos, posmax, track_length)
 
         return _ScrollbarLayout(
             ow_size=ow_size,
             sb_width=sb_width,
             pos=pos,
             posmax=posmax,
-            thumb_height=thumb_height,
-            top_height=top_height,
-            bottom_height=bottom_height,
+            track_length=track_length,
+            thumb_offset=thumb_offset,
+            thumb_length=thumb_length,
             relative=not require_absolute,
             markers=markers,
             start_visible=pos <= 0 if ends_visible is None else ends_visible[0],
@@ -360,9 +341,9 @@ class ScrollBar(WidgetDecoration[WrappedScrollableWidget]):
         trough = row_canvas(self._trough_char, bar_attr)
         thumb = row_canvas(self._thumb_char, thumb_attr)
         rows: list[Canvas] = [
-            *(trough for _ in range(layout.top_height)),
-            *(thumb for _ in range(layout.thumb_height)),
-            *(trough for _ in range(layout.bottom_height)),
+            *(trough for _ in range(layout.thumb_offset)),
+            *(thumb for _ in range(layout.thumb_length)),
+            *(trough for _ in range(layout.thumb_travel - layout.thumb_offset)),
         ]
         if layout.markers and self._end_markers is not None:
             dim_attr = bar_attr if self._marker_dim_attr is None else self._marker_dim_attr
@@ -561,20 +542,11 @@ class ScrollBar(WidgetDecoration[WrappedScrollableWidget]):
             else:
                 on_scrollbar = col >= layout.ow_size[0]
 
-        on_marker = False
-        if button not in _WHEEL_BUTTONS:
-            if is_mouse_press(event):
-                self._press_on_scrollbar = on_scrollbar
-                on_marker = self._press_on_marker = on_scrollbar and layout is not None and layout.marker_step(row) != 0
-            elif "drag" in event or "release" in event:
-                on_scrollbar = bool(self._press_on_scrollbar)
-                on_marker = self._press_on_marker
-                if layout is not None and not on_scrollbar:
-                    # A drag can leave the wrapped widget's columns; it still gets a column it owns.
-                    ow_col = min(max(0, ow_col), max(0, layout.ow_size[0] - 1))
-            if "release" in event:
-                self._press_on_scrollbar = None
-                self._press_on_marker = False
+        at_marker = on_scrollbar and layout is not None and layout.marker_step(row) != 0
+        on_scrollbar, on_marker, follows_press = self._press.route(event, button, on_scrollbar, at_marker)
+        if follows_press and layout is not None and not on_scrollbar:
+            # A drag can leave the wrapped widget's columns; it still gets a column it owns.
+            ow_col = min(max(0, ow_col), max(0, layout.ow_size[0] - 1))
 
         if layout is not None:
             if on_scrollbar and button == MouseButton.LEFT:
@@ -615,7 +587,7 @@ class ScrollBar(WidgetDecoration[WrappedScrollableWidget]):
 
     def _move_thumb(self, layout: _ScrollbarLayout, row: int, focus: bool) -> bool:
         """Scroll so the thumb top is at *row*, and return whether the wrapped widget could be scrolled."""
-        newpos = _pos_at_thumb_top(row - layout.trough_top, layout.posmax, layout.trough_height - layout.thumb_height)
+        newpos = _pos_at_thumb_offset(row - layout.track_start, layout.posmax, layout.thumb_travel)
 
         ow_base = self.scrolling_base_widget
         if _scrolls_by_scrollpos(ow_base):

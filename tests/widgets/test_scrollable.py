@@ -9,7 +9,8 @@ import warnings
 import urwid
 import urwid.testing
 from urwid.util import apply_target_encoding, get_encoding
-from urwid.widget.scrollable import ScrollableError, _pos_at_thumb_top, _thumb_top
+from urwid.widget.scrollable import ScrollableError
+from urwid.widget.scrollable._geometry import _pos_at_thumb_offset, _thumb_extent, _thumb_offset
 
 if typing.TYPE_CHECKING:
     from collections.abc import Iterable
@@ -664,7 +665,7 @@ class TestScrollBarScrollable(unittest.TestCase):
 
                 self.assertEqual(0, scrollable.get_scrollpos())
 
-                # posmax == 52 - 5 == 47, thumb_height == 1, thumb travel == 5 - 1 == 4.
+                # posmax == 52 - 5 == 47, thumb_length == 1, thumb travel == 5 - 1 == 4.
                 # Clicking the bottom row moves past the end and is clamped to posmax.
                 self.assertTrue(widget.mouse_event(reduced_size, "mouse press", 1, scrollbar_col, 4, False))
                 self.assertEqual(47, scrollable.get_scrollpos())
@@ -686,7 +687,46 @@ class TestScrollBarScrollable(unittest.TestCase):
         """The position chosen for a row draws the thumb on that row, also where float truncation lowers it."""
         for row, posmax, thumb_travel in ((3, 47, 4), (14, 55, 55), (15, 44, 22)):
             with self.subTest(row=row, posmax=posmax, thumb_travel=thumb_travel):
-                self.assertEqual(row, _thumb_top(_pos_at_thumb_top(row, posmax, thumb_travel), posmax, thumb_travel))
+                self.assertEqual(
+                    row, _thumb_offset(_pos_at_thumb_offset(row, posmax, thumb_travel), posmax, thumb_travel)
+                )
+
+    def test_thumb_rows_for_every_position(self) -> None:
+        """The thumb rows follow one rounding rule at every bar height, content length and position."""
+        marker_min_rows = 4  # end markers are drawn only when they leave a track of at least 2 rows
+        for maxrow, end_markers in itertools.product(range(1, 9), (None, ("^", "v"))):
+            for content_rows in range(1, maxrow + 9):
+                scrollable = urwid.Scrollable(urwid.Text("\n".join("x" * content_rows)))
+                widget = urwid.ScrollBar(scrollable, "#", ".", visible=True, end_markers=end_markers)
+                markers = end_markers is not None and maxrow >= marker_min_rows
+                track = maxrow - 2 * markers
+                length = min(track, max(1, round(min(1.0, maxrow / content_rows) * track)))
+                posmax = max(0, content_rows - maxrow)
+                for pos in range(posmax + 1):
+                    with self.subTest(maxrow=maxrow, end_markers=end_markers, content_rows=content_rows, pos=pos):
+                        scrollable.set_scrollpos(pos)
+                        weight = pos / max(1, posmax)
+                        offset = int((track - length) * weight)
+                        if offset == 0 and weight > 0:
+                            offset = min(1, track - length)
+                        bar = "." * offset + "#" * length + "." * (track - length - offset)
+                        if markers:
+                            bar = f"^{bar}v"
+                        rendered = "".join(line.decode()[-1] for line in widget.render((2, maxrow)).text)
+                        self.assertEqual(bar, rendered)
+
+    def test_thumb_extent_reserve(self) -> None:
+        """Reserved track cells shorten the thumb so it can move, but never below one cell of a track that has one."""
+        for share, pos, posmax, track_length, reserve, expected in (
+            (0.8, 0, 1, 2, 0, (0, 2)),
+            (0.8, 0, 1, 2, 1, (0, 1)),
+            (0.8, 1, 1, 2, 1, (1, 1)),
+            (0.5, 2, 3, 2, 2, (1, 1)),
+            (0.5, 0, 3, 1, 2, (0, 1)),
+            (0.5, 0, 3, 0, 1, (0, 0)),
+        ):
+            with self.subTest(share=share, pos=pos, posmax=posmax, track_length=track_length, reserve=reserve):
+                self.assertEqual(expected, _thumb_extent(share, pos, posmax, track_length, reserve=reserve))
 
     def test_mouse_left_click_content_ignored(self):
         """Left click outside of the scrollbar columns does not scroll."""
@@ -988,7 +1028,7 @@ class TestScrollBarScrollable(unittest.TestCase):
         scrollable.set_scrollpos(1)
         widget.render(size)
         layout = widget._scrollbar_layout(size, False)
-        self.assertEqual(0, size[1] - layout.thumb_height)
+        self.assertEqual(0, layout.thumb_travel)
 
         self.assertTrue(widget.mouse_event(size, "mouse press", 1, size[0] - 1, 0, False))
         self.assertEqual(0, scrollable.get_scrollpos())
@@ -1159,7 +1199,7 @@ class TestScrollBarScrollable(unittest.TestCase):
 
         self.assertIsNotNone(layout)
         self.assertEqual(5, layout.posmax)
-        self.assertEqual(2, layout.thumb_height)
+        self.assertEqual(2, layout.thumb_length)
 
     def test_mouse_wheel_stops_at_the_last_row(self) -> None:
         """The wheel scrolls down until the last row is shown, and no further, also through a decoration."""
