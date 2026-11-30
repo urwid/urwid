@@ -1289,7 +1289,9 @@ its rows, see :class:`ListBox`, so a table that loads its rows in batches adds
 the next batch when it is sent with ``"bottom"``.  In a sortable table,
 :kbd:`up` at the first row sends ``"top"`` before the header takes the focus.
 A ``row_attr(index, data)`` callable colours rows by their position or their
-data, for example in stripes; it runs each time a row is drawn.  The
+data, for example in stripes; it runs each time a row is drawn.  A row is
+drawn again when the rows change, but not when its data changes: call
+:meth:`TableRow.invalidate` after changing the row's ``data``.  The
 ``unfocused_focus_attr`` map is applied over the row's own map, so its keys are
 the attributes the row's map produces.
 
