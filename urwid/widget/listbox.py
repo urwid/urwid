@@ -1945,9 +1945,10 @@ class ListBox(Widget, SelectNavigationMixin[_K], _UnfocusedFocusAttrMixin):
         widget = None
         for widget, pos, rows in fill_above:
             row_offset -= rows
-            if rows and widget.selectable():
+            # a candidate is judged by its focused height, and keeps its bottom row when that height differs
+            if widget.selectable() and (focused_rows := widget.rows((maxcol,), True)):
                 # this one will do
-                self.change_focus((maxcol, maxrow), pos, row_offset, "below")
+                self.change_focus((maxcol, maxrow), pos, row_offset + rows - focused_rows, "below")
                 return None
 
         # at this point we must scroll
@@ -1963,11 +1964,16 @@ class ListBox(Widget, SelectNavigationMixin[_K], _UnfocusedFocusAttrMixin):
                 # cannot scroll any further
                 return True  # keypress not handled
             scrolled.add((pos, row_offset))
-            rows = widget.rows((maxcol,), True)
+            rows = widget.rows((maxcol,))
             row_offset -= rows
-            if rows and widget.selectable():
+            if widget.selectable() and (focused_rows := widget.rows((maxcol,), True)):
                 # this one will do
-                self.change_focus((maxcol, maxrow), typing.cast("_K", pos), row_offset, "below")
+                self.change_focus(
+                    (maxcol, maxrow),
+                    typing.cast("_K", pos),
+                    row_offset + rows - focused_rows,
+                    "below",
+                )
                 return None
 
         if not focus_widget.selectable() or focus_row_offset + 1 >= maxrow:
@@ -1987,11 +1993,17 @@ class ListBox(Widget, SelectNavigationMixin[_K], _UnfocusedFocusAttrMixin):
                 # cursor position is a problem,
                 # choose another focus
                 if widget is None:
-                    # try harder to get prev widget
-                    widget, pos = self._body.get_prev(pos)
-                    if widget is None:
-                        return None  # can't do anything
-                    rows = widget.rows((maxcol,), True)
+                    # try harder to get prev widget, passing over the ones that are 0 rows high in focus
+                    # A wrapping body leads back to the focus: stop there.
+                    seen = _SeenPositions()
+                    seen.add(pos)
+                    rows = 0
+                    while not rows:
+                        widget, pos = self._body.get_prev(pos)
+                        if widget is None or pos in seen:
+                            return None  # can't do anything
+                        seen.add(pos)
+                        rows = widget.rows((maxcol,), True)
                     row_offset -= rows
 
                 if -row_offset >= rows:
@@ -2023,7 +2035,8 @@ class ListBox(Widget, SelectNavigationMixin[_K], _UnfocusedFocusAttrMixin):
         pos = focus_pos
         widget = None
         for widget, pos, rows in fill_below:
-            if rows and widget.selectable():
+            # a candidate is judged by its focused height
+            if widget.selectable() and widget.rows((maxcol,), True):
                 # this one will do
                 self.change_focus((maxcol, maxrow), pos, row_offset, "above")
                 return None
@@ -2043,7 +2056,7 @@ class ListBox(Widget, SelectNavigationMixin[_K], _UnfocusedFocusAttrMixin):
                 return True  # keypress not handled
             scrolled.add((pos, row_offset))
             rows = widget.rows((maxcol,))
-            if rows and widget.selectable():
+            if widget.selectable() and widget.rows((maxcol,), True):
                 # this one will do
                 self.change_focus((maxcol, maxrow), typing.cast("_K", pos), row_offset, "above")
                 return None
@@ -2066,10 +2079,17 @@ class ListBox(Widget, SelectNavigationMixin[_K], _UnfocusedFocusAttrMixin):
                 # cursor position is a problem,
                 # choose another focus
                 if widget is None:
-                    # try harder to get next widget
-                    widget, pos = self._body.get_next(pos)
-                    if widget is None:
-                        return None  # can't do anything
+                    # try harder to get next widget, passing over the ones that are 0 rows high in focus
+                    # A wrapping body leads back to the focus: stop there.
+                    seen = _SeenPositions()
+                    seen.add(pos)
+                    rows = 0
+                    while not rows:
+                        widget, pos = self._body.get_next(pos)
+                        if widget is None or pos in seen:
+                            return None  # can't do anything
+                        seen.add(pos)
+                        rows = widget.rows((maxcol,), True)
                 else:
                     row_offset -= rows
 
@@ -2178,14 +2198,27 @@ class ListBox(Widget, SelectNavigationMixin[_K], _UnfocusedFocusAttrMixin):
             if not widget.selectable():
                 continue
 
-            if not rows:
+            focused_rows = widget.rows((maxcol,), True)
+            if not focused_rows:  # never focus a widget that is 0 rows high in focus
                 continue
+            # a candidate keeps its bottom row when its focused height differs
+            row_offset += rows - focused_rows
+            rows = focused_rows
 
             # try selecting this widget
             pref_row = max(0, -row_offset)
 
             # if completely within snap region, adjust row_offset
-            if rows + row_offset <= 0:
+            if row_offset >= maxrow:
+                self.change_focus(
+                    (maxcol, maxrow),
+                    pos,
+                    maxrow - 1,
+                    "below",
+                    (self.pref_col, 0),
+                    snap_rows + maxrow - row_offset - 1,
+                )
+            elif rows + row_offset <= 0:
                 self.change_focus(
                     (maxcol, maxrow),
                     pos,
@@ -2245,11 +2278,18 @@ class ListBox(Widget, SelectNavigationMixin[_K], _UnfocusedFocusAttrMixin):
             if pos == focus_pos:
                 continue
 
-            if not rows:  # never focus a 0-height widget
+            focused_rows = widget.rows((maxcol,), True)
+            if not focused_rows:  # never focus a widget that is 0 rows high in focus
                 continue
+            # a candidate keeps its bottom row when its focused height differs
+            row_offset += rows - focused_rows
+            rows = focused_rows
 
             # if completely within snap region, adjust row_offset
-            if rows + row_offset <= 0:
+            if row_offset >= maxrow:
+                snap_rows -= row_offset - (maxrow - 1)
+                row_offset = maxrow - 1
+            elif rows + row_offset <= 0:
                 snap_rows -= (-row_offset) - (rows - 1)
                 row_offset = -(rows - 1)
 
@@ -2377,7 +2417,8 @@ class ListBox(Widget, SelectNavigationMixin[_K], _UnfocusedFocusAttrMixin):
             if not widget.selectable():
                 continue
 
-            if not rows:
+            rows = widget.rows((maxcol,), True)
+            if not rows:  # never focus a widget that is 0 rows high in focus
                 continue
 
             # try selecting this widget
@@ -2445,7 +2486,8 @@ class ListBox(Widget, SelectNavigationMixin[_K], _UnfocusedFocusAttrMixin):
             if pos == focus_pos:
                 continue
 
-            if not rows:  # never focus a 0-height widget
+            rows = widget.rows((maxcol,), True)
+            if not rows:  # never focus a widget that is 0 rows high in focus
                 continue
 
             # if completely within snap region, adjust row_offset

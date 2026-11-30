@@ -9,7 +9,7 @@ from unittest import mock
 
 import urwid
 import urwid.testing
-from tests.util import SelectableText, collect_and_count_alive
+from tests.util import FocusHeightWidget, SelectableText, collect_and_count_alive
 
 if typing.TYPE_CHECKING:
     from collections.abc import Callable
@@ -2035,6 +2035,104 @@ class PageDownAboveTopTest(unittest.TestCase):
         # a second page down at the bottom is a no-op, not a crash
         lb.keypress(size, "page down")
         self.assertEqual(lb.focus_position, 3)
+
+
+class ListBoxMirroredKeysTest(unittest.TestCase):
+    """Up and page up act on a body as down and page down act on the same body upside down."""
+
+    def test_reaches_widget_that_grows_in_focus(self) -> None:
+        """A widget 0 rows high out of focus is reached when it scrolls in from outside the view."""
+        size = (10, 3)
+        # (key, the lines of the text between the start and the target, start position, target position)
+        for key, gap, start, target in (
+            ("down", "a\nb\nc\nd\ne", 0, 2),
+            ("up", "a\nb\nc\nd\ne", 3, 1),
+            ("page down", "a\nb\nc", 0, 2),
+            ("page up", "a\nb\nc", 3, 1),
+        ):
+            with self.subTest(key=key):
+                body = [
+                    urwid.Button("x"),
+                    urwid.Text(gap),
+                    FocusHeightWidget(unfocused_rows=0, focused_rows=1),
+                    urwid.Text("end"),
+                ]
+                if start:
+                    body.reverse()
+                lb = urwid.ListBox(urwid.SimpleFocusListWalker(body))
+                lb.focus_position = start
+                visited = []
+                for _ in range(len(body) * 3):
+                    lb.render(size, focus=True)
+                    if lb.keypress(size, key) is not None:
+                        break
+                    visited.append(lb.focus_position)
+                self.assertIn(target, visited)
+
+    def test_cursor_fallback_passes_over_zero_height_widget(self) -> None:
+        """A cursor that keeps the focus from scrolling moves the focus past a 0-height widget, not onto it."""
+        size = (8, 1)
+        for key, body, start, inset, expected in (
+            (
+                "up",
+                [SelectableText("3a"), urwid.Pile([]), FocusHeightWidget(focused_rows=4, cursor_row=2)],
+                2,
+                -2,
+                0,
+            ),
+            (
+                "down",
+                [FocusHeightWidget(focused_rows=4, cursor_row=1), urwid.Pile([]), SelectableText("3a")],
+                0,
+                -1,
+                2,
+            ),
+        ):
+            with self.subTest(key=key):
+                lb = urwid.ListBox(urwid.SimpleFocusListWalker(body))
+                lb.change_focus(size, start, inset)
+                lb.render(size, focus=True)
+                self.assertIsNone(lb.keypress(size, key))
+                self.assertEqual(expected, lb.focus_position)
+                self.assertEqual([b"3a      "], lb.render(size, focus=True).text)
+
+    def test_cursor_fallback_stops_at_focus_on_wrapping_body(self) -> None:
+        """A wrapping body that leads back to the focus past 0-height widgets leaves the view where it is."""
+        size = (10, 6)
+        for key, cursor_row, shift in (("up", 6, -1), ("down", 3, -4)):
+            with self.subTest(key=key):
+                body = [
+                    FocusHeightWidget(unfocused_rows=10, focused_rows=10, cursor_row=cursor_row),
+                    FocusHeightWidget(unfocused_rows=2, focused_rows=0),
+                ]
+                lb = urwid.ListBox(urwid.SimpleFocusListWalker(body, wrap_around=True))
+                lb.render(size, focus=True)
+                lb.shift_focus(size, shift)
+                before = lb.get_focus_offset_inset(size)
+                self.assertIsNone(lb.keypress(size, key))
+                self.assertEqual(0, lb.focus_position)
+                self.assertEqual(before, lb.get_focus_offset_inset(size))
+
+    def test_page_up_keeps_focus_offset_in_view(self) -> None:
+        """Page up onto a widget below the new view stores the row it is drawn on, as page down does above it."""
+        size = (8, 6)
+        lb = urwid.ListBox(
+            urwid.SimpleFocusListWalker(
+                [
+                    SelectableText("0a\n0b\n0c\n0d"),
+                    urwid.Text("1a\n1b\n1c"),
+                    urwid.Text("2a\n2b\n2c"),
+                    SelectableText("3a"),
+                    urwid.Text("4a\n4b"),
+                ]
+            )
+        )
+        lb.change_focus(size, 4, 0)
+        lb.render(size, focus=True)
+        lb.keypress(size, "page up")
+        self.assertEqual(3, lb.focus_position)
+        self.assertEqual((5, 0), lb.get_focus_offset_inset(size))
+        self.assertEqual(5, lb.calculate_visible(size, focus=True).middle.offset)
 
 
 class ListBoxSetBodyTest(unittest.TestCase):

@@ -24,29 +24,48 @@ class SelectableText(urwid.Text):
 
 
 class FocusHeightWidget(urwid.Widget):
-    """Selectable BOX and FLOW widget that is 2 rows tall out of focus and 5 rows in focus.
+    """Selectable BOX and FLOW widget whose height depends on focus.
 
+    It is 2 rows tall out of focus and 5 rows in focus by default.
     It records the size each input and cursor method is called with.
     """
 
     _sizing = frozenset((urwid.BOX, urwid.FLOW))
     _selectable = True
 
-    def __init__(self) -> None:
-        """Build the widget with no size recorded."""
+    def __init__(
+        self,
+        *,
+        unfocused_rows: int = 2,
+        focused_rows: int = 5,
+        cursor_row: int = 0,
+    ) -> None:
+        """Build the widget with no size recorded.
+
+        :param unfocused_rows: the height out of focus.
+        :param focused_rows: the height in focus.
+        :param cursor_row: the row :meth:`get_cursor_coords` reports the cursor on.
+        """
         super().__init__()
+        self._unfocused_rows = unfocused_rows
+        self._focused_rows = focused_rows
+        self._cursor_row = cursor_row
         #: The size each input and cursor method was called with, as ``(method name, size)``.
         self.sizes: list[tuple[str, tuple[int] | tuple[int, int]]] = []
 
     def rows(self, size: tuple[int], focus: bool = False) -> int:
-        """Return 5 rows in focus and 2 rows out of focus."""
-        return 5 if focus else 2
+        """Return the height in focus or out of focus."""
+        return self._focused_rows if focus else self._unfocused_rows
 
     def render(self, size: tuple[int] | tuple[int, int], focus: bool = False) -> urwid.TextCanvas:
-        """Render rows of ``x``, as many as :meth:`rows` reports for a flow size."""
+        """Render rows of ``x``, as many as :meth:`rows` reports for a flow size.
+
+        The canvas carries the cursor when the widget is in focus.
+        """
         maxcol = size[0]
         maxrow = self.rows((maxcol,), focus) if len(size) == 1 else size[1]
-        return urwid.TextCanvas([b"x" * maxcol for _ in range(maxrow)], maxcol=maxcol)
+        cursor = (0, self._cursor_row) if focus else None
+        return urwid.TextCanvas([b"x" * maxcol for _ in range(maxrow)], cursor=cursor, maxcol=maxcol)
 
     def keypress(self, size: tuple[int] | tuple[int, int], key: str) -> str | None:
         """Record the size and return every key unhandled."""
@@ -54,9 +73,9 @@ class FocusHeightWidget(urwid.Widget):
         return key
 
     def get_cursor_coords(self, size: tuple[int] | tuple[int, int]) -> tuple[int, int]:
-        """Record the size and report the cursor in the top left corner."""
+        """Record the size and report the cursor in the first column of the cursor row."""
         self.sizes.append(("get_cursor_coords", size))
-        return 0, 0
+        return 0, self._cursor_row
 
     def mouse_event(
         self,
