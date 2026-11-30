@@ -123,16 +123,54 @@ class TestScrollable(unittest.TestCase):
         self.assertEqual(45, widget.get_scrollpos())
         self.assertEqual(reference_canv.decoded_text, canv.decoded_text)
 
-    def test_scroll_keys_while_content_fits_are_dropped(self):
-        """Scroll keys pressed while the content fits do not move the view once the content grows."""
+    def test_scroll_keys_while_content_fits_are_returned(self):
+        """Scroll keys pressed while the content fits are returned and do not move the view once the content grows."""
         size = (5, 3)
         content = urwid.Text("")
         widget = urwid.Scrollable(content)
         widget.render(size)
-        self.assertEqual([], urwid.testing.press(widget, size, "down", "page down"))
+        self.assertEqual(["down", "page down"], urwid.testing.press(widget, size, "down", "page down"))
         widget.render(size)
         content.set_text("\n".join("abcdefg"))
         self.assertEqual(["a    ", "b    ", "c    "], urwid.testing.render_text(widget, size))
+
+    def test_keys_leave_a_scrollable_in_a_pile(self) -> None:
+        """A scrolling key that would not move the view moves the focus of a Pile instead."""
+        button = urwid.Button("ok")
+        size = (10, 3)
+        pile = urwid.Pile([(2, urwid.Scrollable(urwid.Text("\n".join("abc")))), button])
+        for focus_position in (0, 1):
+            pile.render(size, True)
+            self.assertEqual([], urwid.testing.press(pile, size, "down"))
+            self.assertEqual(["b         ", "c         ", "< ok     >"], urwid.testing.render_text(pile, size))
+            self.assertEqual(focus_position, pile.focus_position)
+
+        edit = urwid.Edit("", "\n".join("abcde"), multiline=True, edit_pos=0)
+        pile = urwid.Pile([button, (2, urwid.Scrollable(edit))])
+        pile.focus_position = 1
+        pile.render(size, True)
+        self.assertEqual([], urwid.testing.press(pile, size, "down", "down"))
+        pile.render(size, True)
+        self.assertEqual([], urwid.testing.press(pile, size, "up", "up", "up"))
+        self.assertEqual(0, pile.focus_position)
+
+    def test_scroll_keys_before_a_render_stay_in_the_scrollable(self) -> None:
+        """A second scrolling key sent before the next render is taken while the view can still move."""
+        size = (10, 4)
+        for start, keys, position in (
+            ("home", ("down", "down"), 1),
+            ("home", ("page down", "page down"), 2),
+            ("end", ("up", "down"), 7),  # Down at the end replaces the pending Up
+        ):
+            with self.subTest(keys=keys):
+                scrollable = urwid.Scrollable(urwid.Text("\n".join("abcdefghij")))
+                pile = urwid.Pile([(3, scrollable), urwid.Button("ok")])
+                urwid.testing.press(pile, size, start)
+                pile.render(size, True)
+                self.assertEqual([], urwid.testing.press(pile, size, *keys))
+                pile.render(size, True)
+                self.assertEqual(0, pile.focus_position)
+                self.assertEqual(position, scrollable.get_scrollpos())
 
     def test_scrollpos_kept_while_content_fits(self):
         """A position set while the content fits, or reached before it shrank, is used again once it grows."""
@@ -1807,6 +1845,16 @@ class TestScrollBarFlowSize(unittest.TestCase):
             ["one two  █", "three     ", "end       "],
             urwid.testing.render_text(weighted, (10, 3)),
         )
+
+    def test_scrollable_keys_leave_a_pile_item(self) -> None:
+        """At a flow size, a scrolling key moves the focus of a Pile, since the whole content fits."""
+        button = urwid.Button("ok")
+        pile = urwid.Pile([(urwid.PACK, urwid.ScrollBar(urwid.Scrollable(urwid.Text(self.TEXT), flow=True))), button])
+        pile.render((10,), True)
+        self.assertEqual([], urwid.testing.press(pile, (10,), "down"))
+        self.assertEqual(1, pile.focus_position)
+        self.assertEqual([], urwid.testing.press(pile, (10,), "up"))
+        self.assertEqual(0, pile.focus_position)
 
 
 class TestScrollableAttrMap(unittest.TestCase):

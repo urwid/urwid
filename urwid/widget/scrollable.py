@@ -447,7 +447,7 @@ class Scrollable(WidgetDecoration[WrappedScrollWidget]):
             canv.pad_trim_top_bottom(0, fill_height)
 
         trim_top = self._resolve_trim_top(maxrow, canv_rows, canv_full.cursor)
-        # A scroll key pressed while the canvas fits had nothing to scroll, so it must not move the view later.
+        # A scroll key moves the view once: at the render that follows it.
         self._scroll_action = None
         if canv_full.cursor is not None:
             self._cursor_seen = canv_full.cursor
@@ -519,8 +519,9 @@ class Scrollable(WidgetDecoration[WrappedScrollWidget]):
         The wrapped widget gets the key when it has a cursor, also one scrolled out of view,
         when it is selectable and shows no cursor, and always with :attr:`force_forward_keypress`.
         A key it handles brings its cursor back into view at the next render.
-        A scrolling key is taken while the content fits too, at a flow *size* as at a box size.
-        It then moves nothing.
+        A scrolling key that would not move the view is returned, so that a container can move the focus instead.
+        That is a key towards an end the view already shows, or any scrolling key while the content fits,
+        which is always the case at a flow *size*.
         """
         from urwid.command_map import Command
 
@@ -538,21 +539,39 @@ class Scrollable(WidgetDecoration[WrappedScrollWidget]):
         # Handle up/down, page up/down, etc.
         command_map = self._command_map
         if command_map[key] == Command.UP:
-            self._scroll_action = SCROLL_LINE_UP
+            action = SCROLL_LINE_UP
         elif command_map[key] == Command.DOWN:
-            self._scroll_action = SCROLL_LINE_DOWN
+            action = SCROLL_LINE_DOWN
 
         elif command_map[key] == Command.PAGE_UP:
-            self._scroll_action = SCROLL_PAGE_UP
+            action = SCROLL_PAGE_UP
         elif command_map[key] == Command.PAGE_DOWN:
-            self._scroll_action = SCROLL_PAGE_DOWN
+            action = SCROLL_PAGE_DOWN
 
         elif command_map[key] == Command.MAX_LEFT:  # 'home'
-            self._scroll_action = SCROLL_TO_TOP
+            action = SCROLL_TO_TOP
         elif command_map[key] == Command.MAX_RIGHT:  # 'end'
-            self._scroll_action = SCROLL_TO_END
+            action = SCROLL_TO_END
 
         else:
+            return key
+
+        if len(size) == 1:
+            return key
+        ow = self._original_widget
+        cursor = None
+        if hasattr(ow, "get_cursor_coords"):
+            cursor = ow.get_cursor_coords(self._get_original_widget_size(size))
+        rows = self.rows_max(size, True)
+        # The key replaces a scroll still pending from an earlier key, so it is taken when it moves the view
+        # from where it stands or from where the pending scroll would put it.
+        pending = self._scroll_action
+        positions = set()
+        for candidate in (None, pending, action):
+            self._scroll_action = candidate
+            positions.add(self._resolve_trim_top(size[1], rows, cursor))
+        if len(positions) == 1:
+            self._scroll_action = pending
             return key
 
         self._invalidate()
