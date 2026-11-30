@@ -349,7 +349,8 @@ class Scrollable(WidgetDecoration[WrappedScrollWidget]):
         self._trim_top = 0
         self._scroll_action: str | None = None
         self._forward_keypress: bool | None = None
-        self._old_cursor_coords: tuple[int, int] | None = None
+        # cursor of the wrapped widget at the last focused render; a different one is scrolled into view
+        self._cursor_seen: tuple[int, int] | None = None
         self._rows_max_cached = 0
         self.force_forward_keypress = force_forward_keypress
         # whether selectable() asks the wrapped widget instead of reporting True
@@ -435,16 +436,20 @@ class Scrollable(WidgetDecoration[WrappedScrollWidget]):
             # Canvas is lower than available vertical space
             canv.pad_trim_top_bottom(0, fill_height)
 
+        trim_top = self._resolve_trim_top(maxrow, canv_rows, canv_full.cursor)
+        # A scroll key pressed while the canvas fits had nothing to scroll, so it must not move the view later.
+        self._scroll_action = None
+        if canv_full.cursor is not None:
+            self._cursor_seen = canv_full.cursor
+            self._forward_keypress = True
+
         if canv_cols <= maxcol and canv_rows <= maxrow:
             # Canvas is small enough to fit without trimming.
-            # A scroll key pressed meanwhile had nothing to scroll, so it must not move the view once the canvas grows.
-            self._scroll_action = None
             return canv
 
-        self._adjust_trim_top(canv, size)
+        self._trim_top = trim_top
 
         # Trim canvas if necessary
-        trim_top = self._trim_top
         trim_end = canv_rows - maxrow - trim_top
         trim_right = canv_cols - maxcol
         if trim_top > 0:
@@ -457,20 +462,15 @@ class Scrollable(WidgetDecoration[WrappedScrollWidget]):
         # Disable cursor display if cursor is outside of visible canvas parts
         if canv.cursor is not None:
             # Pylint check acts here a bit weird.
-            _curscol, cursrow = canv.cursor  # pylint: disable=unpacking-non-sequence,useless-suppression
-            if cursrow >= maxrow or cursrow < 0:
+            curscol, cursrow = canv.cursor  # pylint: disable=unpacking-non-sequence,useless-suppression
+            if not (0 <= cursrow < maxrow and curscol < maxcol):
                 canv.cursor = None
 
-        # Figure out whether we should forward keypresses to original widget
-        if canv.cursor is not None:
-            # Trimmed canvas contains the cursor, e.g. in an Edit widget
-            self._forward_keypress = True
-        elif canv_full.cursor is not None:
-            # Full canvas contains the cursor, but scrolled out of view
-            self._forward_keypress = False
-
+        # A widget with a cursor gets every key first, also while its cursor is scrolled out of view:
+        # a key it handles moves the cursor, and the next render scrolls back to it.
+        if canv_full.cursor is not None:
             # Reset cursor position on page/up down scrolling
-            if getattr(ow, "automove_cursor_on_scroll", False):
+            if canv.cursor is None and getattr(ow, "automove_cursor_on_scroll", False):
                 with contextlib.suppress(Exception):
                     automove_cursor()
 
@@ -495,8 +495,11 @@ class Scrollable(WidgetDecoration[WrappedScrollWidget]):
         size: tuple[int] | tuple[int, int],  # type: ignore[override]
         key: str,
     ) -> str | None:
-        """Handle scrolling keys, forwarding everything else to the wrapped widget when appropriate.
+        """Offer the key to the wrapped widget first, then scroll by the key it returns.
 
+        The wrapped widget gets the key when it has a cursor, also one scrolled out of view,
+        when it is selectable and shows no cursor, and always with :attr:`force_forward_keypress`.
+        A key it handles brings its cursor back into view at the next render.
         A scrolling key is taken while the content fits too, at a flow *size* as at a box size.
         It then moves nothing.
         """
@@ -506,14 +509,11 @@ class Scrollable(WidgetDecoration[WrappedScrollWidget]):
         if self._forward_keypress or self.force_forward_keypress:
             ow = self._original_widget
             ow_size = self._get_original_widget_size(size)
-
-            # Remember the previous cursor position if possible
-            if hasattr(ow, "get_cursor_coords"):
-                self._old_cursor_coords = ow.get_cursor_coords(ow_size)
-
             if (handled := ow.keypress(ow_size, key)) is not None:  # type: ignore[arg-type]
                 key = handled
             else:
+                # A handled key can change the text without moving the cursor, such as Delete.
+                self._cursor_seen = None
                 return None
 
         # Handle up/down, page up/down, etc.
@@ -567,51 +567,104 @@ class Scrollable(WidgetDecoration[WrappedScrollWidget]):
 
         return False
 
-    def _adjust_trim_top(self, canv: Canvas, size: tuple[int, int]) -> None:
-        """Adjust self._trim_top according to self._scroll_action."""
-        action = self._scroll_action
-        self._scroll_action = None
+    def _resolve_trim_top(self, maxrow: int, rows: int, cursor: tuple[int, int] | None) -> int:
+        """Return the rows to hide above the view, with the pending scroll action and a moved cursor applied.
 
-        _maxcol, maxrow = size
+        It changes no state, so that :meth:`get_cursor_coords` reports the position the next :meth:`render` draws.
+
+        :param maxrow: rows of the view.
+        :param rows: rows of the wrapped widget.
+        :param cursor: cursor of the wrapped widget, ``None`` when it shows none.
+        """
+        if rows <= maxrow:
+            return 0
+
         trim_top = self._trim_top
-        canv_rows = canv.rows()
-
         if trim_top < 0:
             # Negative trim_top values use bottom of canvas as reference
-            trim_top = canv_rows - maxrow + trim_top + 1
+            trim_top = rows - maxrow + trim_top + 1
 
-        if canv_rows <= maxrow:
-            self._trim_top = 0  # Reset scroll position
-            return
-
+        action = self._scroll_action
         if action == SCROLL_LINE_UP:
-            self._trim_top = max(0, min(canv_rows - maxrow, trim_top - 1))
+            trim_top -= 1
         elif action == SCROLL_LINE_DOWN:
-            self._trim_top = max(0, min(canv_rows - maxrow, trim_top + 1))
-
+            trim_top += 1
         elif action == SCROLL_PAGE_UP:
-            self._trim_top = max(0, min(canv_rows - maxrow, trim_top - maxrow + 1))
+            trim_top -= maxrow - 1
         elif action == SCROLL_PAGE_DOWN:
-            self._trim_top = max(0, min(canv_rows - maxrow, trim_top + maxrow - 1))
-
+            trim_top += maxrow - 1
         elif action == SCROLL_TO_TOP:
-            self._trim_top = 0
+            trim_top = 0
         elif action == SCROLL_TO_END:
-            self._trim_top = canv_rows - maxrow
+            trim_top = rows - maxrow
 
-        else:
-            self._trim_top = max(0, min(canv_rows - maxrow, trim_top))
+        # A cursor that moved since the last render is scrolled into view.
+        # One that stayed, such as an Edit cursor on its last row when Down is pressed, lets the view scroll away.
+        if cursor is not None and cursor != self._cursor_seen:
+            _curscol, cursrow = cursor
+            trim_top = min(max(trim_top, cursrow - maxrow + 1), cursrow)
 
-        # If the cursor was moved by the most recent keypress, adjust trim_top
-        # so that the new cursor position is within the displayed canvas part.
-        # But don't do this if the cursor is at the top/bottom edge so we can still scroll out
-        if self._old_cursor_coords is not None and self._old_cursor_coords != canv.cursor and canv.cursor is not None:
-            self._old_cursor_coords = None
-            _curscol, cursrow = canv.cursor
-            if cursrow < self._trim_top:
-                self._trim_top = cursrow
-            elif cursrow >= self._trim_top + maxrow:
-                self._trim_top = max(0, cursrow - maxrow + 1)
+        return max(0, min(rows - maxrow, trim_top))
+
+    def _visible_trim_top(self, size: tuple[int] | tuple[int, int], cursor: tuple[int, int] | None) -> int:
+        """Return the rows the next render at *size* hides above the view.
+
+        A flow size hides none.
+        """
+        if len(size) == 1:
+            return 0
+        return self._resolve_trim_top(size[1], self.rows_max(size, True), cursor)
+
+    def get_cursor_coords(self, size: tuple[int] | tuple[int, int]) -> tuple[int, int] | None:
+        """Return the cursor of the wrapped widget, moved up by the rows scrolled out of view.
+
+        :returns: ``None`` when the wrapped widget has no ``get_cursor_coords``, no cursor,
+            or its cursor is outside the view.
+        """
+        ow = self._original_widget
+        if not hasattr(ow, "get_cursor_coords"):
+            return None
+        if (cursor := ow.get_cursor_coords(self._get_original_widget_size(size))) is None:
+            return None
+        col, row = cursor
+        row -= self._visible_trim_top(size, cursor)
+        maxcol, maxrow = self._box_size(size, True)
+        if not (0 <= row < maxrow and col < maxcol):
+            return None
+        return col, row
+
+    def get_pref_col(self, size: tuple[int] | tuple[int, int]) -> int | Literal["left", "right"] | None:
+        """Return the preferred column of the wrapped widget.
+
+        :returns: ``None`` when the wrapped widget has no ``get_pref_col`` or no preferred column.
+        """
+        ow = self._original_widget
+        if not hasattr(ow, "get_pref_col"):
+            return None
+        return typing.cast(
+            "int | Literal['left', 'right'] | None",
+            ow.get_pref_col(self._get_original_widget_size(size)),
+        )
+
+    def move_cursor_to_coords(
+        self,
+        size: tuple[int] | tuple[int, int],
+        col: int | Literal["left", "right"],
+        row: int,
+    ) -> bool:
+        """Move the cursor of the wrapped widget to *col* and the view row *row*.
+
+        :returns: what the wrapped widget returns, or ``True`` when it has no ``move_cursor_to_coords``.
+        """
+        ow = self._original_widget
+        if not hasattr(ow, "move_cursor_to_coords"):
+            return True
+        # The moved cursor lands inside the view as it stands, so the next render keeps that view.
+        trim_top = self._visible_trim_top(size, None)
+        return typing.cast(
+            "bool",
+            ow.move_cursor_to_coords(self._get_original_widget_size(size), col, row + trim_top),
+        )
 
     def _get_original_widget_size(
         self,
@@ -1158,6 +1211,38 @@ class ScrollBar(WidgetDecoration[WrappedScrollableWidget]):
             return None
         col, row = coords
         return col + col_offset, row
+
+    def get_pref_col(self, size: tuple[int] | tuple[int, int]) -> int | Literal["left", "right"] | None:
+        """Return the preferred column of the wrapped widget, moved past the scrollbar columns on the left.
+
+        :returns: ``None`` when the wrapped widget has no ``get_pref_col`` or no preferred column.
+        """
+        if not hasattr(self._original_widget, "get_pref_col"):
+            return None
+        ow_size, col_offset = self._focused_original_geometry(size)
+        col: int | Literal["left", "right"] | None = self._original_widget.get_pref_col(ow_size)
+        if isinstance(col, int):
+            return col + col_offset
+        return col
+
+    def move_cursor_to_coords(
+        self,
+        size: tuple[int] | tuple[int, int],
+        col: int | Literal["left", "right"],
+        row: int,
+    ) -> bool:
+        """Move the cursor of the wrapped widget, with *col* taken past the scrollbar columns on the left.
+
+        A column over the scrollbar moves the cursor to the nearest column of the wrapped widget.
+
+        :returns: what the wrapped widget returns, or ``True`` when it has no ``move_cursor_to_coords``.
+        """
+        if not hasattr(self._original_widget, "move_cursor_to_coords"):
+            return True
+        ow_size, col_offset = self._focused_original_geometry(size)
+        if isinstance(col, int):
+            col = min(max(col - col_offset, 0), ow_size[0] - 1)
+        return typing.cast("bool", self._original_widget.move_cursor_to_coords(ow_size, col, row))
 
     def mouse_event(
         self,
