@@ -257,7 +257,6 @@ disable = [
   "too-many-arguments",
   "too-many-branches",
   "too-many-instance-attributes",
-  "too-many-lines",
   "too-many-locals",
   "too-many-nested-blocks",
   "too-many-positional-arguments",
@@ -298,6 +297,8 @@ good-names = [
   "Run",
 ]
 [tool.pylint.format]
+# a module of 2000 lines or more is split into a package
+max-module-lines = 1999
 ignore-long-lines = "^(\\s*(# )?<?https?://\\S+>?)|(.+# type: ignore\\[[\\w\\-\\,]+\\])$"
 [tool.pylint.classes]
 exclude-protected = [
