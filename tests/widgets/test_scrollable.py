@@ -4,6 +4,7 @@ import itertools
 import string
 import typing
 import unittest
+import warnings
 
 import urwid
 import urwid.testing
@@ -164,6 +165,30 @@ class TestScrollable(unittest.TestCase):
         widget.set_scrollpos(5)
         canv = widget.render(size, True)
         self.assertIsNone(canv.cursor)
+
+    def test_automove_cursor_on_scroll_deprecated(self):
+        """A container setting automove_cursor_on_scroll gets its focus moved into view, with one warning."""
+        pile = urwid.Pile([urwid.Edit("", f"line{index}") for index in range(10)])
+        pile.automove_cursor_on_scroll = True
+        widget = urwid.Scrollable(pile)
+        size = (10, 3)
+        widget.render(size, True)
+
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+            widget.set_scrollpos(5)
+            widget.render(size, True)
+            self.assertEqual(5, pile.focus_position)
+            # The focus moved after the canvas was rendered: the next render shows its cursor, already in view.
+            widget.render(size, True)
+            self.assertEqual(5, widget.get_scrollpos())
+
+            widget.set_scrollpos(7)
+            widget.render(size, True)
+            self.assertEqual(7, pile.focus_position)
+
+        self.assertEqual([PendingDeprecationWarning], [warning.category for warning in caught])
+        self.assertIn("automove_cursor_on_scroll", str(caught[0].message))
 
     def test_keypress_unhandled_returns_key(self):
         widget = urwid.Scrollable(urwid.Text("hello"))
