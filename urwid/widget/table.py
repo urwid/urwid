@@ -912,6 +912,21 @@ class TableRow(WidgetWrap[_TableColumns], WidgetContainerMixin[int]):
         self._selectable = selectable
         self._invalidate()
 
+    def invalidate(self) -> None:
+        """Draw the row again at the next render of its table.
+
+        A row keeps its canvas until something it knows about changes.
+        Call it after changing :attr:`data`, or the object it holds, when the table's ``row_attr`` reads it.
+
+        >>> table = Table([TableColumn("A")], [["x"]], header=False, row_attr=lambda index, data: data)
+        >>> shown = table.render((1, 1))
+        >>> table.body[0].data = "red"
+        >>> table.body[0].invalidate()
+        >>> list(table.render((1, 1)).content())
+        [[('red', None, b'x')]]
+        """
+        self._invalidate()
+
     def sizing(self) -> frozenset[Sizing]:
         """Return FLOW: a row is laid out at the width it is given."""
         return frozenset((Sizing.FLOW,))
@@ -1474,8 +1489,8 @@ class Table(Widget, WidgetContainerMixin[int]):
 
         A result other than ``None`` is the row's attribute map, in any form :class:`AttrMap` takes,
         over :attr:`TableRow.attr`. A focused row with a focus map uses that instead.
-        A change of the rows calls it again for the rows from the changed position on;
-        a data object changed in place is seen only when the row is assigned again (``body[i] = body[i]``).
+        A change of the rows calls it again for the rows from the changed position on.
+        A row's :attr:`TableRow.data` changed or replaced is seen after :meth:`TableRow.invalidate`.
         """
         return self._row_attr
 

@@ -1290,6 +1290,16 @@ class TableTest(unittest.TestCase):
         table.row_attr = lambda index, data: "all"
         self.assertEqual(["all", "focus", "all", "all"], attrs())
 
+        # data changed in place keeps the cached row until the row is invalidated
+        record = {"attr": "old"}
+        table.body[2].data = record
+        table.row_attr = lambda index, data: data["attr"] if isinstance(data, dict) else "all"
+        self.assertEqual(["all", "focus", "old", "all"], attrs())
+        record["attr"] = "new"
+        self.assertEqual(["all", "focus", "old", "all"], attrs())
+        table.body[2].invalidate()
+        self.assertEqual(["all", "focus", "new", "all"], attrs())
+
     def test_accessors(self) -> None:
         """Replacing the whole body replaces the rows, and the settings read back as given."""
         stripes = typing.cast("typing.Any", lambda index, data: None)
