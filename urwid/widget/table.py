@@ -1179,6 +1179,7 @@ class Table(Widget, WidgetContainerMixin[int]):
             OverflowSymbols.ARROW_ASCII_LEFT,
             OverflowSymbols.ARROW_ASCII_RIGHT,
         ),
+        overflow_wheel_step: int = 1,
         **scrollbar_options: typing.Unpack[_ScrollBarOptions],
     ) -> None:
         """Create the table.
@@ -1218,6 +1219,8 @@ class Table(Widget, WidgetContainerMixin[int]):
         :param overflow_markers: text drawn on every row at an edge past which scrolled columns are hidden,
             such as ``(Table.Symbols.ARROW_TRIANGLE_LEFT, Table.Symbols.ARROW_TRIANGLE_RIGHT)``;
             ``None`` draws none, and an empty string draws none on that side
+        :param overflow_wheel_step: columns that a notch of the horizontal mouse wheel,
+            or of the vertical wheel with :kbd:`shift`, scrolls the columns by while they scroll
         :param scrollbar_options: the :class:`ScrollBar` parameters with a ``scrollbar_`` prefix,
             such as ``scrollbar_thumb_char``, ``scrollbar_end_markers``, ``scrollbar_side`` and ``scrollbar_attr``;
             ignored while *scrollbar* is ``False``
@@ -1229,11 +1232,14 @@ class Table(Widget, WidgetContainerMixin[int]):
         :raises ValueError: :class:`ScrollBar` rejects the value of a ``scrollbar_`` parameter.
             Also when *home_end* is neither ``"any"`` nor ``"selectable"``,
             when *overflow* is neither ``"hide"`` nor ``"scroll"``,
-            or when *overflow_markers* is not ``None`` or a pair of one-line strings.
+            when *overflow_markers* is not ``None`` or a pair of one-line strings,
+            or when *overflow_wheel_step* is below 1.
         """
         overflow = self._valid_overflow(overflow)
         overflow_markers = _overflow.valid_markers(overflow_markers)
         bar_options = _scrollbar_arguments("Table", scrollbar_options)
+        if overflow_wheel_step < 1:
+            raise ValueError(f"overflow_wheel_step must be at least 1, not {overflow_wheel_step!r}")
         if max_rows is not None and (not isinstance(max_rows, int) or isinstance(max_rows, bool) or max_rows < 0):
             raise TableError(f"max_rows must be None or an int >= 0, not {max_rows!r}")
         for name, threshold in (("header_drop", header_drop), ("footer_drop", footer_drop)):
@@ -1279,6 +1285,7 @@ class Table(Widget, WidgetContainerMixin[int]):
         self._select_navigation = select_navigation
         self._overflow = overflow
         self._overflow_markers = overflow_markers
+        self._overflow_wheel_step = overflow_wheel_step
         # the first column of the scrolling columns shown, and the cell or label last scrolled into view
         self._scroll_offset = 0
         self._scroll_target: Hashable = None
@@ -2156,8 +2163,10 @@ class Table(Widget, WidgetContainerMixin[int]):
         The header takes none either, except a press of button 1 on a label of a sortable table,
         which focuses that label when the table has rows and sends ``"header activated"``.
         A press of button 1 on the rows gives the focus back to them.
-        While the columns scroll, a press of button 1 on an overflow marker and the horizontal mouse wheel
-        scroll them, and the header and the rows get the event at the column they are laid out at.
+        While the columns scroll, a press of button 1 on an overflow marker scrolls them by a column,
+        and a notch of the horizontal mouse wheel, or of the vertical wheel with :kbd:`shift`,
+        by *overflow_wheel_step* columns.
+        The header and the rows get any other event at the column they are laid out at.
         Any other event on a marker goes to the shown column next to it.
 
         :returns: whether the rows, a ``"header activated"`` handler or the scrolling handled the event.
@@ -2165,8 +2174,18 @@ class Table(Widget, WidgetContainerMixin[int]):
         if self._overflow == "scroll":
             arrangement = self._arrange(size)
             if (view := self._scroll_view(arrangement)) is not None:
-                if event == "mouse press" and button in {MouseButton.WHEEL_LEFT, MouseButton.WHEEL_RIGHT}:
-                    return self._scroll_by(arrangement, view, 1 if button == MouseButton.WHEEL_RIGHT else -1)
+                if (event == "mouse press" and button in {MouseButton.WHEEL_LEFT, MouseButton.WHEEL_RIGHT}) or (
+                    event == "shift mouse press" and button in {MouseButton.WHEEL_UP, MouseButton.WHEEL_DOWN}
+                ):
+                    step: Literal[-1, 1] = 1 if button in {MouseButton.WHEEL_RIGHT, MouseButton.WHEEL_DOWN} else -1
+                    scrolled = False
+                    for _ in range(self._overflow_wheel_step):
+                        if not self._scroll_by(arrangement, view, step):
+                            break
+                        scrolled = True
+                        if (view := self._scroll_view(arrangement)) is None:
+                            raise AssertionError("scrolling the columns cannot make them fit")
+                    return scrolled
                 lead = self._scrollbar_lead(arrangement)
                 place = col - lead
                 if place >= arrangement.visible:

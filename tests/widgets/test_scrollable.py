@@ -1018,8 +1018,118 @@ class TestScrollBarScrollable(unittest.TestCase):
                 self.assertFalse(widget.mouse_event((10, 3), "mouse press", button, 1, 0, True))
                 self.assertEqual([(1, 0)], content.seen)
 
+    @staticmethod
+    def thumb_rows(widget: urwid.ScrollBar, size: tuple[int, int]) -> list[int]:
+        """Return the rows of the thumb, drawn as ``#`` in the last column."""
+        return [row for row, line in enumerate(widget.render(size).text) if line.decode()[-1] == "#"]
+
+    def test_thumb_press_keeps_the_grab_offset(self) -> None:
+        """A press on the thumb scrolls nothing, and a drag moves the thumb by the rows the pointer moved."""
+        scrollable = urwid.Scrollable(urwid.Text("\n".join("x" * 20)))
+        widget = urwid.ScrollBar(scrollable, "#", ".")
+        size = (3, 10)
+        self.assertEqual([0, 1, 2, 3, 4], self.thumb_rows(widget, size))  # posmax 10, thumb travel 5
+        self.assertTrue(widget.mouse_event(size, "mouse press", 1, 2, 2, False))
+        self.assertEqual(0, scrollable.get_scrollpos())
+        self.assertTrue(widget.mouse_event(size, "mouse drag", 1, 2, 4, False))
+        self.assertEqual([2, 3, 4, 5, 6], self.thumb_rows(widget, size))
+        self.assertTrue(widget.mouse_event(size, "mouse drag", 1, 2, 3, False))
+        self.assertEqual([1, 2, 3, 4, 5], self.thumb_rows(widget, size))
+        widget.mouse_event(size, "mouse release", 0, 2, 3, False)  # the raw display reports no button
+        self.assertEqual([1, 2, 3, 4, 5], self.thumb_rows(widget, size))
+
+    def test_track_press_grabs_where_the_thumb_lands(self) -> None:
+        """A press on the trough jumps, grabs the thumb where it lands under the pointer, and the drag keeps that grab."""
+        scrollable = urwid.Scrollable(urwid.Text("\n".join("x" * 20)))
+        widget = urwid.ScrollBar(scrollable, "#", ".")
+        size = (3, 10)
+        widget.render(size)
+        scrollable.set_scrollpos(10)
+        self.assertEqual([5, 6, 7, 8, 9], self.thumb_rows(widget, size))
+        self.assertTrue(widget.mouse_event(size, "mouse press", 1, 2, 2, False))
+        self.assertEqual([2, 3, 4, 5, 6], self.thumb_rows(widget, size))
+        self.assertTrue(widget.mouse_event(size, "mouse drag", 1, 2, 1, False))
+        self.assertEqual([1, 2, 3, 4, 5], self.thumb_rows(widget, size))
+        # Near the end the thumb stops at the end of the trough, with the pointer on its fourth row.
+        self.assertTrue(widget.mouse_event(size, "mouse release", 1, 2, 1, False))
+        self.assertTrue(widget.mouse_event(size, "mouse press", 1, 2, 8, False))
+        self.assertEqual(10, scrollable.get_scrollpos())
+        self.assertTrue(widget.mouse_event(size, "mouse drag", 1, 2, 7, False))
+        self.assertEqual([4, 5, 6, 7, 8], self.thumb_rows(widget, size))
+
+    def test_stationary_thumb_click_keeps_the_position(self) -> None:
+        """A click on the thumb row keeps a position the row would not map back to, also with a drag report there."""
+        # 105 rows in 5: posmax 100, a thumb of 1 row with 4 rows of travel, drawn on row 1 at position 11,
+        # and row 1 maps back to position 25.
+        for drag in (False, True):
+            with self.subTest(drag=drag):
+                scrollable = urwid.Scrollable(urwid.Text("\n".join("x" * 105)))
+                widget = urwid.ScrollBar(scrollable, "#", ".")
+                size = (3, 5)
+                scrollable.set_scrollpos(11)
+                self.assertEqual([1], self.thumb_rows(widget, size))
+                self.assertTrue(widget.mouse_event(size, "mouse press", 1, 2, 1, False))
+                if drag:
+                    self.assertTrue(widget.mouse_event(size, "mouse drag", 1, 2, 1, False))
+                # curses reports the button of a release
+                self.assertTrue(widget.mouse_event(size, "mouse release", 1, 2, 1, False))
+                self.assertEqual(11, scrollable.get_scrollpos())
+
+    def test_release_without_drag_finishes_the_drag(self) -> None:
+        """A display that reports no drags moves the thumb on the release, by the rows the pointer moved."""
+        scrollable = urwid.Scrollable(urwid.Text("\n".join("x" * 20)))
+        widget = urwid.ScrollBar(scrollable, "#", ".")
+        size = (3, 10)
+        self.assertEqual([0, 1, 2, 3, 4], self.thumb_rows(widget, size))
+        self.assertTrue(widget.mouse_event(size, "mouse press", 1, 2, 2, False))
+        self.assertTrue(widget.mouse_event(size, "mouse release", 1, 2, 4, False))
+        self.assertEqual([2, 3, 4, 5, 6], self.thumb_rows(widget, size))
+
+    def test_thumb_press_keeps_the_listbox_focus(self) -> None:
+        """With scroll_by_focus, a press on the thumb moves no focus, and a drag scrolls by the rows moved."""
+        listbox = urwid.ListBox(urwid.SimpleFocusListWalker([urwid.Text(str(index)) for index in range(20)]))
+        widget = urwid.ScrollBar(listbox, "#", ".", scroll_by_focus=True)
+        size = (3, 10)
+        self.assertEqual([0, 1, 2, 3, 4], self.thumb_rows(widget, size))
+        self.assertTrue(widget.mouse_event(size, "mouse press", 1, 2, 2, False))
+        self.assertEqual(0, listbox.focus_position)
+        self.assertTrue(widget.mouse_event(size, "mouse drag", 1, 2, 3, False))
+        self.assertEqual([1, 2, 3, 4, 5], self.thumb_rows(widget, size))
+
+    def test_wheel_step(self) -> None:
+        """The wheel and an end marker scroll by wheel_step rows, and stop at the ends."""
+        scrollable = urwid.Scrollable(urwid.Text("\n".join("x" * 12)))
+        widget = urwid.ScrollBar(scrollable, end_markers=("^", "v"), wheel_step=3)
+        size = (3, 5)  # posmax 7
+        widget.render(size)
+        self.assertTrue(widget.mouse_event(size, "mouse press", urwid.MouseButton.WHEEL_DOWN, 0, 2, False))
+        self.assertEqual(3, scrollable.get_scrollpos())
+        self.assertTrue(widget.mouse_event(size, "mouse press", 1, 2, 4, False))  # the down marker
+        self.assertEqual(6, scrollable.get_scrollpos())
+        self.assertTrue(widget.mouse_event(size, "mouse press", urwid.MouseButton.WHEEL_DOWN, 2, 2, False))
+        self.assertEqual(7, scrollable.get_scrollpos())
+        self.assertTrue(widget.mouse_event(size, "mouse press", 1, 2, 0, False))  # the up marker
+        self.assertEqual(4, scrollable.get_scrollpos())
+
+    def test_wheel_step_leaves_a_listbox_to_itself(self) -> None:
+        """A ListBox scrolls itself on the wheel over the scrollbar, by its own step, whatever wheel_step is."""
+        positions = []
+        for wheel_step in (1, 3):
+            listbox = urwid.ListBox(urwid.SimpleFocusListWalker([urwid.Text(str(index)) for index in range(20)]))
+            widget = urwid.ScrollBar(listbox, wheel_step=wheel_step)
+            size = (3, 5)
+            widget.render(size)
+            self.assertTrue(widget.mouse_event(size, "mouse press", urwid.MouseButton.WHEEL_DOWN, 2, 2, False))
+            positions.append(listbox.focus_position)
+        self.assertEqual(positions[0], positions[1])
+
+    def test_wheel_step_below_one(self) -> None:
+        """A wheel step below 1 is rejected."""
+        with self.assertRaises(ValueError):
+            urwid.ScrollBar(urwid.Scrollable(urwid.Text("a")), wheel_step=0)
+
     def test_mouse_click_scrollbar_zero_thumb_travel(self):
-        """When the thumb fills the whole trough, any click maps to position 0."""
+        """When the thumb fills the whole trough, a click and its drag and release are handled and scroll nothing."""
         content = urwid.Text("a\nb\nc")
         widget = urwid.ScrollBar(urwid.Scrollable(content))
         scrollable = widget.original_widget
@@ -1030,8 +1140,9 @@ class TestScrollBarScrollable(unittest.TestCase):
         layout = widget._scrollbar_layout(size, False)
         self.assertEqual(0, layout.thumb_travel)
 
-        self.assertTrue(widget.mouse_event(size, "mouse press", 1, size[0] - 1, 0, False))
-        self.assertEqual(0, scrollable.get_scrollpos())
+        for event in ("mouse press", "mouse drag", "mouse release"):
+            self.assertTrue(widget.mouse_event(size, event, 1, size[0] - 1, 0, False))
+            self.assertEqual(1, scrollable.get_scrollpos())
 
     def test_mouse_wheel_on_scrollbar_column_still_scrolls(self):
         """A wheel event landing on the scrollbar's own column still scrolls the content."""

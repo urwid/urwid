@@ -47,11 +47,14 @@ class _PressTracker:
     Events outside the widget never reach it, so a release there is not seen; the next press starts over.
     """
 
-    __slots__ = ("__weakref__", "on_bar", "on_marker")
+    __slots__ = ("__weakref__", "grab", "last_cell", "on_bar", "on_marker")
 
     def __init__(self) -> None:
         self.on_bar: bool | None = None  # None while no press is held
         self.on_marker = False
+        # Set by the bar on a press of its thumb or its track, and read while that press is held:
+        self.grab = 0  # cells from the start of the thumb to the pressed cell
+        self.last_cell = 0  # bar cell of the press, or of the last drag the bar moved the thumb for
 
     def route(self, event: str, button: int, on_bar: bool, on_marker: bool) -> tuple[bool, bool, bool]:
         """Return where a mouse event goes, given where it is.

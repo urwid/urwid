@@ -1251,8 +1251,10 @@ header, the rows and the footer moving together.  :kbd:`left` and :kbd:`right`
 that a row leaves unhandled scroll by a column, and moving the focus to a
 selectable cell scrolls it into view.  An edge with columns hidden past it
 shows a marker on every row, as :class:`Tabs` does for its labels, and a click
-on it, like the horizontal mouse wheel, scrolls towards that edge.  Five
-columns in 11 screen columns, at the start and scrolled by one column::
+on it scrolls a column towards that edge.  A notch of the horizontal mouse
+wheel, or of the vertical wheel with :kbd:`shift`, scrolls by
+``overflow_wheel_step`` columns, one by default.  Five columns in 11 screen
+columns, at the start and scrolled by one column::
 
     Col0 Col1 >      <Col1 Col2>
     a00  a01  >      <a01  a02 >
@@ -1619,6 +1621,11 @@ With ``visible=False`` it is never drawn: the wrapped widget gets the full width
 With ``end_markers``, such as ``(ScrollBar.Symbols.ARROW_TRIANGLE_UP, ScrollBar.Symbols.ARROW_TRIANGLE_DOWN)``,
 the first and the last scrollbar row hold markers
 that scroll one step when clicked; a marker whose end of the content is visible is drawn with ``marker_dim_attr``.
+A press on the thumb grabs it without scrolling, and a drag then moves the thumb by the rows the pointer moves.
+A press on the trough moves the thumb top to that row, as far as the trough allows, and grabs the thumb there.
+``wheel_step`` sets the rows a notch of the mouse wheel, or a click on an end marker, scrolls a widget
+the scrollbar scrolls through ``set_scrollpos``, such as :class:`Scrollable`; a :class:`ListBox` scrolls itself on
+the wheel.
 ``attr`` and ``thumb_attr`` set the display attributes of the bar and the thumb,
 and ``focus_attr`` and ``thumb_focus_attr`` replace them when the scrollbar is rendered in focus.
 The widget reports BOX sizing, and FLOW as well around a :class:`ListBox` with :attr:`ListBox.flow` set

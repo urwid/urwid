@@ -28,3 +28,8 @@ if typing.TYPE_CHECKING:
     def not_a_box_widget(text: urwid.Text) -> None:
         """Reject a widget that is not a box widget."""
         urwid.ScrollBar(text)  # type: ignore[type-var]
+
+    def wheel_step(listbox: urwid.ListBox[int]) -> None:
+        """Accept the rows a wheel notch scrolls as a keyword-only int."""
+        urwid.ScrollBar(listbox, wheel_step=3)
+        urwid.ScrollBar(listbox, wheel_step="3")  # type: ignore[arg-type]

@@ -94,3 +94,8 @@ if typing.TYPE_CHECKING:
         )
         urwid.Table([urwid.TableColumn("Name")], sortable=True, sort_marks=None)
         assert_type(sortable.sortable, bool)
+
+    def overflow_wheel_step() -> None:
+        """Accept the columns a wheel notch scrolls sideways, as an int only."""
+        urwid.Table([urwid.TableColumn("Name")], overflow="scroll", overflow_wheel_step=3)
+        urwid.Table([urwid.TableColumn("Name")], overflow_wheel_step="3")  # type: ignore[arg-type]
