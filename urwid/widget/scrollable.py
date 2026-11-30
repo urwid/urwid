@@ -281,7 +281,7 @@ class Scrollable(WidgetDecoration[WrappedScrollWidget]):
         With it set, :meth:`render` moves the focus of the container to the first selectable child in view
         when the cursor of the container is scrolled out of view.
         Urwid has no replacement for it: an application that needs it sets the focus position of the container itself.
-        This hook will be removed in version 8.0.
+        This hook will be removed in version 7.0.
     """
 
     #: Whether this Scrollable reports FLOW sizing as well, around a FLOW widget; see :meth:`sizing`.
@@ -487,7 +487,7 @@ class Scrollable(WidgetDecoration[WrappedScrollWidget]):
                         "Setting automove_cursor_on_scroll on the widget wrapped by Scrollable is deprecated. "
                         "There is no replacement: set the focus position of the container in the application instead.",
                         since="5.3.0",
-                        removed_in="8.0",
+                        removed_in="7.0",
                         category=PendingDeprecationWarning,
                     )
                 with contextlib.suppress(Exception):
