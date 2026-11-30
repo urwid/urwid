@@ -312,7 +312,7 @@ Tabs
 
    .. autoproperty:: focus_position
 
-.. autoclass:: urwid.widget.tabs.TabsSymbols
+.. autoclass:: urwid.widget.constants.OverflowSymbols
 
 BoxAdapter
 ~~~~~~~~~~

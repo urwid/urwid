@@ -20,7 +20,6 @@
 
 from __future__ import annotations
 
-import enum
 import typing
 
 from urwid.canvas import CanvasCombine, CanvasJoin, CompositeCanvas, SolidCanvas
@@ -29,8 +28,9 @@ from urwid.split_repr import remove_defaults
 from urwid.str_util import calc_width
 from urwid.util import is_mouse_press
 
+from . import _overflow
 from .attr_map import _attr_map_dict
-from .constants import MouseButton, Sizing, VAlign, WrapMode
+from .constants import MouseButton, OverflowSymbols, Sizing, VAlign, WrapMode
 from .container import (
     WidgetContainerListContentsMixin,
     _focus_request_scope,
@@ -55,77 +55,14 @@ if typing.TYPE_CHECKING:
 
 __all__ = ("Tabs", "TabsError", "TabsSymbols")
 
+#: The symbols of :class:`Tabs`, shared with :class:`~urwid.Table`.
+TabsSymbols = OverflowSymbols
+
 _LabelT = typing.TypeVar("_LabelT", bound=AbstractWidget)
 
 
 class TabsError(WidgetError):
     """Tabs related errors."""
-
-
-class TabsSymbols(enum.StrEnum):
-    """Common symbols for :class:`Tabs`: overflow markers in left and right pairs, and underline glyphs.
-
-    The ``ARROW_`` and ``GUILLEMET_`` members are overflow markers, the ``LINE_`` members underline glyphs.
-    Only the ``ASCII`` members are also drawn on terminals without UTF-8, where the others are drawn as ``?``.
-
-    .. note::
-        The default terminal fonts of GNOME, KDE Plasma and Xfce on Ubuntu, Fedora and Arch,
-        and of Windows Terminal, show every member.
-        The default fonts of the Linux virtual console are:
-
-        - Ubuntu: Fixed 8x16.
-        - Fedora and openSUSE: eurlatgr.
-        - Arch: the built-in 8x16 font of the kernel.
-
-        The default fonts of the Linux virtual console and of the classic Windows console
-        show these non-ASCII members:
-
-        ==============================  ======  ======  ======  ====  =======
-        Member                          Symbol  Ubuntu  Fedora  Arch  Windows
-        ==============================  ======  ======  ======  ====  =======
-        ``ARROW_TRIANGLE_LEFT``         ◀       yes     no      yes   no
-        ``ARROW_TRIANGLE_RIGHT``        ▶       yes     no      yes   no
-        ``ARROW_SMALL_TRIANGLE_LEFT``   ◂       yes     no      no    no
-        ``ARROW_SMALL_TRIANGLE_RIGHT``  ▸       yes     no      no    no
-        ``ARROW_WHITE_TRIANGLE_LEFT``   ◁       no      no      no    no
-        ``ARROW_WHITE_TRIANGLE_RIGHT``  ▷       no      no      no    no
-        ``ARROW_LEFT``                  ←       yes     yes     yes   yes
-        ``ARROW_RIGHT``                 →       yes     yes     yes   yes
-        ``GUILLEMET_LEFT``              «       yes     yes     yes   yes
-        ``GUILLEMET_RIGHT``             »       yes     yes     yes   yes
-        ``LINE_LIGHT``                  ─       yes     yes     yes   yes
-        ``LINE_HEAVY``                  ━       yes     yes     no    no
-        ``LINE_DOUBLE``                 ═       yes     yes     yes   yes
-        ==============================  ======  ======  ======  ====  =======
-
-        A member marked ``no`` needs a console font with wider coverage.
-    """
-
-    ARROW_ASCII_LEFT = "<"
-    ARROW_ASCII_RIGHT = ">"
-    ARROW_TRIANGLE_LEFT = "◀"
-    ARROW_TRIANGLE_RIGHT = "▶"
-    ARROW_SMALL_TRIANGLE_LEFT = "◂"
-    ARROW_SMALL_TRIANGLE_RIGHT = "▸"
-    ARROW_WHITE_TRIANGLE_LEFT = "◁"
-    ARROW_WHITE_TRIANGLE_RIGHT = "▷"
-    ARROW_LEFT = "←"
-    ARROW_RIGHT = "→"
-    GUILLEMET_LEFT = "«"
-    GUILLEMET_RIGHT = "»"
-    LINE_ASCII = "-"
-    LINE_ASCII_DOUBLE = "="
-    LINE_LIGHT = "─"
-    LINE_HEAVY = "━"
-    LINE_DOUBLE = "═"
-
-
-class _BarView(typing.NamedTuple):
-    """The part of the label strip a bar shows; the columns left and right of it hold the overflow markers."""
-
-    offset: int  # first strip column shown
-    left: int  # bar column it is shown at, after a left marker
-    width: int  # strip columns shown
 
 
 class Tabs(
@@ -177,7 +114,7 @@ class Tabs(
 
     signals: typing.ClassVar[list[str]] = ["focus changed"]
 
-    Symbols: typing.ClassVar[type[TabsSymbols]] = TabsSymbols
+    Symbols: typing.ClassVar[type[OverflowSymbols]] = OverflowSymbols
 
     def __init__(
         self,
@@ -192,7 +129,10 @@ class Tabs(
         unfocused_focus_attr: _AttrMapLike | None = None,
         unfocused_focus_attr_func: _UnfocusedFocusAttrFunc | None = None,
         dividechars: int = 1,
-        overflow_markers: tuple[str, str] | None = (TabsSymbols.ARROW_ASCII_LEFT, TabsSymbols.ARROW_ASCII_RIGHT),
+        overflow_markers: tuple[str, str] | None = (
+            OverflowSymbols.ARROW_ASCII_LEFT,
+            OverflowSymbols.ARROW_ASCII_RIGHT,
+        ),
         underline: tuple[str, str] | None = None,
     ) -> None:
         """Build the tabs from `(label, body)` pairs.
@@ -274,19 +214,7 @@ class Tabs(
             raise ValueError(f"dividechars must be an int >= 0, not {dividechars!r}")
         return dividechars
 
-    @staticmethod
-    def _valid_overflow_markers(overflow_markers: tuple[str, str] | None) -> tuple[str, str] | None:
-        """Return *overflow_markers* as a tuple, or ``None``.
-
-        :raises ValueError: it is not ``None`` or a pair of one-line strings.
-        """
-        if overflow_markers is None:
-            return None
-        markers = tuple(overflow_markers) if isinstance(overflow_markers, (tuple, list)) else ()
-        # a marker shares the one bar row with the labels
-        if len(markers) != 2 or not all(isinstance(marker, str) and "\n" not in marker for marker in markers):
-            raise ValueError(f"overflow_markers must be None or a pair of one-line strings, not {overflow_markers!r}")
-        return markers[0], markers[1]
+    _valid_overflow_markers = staticmethod(_overflow.valid_markers)
 
     @staticmethod
     def _valid_underline(underline: tuple[str, str] | None) -> tuple[str, str] | None:
@@ -608,7 +536,7 @@ class Tabs(
             start += width + self._dividechars
         return starts
 
-    def _bar_view(self, starts: Sequence[int], widths: Sequence[int], maxcol: int, target: int) -> _BarView:
+    def _bar_view(self, starts: Sequence[int], widths: Sequence[int], maxcol: int, target: int) -> _overflow.View:
         """Return the part of the label strip shown in *maxcol* columns, keeping label *target* visible.
 
         The label is centred, or shown from its first column when it is wider than the room left.
@@ -619,10 +547,9 @@ class Tabs(
         """
         total = starts[-1] + widths[-1]
         if total <= maxcol or not maxcol:
-            return _BarView(0, 0, maxcol)
-        marker_left, marker_right = (Text(marker).pack(())[0] for marker in self._overflow_markers or ("", ""))
-        if marker_left + marker_right >= maxcol:
-            marker_left = marker_right = 0
+            return _overflow.View(0, 0, maxcol)
+        markers = _overflow.marker_widths(self._overflow_markers, maxcol)
+        marker_left, marker_right = markers
         view = maxcol - marker_left - marker_right
         start, width = starts[target], widths[target]
         if width <= view:
@@ -633,18 +560,12 @@ class Tabs(
             # Only its own end is cut past the right edge when no label follows it, so that edge gets no marker.
             if start + width >= total:
                 left = marker_left if start else 0
-                return _BarView(start, left, maxcol - left)
+                return _overflow.View(start, left, maxcol - left)
             offset = start
             at_left = not start or start + width <= maxcol - marker_right
             at_right = start >= total - (maxcol - marker_left)
-        # an edge with nothing hidden past it gives its marker columns to the labels; total > maxcol keeps the
-        # other edge hidden, and the target stays inside the widened view
-        if at_left:
-            return _BarView(0, 0, maxcol - marker_right)
-        if at_right:
-            view = maxcol - marker_left
-            return _BarView(total - view, marker_left, view)
-        return _BarView(offset, marker_left, view)
+        # total > maxcol keeps the other edge hidden, and the target stays inside the view widened at an edge
+        return _overflow.edge_view(total, maxcol, markers, offset, at_left=at_left, at_right=at_right)
 
     def _render_bar(self, maxcol: int, focus: bool, *, line: bool) -> tuple[Canvas, Canvas | None]:
         """Render the one-row label bar *maxcol* columns wide, and its :attr:`underline` line when *line* is set.
@@ -685,13 +606,11 @@ class Tabs(
         bar.pad_trim_left_right(-view.offset, view.width - (bar.cols() - view.offset))
         right = maxcol - view.left - view.width
         if view.left or right:
-            markers = []
             # a marker column exists only for a marker of some width, so the markers are set here
-            for marker in typing.cast("tuple[str, str]", self._overflow_markers):
-                marker_canvas = CompositeCanvas(Text(marker, wrap=WrapMode.CLIP).render(()))
-                if self._attr_map is not None:
-                    marker_canvas.fill_attr_apply(self._attr_map)
-                markers.append(marker_canvas)
+            markers = [
+                _overflow.render_marker(marker, 1, self._attr_map)
+                for marker in typing.cast("tuple[str, str]", self._overflow_markers)
+            ]
             parts = [
                 (markers[0], None, False, view.left),
                 (bar, None, True, view.width),
@@ -713,7 +632,7 @@ class Tabs(
     def _render_line(
         self,
         maxcol: int,
-        view: _BarView,
+        view: _overflow.View,
         start: int,
         end: int,
         *,

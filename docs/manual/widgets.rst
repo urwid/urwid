@@ -1245,6 +1245,29 @@ A hidden column stays hidden at that width even when hiding another one later
 leaves room for it.
 A hidden column is skipped by the keyboard.
 
+Where every column carries data the user needs, ``overflow="scroll"`` keeps
+the columns at their natural widths and scrolls them sideways instead, with the
+header, the rows and the footer moving together.  :kbd:`left` and :kbd:`right`
+that a row leaves unhandled scroll by a column, and moving the focus to a
+selectable cell scrolls it into view.  An edge with columns hidden past it
+shows a marker on every row, as :class:`Tabs` does for its labels, and a click
+on it, like the horizontal mouse wheel, scrolls towards that edge.  Five
+columns in 11 screen columns, at the start and scrolled by one column::
+
+    Col0 Col1 >      <Col1 Col2>
+    a00  a01  >      <a01  a02 >
+
+The ``overflow_markers`` argument sets the markers, from
+:class:`Table.Symbols <urwid.widget.constants.OverflowSymbols>`, the same set
+as ``Tabs.Symbols``, or any text::
+
+    table = urwid.Table(
+        columns,
+        rows,
+        overflow="scroll",
+        overflow_markers=(urwid.Table.Symbols.GUILLEMET_LEFT, urwid.Table.Symbols.GUILLEMET_RIGHT),
+    )
+
 A column is named by its index in the list of columns, or by a ``key``.
 A ``key`` is any hashable value except a number, which would read as an index.
 A column without a ``key`` is also named by its label in lower case, while no
@@ -1407,7 +1430,7 @@ side.  With five tabs in 12 columns, the first and then the third selected::
     <wo three f>
 
 The ``overflow_markers`` argument sets the markers, from
-:class:`Tabs.Symbols <urwid.widget.tabs.TabsSymbols>` or any text::
+:class:`Tabs.Symbols <urwid.widget.constants.OverflowSymbols>` or any text::
 
     tabs = urwid.Tabs(
         pages,
