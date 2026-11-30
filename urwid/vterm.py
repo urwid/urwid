@@ -386,6 +386,8 @@ class Terminal(Widget):
         # for a MainLoop found running, the start it was found in: the watch lasts for that one start
         self._watch_activation: object = None
         self.pid: int | None = None
+        # how the child ended, see exit_status
+        self._exit_status: int | None = None
 
         self.width: int | None = None
         self.height: int | None = None
@@ -393,6 +395,21 @@ class Terminal(Widget):
         self.has_focus = False
         self.old_tios: tuple[bytes, bytes, bytes, bytes, bytes] | None = None
         self.terminated = False
+
+    @property
+    def exit_status(self) -> int | None:
+        """How the child process ended, in the form of :attr:`subprocess.Popen.returncode`.
+
+        It is the exit code, or the negative number of the signal that ended the child.
+        :meth:`terminate` sets it when it reaps the child, so it is known before ``"closed"`` is sent.
+        A signal :meth:`terminate` sent to a child still running counts as the one that ended it.
+        A command that cannot be started exits with 127, as in a shell.
+        A callable command exits with 0, also when it raises.
+
+        It is ``None`` while the child runs, and stays ``None`` when the child was reaped elsewhere,
+        or did not exit within the time :meth:`terminate` waits for it.
+        """
+        return self._exit_status
 
     def get_cursor_coords(self, size: tuple[int, int]) -> tuple[int, int] | None:
         """Return where the cursor is drawn at *size* when the widget has focus.
@@ -490,7 +507,7 @@ class Terminal(Widget):
                 os.close(typing.cast("int", self.master))
             if killed and not reaped:
                 with suppress(ChildProcessError):
-                    os.waitpid(self.pid, 0)
+                    self._exit_status = os.waitstatus_to_exitcode(os.waitpid(self.pid, 0)[1])
             elif not reaped:
                 self._reap_child(1.0)
 
@@ -499,13 +516,17 @@ class Terminal(Widget):
             RealTerminal().tty_signal_keys(*self.old_tios)
 
     def _reap_child(self, timeout: float) -> bool:
-        """Poll for the child's exit for up to *timeout* seconds, and return whether it is reaped."""
+        """Poll for the child's exit for up to *timeout* seconds, and return whether it is reaped.
+
+        The status of a child reaped here is kept in :attr:`exit_status`.
+        """
         deadline = time.monotonic() + timeout
         with suppress(ChildProcessError):  # reaped by someone else
-            while os.waitpid(typing.cast("int", self.pid), os.WNOHANG)[0] == 0:
+            while (reaped := os.waitpid(typing.cast("int", self.pid), os.WNOHANG))[0] == 0:
                 if time.monotonic() >= deadline:
                     return False
                 time.sleep(0.01)
+            self._exit_status = os.waitstatus_to_exitcode(reaped[1])
         return True
 
     def beep(self) -> None:
