@@ -29,6 +29,7 @@ import enum
 import math
 import typing
 
+from urwid import _deprecation
 from urwid.util import is_mouse_press
 
 from .constants import BOX_SYMBOLS, SHADE_SYMBOLS, MouseButton, Sizing
@@ -274,6 +275,13 @@ class Scrollable(WidgetDecoration[WrappedScrollWidget]):
     """Widget decoration that makes a fixed or flow widget vertically scrollable.
 
     It is a box widget, and a flow widget as well with :attr:`flow` set.
+
+    .. deprecated:: 5.3.0
+        Setting ``automove_cursor_on_scroll`` on the wrapped container is deprecated.
+        With it set, :meth:`render` moves the focus of the container to the first selectable child in view
+        when the cursor of the container is scrolled out of view.
+        Urwid has no replacement for it: an application that needs it sets the focus position of the container itself.
+        This hook will be removed in version 7.0.
     """
 
     #: Whether this Scrollable reports FLOW sizing as well, around a FLOW widget; see :meth:`sizing`.
@@ -352,6 +360,8 @@ class Scrollable(WidgetDecoration[WrappedScrollWidget]):
         # cursor of the wrapped widget at the last focused render; a different one is scrolled into view
         self._cursor_seen: tuple[int, int] | None = None
         self._rows_max_cached = 0
+        # whether render() has warned that the wrapped widget sets automove_cursor_on_scroll
+        self._automove_warned = False
         self.force_forward_keypress = force_forward_keypress
         # whether selectable() asks the wrapped widget instead of reporting True
         self.delegate_selectable = delegate_selectable
@@ -471,6 +481,15 @@ class Scrollable(WidgetDecoration[WrappedScrollWidget]):
         if canv_full.cursor is not None:
             # Reset cursor position on page/up down scrolling
             if canv.cursor is None and getattr(ow, "automove_cursor_on_scroll", False):
+                if not self._automove_warned:
+                    self._automove_warned = True
+                    _deprecation.warn(
+                        "Setting automove_cursor_on_scroll on the widget wrapped by Scrollable is deprecated. "
+                        "There is no replacement: set the focus position of the container in the application instead.",
+                        since="5.3.0",
+                        removed_in="7.0",
+                        category=PendingDeprecationWarning,
+                    )
                 with contextlib.suppress(Exception):
                     automove_cursor()
 
