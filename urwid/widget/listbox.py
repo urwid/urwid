@@ -1780,13 +1780,7 @@ class ListBox(Widget, SelectNavigationMixin[_K], _UnfocusedFocusAttrMixin):
 
         :raises TypeError: the body does not implement ``positions``.
         """
-        if not hasattr(self.body, "positions"):
-            raise TypeError(f"{type(self.body)}.positions is not implemented.")
-
-        for position in self.body.positions():
-            self.focus_position = position
-            self.set_focus_valign(VAlign.TOP)
-            return
+        self._scroll_to_end(bottom=False)
 
     def scroll_to_bottom(self) -> None:
         """Move the focus to the last position of the body and show it at the bottom, as :kbd:`end` does.
@@ -1797,12 +1791,21 @@ class ListBox(Widget, SelectNavigationMixin[_K], _UnfocusedFocusAttrMixin):
 
         :raises TypeError: the body does not implement ``positions``.
         """
+        self._scroll_to_end(bottom=True)
+
+    def _scroll_to_end(self, *, bottom: bool) -> None:
+        """Move the focus to one end of the body and show it there.
+
+        The end is the last position when *bottom* is true, and the first one otherwise.
+
+        :raises TypeError: the body does not implement ``positions``.
+        """
         if not hasattr(self.body, "positions"):
             raise TypeError(f"{type(self.body)}.positions is not implemented.")
 
-        for position in self.body.positions(reverse=True):
+        for position in self.body.positions(reverse=True) if bottom else self.body.positions():
             self.focus_position = position
-            self.set_focus_valign(VAlign.BOTTOM)
+            self.set_focus_valign(VAlign.BOTTOM if bottom else VAlign.TOP)
             return
 
     def focus_next_match(
@@ -1929,487 +1932,245 @@ class ListBox(Widget, SelectNavigationMixin[_K], _UnfocusedFocusAttrMixin):
         self.scroll_to_bottom()
 
     def _keypress_up(self, size: tuple[int, int]) -> bool | None:
-        (maxcol, maxrow) = size
+        """Move the focus to the selectable widget above, or scroll the view up one row.
 
-        middle, top, _bottom = self.calculate_visible((maxcol, maxrow), True)
-        if middle is None or top is None:
+        :returns: true when the list box shows nothing or no more widgets can be scrolled into view.
+        """
+        return self._move_line(size, down=False)
+
+    def _keypress_down(self, size: tuple[int, int]) -> bool | None:
+        """Move the focus to the selectable widget below, or scroll the view down one row.
+
+        :returns: true when the list box shows nothing or no more widgets can be scrolled into view.
+        """
+        return self._move_line(size, down=True)
+
+    def _keypress_page_up(self, size: tuple[int, int]) -> bool | None:
+        """Scroll the view up one page and move the focus into it.
+
+        :returns: true when the list box shows nothing.
+        """
+        return self._move_page(size, down=False)
+
+    def _keypress_page_down(self, size: tuple[int, int]) -> bool | None:
+        """Scroll the view down one page and move the focus into it.
+
+        :returns: true when the list box shows nothing.
+        """
+        return self._move_page(size, down=True)
+
+    def _move_line(self, size: tuple[int, int], *, down: bool) -> bool | None:
+        """Move the focus to the next selectable widget, or scroll the view one row.
+
+        The move goes down when *down* is true, and up otherwise.
+        A candidate for the focus is judged by its focused height, and the widgets passed over by their unfocused one.
+
+        :returns: true when the list box shows nothing or no more widgets can be scrolled into view.
+        """
+        (maxcol, maxrow) = size
+        coming_from: Literal["above", "below"] = "above" if down else "below"
+        adjacent = self._body.get_next if down else self._body.get_prev
+
+        middle, top, bottom = self.calculate_visible((maxcol, maxrow), True)
+        ahead = bottom if down else top
+        if middle is None or ahead is None:
             return True
 
-        focus_row_offset, focus_widget, focus_pos, _ignore, cursor = middle  # pylint: disable=unpacking-non-sequence
-        _trim_top, fill_above = top  # pylint: disable=unpacking-non-sequence
+        focus_row_offset, focus_widget, focus_pos, focus_rows, cursor = middle  # pylint: disable=unpacking-non-sequence
+        _trim, fill = ahead
 
-        row_offset = focus_row_offset
+        # edge: the row the next widget in the direction of travel starts at (down) or ends before (up)
+        edge = focus_row_offset + focus_rows if down else focus_row_offset
+        rows = focus_rows
 
-        # look for selectable widget above
+        # look for a selectable widget in view
         pos = focus_pos
         widget = None
-        for widget, pos, rows in fill_above:
-            row_offset -= rows
-            # a candidate is judged by its focused height, and keeps its bottom row when that height differs
+        for widget, pos, rows in fill:
+            # moving up, a candidate keeps its bottom row when its focused height differs
             if widget.selectable() and (focused_rows := widget.rows((maxcol,), True)):
                 # this one will do
-                self.change_focus((maxcol, maxrow), pos, row_offset + rows - focused_rows, "below")
+                self.change_focus((maxcol, maxrow), pos, edge if down else edge - focused_rows, coming_from)
                 return None
+            edge += rows if down else -rows
 
         # at this point we must scroll
-        row_offset += 1
+        edge += -1 if down else 1
         self._invalidate()
 
-        # A wrapping body of 0-height widgets returns to a position without moving row_offset: stop there.
+        # A wrapping body of 0-height widgets returns to a position without moving edge: stop there.
         scrolled = _SeenPositions()
-        while row_offset > 0:
+        while (edge < maxrow) if down else (edge > 0):
             # need to scroll in another candidate widget
-            widget, pos = self._body.get_prev(pos)
-            if widget is None or (pos, row_offset) in scrolled:
+            widget, pos = adjacent(pos)
+            if widget is None or (pos, edge) in scrolled:
                 # cannot scroll any further
                 return True  # keypress not handled
-            scrolled.add((pos, row_offset))
+            scrolled.add((pos, edge))
             rows = widget.rows((maxcol,))
-            row_offset -= rows
             if widget.selectable() and (focused_rows := widget.rows((maxcol,), True)):
                 # this one will do
                 self.change_focus(
                     (maxcol, maxrow),
                     typing.cast("_K", pos),
-                    row_offset + rows - focused_rows,
-                    "below",
+                    edge if down else edge - focused_rows,
+                    coming_from,
                 )
                 return None
+            edge += rows if down else -rows
 
-        if not focus_widget.selectable() or focus_row_offset + 1 >= maxrow:
-            # just take top one if focus is not selectable
-            # or if focus has moved out of view
+        # the first row of the last widget scrolled in, or of the focus when none was
+        last_top = edge - rows if down else edge
+        if not focus_widget.selectable() or (
+            (focus_row_offset + focus_rows - 1 <= 0) if down else (focus_row_offset + 1 >= maxrow)
+        ):
+            # just take the last one if the focus is not selectable
+            # or if the focus has moved out of view
             if widget is None:
-                self.shift_focus((maxcol, maxrow), row_offset)
+                self.shift_focus((maxcol, maxrow), last_top)
                 return None
             # pyrefly: ignore[bad-argument-type]  # pos is not None when widget is not None
-            self.change_focus((maxcol, maxrow), pos, row_offset, "below")
+            self.change_focus((maxcol, maxrow), pos, last_top, coming_from)
             return None
 
         # check if cursor will stop scroll from taking effect
         if cursor is not None:
             _x, y = cursor
-            if y + focus_row_offset + 1 >= maxrow:
+            if (y + focus_row_offset - 1 < 0) if down else (y + focus_row_offset + 1 >= maxrow):
                 # cursor position is a problem,
                 # choose another focus
                 if widget is None:
-                    # try harder to get prev widget, passing over the ones that are 0 rows high in focus
+                    # try harder to get the adjacent widget, passing over the ones that are 0 rows high in focus
                     # A wrapping body leads back to the focus: stop there.
                     seen = _SeenPositions()
                     seen.add(pos)
                     rows = 0
                     while not rows:
-                        widget, pos = self._body.get_prev(pos)
+                        widget, pos = adjacent(pos)
                         if widget is None or pos in seen:
                             return None  # can't do anything
                         seen.add(pos)
                         rows = widget.rows((maxcol,), True)
-                    row_offset -= rows
-
-                if -row_offset >= rows:
-                    # must scroll further than 1 line
-                    row_offset = -(rows - 1)
-
-                # pyrefly: ignore[bad-argument-type]  # pos is not None when widget is not None
-                self.change_focus((maxcol, maxrow), pos, row_offset, "below")
-                return None
-
-        # if all else fails, just shift the current focus.
-        self.shift_focus((maxcol, maxrow), focus_row_offset + 1)
-        return None
-
-    def _keypress_down(self, size: tuple[int, int]) -> bool | None:
-        (maxcol, maxrow) = size
-
-        middle, _top, bottom = self.calculate_visible((maxcol, maxrow), True)
-        if middle is None:
-            return True
-
-        focus_row_offset, focus_widget, focus_pos, focus_rows, cursor = middle  # pylint: disable=unpacking-non-sequence
-        _trim_bottom, fill_below = typing.cast("VisibleInfoTopBottom", bottom)  # pylint: disable=unpacking-non-sequence
-
-        row_offset = focus_row_offset + focus_rows
-        rows = focus_rows
-
-        # look for selectable widget below
-        pos = focus_pos
-        widget = None
-        for widget, pos, rows in fill_below:
-            # a candidate is judged by its focused height
-            if widget.selectable() and widget.rows((maxcol,), True):
-                # this one will do
-                self.change_focus((maxcol, maxrow), pos, row_offset, "above")
-                return None
-            row_offset += rows
-
-        # at this point we must scroll
-        row_offset -= 1
-        self._invalidate()
-
-        # A wrapping body of 0-height widgets returns to a position without moving row_offset: stop there.
-        scrolled = _SeenPositions()
-        while row_offset < maxrow:
-            # need to scroll in another candidate widget
-            widget, pos = self._body.get_next(pos)
-            if widget is None or (pos, row_offset) in scrolled:
-                # cannot scroll any further
-                return True  # keypress not handled
-            scrolled.add((pos, row_offset))
-            rows = widget.rows((maxcol,))
-            if widget.selectable() and widget.rows((maxcol,), True):
-                # this one will do
-                self.change_focus((maxcol, maxrow), typing.cast("_K", pos), row_offset, "above")
-                return None
-            row_offset += rows
-
-        if not focus_widget.selectable() or focus_row_offset + focus_rows - 1 <= 0:
-            # just take bottom one if current is not selectable
-            # or if focus has moved out of view
-            if widget is None:
-                self.shift_focus((maxcol, maxrow), row_offset - rows)
-                return None
-            # pyrefly: ignore[bad-argument-type]  # pos is not None when widget is not None
-            self.change_focus((maxcol, maxrow), pos, row_offset - rows, "above")
-            return None
-
-        # check if cursor will stop scroll from taking effect
-        if cursor is not None:
-            _x, y = cursor
-            if y + focus_row_offset - 1 < 0:
-                # cursor position is a problem,
-                # choose another focus
-                if widget is None:
-                    # try harder to get next widget, passing over the ones that are 0 rows high in focus
-                    # A wrapping body leads back to the focus: stop there.
-                    seen = _SeenPositions()
-                    seen.add(pos)
-                    rows = 0
-                    while not rows:
-                        widget, pos = self._body.get_next(pos)
-                        if widget is None or pos in seen:
-                            return None  # can't do anything
-                        seen.add(pos)
-                        rows = widget.rows((maxcol,), True)
+                    row_offset = edge if down else edge - rows
                 else:
-                    row_offset -= rows
+                    row_offset = last_top
 
-                if row_offset >= maxrow:
+                if down and row_offset >= maxrow:
                     # must scroll further than 1 line
                     row_offset = maxrow - 1
+                elif not down and -row_offset >= rows:
+                    # must scroll further than 1 line
+                    row_offset = -(rows - 1)
 
                 self.change_focus(
                     (maxcol, maxrow),
                     # pyrefly: ignore[bad-argument-type]  # pos is not None when widget is not None
                     pos,
                     row_offset,
-                    "above",
+                    coming_from,
                 )
                 return None
 
-        # if all else fails, keep the current focus.
-        self.shift_focus((maxcol, maxrow), focus_row_offset - 1)
+        # if all else fails, just shift the current focus.
+        self.shift_focus((maxcol, maxrow), focus_row_offset + (-1 if down else 1))
         return None
 
-    def _keypress_page_up(self, size: tuple[int, int]) -> bool | None:
-        (maxcol, maxrow) = size
+    def _move_page(self, size: tuple[int, int], *, down: bool) -> bool | None:
+        """Scroll the view one page and move the focus to a selectable widget in it.
 
-        middle, top, _bottom = self.calculate_visible((maxcol, maxrow), True)
-        if middle is None or top is None:
+        The view scrolls down when *down* is true, and up otherwise.
+
+        :returns: true when the list box shows nothing.
+        """
+        (maxcol, maxrow) = size
+        coming_from: Literal["above", "below"] = "above" if down else "below"
+        adjacent = self._body.get_next if down else self._body.get_prev
+        # the sign of the direction of travel along the rows
+        step = 1 if down else -1
+
+        middle, top, bottom = self.calculate_visible((maxcol, maxrow), True)
+        ahead = bottom if down else top
+        if middle is None or ahead is None:
             return True
 
         row_offset, focus_widget, focus_pos, focus_rows, cursor = middle  # pylint: disable=unpacking-non-sequence
-        _trim_top, fill_above = top  # pylint: disable=unpacking-non-sequence
+        _trim, fill = ahead
 
-        # topmost_visible is row_offset rows above top row of
-        # focus (+ve) or -row_offset rows below top row of focus (-ve)
-        topmost_visible = row_offset
+        # edge is the number of rows from the top row of the focus to the bottom of the view (down),
+        # or from the top of the view to the top row of the focus, negative when it is above the view (up)
+        edge = maxrow - row_offset if down else row_offset
 
         # scroll_from_row is (first match)
-        # 1. topmost visible row if focus is not selectable
-        # 2. row containing cursor if focus has a cursor
-        # 3. top row of focus widget if it is visible
-        # 4. topmost visible row otherwise
+        # 1. the edge if focus is not selectable
+        # 2. row containing cursor (+ 1 down) if focus has a cursor
+        # 3. the far side of the focus widget (its bottom down, its top up) if it is visible
+        # 4. the edge otherwise
         if not focus_widget.selectable():
-            scroll_from_row = topmost_visible
+            scroll_from_row = edge
         elif cursor is not None:
             _x, y = cursor
-            scroll_from_row = -y
-        elif row_offset >= 0:
-            scroll_from_row = 0
+            scroll_from_row = y + 1 if down else -y
+        elif edge >= (focus_rows if down else 0):
+            scroll_from_row = focus_rows if down else 0
         else:
-            scroll_from_row = topmost_visible
+            scroll_from_row = edge
 
         # snap_rows is maximum extra rows to scroll when
         # snapping to new a focus
-        snap_rows = topmost_visible - scroll_from_row
+        snap_rows = edge - scroll_from_row
 
-        # move row_offset to the new desired value (1 "page" up)
-        row_offset = scroll_from_row + maxrow
+        # move row_offset to the new desired value (1 "page" down or up)
+        row_offset = -scroll_from_row if down else scroll_from_row + maxrow
 
         # not used below:
-        del scroll_from_row, topmost_visible
+        del scroll_from_row, edge
 
         # gather potential target widgets and add current focus
         t = [(row_offset, focus_widget, focus_pos, focus_rows)]
         pos = focus_pos
+        # row_offset now follows the side of the gathered widgets in the direction of travel
+        if down:
+            row_offset += focus_rows
         # include widgets from calculate_visible(..)
-        for widget, pos, rows in fill_above:
-            row_offset -= rows
-            t.append((row_offset, widget, pos, rows))
+        for widget, pos, rows in fill:
+            start = row_offset if down else row_offset - rows
+            t.append((start, widget, pos, rows))
+            row_offset = start + rows if down else start
         # add newly visible ones, including within snap_rows
         snap_region_start = len(t)
         # A wrapping body of 0-height widgets returns to a position without moving row_offset: stop there.
         scrolled = _SeenPositions()
-        while row_offset > -snap_rows:
-            prev_widget, pos = self._body.get_prev(pos)
-            if prev_widget is None or (pos, row_offset) in scrolled:
+        while (row_offset < maxrow + snap_rows) if down else (row_offset > -snap_rows):
+            new_widget, pos = adjacent(pos)
+            if new_widget is None or (pos, row_offset) in scrolled:
                 break
             scrolled.add((pos, row_offset))
-            rows = prev_widget.rows((maxcol,))
-            row_offset -= rows
-            # determine if one below puts current one into snap rgn
-            if row_offset > 0:
-                snap_region_start += 1
-            t.append((row_offset, prev_widget, pos, rows))
-
-        # if we can't fill the top we need to adjust the row offsets
-        row_offset, _w, _p, _r = t[-1]
-        if row_offset > 0:
-            adjust = -row_offset
-            t = [(ro + adjust, w, p, r) for (ro, w, p, r) in t]
-
-        # if focus_widget (first in t) is off edge, remove it
-        row_offset, _w, _p, _r = t[0]
-        if row_offset >= maxrow:
-            del t[0]
-            snap_region_start -= 1
-
-        # we'll need this soon
-        self.update_pref_col_from_focus((maxcol, maxrow))
-
-        # choose the topmost selectable and (newly) visible widget
-        # search within snap_rows then visible region
-        search_order = list(range(snap_region_start, len(t))) + list(range(snap_region_start - 1, -1, -1))
-        # assert 0, repr((t, search_order))
-        bad_choices = []
-        cut_off_selectable_chosen = 0
-        for i in search_order:
-            row_offset, widget, pos, rows = t[i]
-            if not widget.selectable():
-                continue
-
-            focused_rows = widget.rows((maxcol,), True)
-            if not focused_rows:  # never focus a widget that is 0 rows high in focus
-                continue
-            # a candidate keeps its bottom row when its focused height differs
-            row_offset += rows - focused_rows
-            rows = focused_rows
-
-            # try selecting this widget
-            pref_row = max(0, -row_offset)
-
-            # if completely within snap region, adjust row_offset
-            if row_offset >= maxrow:
-                self.change_focus(
-                    (maxcol, maxrow),
-                    pos,
-                    maxrow - 1,
-                    "below",
-                    (self.pref_col, 0),
-                    snap_rows + maxrow - row_offset - 1,
-                )
-            elif rows + row_offset <= 0:
-                self.change_focus(
-                    (maxcol, maxrow),
-                    pos,
-                    -(rows - 1),
-                    "below",
-                    (self.pref_col, rows - 1),
-                    snap_rows - ((-row_offset) - (rows - 1)),
-                )
-            else:
-                self.change_focus(
-                    (maxcol, maxrow),
-                    pos,
-                    row_offset,
-                    "below",
-                    (self.pref_col, pref_row),
-                    snap_rows,
-                )
-
-            # if we're as far up as we can scroll, take this one
-            if fill_above and self._body.get_prev(fill_above[-1][1]) == (None, None):
-                pass  # return
-
-            # find out where that actually puts us
-            middle, top, _bottom = self.calculate_visible((maxcol, maxrow), True)
-            act_middle = typing.cast("VisibleInfoMiddle", middle)
-            act_row_offset, _ign1, _ign2, _ign3, _ign4 = act_middle  # pylint: disable=unpacking-non-sequence
-
-            # discard chosen widget if it will reduce scroll amount
-            # because of a fixed cursor (absolute last resort)
-            if act_row_offset > row_offset + snap_rows:
-                bad_choices.append(i)
-                continue
-            if act_row_offset < row_offset:
-                bad_choices.append(i)
-                continue
-
-            # also discard if off top edge (second last resort)
-            if act_row_offset < 0:
-                bad_choices.append(i)
-                cut_off_selectable_chosen = 1
-                continue
-
-            return None
-
-        # anything selectable is better than what follows:
-        if cut_off_selectable_chosen:
-            return None
-
-        if fill_above and focus_widget.selectable() and self._body.get_prev(fill_above[-1][1]) == (None, None):
-            # if we're at the top and have a selectable, return
-            pass  # return
-
-        # if still none found choose the topmost widget
-        good_choices = [j for j in search_order if j not in bad_choices]
-        for i in good_choices + search_order:
-            row_offset, widget, pos, rows = t[i]
-            if pos == focus_pos:
-                continue
-
-            focused_rows = widget.rows((maxcol,), True)
-            if not focused_rows:  # never focus a widget that is 0 rows high in focus
-                continue
-            # a candidate keeps its bottom row when its focused height differs
-            row_offset += rows - focused_rows
-            rows = focused_rows
-
-            # if completely within snap region, adjust row_offset
-            if row_offset >= maxrow:
-                snap_rows -= row_offset - (maxrow - 1)
-                row_offset = maxrow - 1
-            elif rows + row_offset <= 0:
-                snap_rows -= (-row_offset) - (rows - 1)
-                row_offset = -(rows - 1)
-
-            self.change_focus((maxcol, maxrow), pos, row_offset, "below", None, snap_rows)
-            return None
-
-        # no choices available, just shift current one
-        self.shift_focus((maxcol, maxrow), min(maxrow - 1, row_offset))
-
-        # final check for pathological case where we may fall short
-        middle, top, _bottom = self.calculate_visible((maxcol, maxrow), True)
-        act_middle = typing.cast("VisibleInfoMiddle", middle)
-        act_row_offset, _act_w, pos, _act_rows, _act_cursor = act_middle  # pylint: disable=unpacking-non-sequence
-        if act_row_offset >= row_offset:
-            # no problem
-            return None
-
-        # fell short, try to select anything else above
-        if not t:
-            return None
-        _last_offset, _last_w, pos, _last_rows = t[-1]
-        prev_widget, pos = self._body.get_prev(pos)
-        if prev_widget is None:
-            # no dice, we're stuck here
-            return None
-        # bring in only one row if possible
-        rows = prev_widget.rows((maxcol,), True)
-        if not rows:  # never focus a 0-height widget
-            return None
-        self.change_focus(
-            (maxcol, maxrow),
-            typing.cast("_K", pos),
-            -(rows - 1),
-            "below",
-            (self.pref_col, rows - 1),
-            0,
-        )
-        return None
-
-    def _keypress_page_down(self, size: tuple[int, int]) -> bool | None:
-        (maxcol, maxrow) = size
-
-        middle, _top, bottom = self.calculate_visible((maxcol, maxrow), True)
-        if middle is None or bottom is None:
-            return True
-
-        row_offset, focus_widget, focus_pos, focus_rows, cursor = middle  # pylint: disable=unpacking-non-sequence
-        _trim_bottom, fill_below = bottom  # pylint: disable=unpacking-non-sequence
-
-        # bottom_edge is maxrow-focus_pos rows below top row of focus
-        bottom_edge = maxrow - row_offset
-
-        # scroll_from_row is (first match)
-        # 1. bottom edge if focus is not selectable
-        # 2. row containing cursor + 1 if focus has a cursor
-        # 3. bottom edge of focus widget if it is visible
-        # 4. bottom edge otherwise
-        if not focus_widget.selectable():
-            scroll_from_row = bottom_edge
-        elif cursor is not None:
-            _x, y = cursor
-            scroll_from_row = y + 1
-        elif bottom_edge >= focus_rows:
-            scroll_from_row = focus_rows
-        else:
-            scroll_from_row = bottom_edge
-
-        # snap_rows is maximum extra rows to scroll when
-        # snapping to new a focus
-        snap_rows = bottom_edge - scroll_from_row
-
-        # move row_offset to the new desired value (1 "page" down)
-        row_offset = -scroll_from_row
-
-        # not used below:
-        del scroll_from_row, bottom_edge
-
-        # gather potential target widgets and add current focus
-        t = [(row_offset, focus_widget, focus_pos, focus_rows)]
-        pos = focus_pos
-        row_offset += focus_rows
-        # include widgets from calculate_visible(..)
-        for widget, pos, rows in fill_below:
-            t.append((row_offset, widget, pos, rows))
-            row_offset += rows
-        # add newly visible ones, including within snap_rows
-        snap_region_start = len(t)
-        # A wrapping body of 0-height widgets returns to a position without moving row_offset: stop there.
-        scrolled = _SeenPositions()
-        while row_offset < maxrow + snap_rows:
-            next_widget, pos = self._body.get_next(pos)
-            if next_widget is None or (pos, row_offset) in scrolled:
-                break
-            scrolled.add((pos, row_offset))
-            rows = next_widget.rows((maxcol,))
-            t.append((row_offset, next_widget, pos, rows))
-            row_offset += rows
-            # determine if one above puts current one into snap rgn
-            if row_offset < maxrow:
+            rows = new_widget.rows((maxcol,))
+            start = row_offset if down else row_offset - rows
+            t.append((start, new_widget, pos, rows))
+            row_offset = start + rows if down else start
+            # determine if the next one puts this one into the snap region
+            if (row_offset < maxrow) if down else (row_offset > 0):
                 snap_region_start += 1
 
-        # if we can't fill the bottom we need to adjust the row offsets
+        # if we can't fill the view we need to adjust the row offsets
         row_offset, _w, _p, rows = t[-1]
-        if row_offset + rows < maxrow:
-            adjust = maxrow - (row_offset + rows)
+        adjust = max(0, maxrow - (row_offset + rows)) if down else min(0, -row_offset)
+        if adjust:
             t = [(ro + adjust, w, p, r) for (ro, w, p, r) in t]
 
         # if focus_widget (first in t) is off edge, remove it
         row_offset, _w, _p, rows = t[0]
-        if row_offset + rows <= 0:
+        if (row_offset + rows <= 0) if down else (row_offset >= maxrow):
             del t[0]
             snap_region_start -= 1
 
         # we'll need this soon
         self.update_pref_col_from_focus((maxcol, maxrow))
 
-        # choose the bottommost selectable and (newly) visible widget
+        # choose the farthest selectable and (newly) visible widget
         # search within snap_rows then visible region
         search_order = list(range(snap_region_start, len(t))) + list(range(snap_region_start - 1, -1, -1))
-        # assert 0, repr((t, search_order))
         bad_choices = []
         cut_off_selectable_chosen = 0
         for i in search_order:
@@ -2417,12 +2178,16 @@ class ListBox(Widget, SelectNavigationMixin[_K], _UnfocusedFocusAttrMixin):
             if not widget.selectable():
                 continue
 
-            rows = widget.rows((maxcol,), True)
-            if not rows:  # never focus a widget that is 0 rows high in focus
+            focused_rows = widget.rows((maxcol,), True)
+            if not focused_rows:  # never focus a widget that is 0 rows high in focus
                 continue
+            if not down:
+                # moving up, a candidate keeps its bottom row when its focused height differs
+                row_offset += rows - focused_rows
+            rows = focused_rows
 
             # try selecting this widget
-            pref_row = min(maxrow - row_offset - 1, rows - 1)
+            pref_row = min(maxrow - row_offset - 1, rows - 1) if down else max(0, -row_offset)
 
             # if completely within snap region, adjust row_offset
             if row_offset >= maxrow:
@@ -2430,7 +2195,7 @@ class ListBox(Widget, SelectNavigationMixin[_K], _UnfocusedFocusAttrMixin):
                     (maxcol, maxrow),
                     pos,
                     maxrow - 1,
-                    "above",
+                    coming_from,
                     (self.pref_col, 0),
                     snap_rows + maxrow - row_offset - 1,
                 )
@@ -2439,7 +2204,7 @@ class ListBox(Widget, SelectNavigationMixin[_K], _UnfocusedFocusAttrMixin):
                     (maxcol, maxrow),
                     pos,
                     -(rows - 1),
-                    "above",
+                    coming_from,
                     (self.pref_col, rows - 1),
                     snap_rows - ((-row_offset) - (rows - 1)),
                 )
@@ -2448,27 +2213,27 @@ class ListBox(Widget, SelectNavigationMixin[_K], _UnfocusedFocusAttrMixin):
                     (maxcol, maxrow),
                     pos,
                     row_offset,
-                    "above",
+                    coming_from,
                     (self.pref_col, pref_row),
                     snap_rows,
                 )
 
             # find out where that actually puts us
-            middle, _top, bottom = self.calculate_visible((maxcol, maxrow), True)
+            middle, _top, _bottom = self.calculate_visible((maxcol, maxrow), True)
             act_middle = typing.cast("VisibleInfoMiddle", middle)
             act_row_offset, _ign1, _ign2, _ign3, _ign4 = act_middle  # pylint: disable=unpacking-non-sequence
 
             # discard chosen widget if it will reduce scroll amount
             # because of a fixed cursor (absolute last resort)
-            if act_row_offset < row_offset - snap_rows:
+            if step * (row_offset - act_row_offset) > snap_rows:
                 bad_choices.append(i)
                 continue
-            if act_row_offset > row_offset:
+            if step * (act_row_offset - row_offset) > 0:
                 bad_choices.append(i)
                 continue
 
-            # also discard if off top edge (second last resort)
-            if act_row_offset + rows > maxrow:
+            # also discard if cut off by the edge of the view (second last resort)
+            if (act_row_offset + rows > maxrow) if down else (act_row_offset < 0):
                 bad_choices.append(i)
                 cut_off_selectable_chosen = 1
                 continue
@@ -2479,58 +2244,64 @@ class ListBox(Widget, SelectNavigationMixin[_K], _UnfocusedFocusAttrMixin):
         if cut_off_selectable_chosen:
             return None
 
-        # if still none found choose the bottommost widget
+        # if still none found choose the farthest widget
         good_choices = [j for j in search_order if j not in bad_choices]
         for i in good_choices + search_order:
             row_offset, widget, pos, rows = t[i]
             if pos == focus_pos:
                 continue
 
-            rows = widget.rows((maxcol,), True)
-            if not rows:  # never focus a widget that is 0 rows high in focus
+            focused_rows = widget.rows((maxcol,), True)
+            if not focused_rows:  # never focus a widget that is 0 rows high in focus
                 continue
+            if not down:
+                # moving up, a candidate keeps its bottom row when its focused height differs
+                row_offset += rows - focused_rows
+            rows = focused_rows
 
             # if completely within snap region, adjust row_offset
             if row_offset >= maxrow:
-                snap_rows -= snap_rows + maxrow - row_offset - 1
+                snap_rows -= snap_rows + maxrow - row_offset - 1 if down else row_offset - (maxrow - 1)
                 row_offset = maxrow - 1
             elif row_offset + rows <= 0:
                 snap_rows -= (-row_offset) - (rows - 1)
                 row_offset = -(rows - 1)
 
-            self.change_focus((maxcol, maxrow), pos, row_offset, "above", None, snap_rows)
+            self.change_focus((maxcol, maxrow), pos, row_offset, coming_from, None, snap_rows)
             return None
 
         # no choices available, just shift current one
-        # The bottom fill puts a trailing 0-height widget at row maxrow, below the last row: use the last row.
-        self.shift_focus((maxcol, maxrow), min(maxrow - 1, max(1 - focus_rows, row_offset)))
+        # Moving down, the bottom fill puts a trailing 0-height widget at row maxrow, below the last row:
+        # use the last row.
+        self.shift_focus((maxcol, maxrow), min(maxrow - 1, max(1 - focus_rows, row_offset) if down else row_offset))
 
         # final check for pathological case where we may fall short
-        middle, _top, bottom = self.calculate_visible((maxcol, maxrow), True)
+        middle, _top, _bottom = self.calculate_visible((maxcol, maxrow), True)
         act_middle = typing.cast("VisibleInfoMiddle", middle)
         act_row_offset, _act_w, pos, _act_rows, _act_cursor = act_middle  # pylint: disable=unpacking-non-sequence
-        if act_row_offset <= row_offset:
+        if step * (act_row_offset - row_offset) <= 0:
             # no problem
             return None
 
-        # fell short, try to select anything else below
+        # fell short, try to select anything else in the direction of travel
         if not t:
             return None
         _last_offset, _last_w, pos, _last_rows = t[-1]
-        next_widget, pos = self._body.get_next(pos)
-        if next_widget is None:
+        # the body is read again: the focus changes above may have run code that replaced it
+        new_widget, pos = self._body.get_next(pos) if down else self._body.get_prev(pos)
+        if new_widget is None:
             # no dice, we're stuck here
             return None
         # bring in only one row if possible
-        rows = next_widget.rows((maxcol,), True)
+        rows = new_widget.rows((maxcol,), True)
         if not rows:  # never focus a 0-height widget
             return None
         self.change_focus(
             (maxcol, maxrow),
             typing.cast("_K", pos),
-            maxrow - 1,
-            "above",
-            (self.pref_col, 0),
+            maxrow - 1 if down else -(rows - 1),
+            coming_from,
+            (self.pref_col, 0 if down else rows - 1),
             0,
         )
         return None
