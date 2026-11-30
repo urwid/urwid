@@ -2553,6 +2553,51 @@ class TableScrollTest(unittest.TestCase):
         self.assertTrue(click(table, size, 3, 1, button=urwid.MouseButton.WHEEL_LEFT))
         self.assertFalse(click(table, size, 3, 1, button=urwid.MouseButton.WHEEL_LEFT))
 
+    def test_shift_wheel_scrolls_sideways(self) -> None:
+        """The vertical wheel with shift scrolls the columns as the horizontal wheel does; other modifiers do not."""
+        table = self.make(overflow="scroll")
+        size = (11, 3)
+        self.assertTrue(click(table, size, 3, 1, button=urwid.MouseButton.WHEEL_DOWN, event="shift mouse press"))
+        self.assertEqual("<Col1 Col2>", render_text(table, size)[0])
+        self.assertTrue(click(table, size, 3, 1, button=urwid.MouseButton.WHEEL_UP, event="shift mouse press"))
+        self.assertEqual("Col0 Col1 >", render_text(table, size)[0])
+        self.assertFalse(click(table, size, 3, 1, button=urwid.MouseButton.WHEEL_UP, event="shift mouse press"))
+        click(table, size, 3, 1, button=urwid.MouseButton.WHEEL_DOWN, event="ctrl mouse press")
+        self.assertEqual("Col0 Col1 >", render_text(table, size)[0])
+
+    def test_shift_wheel_without_scrolling_columns(self) -> None:
+        """Without columns to scroll, the vertical wheel with shift goes to the rows as before."""
+        for overflow, width in (("scroll", 30), ("hide", 11)):
+            with self.subTest(overflow=overflow):
+                table = self.make(overflow=overflow)
+                size = (width, 3)
+                before = render_text(table, size)
+                with mock.patch.object(urwid.ListBox, "mouse_event", return_value=True) as body_event:
+                    self.assertTrue(
+                        click(table, size, 3, 1, button=urwid.MouseButton.WHEEL_DOWN, event="shift mouse press")
+                    )
+                body_event.assert_called_once()
+                self.assertEqual(before, render_text(table, size))
+
+    def test_overflow_wheel_step(self) -> None:
+        """A notch of the wheel scrolls by overflow_wheel_step columns, and stops at the last column."""
+        table = self.make(overflow="scroll", overflow_wheel_step=2)
+        size = (11, 3)
+        self.assertTrue(click(table, size, 3, 1, button=urwid.MouseButton.WHEEL_RIGHT))
+        self.assertEqual("<Col2 Col3>", render_text(table, size)[0])
+        self.assertTrue(click(table, size, 3, 1, button=urwid.MouseButton.WHEEL_DOWN, event="shift mouse press"))
+        self.assertEqual("< Col3 Col4", render_text(table, size)[0])
+        self.assertFalse(click(table, size, 3, 1, button=urwid.MouseButton.WHEEL_RIGHT))
+        self.assertTrue(click(table, size, 3, 1, button=urwid.MouseButton.WHEEL_LEFT))
+        self.assertEqual("<Col1 Col2>", render_text(table, size)[0])
+        self.assertTrue(click(table, size, 10, 1))  # a marker press still scrolls by one column
+        self.assertEqual("<Col2 Col3>", render_text(table, size)[0])
+
+    def test_overflow_wheel_step_below_one(self) -> None:
+        """A wheel step below 1 is rejected."""
+        with self.assertRaises(ValueError):
+            self.make(overflow_wheel_step=0)
+
     def test_focused_cell_scrolled_into_view(self) -> None:
         """Moving to a selectable cell scrolls to it; the columns may then scroll away from it until it moves."""
         columns = [Column(f"C{index}", width=4) for index in range(5)]

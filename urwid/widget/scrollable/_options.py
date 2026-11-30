@@ -40,6 +40,7 @@ class _ScrollBarOptions(typing.TypedDict, total=False):
 
     ``visible`` and ``delegate_selectable`` are left out:
     the widget decides when its scroll bar is drawn, and whether it is selectable.
+    ``wheel_step`` is left out because these widgets wrap a :class:`ListBox`, which scrolls itself on the wheel.
     """
 
     scrollbar_thumb_char: str

@@ -116,6 +116,7 @@ class ScrollBar(WidgetDecoration[WrappedScrollableWidget]):
         *,
         visible: bool | None = None,
         scroll_by_focus: bool = False,
+        wheel_step: int = 1,
         delegate_selectable: bool = False,
         end_markers: tuple[str, str] | None = None,
         attr: Hashable = None,
@@ -144,6 +145,9 @@ class ScrollBar(WidgetDecoration[WrappedScrollableWidget]):
             by moving its focus to the widget at the top of the new view.
             The focus then changes without passing through the ListBox ``keypress`` or ``mouse_event``,
             so this is off by default for code that tracks the focus there.
+        :param wheel_step: rows that a notch of the vertical mouse wheel, or a click on an end marker, scrolls
+            a widget the scrollbar scrolls through `set_scrollpos`, such as :class:`Scrollable`.
+            A :class:`ListBox` scrolls itself on the wheel, so this does not apply to it.
         :param delegate_selectable: take the input focus only when `widget` is selectable;
             a :class:`ListBox` created with ``focus_when_empty=False`` is not while it is empty.
             Off by default, so a wrapped widget that is not selectable can still be scrolled by keys.
@@ -163,7 +167,8 @@ class ScrollBar(WidgetDecoration[WrappedScrollableWidget]):
             A custom widget scrolled by items rather than rows, through ``SupportsRelativeScroll``,
             cannot report cut-off rows, so for it an end counts once its first or last item is on screen.
 
-        :raises ValueError: *widget* is not a BOX widget, or *end_markers* is not a pair.
+        :raises ValueError: *widget* is not a BOX widget, *end_markers* is not a pair,
+            or *wheel_step* is below 1.
         :raises TypeError: *widget* does not wrap anything that supports the scrolling protocol.
         """
         if Sizing.BOX not in widget.sizing():
@@ -175,6 +180,9 @@ class ScrollBar(WidgetDecoration[WrappedScrollableWidget]):
         if end_markers is not None and len(end_markers) != 2:
             raise ValueError(f"end_markers must be a pair of characters, not {end_markers!r}")
 
+        if wheel_step < 1:
+            raise ValueError(f"wheel_step must be at least 1, not {wheel_step!r}")
+
         super().__init__(widget)
         self._thumb_char = thumb_char
         self._trough_char = trough_char
@@ -182,6 +190,7 @@ class ScrollBar(WidgetDecoration[WrappedScrollableWidget]):
         self.scrollbar_width = max(1, width)
         self.visible = visible
         self.scroll_by_focus = scroll_by_focus
+        self._wheel_step = wheel_step
         # whether selectable() asks the wrapped widget instead of reporting True
         self.delegate_selectable = delegate_selectable
         self._end_markers = end_markers
@@ -505,7 +514,11 @@ class ScrollBar(WidgetDecoration[WrappedScrollableWidget]):
     ) -> bool | None:
         """Handle a mouse event, dispatching it to the scrollbar thumb/trough or to the wrapped widget.
 
-        A press of button 1 on the scrollbar, and the drag that follows it, move the thumb top to the pointer row.
+        A press of button 1 on the thumb grabs it and scrolls nothing.
+        A press of button 1 on the trough moves the thumb top to the pointer row, as far as the trough allows,
+        and grabs the thumb where it is then under the pointer.
+        The drag that follows either press moves the thumb so that it stays grabbed under the pointer row,
+        and scrolls only when the pointer has left the row it was last at.
         So does its release on displays that report the button of a release, such as curses, which send no drags.
         A press of button 1 on an end marker scrolls one step towards that end, as the mouse wheel does,
         and the drag and release that follow it do nothing.
@@ -551,7 +564,7 @@ class ScrollBar(WidgetDecoration[WrappedScrollableWidget]):
         if layout is not None:
             if on_scrollbar and button == MouseButton.LEFT:
                 if not on_marker:
-                    return self._move_thumb(layout, row, focus)
+                    return self._move_thumb(layout, event, row, focus)
                 step = layout.marker_step(row)
                 if not is_mouse_press(event) or not step:
                     return True  # the drag or release of a marker press
@@ -579,23 +592,52 @@ class ScrollBar(WidgetDecoration[WrappedScrollableWidget]):
             posmax = ow_base.rows_max(ow_size) - ow_size[1]
             # Content that fits keeps its position, as with the scroll keys, and the wheel stops at the last row.
             if posmax > 0:
-                newpos = max(pos - 1, 0) if button == MouseButton.WHEEL_UP else min(pos + 1, posmax)
+                step = self._wheel_step
+                newpos = max(pos - step, 0) if button == MouseButton.WHEEL_UP else min(pos + step, posmax)
                 ow_base.set_scrollpos(newpos)  # type: ignore[attr-defined]  # gated
             return True
 
         return handled
 
-    def _move_thumb(self, layout: _ScrollbarLayout, row: int, focus: bool) -> bool:
-        """Scroll so the thumb top is at *row*, and return whether the wrapped widget could be scrolled."""
-        newpos = _pos_at_thumb_offset(row - layout.track_start, layout.posmax, layout.thumb_travel)
+    def _move_thumb(self, layout: _ScrollbarLayout, event: str, row: int, focus: bool) -> bool:
+        """Move the thumb for a mouse event of button 1 on the track.
 
+        A press on the thumb records where in the thumb it was pressed and scrolls nothing.
+        A press on the trough moves the thumb top to *row*, as far as the track allows,
+        and grabs the thumb where it is then under *row*.
+        A drag or a release puts the thumb so that the grabbed cell is at *row*, as far as the track allows.
+        It scrolls nothing at the row of the last move, so a pointer that has not moved scrolls nothing,
+        although the position drawn at a thumb row does not map back to itself.
+        It scrolls nothing either when the thumb would stay where it is drawn.
+
+        :returns: whether the wrapped widget can be scrolled from the scrollbar.
+        """
         ow_base = self.scrolling_base_widget
-        if _scrolls_by_scrollpos(ow_base):
+        by_scrollpos = _scrolls_by_scrollpos(ow_base)
+        if not by_scrollpos and not (self._scroll_by_focus and isinstance(ow_base, ListBox)):
+            return False
+
+        press = self._press
+        cell = row - layout.track_start
+        if is_mouse_press(event):
+            press.last_cell = row
+            press.grab = cell - layout.thumb_offset
+            if 0 <= press.grab < layout.thumb_length:
+                return True
+            press.grab = cell - min(cell, layout.thumb_travel)
+            offset = cell
+        else:
+            if row == press.last_cell:
+                return True
+            press.last_cell = row
+            offset = min(max(cell - press.grab, 0), layout.thumb_travel)
+            if offset == layout.thumb_offset:
+                return True
+        newpos = _pos_at_thumb_offset(offset, layout.posmax, layout.thumb_travel)
+
+        if by_scrollpos:
             ow_base.set_scrollpos(newpos)  # type: ignore[attr-defined]  # gated
             return True
 
-        if self._scroll_by_focus and isinstance(ow_base, ListBox):
-            _scroll_listbox_to(ow_base, layout, newpos, focus)
-            return True
-
-        return False
+        _scroll_listbox_to(typing.cast("ListBox[typing.Any]", ow_base), layout, newpos, focus)
+        return True
