@@ -97,6 +97,7 @@ class _FakePTY:
     - i.e. what a real subprocess would have written to its stdout.
     ``from_widget`` captures everything the widget writes to the PTY master.
     The child exits on ``exit_signal`` or ``SIGKILL`` and stays a zombie until ``os.waitpid`` reaps it.
+    ``wait_status`` is the status ``os.waitpid`` reports: the signal that ended the child, or one a test sets.
     Closing the master hangs the child up, which counts as ``SIGHUP`` even when ``signals_allowed`` is off,
     as for a setuid child.
     With ``reaped_on_exit`` the child is reaped as soon as it exits, as when ``SIGCHLD`` is ignored.
@@ -116,6 +117,7 @@ class _FakePTY:
         self.exited = False
         self.reaped = False
         self.exit_signal = signal.SIGHUP
+        self.wait_status = 0
         self.signals_allowed = True
         self.reaped_on_exit = False
         self.child_reads = True
@@ -169,8 +171,9 @@ class _FakePTY:
         """Stand in for ``os.close``."""
         if fd == _FAKE_MASTER_FD:
             self.closed = True
-            if self.exit_signal == signal.SIGHUP:
+            if self.exit_signal == signal.SIGHUP and not self.exited:
                 self.exited = True
+                self.wait_status = signal.SIGHUP
             return
         _REAL_OS_CLOSE(fd)
 
@@ -184,8 +187,9 @@ class _FakePTY:
         if not self.signals_allowed:
             raise PermissionError(errno.EPERM, os.strerror(errno.EPERM))
         self.signals_sent.append(sig)
-        if sig in {self.exit_signal, signal.SIGKILL}:
+        if sig in {self.exit_signal, signal.SIGKILL} and not self.exited:
             self.exited = True
+            self.wait_status = sig
             self.reaped = self.reaped_on_exit
 
     def waitpid(self, pid: int, options: int) -> tuple[int, int]:
@@ -197,7 +201,7 @@ class _FakePTY:
             raise ChildProcessError(errno.ECHILD, os.strerror(errno.ECHILD))
         if self.exited:
             self.reaped = True
-            return _FAKE_PID, 0
+            return _FAKE_PID, self.wait_status
         if options & os.WNOHANG:
             return 0, 0
         msg = "blocking os.waitpid() on a child that is still running"
@@ -4717,25 +4721,35 @@ class TermTest(unittest.TestCase):
         self.assertEqual(self.tty.signal_keys, original)
 
     def test_terminate_reaps_the_child(self) -> None:
-        """Send the next signal only while the child runs, and never wait for it without a timeout.
+        """Send the next signal only while the child runs, never wait for it without a timeout, and keep its status.
 
         A child that may not be signalled gets only the hangup from closing the master.
         """
-        for label, child, sent, reaped in (
+        for label, child, sent, reaped, exit_status in (
             (
                 "child exiting on SIGTERM",
                 {"exit_signal": signal.SIGTERM},
                 [signal.SIGHUP, signal.SIGCONT, signal.SIGINT, signal.SIGTERM],
                 True,
+                -signal.SIGTERM,
             ),
-            ("child reaped by someone else already", {"reaped": True}, [], True),
-            ("child reaped as soon as it exits", {"reaped_on_exit": True}, [signal.SIGHUP], True),
-            ("setuid child exiting on the hangup", {"signals_allowed": False}, [], True),
+            (
+                "child ending only on SIGKILL",
+                {"exit_signal": signal.SIGUSR1},
+                [signal.SIGHUP, signal.SIGCONT, signal.SIGINT, signal.SIGTERM, signal.SIGKILL],
+                True,
+                -signal.SIGKILL,
+            ),
+            ("child exited with status 3", {"exited": True, "wait_status": 3 << 8}, [signal.SIGHUP], True, 3),
+            ("child reaped by someone else already", {"reaped": True}, [], True, None),
+            ("child reaped as soon as it exits", {"reaped_on_exit": True}, [signal.SIGHUP], True, None),
+            ("setuid child exiting on the hangup", {"signals_allowed": False}, [], True, -signal.SIGHUP),
             (
                 "setuid child ignoring the hangup",
                 {"signals_allowed": False, "exit_signal": signal.SIGTERM},
                 [],
                 False,
+                None,
             ),
         ):
             with self.subTest(label):
@@ -4749,7 +4763,18 @@ class TermTest(unittest.TestCase):
                     self.term.terminate()
                 self.assertEqual(self.pty.signals_sent, sent)
                 self.assertEqual(self.pty.reaped, reaped)
+                self.assertEqual(self.term.exit_status, exit_status)
                 self.assertTrue(self.pty.closed)
+
+    def test_exit_status_is_set_before_closed(self) -> None:
+        """Give a ``"closed"`` handler the exit status of the child whose output ended."""
+        seen: list[int | None] = []
+        urwid.connect_signal(self.term, "closed", lambda _widget: seen.append(self.term.exit_status))
+        self.assertIsNone(self.term.exit_status)
+        self.pty.exited = True
+        self.pty.wait_status = 1 << 8
+        self.term.feed()
+        self.assertEqual(seen, [1])
 
     def test_terminate_removes_the_watch_by_its_handle(self) -> None:
         """Remove the pty watch by the handle watch_file() returned, once.
