@@ -1651,6 +1651,9 @@ The :class:`Scrollable` widget is used to make  any FLOW or FIXED widget compati
 target widget render and scrolling along full-size / columns defined sized widget.
 
 Keyboard positioning keys and mouse wheel is used for scrolling if not handled by the wrapped widget.
+A positioning key that would not move the view, such as :kbd:`Down` with the last row in view
+or any of them while the whole content fits, is returned unhandled,
+so that a container such as :class:`Pile` moves the focus to the next widget, as it does around a :class:`ListBox`.
 
 A :class:`Scrollable` around a flow widget also accepts a flow size: it then shows all the rows of the wrapped widget.
 By default it reports BOX sizing only, so containers lay it out as a box widget.
