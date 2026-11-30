@@ -2418,6 +2418,13 @@ class MainLoopMouseReleaseTest(unittest.TestCase):
             def ended(self, key: tuple[str, int, int, int] | None) -> None:
                 calls.append(key)
 
+        try:
+            weakref.ref(Slotted())
+        except TypeError:
+            pass
+        else:
+            self.skipTest("this interpreter, such as PyPy, weakly references every object")
+
         def unhandled(key: tuple[str, int, int, int]) -> bool:
             if key[0] == "mouse press":
                 self.assertTrue(loop.subscribe_mouse_release(Slotted().ended))
