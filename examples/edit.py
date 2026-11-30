@@ -31,7 +31,10 @@
 
 The screen has a menu bar on the top row, the text in the middle and a status line on the bottom row.
 The menus open with :kbd:`meta f` and :kbd:`meta e`, with :kbd:`f10`, or from the focused bar with :kbd:`enter`.
-The whole file is read into one multiline :class:`urwid.Edit`.
+The whole file is read into one multiline :class:`urwid.Edit`, in a :class:`urwid.Scrollable` with a
+:class:`urwid.ScrollBar` on its right.
+:kbd:`page up`, :kbd:`page down` and the mouse wheel scroll the view, and the next key the text takes scrolls back
+to the cursor.
 A drag with the left mouse button selects text.
 :menuselection:`Edit --> Copy` and :menuselection:`Edit --> Cut` are enabled while there is a selection.
 They put it on the terminal's clipboard, which works in a terminal that accepts OSC 52 clipboard writes.
@@ -357,7 +360,7 @@ class EditorApp:
             urwid.connect_signal(menu, "action", self.on_action)
         self.edit_menu = edit_menu
         self.menu_bar = MenuBar([file_menu, edit_menu])
-        body = urwid.AttrMap(urwid.ListBox([self.edit]), "text")
+        body = urwid.AttrMap(urwid.ScrollBar(urwid.Scrollable(self.edit)), "text")
         self.frame = urwid.Frame(
             body,
             header=urwid.AttrMap(self.menu_bar, "menu"),

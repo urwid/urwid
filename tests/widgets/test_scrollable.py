@@ -173,10 +173,7 @@ class TestScrollable(unittest.TestCase):
         self.assertEqual("x", widget.keypress(size, "x"))
 
     def test_keypress_forwarded_follows_cursor_out_of_view(self):
-        """Keys are forwarded to a widget whose cursor is visible;
-        the cursor-position-preservation logic in render()/keypress() (separate from automove_cursor)
-        then scrolls to keep it in view.
-        """
+        """The view follows a cursor that keys move past its top or bottom row."""
         edit = urwid.Edit("", "\n".join(f"line{index}" for index in range(20)), multiline=True)
         edit.set_edit_pos(0)
         widget = urwid.Scrollable(edit)
@@ -199,6 +196,112 @@ class TestScrollable(unittest.TestCase):
 
         self.assertEqual(0, widget.get_scrollpos())
         self.assertEqual((0, 0), edit.get_cursor_coords((10,)))
+
+    def test_keys_reach_a_cursor_scrolled_out_of_view(self) -> None:
+        """A key the Edit handles while its cursor is scrolled away moves the cursor and scrolls back to it."""
+        # The view scrolls back just far enough to show the cursor.
+        for key, edit_pos, scrollpos, cursor in (
+            ("x", 1, 0, (1, 0)),
+            ("down", 7, 1, (0, 0)),
+            ("delete", 0, 0, (0, 0)),  # changes the text without moving the cursor
+        ):
+            with self.subTest(key=key):
+                edit = urwid.Edit("", "\n".join(f"line{index:02}" for index in range(20)), multiline=True)
+                edit.set_edit_pos(0)
+                widget = urwid.Scrollable(edit)
+                size = (10, 3)
+                widget.render(size, True)
+                self.assertIsNone(widget.keypress(size, "page down"))
+                self.assertIsNone(widget.render(size, True).cursor)
+
+                self.assertIsNone(widget.keypress(size, key))
+                canv = widget.render(size, True)
+                self.assertEqual(edit_pos, edit.edit_pos)
+                self.assertEqual(scrollpos, widget.get_scrollpos())
+                self.assertEqual(cursor, canv.cursor)
+
+    def test_view_follows_a_cursor_moved_without_a_key(self) -> None:
+        """A cursor moved by the application, or starting below the view, is scrolled into view."""
+        text = "\n".join(f"line{index:02}" for index in range(20))
+        size = (10, 3)
+        edit = urwid.Edit("", text, multiline=True)
+        widget = urwid.Scrollable(edit)
+        self.assertEqual((6, 2), widget.render(size, True).cursor)
+        self.assertEqual(17, widget.get_scrollpos())
+
+        edit.set_edit_pos(len("line00\nline01\nline02\nline03\nline04\n"))
+        self.assertEqual((0, 0), widget.render(size, True).cursor)
+        self.assertEqual(5, widget.get_scrollpos())
+        self.assertEqual(["line05", "line06", "line07"], [row.decode().rstrip() for row in widget.render(size).text])
+
+    def test_get_cursor_coords_matches_render(self) -> None:
+        """get_cursor_coords called before render reports the cursor that render then draws."""
+        text = "\n".join(f"line{index:02}" for index in range(20))
+        size = (11, 3)
+        steps: tuple[tuple[str, typing.Callable[[urwid.Edit, urwid.Scrollable], object]], ...] = (
+            ("start", lambda edit, widget: None),
+            ("page down", lambda edit, widget: widget.keypress(size, "page down")),
+            ("down", lambda edit, widget: widget.keypress(size, "down")),
+            ("set_edit_pos", lambda edit, widget: edit.set_edit_pos(len(text))),
+            ("scrollpos", lambda edit, widget: widget.set_scrollpos(0)),
+        )
+        for side in ("left", "right"):
+            edit = urwid.Edit("", text, multiline=True)
+            edit.set_edit_pos(0)
+            scrollable = urwid.Scrollable(edit)
+            for wrapper in (scrollable, urwid.ScrollBar(scrollable, side=side)):
+                for name, step in steps:
+                    with self.subTest(side=side, wrapper=type(wrapper).__name__, step=name):
+                        step(edit, scrollable)
+                        coords = wrapper.get_cursor_coords(size)
+                        self.assertEqual(wrapper.render(size, True).cursor, coords)
+
+    def test_in_a_list_box(self) -> None:
+        """A ListBox checks the reported cursor against the drawn one, also after the cursor moved out of view."""
+        edit = urwid.Edit("", "\n".join(f"line{index:02}" for index in range(20)), multiline=True)
+        edit.set_edit_pos(0)
+        listbox = urwid.ListBox([urwid.BoxAdapter(urwid.ScrollBar(urwid.Scrollable(edit)), 3)])
+        size = (11, 3)
+        listbox.render(size, True)
+        edit.set_edit_pos(len(edit.edit_text))
+        self.assertEqual((6, 2), listbox.render(size, True).cursor)
+
+    def test_cursor_column_kept_moving_into_it(self) -> None:
+        """Moving down from an Edit above keeps the screen column, on the first row of the view."""
+        for (side, edit_col), drawn_focused in itertools.product((("right", 4), ("left", 3)), (True, False)):
+            with self.subTest(side=side, drawn_focused=drawn_focused):
+                # Not drawn focused, the cursor at the end of the text was never shown and is not followed.
+                edit = urwid.Edit("", "\n".join(f"line{index:02}" for index in range(20)), multiline=True)
+                if drawn_focused:
+                    edit.set_edit_pos(0)
+                scrollable = urwid.Scrollable(edit)
+                bar = urwid.ScrollBar(scrollable, side=side)
+                pile = urwid.Pile([(urwid.PACK, urwid.Edit("", "0123456789", edit_pos=4)), (3, bar)])
+                size = (11, 4)
+                pile.focus_position = int(drawn_focused)
+                pile.render(size, True)
+                scrollable.set_scrollpos(5)
+                pile.render(size, True)
+                pile.focus_position = 0
+
+                self.assertIsNone(pile.keypress(size, "down"))
+                self.assertEqual(1, pile.focus_position)
+                self.assertEqual(5 * len("line00\n") + edit_col, edit.edit_pos)
+                self.assertEqual((4, 1), pile.render(size, True).cursor)
+                self.assertEqual(5, scrollable.get_scrollpos())
+
+    def test_scrollbar_cursor_columns(self) -> None:
+        """A left scrollbar shifts integer columns, clamps one over the bar, and passes "left"/"right" through."""
+        edit = urwid.Edit("", "\n".join(f"line{index:02}" for index in range(20)), multiline=True)
+        edit.set_edit_pos(2)
+        bar = urwid.ScrollBar(urwid.Scrollable(edit), side="left")
+        size = (11, 3)
+        bar.render(size, True)
+        self.assertEqual(3, bar.get_pref_col(size))
+        for col, edit_pos in ((0, 0), (5, 4), ("right", 6), ("left", 0)):
+            with self.subTest(col=col):
+                self.assertTrue(bar.move_cursor_to_coords(size, col, 0))
+                self.assertEqual(edit_pos, edit.edit_pos)
 
     def test_keypress_forwarded_without_get_cursor_coords(self):
         """force_forward_keypress works with a widget that has no get_cursor_coords method,
@@ -1339,10 +1442,10 @@ class TestScrollBarListBox(unittest.TestCase):
                 self.assertEqual(expected, widget.get_cursor_coords(size))
 
     def test_get_cursor_coords_without_cursor(self) -> None:
-        """No cursor is reported when the wrapped widget has none, or has no get_cursor_coords."""
+        """No cursor is reported when the wrapped widget has none."""
         for wrapped in (
             urwid.ListBox([urwid.Text("a")]),
-            urwid.Scrollable(urwid.Edit("", "abc")),  # draws a cursor, but has no get_cursor_coords
+            urwid.Scrollable(urwid.Text("abc")),
         ):
             with self.subTest(wrapped=type(wrapped).__name__):
                 self.assertIsNone(urwid.ScrollBar(wrapped).get_cursor_coords((10, 3)))
