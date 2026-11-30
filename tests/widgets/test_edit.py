@@ -3002,6 +3002,57 @@ class EditMouseSelectTest(unittest.TestCase):
             ["sel", None],
         )
 
+    def test_drag_end_in_a_running_loop(self) -> None:
+        """In a MainLoop, a drag released over a sibling, or ended by a stop or a pause of the loop, selects nothing."""
+        cases = (
+            ("released over the sibling", [("mouse release", 1, 2, 1)], None),
+            ("released over the sibling, X10", [("mouse release", 0, 2, 1)], None),
+            ("stopped, then released over the edit", [("mouse release", 1, 4, 0)], "stop"),
+            ("paused, then released over the edit", [("mouse release", 1, 4, 0)], "pause"),
+        )
+        for label, events, interruption in cases:
+            with self.subTest(case=label):
+                e = urwid.Edit("", "hello", mouse_select=True, select_attr="sel")
+                pile = urwid.Pile([e, urwid.Edit("", "other")])
+                seen = record_highlight(e)
+                loop = urwid.MainLoop(urwid.Filler(pile, "top"), screen=urwid.testing.ScriptedScreen(size=(10, 3)))
+                with loop.start():
+                    loop.process_input([("mouse press", 1, 0, 0), ("mouse drag", 1, 2, 0), ("mouse drag", 1, 2, 1)])
+                    if interruption == "stop":
+                        loop.stop()
+                        loop.start()
+                    elif interruption == "pause":
+                        with loop.paused():
+                            pass
+                    loop.process_input(events)
+                self.assertEqual((seen, e.highlight, pile.focus), ([], None, e))
+                self.assertEqual([attr for attr, _text in first_row(pile.render((10,), focus=True))], [None])
+
+    def test_other_buttons_during_a_drag_in_a_running_loop(self) -> None:
+        """A click of another button, or a wheel step reported as a press and a release of button 4, keeps the drag."""
+        for other in (3, 4):
+            with self.subTest(button=other):
+                e = urwid.Edit("", "hello world", mouse_select=True)
+                loop = urwid.MainLoop(urwid.Filler(e, "top"), screen=urwid.testing.ScriptedScreen(size=(20, 2)))
+                loop.process_input(
+                    [
+                        ("mouse press", 1, 0, 0),
+                        ("mouse drag", 1, 3, 0),
+                        ("mouse press", other, 3, 0),
+                        ("mouse release", other, 3, 0),
+                        ("mouse release", 1, 5, 0),
+                    ]
+                )
+                self.assertEqual(e.selected_text, "hello ")
+
+    def test_press_after_a_lost_release_in_a_running_loop(self) -> None:
+        """A press that shows the release was lost ends the old drag before it starts a new one."""
+        e = urwid.Edit("", "hello world", mouse_select=True)
+        loop = urwid.MainLoop(urwid.Filler(e, "top"), screen=urwid.testing.ScriptedScreen(size=(20, 2)))
+        loop.process_input([("mouse press", 1, 0, 0), ("mouse drag", 1, 3, 0)])
+        loop.process_input([("mouse press", 1, 6, 0), ("mouse release", 1, 10, 0)])
+        self.assertEqual(e.selected_text, "world")
+
     def test_other_events_as_without_mouse_select(self) -> None:
         """Other buttons, the wheel and a release with no drag behave as on a plain Edit."""
         events = (

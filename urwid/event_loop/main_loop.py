@@ -45,7 +45,7 @@ from urwid import _selectors, display, signals
 from urwid.command_map import Command, command_map
 from urwid.display.common import INPUT_DESCRIPTORS_CHANGED
 from urwid.util import StoppingContext, is_mouse_event
-from urwid.widget import PopUpTarget
+from urwid.widget import MouseButton, PopUpTarget
 
 from .abstract_loop import ExitMainLoop
 from .select_loop import SelectEventLoop
@@ -62,6 +62,9 @@ if typing.TYPE_CHECKING:
 
     _T = typing.TypeVar("_T")
     _Spec = ParamSpec("_Spec")
+    # a subscribe_mouse_release() callback, or a weak reference to its method, its arguments,
+    # and the button whose press started the drag
+    _MouseReleaseSubscription = tuple[Callable[[], Callable[..., object] | None], tuple[typing.Any, ...], int]
 
     class _ExternalLoopScreen(typing.Protocol):
         """Screen able to drive an external event loop (e.g. raw_display / curses screens).
@@ -274,7 +277,10 @@ class MainLoop:
         "__dict__",
         "__weakref__",
         "_activation",
+        "_dispatched_press",
+        "_drag_ends",
         "_input_filter",
+        "_mouse_release_subscriptions",
         "_poll_interval",
         "_pop_ups",
         "_resize_alarm",
@@ -366,6 +372,13 @@ class MainLoop:
         # set while the loop runs: the calls other threads hand over through call_from_thread(),
         # or the reason the run takes none
         self._thread_calls: _ThreadCalls | typing.Literal[_NoThreadCalls.UNWATCHABLE] | None = None
+        # subscribe_mouse_release() callbacks of the unfinished drag
+        self._mouse_release_subscriptions: list[_MouseReleaseSubscription] = []
+        # the thread in which process_input() is dispatching a "mouse press", and its button:
+        # the one event subscribe_mouse_release() accepts
+        self._dispatched_press: tuple[threading.Thread, int] | None = None
+        # how many times _end_mouse_drag() ran: a dispatch that saw it run does not reopen subscribing
+        self._drag_ends = 0
 
     @property
     def widget(self) -> AbstractWidget:
@@ -863,12 +876,140 @@ class MainLoop:
 
         Only call this if you're managing the event loop yourself, after the loop stops.
 
-        The loop stops being the running loop everywhere :meth:`start` made it one, also when a cleanup step raises.
+        An unfinished mouse drag ends first: each :meth:`subscribe_mouse_release` callback is called with ``None``.
+        The loop stops being the running loop everywhere :meth:`start` made it one, also when a step raises.
         """
         try:
-            self._stop_hooks()
+            self._end_mouse_drag()
         finally:
-            self._deactivate()
+            try:
+                self._stop_hooks()
+            finally:
+                self._deactivate()
+
+    def subscribe_mouse_release(self, callback: Callable[..., object], *args: typing.Any) -> bool:
+        """Call *callback* once, when the mouse drag that the press being dispatched starts ends.
+
+        A widget subscribes from its :meth:`~urwid.Widget.mouse_event` for a press,
+        and learns that the drag ended although the release went to another widget.
+        It tells a release over itself from one elsewhere by whether its own ``mouse_event`` received it,
+        since a release is dispatched before the callbacks are called.
+
+        *callback* is called with *args* and the event that ends the drag:
+
+        - the ``"mouse release"`` event tuple of the button that started the drag,
+          or of :attr:`MouseButton.UNKNOWN`, which does not say which button was released;
+        - the next press of that button, when the terminal did not report the release,
+          before that press is dispatched;
+        - ``None``, when the loop stops, by :meth:`stop` or at the end of :meth:`run`,
+          and on entry to :meth:`paused`.
+
+        A press or a release of another button, such as a wheel step or a click of a second button, does not end it.
+        Events that *input_filter* drops do not end a drag.
+        A bound method is held through a weak reference, so a widget removed during a drag is not kept alive.
+        A bound method of an object that cannot be weakly referenced, and any other callable, is held strongly
+        until the drag ends.
+
+        :returns: ``True`` if the callback was subscribed,
+            ``False`` if this loop is not dispatching a ``"mouse press"`` in the calling thread,
+            since that is the one event that starts a drag.
+        """
+        if self._dispatched_press is None:
+            return False
+        thread, button = self._dispatched_press
+        if thread is not threading.current_thread():
+            return False
+        weak_callback: weakref.WeakMethod[Callable[..., object]] | None = None
+        if inspect.ismethod(callback):
+            with suppress(TypeError):  # the object takes no weak reference
+                weak_callback = weakref.WeakMethod(callback)
+        self._mouse_release_subscriptions.append((weak_callback or (lambda: callback), args, button))
+        return True
+
+    def _end_mouse_drag(self) -> None:
+        """End the unfinished drag as the loop stops or hands the terminal over.
+
+        Each :meth:`subscribe_mouse_release` callback is called with ``None``, also when one before it raises.
+        The first exception a callback raised is raised once all are called, and each later one is logged.
+        A handler that stops or pauses the loop while a press is dispatched leaves nothing to end later:
+        a later handler of that press can no longer subscribe.
+        """
+        self._dispatched_press = None
+        self._drag_ends += 1
+        pending = self._mouse_release_subscriptions
+        self._mouse_release_subscriptions = []
+        first_error: BaseException | None = None
+        for get_callback, args, _button in pending:
+            try:
+                if (callback := get_callback()) is not None:
+                    callback(*args, None)
+            except BaseException as exc:  # every subscriber has to learn that its drag ended
+                if first_error is None:
+                    first_error = exc
+                else:
+                    self.logger.exception("A mouse release callback raised after an earlier one")
+        if first_error is not None:
+            raise first_error
+
+    def _call_mouse_release_subscriptions(
+        self,
+        subscriptions: list[_MouseReleaseSubscription],
+        key: tuple[str, int, int, int] | None,
+    ) -> None:
+        """Call each of *subscriptions* whose callback is still alive with its arguments and *key*.
+
+        When a callback raises, the ones after it are subscribed again, so the next drag end or :meth:`stop` calls
+        them.
+        """
+        for index, (get_callback, args, _button) in enumerate(subscriptions):
+            try:
+                if (callback := get_callback()) is not None:
+                    callback(*args, key)
+            except BaseException:
+                self._mouse_release_subscriptions[:0] = subscriptions[index + 1 :]
+                raise
+
+    @contextmanager
+    def _ending_mouse_drag(
+        self,
+        key: str | tuple[str, int, int, int] | tuple[Literal["cursor position"], int, int],
+    ) -> Generator[None]:
+        """Call the mouse release subscriptions that *key* ends, around its dispatch in the block.
+
+        A press ends the drags its button started, before the block, since their release was lost.
+        A release ends them after the block, and a release of :attr:`MouseButton.UNKNOWN` ends every drag.
+        The block may subscribe again only for a press, and only those subscriptions wait for the next drag end.
+        When the block raises, the subscriptions a release would call stay subscribed.
+        """
+        press = release = False
+        button: int = MouseButton.UNKNOWN
+        mouse_key: tuple[str, int, int, int] | None = None
+        if is_mouse_event(key):
+            event, button, _col, _row = mouse_key = typing.cast("tuple[str, int, int, int]", key)
+            press = event.endswith("mouse press")
+            release = event.endswith("mouse release")
+        pending: list[_MouseReleaseSubscription] = []
+        if press or release:
+            ends_all = release and button == MouseButton.UNKNOWN
+            waiting: list[_MouseReleaseSubscription] = []
+            for subscription in self._mouse_release_subscriptions:
+                (pending if ends_all or subscription[2] == button else waiting).append(subscription)
+            self._mouse_release_subscriptions = waiting
+        if press:
+            self._call_mouse_release_subscriptions(pending, mouse_key)
+        dispatched_press, drag_ends = self._dispatched_press, self._drag_ends
+        self._dispatched_press = (threading.current_thread(), button) if press else None
+        try:
+            yield
+        except BaseException:
+            if release:
+                self._mouse_release_subscriptions[:0] = pending
+            raise
+        finally:
+            # a stop or a pause inside the block ended the drags of the dispatch around it too
+            self._dispatched_press = dispatched_press if self._drag_ends == drag_ends else None
+        if release:
+            self._call_mouse_release_subscriptions(pending, mouse_key)
 
     def _stop_hooks(self) -> None:
         """Remove the hooks :meth:`start` added to the event loop and stop the screen."""
@@ -895,6 +1036,8 @@ class MainLoop:
         A size that changed during the block is reported to :meth:`resized`, like a resize,
         when the size was known before the block.
         A screen that is not started is left alone on both sides of the block.
+        An unfinished mouse drag ends on entry, since its release goes to the other program:
+        each :meth:`subscribe_mouse_release` callback is called with ``None``.
         The screen is restarted the way :meth:`start` starts it:
         an application that started its screen with ``alternate_buffer=False`` comes back in the alternate buffer.
 
@@ -914,6 +1057,7 @@ class MainLoop:
             Do not use it with the web display, :class:`urwid.display.web.Screen`, which has no terminal to hand over:
             stopping it ends the browser session, and starting it again reads a new client request from standard input.
         """
+        self._end_mouse_drag()
         was_started = self.screen.started
         size_before = self.screen_size
         if was_started:
@@ -1010,11 +1154,14 @@ class MainLoop:
                 return
             finally:
                 try:
-                    self._close_thread_calls()
+                    self._end_mouse_drag()
                 finally:
-                    self._remove_resize_alarm()
-                    self._deactivate()
-                    self.screen.stop()
+                    try:
+                        self._close_thread_calls()
+                    finally:
+                        self._remove_resize_alarm()
+                        self._deactivate()
+                        self.screen.stop()
         except BaseException:
             # start() may have failed after starting the screen or hooking the event loop.
             # It raised before making the loop the running one, so an enclosing run stays the running one.
@@ -1143,6 +1290,7 @@ class MainLoop:
         The input after a ``"window resize"`` is handled at the screen size read after it.
         The widgets handle it with this loop as the running loop, also when the loop is not started.
         A cursor position report is skipped, since no widget handles it.
+        A mouse event that ends a drag calls the :meth:`subscribe_mouse_release` callbacks around its dispatch.
         An application that queries the cursor position takes the report in its *input_filter*.
 
         :returns: ``True`` if any key was handled by a widget or the :meth:`unhandled_input` method.
@@ -1169,44 +1317,47 @@ class MainLoop:
                     self.screen_size = self.screen.get_cols_rows()
                     self._size_read_after_resize = True
 
-                if isinstance(key, str):
-                    if self._topmost_widget.selectable():
-                        if handled_key := self._topmost_widget.keypress(self.screen_size, key):
-                            key = handled_key  # noqa: PLW2901
+                with self._ending_mouse_drag(key):
+                    if isinstance(key, str):
+                        if self._topmost_widget.selectable():
+                            if handled_key := self._topmost_widget.keypress(self.screen_size, key):
+                                key = handled_key  # noqa: PLW2901
 
-                        else:
+                            else:
+                                something_handled = True
+                                continue
+
+                    # is_mouse_event() checks the type and the length too, but mypy narrows *key* only by these checks
+                    elif isinstance(key, tuple) and len(key) == 4 and is_mouse_event(key):
+                        event, button, col, row = key
+                        if hasattr(self._topmost_widget, "mouse_event") and self._topmost_widget.mouse_event(
+                            self.screen_size,
+                            event,
+                            button,
+                            col,
+                            row,
+                            focus=True,
+                        ):
                             something_handled = True
                             continue
 
-                # is_mouse_event() checks the type and the length too, but mypy narrows *key* only by these checks
-                elif isinstance(key, tuple) and len(key) == 4 and is_mouse_event(key):
-                    event, button, col, row = key
-                    if hasattr(self._topmost_widget, "mouse_event") and self._topmost_widget.mouse_event(
-                        self.screen_size,
-                        event,
-                        button,
-                        col,
-                        row,
-                        focus=True,
-                    ):
-                        something_handled = True
+                    elif isinstance(key, tuple) and len(key) == 3 and key[0] == "cursor position":
+                        self.logger.debug(f"Skipped a cursor position report no input filter took: {key!r}")
                         continue
 
-                elif isinstance(key, tuple) and len(key) == 3 and key[0] == "cursor position":
-                    self.logger.debug(f"Skipped a cursor position report no input filter took: {key!r}")
-                    continue
-
-                else:
-                    raise TypeError(f"{key!r} is neither a key name, a mouse event tuple nor a cursor position report")
-
-                if key:
-                    if command_map[key] == Command.REDRAW_SCREEN:  # type: ignore[index]  # not `str` is mouse event
-                        self.screen.clear()
-                        something_handled = True
                     else:
-                        something_handled |= bool(self.unhandled_input(key))
-                else:
-                    something_handled = True
+                        raise TypeError(
+                            f"{key!r} is neither a key name, a mouse event tuple nor a cursor position report"
+                        )
+
+                    if key:
+                        if command_map[key] == Command.REDRAW_SCREEN:  # type: ignore[index]  # not `str` is mouse event
+                            self.screen.clear()
+                            something_handled = True
+                        else:
+                            something_handled |= bool(self.unhandled_input(key))
+                    else:
+                        something_handled = True
 
             return something_handled
 

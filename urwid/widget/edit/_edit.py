@@ -181,6 +181,8 @@ class Edit(_EditKeys):
         self._select_attr = select_attr
         # edit offset of the button 1 press on this widget until its release; with mouse_select, where the drag started
         self._select_anchor: int | None = None
+        # identifies the press that set _select_anchor, for the MainLoop.subscribe_mouse_release() callback
+        self._select_drag: object | None = None
         self._mask: str | None = None
         self._shift_view_to_cursor = False
         self.pref_col_maxcol: tuple[None, None] | tuple[int | Literal[Align.LEFT, Align.RIGHT], int] = (None, None)
