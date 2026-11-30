@@ -21,6 +21,7 @@ from urwid.canvas import CanvasCombine, CanvasJoin, CompositeCanvas, SolidCanvas
 from urwid.command_map import Command
 
 from . import _overflow
+from ._table_scroll import _TableScrollBar
 from .attr_map import AttrMap, AttrMapError, _attr_map_dict
 from .columns import Columns, _shrink_by_slack
 from .constants import Align, MouseButton, OverflowSymbols, Sizing, WHSettings, WrapMode
@@ -28,8 +29,16 @@ from .container import WidgetContainerMixin, _share_by_weight, _WeakCallback
 from .list_walker import SimpleFocusListWalker
 from .listbox import ListBox
 
-# _ScrollBarOptions is imported at run time, so code that imports it from this module keeps working.
-from .scrollable import SCROLLBAR_LEFT, ScrollBar, _scrollbar_arguments, _ScrollBarOptions
+# Released versions made _scrollbar_arguments and _ScrollBarOptions importable from here, so those imports work.
+# pylint: disable-next=unused-import
+from .scrollable import (
+    SCROLLBAR_LEFT,
+    ScrollBar,
+    _both_scrollbar_arguments,
+    _BothScrollBarOptions,
+    _scrollbar_arguments,  # noqa: F401
+    _ScrollBarOptions,  # noqa: F401
+)
 from .text import Text
 from .widget import Widget, WidgetError, WidgetWrap
 
@@ -44,6 +53,7 @@ if typing.TYPE_CHECKING:
     from .attr_map import _AttrMapLike
     from .container import _UnfocusedFocusAttrFunc
     from .list_walker import ListBoxContentsProto
+    from .scrollable._horizontal_bar import _HorizontalLayout
     from .widget import AbstractWidget
 
     # A cell as a caller gives it: a widget, or text markup that becomes a text cell.
@@ -1128,6 +1138,9 @@ class Table(Widget, WidgetContainerMixin[int]):
     - A focused cell that is selectable, and the focused header label, are scrolled into view when the focus moves.
     - Each edge with columns hidden past it shows a marker of :attr:`overflow_markers` on every row.
       A click with button 1 on it scrolls towards that edge, as the horizontal mouse wheel does.
+    - :attr:`overflow_scrollbar` draws a :class:`HorizontalScrollBar` under the columns in place of the markers.
+    - The table supports :class:`SupportsHorizontalScroll` with ``overflow_markers=None`` or ``overflow="hide"``,
+      see :meth:`cols_max`.
 
     A table built with ``sortable=True`` also offers its header for sorting:
 
@@ -1180,7 +1193,8 @@ class Table(Widget, WidgetContainerMixin[int]):
             OverflowSymbols.ARROW_ASCII_RIGHT,
         ),
         overflow_wheel_step: int = 1,
-        **scrollbar_options: typing.Unpack[_ScrollBarOptions],
+        overflow_scrollbar: bool | None = False,
+        **scrollbar_options: typing.Unpack[_BothScrollBarOptions],
     ) -> None:
         """Create the table.
 
@@ -1221,15 +1235,22 @@ class Table(Widget, WidgetContainerMixin[int]):
             ``None`` draws none, and an empty string draws none on that side
         :param overflow_wheel_step: columns that a notch of the horizontal mouse wheel,
             or of the vertical wheel with :kbd:`shift`, scrolls the columns by while they scroll
+        :param overflow_scrollbar: draw a :class:`HorizontalScrollBar` for the scrolling columns, in place of the
+            overflow markers: ``True`` always, ``None`` only while the columns do not fit, ``False`` never;
+            see :attr:`overflow_scrollbar`
         :param scrollbar_options: the :class:`ScrollBar` parameters with a ``scrollbar_`` prefix,
-            such as ``scrollbar_thumb_char``, ``scrollbar_end_markers``, ``scrollbar_side`` and ``scrollbar_attr``;
-            ignored while *scrollbar* is ``False``
+            such as ``scrollbar_thumb_char``, ``scrollbar_end_markers``, ``scrollbar_side`` and ``scrollbar_attr``,
+            ignored while *scrollbar* is ``False``;
+            and the :class:`HorizontalScrollBar` parameters with an ``overflow_scrollbar_`` prefix,
+            such as ``overflow_scrollbar_side`` and ``overflow_scrollbar_end_markers``,
+            ignored while *overflow_scrollbar* is ``False``
         :raises TableError: a column specification, *dividechars*, *max_rows*, a drop threshold, a row, the footer,
             *sort_marks* or *header_focus_attr* is invalid.
             *sortable* is set without *header*.
         :raises TypeError: a keyword argument is neither a parameter of the table nor one of *scrollbar_options*,
             also while *scrollbar* is ``False``.
-        :raises ValueError: :class:`ScrollBar` rejects the value of a ``scrollbar_`` parameter.
+        :raises ValueError: :class:`ScrollBar` rejects the value of a ``scrollbar_`` parameter,
+            or :class:`HorizontalScrollBar` the value of an ``overflow_scrollbar_`` parameter.
             Also when *home_end* is neither ``"any"`` nor ``"selectable"``,
             when *overflow* is neither ``"hide"`` nor ``"scroll"``,
             when *overflow_markers* is not ``None`` or a pair of one-line strings,
@@ -1237,7 +1258,7 @@ class Table(Widget, WidgetContainerMixin[int]):
         """
         overflow = self._valid_overflow(overflow)
         overflow_markers = _overflow.valid_markers(overflow_markers)
-        bar_options = _scrollbar_arguments("Table", scrollbar_options)
+        bar_options, hbar_options = _both_scrollbar_arguments("Table", scrollbar_options)
         if overflow_wheel_step < 1:
             raise ValueError(f"overflow_wheel_step must be at least 1, not {overflow_wheel_step!r}")
         if max_rows is not None and (not isinstance(max_rows, int) or isinstance(max_rows, bool) or max_rows < 0):
@@ -1259,6 +1280,8 @@ class Table(Widget, WidgetContainerMixin[int]):
         except AttrMapError as exc:
             raise TableError(f"invalid header_focus_attr {header_focus_attr!r}") from exc
         super().__init__()
+        # the horizontal scroll bar, built by the overflow_scrollbar setter at the end
+        self._hbar: _TableScrollBar | None = None
         self._layout = TableLayout(columns, dividechars=dividechars)
         self._sortable = sortable
         self._header = (
@@ -1316,6 +1339,9 @@ class Table(Widget, WidgetContainerMixin[int]):
         signals.connect_signal(self._listbox, "edge reached", Table._edge_reached, weak_args=[self])
         # connected last, so that filling the rows during construction sends no signal
         self._rows.set_focus_moved_callback(_WeakCallback(self, type(self)._focus_moved))
+        self._hbar_options = hbar_options
+        self._overflow_scrollbar: bool | None = False
+        self.overflow_scrollbar = overflow_scrollbar
 
     def _focus_moved(self, old: int | None, new: int | None) -> None:
         self._emit("focus changed", old, new)
@@ -1385,6 +1411,165 @@ class Table(Widget, WidgetContainerMixin[int]):
     def overflow_markers(self, overflow_markers: tuple[str, str] | None) -> None:
         self._overflow_markers = _overflow.valid_markers(overflow_markers)
         self._invalidate()
+
+    @property
+    def overflow_scrollbar(self) -> bool | None:
+        """When a :class:`HorizontalScrollBar` is drawn for the scrolling columns, in place of the overflow markers.
+
+        ``True`` always, ``None`` only while the columns do not fit, ``False`` never.
+        It has no effect while :attr:`overflow` is ``"hide"``.
+        The bar takes a row under or over the table, and only while the table keeps a row of body beside it.
+        Where it is not drawn, the overflow markers are.
+
+        :raises ValueError: :class:`HorizontalScrollBar` rejects an ``overflow_scrollbar_`` option of the table.
+        """
+        return self._overflow_scrollbar
+
+    @overflow_scrollbar.setter
+    def overflow_scrollbar(self, overflow_scrollbar: bool | None) -> None:
+        hbar = (
+            None
+            if overflow_scrollbar is False
+            else _TableScrollBar(
+                self,
+                visible=overflow_scrollbar,
+                **self._hbar_options,
+            )
+        )
+        self._overflow_scrollbar = overflow_scrollbar
+        self._hbar = hbar
+        self._invalidate()
+
+    def _invalidate(self) -> None:
+        """Drop the cached canvases of the table, and of the view its horizontal scroll bar wraps.
+
+        That view is rendered from the table, so its canvases, and the bar's built from them, go too.
+        """
+        if self._hbar is not None:
+            self._hbar.view._invalidate()
+        super()._invalidate()
+
+    def _drawn_hbar(
+        self,
+        size: tuple[()] | tuple[int] | tuple[int, int],
+        focus: bool,
+    ) -> tuple[_TableScrollBar, tuple[int] | tuple[int, int], _HorizontalLayout] | None:
+        """Return the horizontal scroll bar, the size to give it and its layout there, or ``None`` when not drawn.
+
+        The size ``()`` is taken as the flow size of the natural width.
+        Each public method asks this once and passes the layout on, so the bar is laid out once per call.
+        """
+        if self._hbar is None or self._overflow != "scroll":
+            return None
+        bar_size = size or (self._natural_width(),)
+        layout = self._hbar._layout(bar_size, focus)
+        return (self._hbar, bar_size, layout) if layout.drawn else None
+
+    def _protocol_size(
+        self,
+        size: tuple[()] | tuple[int] | tuple[int, int],
+        focus: bool,
+    ) -> tuple[int] | tuple[int, int]:
+        """Return the size the columns get within *size*: less the horizontal bar row while that is drawn.
+
+        :raises TableError: the columns scroll with overflow markers configured.
+        """
+        if self._overflow == "scroll" and self._overflow_markers is not None:
+            raise TableError(
+                "the horizontal scroll protocol of a table needs overflow_markers=None while the columns scroll"
+            )
+        if (drawn := self._drawn_hbar(size, focus)) is not None:
+            return drawn[2].ow_size
+        return size or (self._natural_width(),)
+
+    def cols_max(self, size: tuple[()] | tuple[int] | tuple[int, int], focus: bool = False) -> int:
+        """Return the columns of the table content at *size*, as :class:`SupportsHorizontalScroll` describes.
+
+        It equals the width on screen while the columns fit, and always with ``overflow="hide"``.
+        With ``overflow="scroll"`` the table needs ``overflow_markers=None`` for this,
+        so that what it reports is what it draws.
+        A :class:`HorizontalScrollBar` put around the table from outside also needs ``overflow_scrollbar=False``,
+        or the table draws a second bar.
+
+        :raises TableError: the columns scroll with overflow markers configured.
+        """
+        return self._cols_max(self._protocol_size(size, focus))
+
+    def hscroll_viewport(
+        self,
+        size: tuple[()] | tuple[int] | tuple[int, int],
+        focus: bool = False,
+    ) -> tuple[int, int]:
+        """Return the screen column at which the columns start, after a scrollbar on the left, and their width.
+
+        :raises TableError: as :meth:`cols_max` does.
+        """
+        return self._hscroll_viewport(self._protocol_size(size, focus))
+
+    def get_hscrollpos(self, size: tuple[()] | tuple[int] | tuple[int, int], focus: bool = False) -> int:
+        """Return the first content column shown at *size*, the focused cell scrolled into view as a render would.
+
+        :raises TableError: as :meth:`cols_max` does.
+        """
+        return self._get_hscrollpos(self._protocol_size(size, focus))
+
+    def set_hscrollpos(
+        self,
+        size: tuple[()] | tuple[int] | tuple[int, int],
+        position: int,
+        focus: bool = False,
+    ) -> None:
+        """Scroll the columns to the stop nearest to *position*, the lower one of two equally near.
+
+        The stops are the column starts, the start of the last view, and inside a column wider than the view,
+        each multiple of the view width from its start.
+        A focus change before the call is taken as shown, so the next render keeps the position.
+
+        :raises TableError: as :meth:`cols_max` does.
+        """
+        self._set_hscrollpos(self._protocol_size(size, focus), position)
+
+    def _cols_max(self, size: tuple[int] | tuple[int, int]) -> int:
+        """Return the columns of the content at *size*."""
+        return self._arrange(size).content
+
+    def _hscroll_viewport(self, size: tuple[int] | tuple[int, int]) -> tuple[int, int]:
+        """Return the screen column the columns start at in *size*, and their width on screen."""
+        arrangement = self._arrange(size)
+        return self._scrollbar_lead(arrangement), arrangement.visible
+
+    def _get_hscrollpos(self, size: tuple[int] | tuple[int, int]) -> int:
+        """Return the first content column shown at *size* without overflow markers."""
+        arrangement = self._arrange(size)
+        if arrangement.visible < 1 or (view := self._view(arrangement, None)[0]) is None:
+            return 0
+        return view.offset
+
+    def _set_hscrollpos(self, size: tuple[int] | tuple[int, int], position: int) -> None:
+        """Scroll the columns at *size*, without overflow markers, to the stop nearest to *position*.
+
+        An empty view, or columns that fit, keep the stored position.
+        """
+        arrangement = self._arrange(size)
+        width = arrangement.visible
+        if width < 1:
+            return
+        view, target = self._view(arrangement, None)
+        if view is None:
+            return
+        last = arrangement.content - width
+        spans = sorted(self._layout._column_spans(arrangement.content).values())
+        stops = {last}
+        for index, (start, span) in enumerate(spans):
+            end = spans[index + 1][0] if index + 1 < len(spans) else arrangement.content
+            # a column wider than the view stops each view width, so a drag reaches all of it
+            stops.update(stop for stop in range(start, min(end, last + 1), width if span > width else end))
+        position = min(max(position, 0), last)
+        offset = min(stops, key=lambda stop: (abs(stop - position), stop))
+        if (offset, target) != (self._scroll_offset, self._scroll_target):
+            self._scroll_offset = offset
+            self._scroll_target = target
+            self._invalidate()
 
     @typing.overload
     def sort(self, column: int | Hashable, *, key: None = None, reverse: bool = False) -> None: ...
@@ -1509,8 +1694,10 @@ class Table(Widget, WidgetContainerMixin[int]):
         self._header_focused = False
         self._invalidate()
 
-    def _header_target(self, arrangement: _Arrangement) -> int | None:
+    def _header_target(self, arrangement: _Arrangement, markers: tuple[str, str] | None) -> int | None:
         """Return the header column the focus is shown on at *arrangement*, or ``None`` when it cannot be shown.
+
+        *markers* are the overflow markers the columns are shown with, as for :meth:`_view`.
 
         It is the stored column when it is visible, otherwise the nearest visible column on its left on screen,
         or on its right when none is on the left.
@@ -1527,7 +1714,7 @@ class Table(Widget, WidgetContainerMixin[int]):
             first = 0
             if arrangement.visible < arrangement.content:
                 # the offset as _scroll_view shows it, also when the columns changed since the last render
-                marker = _overflow.marker_widths(self._overflow_markers, arrangement.visible)[0]
+                marker = _overflow.marker_widths(markers, arrangement.visible)[0]
                 first = min(self._scroll_offset, arrangement.content - (arrangement.visible - marker))
             return next(index for index, (start, width) in spans.items() if start + width > first)
         if stored in visible:
@@ -1872,10 +2059,14 @@ class Table(Widget, WidgetContainerMixin[int]):
         return widget, (maxcol, body_rows)
 
     def rows(self, size: tuple[int], focus: bool = False) -> int:
-        """Return the header, body and footer rows, at most :attr:`max_rows` of body.
+        """Return the header, body and footer rows, at most :attr:`max_rows` of body, and the horizontal bar row.
 
         Without :attr:`max_rows` every row is measured.
         """
+        return self._content_rows(size, focus) + (self._drawn_hbar(size, focus) is not None)
+
+    def _content_rows(self, size: tuple[int], focus: bool = False) -> int:
+        """Return the header, body and footer rows, at most :attr:`max_rows` of body."""
         arrangement = self._arrange(size)
         if (body_rows := arrangement.body_rows) is None:
             body_rows = self._body_rows(arrangement.content, sys.maxsize)
@@ -1897,13 +2088,25 @@ class Table(Widget, WidgetContainerMixin[int]):
         size: tuple[()] | tuple[int] | tuple[int, int],
         focus: bool = False,
     ) -> Canvas:
-        """Render the header, the rows and the footer, top to bottom.
+        """Render the header, the rows and the footer, top to bottom, and the horizontal bar when it is drawn.
 
         While the header has the focus, it is rendered with *focus* and the rows without it.
         """
+        if (drawn := self._drawn_hbar(size, focus)) is not None:
+            bar, bar_size, layout = drawn
+            return bar._render_at(layout, bar_size, focus)
+        return self._render(size, focus, self._overflow_markers)
+
+    def _render(
+        self,
+        size: tuple[()] | tuple[int] | tuple[int, int],
+        focus: bool,
+        markers: tuple[str, str] | None,
+    ) -> Canvas:
+        """Render the table with *markers* as the overflow markers, as :meth:`render` describes."""
         arrangement = self._arrange(size)
         maxcol, content, hrows, frows, body_rows, bar, _screen, _visible = arrangement
-        header_column = self._header_target(arrangement) if self._header_focused else None
+        header_column = self._header_target(arrangement, markers) if self._header_focused else None
 
         def edge(row: TableRow, rows: int, row_focus: bool = False) -> CompositeCanvas:
             """Render *row* over the scrollbar column, cut to *rows* rows."""
@@ -1939,11 +2142,17 @@ class Table(Widget, WidgetContainerMixin[int]):
         if not combine:
             return SolidCanvas(" ", arrangement.screen, 0)
         canvas = CanvasCombine(combine)
-        if (view := self._scroll_view(arrangement)) is None:
+        if (view := self._scroll_view(arrangement, markers)) is None:
             return canvas
-        return self._render_view(canvas, arrangement, view)
+        return self._render_view(canvas, arrangement, view, markers)
 
-    def _render_view(self, canvas: Canvas, arrangement: _Arrangement, view: _overflow.View) -> Canvas:
+    def _render_view(
+        self,
+        canvas: Canvas,
+        arrangement: _Arrangement,
+        view: _overflow.View,
+        markers: tuple[str, str] | None,
+    ) -> Canvas:
         """Cut the part of *view* out of *canvas*, rendered at the width the columns are laid out at.
 
         The scrollbar keeps its place, and an overflow marker fills each edge with columns hidden past it.
@@ -1954,7 +2163,7 @@ class Table(Widget, WidgetContainerMixin[int]):
         lead = self._scrollbar_lead(arrangement)
         trail = arrangement.maxcol - lead - arrangement.content
         right = arrangement.visible - view.left - view.width
-        markers = self._overflow_markers or ("", "")
+        left_marker, right_marker = markers or ("", "")
 
         def part(start: int, width: int) -> Canvas:
             """Return the *width* columns of *canvas* from column *start*."""
@@ -1965,9 +2174,9 @@ class Table(Widget, WidgetContainerMixin[int]):
         # a part of no width is left out: a canvas cannot be cut to no columns, and a marker of no width is not drawn
         parts: list[tuple[Callable[[], Canvas], bool, int]] = [
             (lambda: part(0, lead), False, lead),
-            (lambda: _overflow.render_marker(markers[0], rows, None), False, view.left),
+            (lambda: _overflow.render_marker(left_marker, rows, None), False, view.left),
             (lambda: part(lead + view.offset, view.width), True, view.width),
-            (lambda: _overflow.render_marker(markers[1], rows, None), False, right),
+            (lambda: _overflow.render_marker(right_marker, rows, None), False, right),
             (lambda: part(lead + arrangement.content, trail), False, trail),
         ]
         joined = CanvasJoin((make(), None, focus, width) for make, focus, width in parts if width)
@@ -1985,20 +2194,24 @@ class Table(Widget, WidgetContainerMixin[int]):
             return arrangement.maxcol - arrangement.content
         return 0
 
-    def _scroll_view(self, arrangement: _Arrangement) -> _overflow.View | None:
-        """Return the part of the columns shown at *arrangement*, or ``None`` when they do not scroll.
+    def _view(
+        self,
+        arrangement: _Arrangement,
+        markers: tuple[str, str] | None,
+    ) -> tuple[_overflow.View | None, Hashable]:
+        """Return the part of the columns shown at *arrangement*, and the name of what it keeps in view.
 
-        A selectable focused cell, or the focused header label, is scrolled into view when it changed
-        since the last call, or when the columns fitted at the last call.
+        It changes nothing; :meth:`_scroll_view` stores what it returns.
+        The view is ``None`` when the columns do not scroll.
+        *markers* are the overflow markers drawn at the edges, or ``None`` for a view without them.
+        A selectable focused cell, or the focused header label, is scrolled into view when it differs from the one
+        stored, and no target is stored after the columns fitted.
         A label or cell wider than the view is shown from its first column.
         """
         total, maxcol = arrangement.content, arrangement.visible
         if maxcol >= total:
-            # the focused cell is scrolled into view again once the columns scroll again
-            self._scroll_offset = 0
-            self._scroll_target = None
-            return None
-        widths = _overflow.marker_widths(self._overflow_markers, maxcol)
+            return None, None
+        widths = _overflow.marker_widths(markers, maxcol)
         middle = maxcol - sum(widths)
 
         def view_at(offset: int) -> _overflow.View:
@@ -2012,7 +2225,7 @@ class Table(Widget, WidgetContainerMixin[int]):
             )
 
         view = view_at(self._scroll_offset)
-        target, span = self._scroll_focus(arrangement)
+        target, span = self._scroll_focus(arrangement, markers)
         if target is not None and target != self._scroll_target:
             start, width = span
             if start < view.offset or width > view.width:
@@ -2021,18 +2234,28 @@ class Table(Widget, WidgetContainerMixin[int]):
                 view = view_at(start + width - middle)
                 if view.offset > start:
                     view = view_at(start)
+        return view, target
+
+    def _scroll_view(self, arrangement: _Arrangement, markers: tuple[str, str] | None) -> _overflow.View | None:
+        """Return the view of :meth:`_view`, and store its offset and its target as shown."""
+        view, target = self._view(arrangement, markers)
+        # while the columns fit nothing is kept, so the focused cell is scrolled into view once they scroll again
+        self._scroll_offset = 0 if view is None else view.offset
         self._scroll_target = target
-        self._scroll_offset = view.offset
         return view
 
-    def _scroll_focus(self, arrangement: _Arrangement) -> tuple[Hashable, tuple[int, int]]:
+    def _scroll_focus(
+        self,
+        arrangement: _Arrangement,
+        markers: tuple[str, str] | None,
+    ) -> tuple[Hashable, tuple[int, int]]:
         """Return a name for what the columns keep in view, and its first column and width.
 
         It is the focused header label, or else the focused cell of the focused row when that cell is selectable.
         The name is ``None``, with ``(0, 0)``, when there is nothing to keep in view.
         """
         spans = self._layout._column_spans(arrangement.content)
-        if self._header_focused and (column := self._header_target(arrangement)) is not None:
+        if self._header_focused and (column := self._header_target(arrangement, markers)) is not None:
             return ("header", column), spans[column]
         if (position := self._rows.focus) is None:
             return None, (0, 0)
@@ -2102,9 +2325,20 @@ class Table(Widget, WidgetContainerMixin[int]):
         :returns: ``None`` if the rows, the header or a handler handled the key, otherwise the key.
             A handler handles the key by returning a true value.
         """
+        if (drawn := self._drawn_hbar(size, True)) is not None:
+            return self._keypress(drawn[2].ow_size, key, None)
+        return self._keypress(size, key, self._overflow_markers)
+
+    def _keypress(
+        self,
+        size: tuple[()] | tuple[int] | tuple[int, int],
+        key: str,
+        markers: tuple[str, str] | None,
+    ) -> str | None:
+        """Handle *key* with *markers* as the overflow markers, as :meth:`keypress` describes."""
         if self._header_focused:
             arrangement = self._arrange(size)
-            if (column := self._header_target(arrangement)) is not None:
+            if (column := self._header_target(arrangement, markers)) is not None:
                 return self._header_keypress(arrangement, column, key)
             self._end_header_focus()
         if (body := self._body_call_size(size)) is None:
@@ -2116,7 +2350,11 @@ class Table(Widget, WidgetContainerMixin[int]):
         if command == Command.ACTIVATE:
             if self._rows.focus is not None and signals.emit_signal(self, "activate", self, self._rows.focus):
                 return None
-        elif command == Command.UP and self._sortable and (column := self._header_target(arrangement)) is not None:
+        elif (
+            command == Command.UP
+            and self._sortable
+            and (column := self._header_target(arrangement, markers)) is not None
+        ):
             if self._header_column is None:
                 self._header_column = column
             self._header_focused = True
@@ -2124,7 +2362,7 @@ class Table(Widget, WidgetContainerMixin[int]):
             return None
         elif (
             command in {Command.LEFT, Command.RIGHT}
-            and (view := self._scroll_view(arrangement)) is not None
+            and (view := self._scroll_view(arrangement, markers)) is not None
             and self._scroll_by(arrangement, view, 1 if command == Command.RIGHT else -1)
         ):
             return None
@@ -2171,9 +2409,25 @@ class Table(Widget, WidgetContainerMixin[int]):
 
         :returns: whether the rows, a ``"header activated"`` handler or the scrolling handled the event.
         """
+        if (drawn := self._drawn_hbar(size, focus)) is not None:
+            bar, bar_size, layout = drawn
+            return bar._mouse_event_at(layout, bar_size, event, button, col, row, focus)
+        return self._mouse_event(size, event, button, col, row, focus, self._overflow_markers)
+
+    def _mouse_event(
+        self,
+        size: tuple[()] | tuple[int] | tuple[int, int],
+        event: str,
+        button: int,
+        col: int,
+        row: int,
+        focus: bool,
+        markers: tuple[str, str] | None,
+    ) -> bool | None:
+        """Handle a mouse event with *markers* as the overflow markers, as :meth:`mouse_event` describes."""
         if self._overflow == "scroll":
             arrangement = self._arrange(size)
-            if (view := self._scroll_view(arrangement)) is not None:
+            if (view := self._scroll_view(arrangement, markers)) is not None:
                 if (event == "mouse press" and button in {MouseButton.WHEEL_LEFT, MouseButton.WHEEL_RIGHT}) or (
                     event == "shift mouse press" and button in {MouseButton.WHEEL_UP, MouseButton.WHEEL_DOWN}
                 ):
@@ -2183,7 +2437,7 @@ class Table(Widget, WidgetContainerMixin[int]):
                         if not self._scroll_by(arrangement, view, step):
                             break
                         scrolled = True
-                        if (view := self._scroll_view(arrangement)) is None:
+                        if (view := self._scroll_view(arrangement, markers)) is None:
                             raise AssertionError("scrolling the columns cannot make them fit")
                     return scrolled
                 lead = self._scrollbar_lead(arrangement)
@@ -2202,7 +2456,7 @@ class Table(Widget, WidgetContainerMixin[int]):
             arrangement = self._arrange(size)
             if row < arrangement.header_rows:
                 return self._header_click(arrangement, event, button, col)
-            if self._header_focused and self._header_target(arrangement) is None:
+            if self._header_focused and self._header_target(arrangement, markers) is None:
                 self._end_header_focus()
         if (body := self._body_call_size(size)) is None:
             return False
@@ -2246,8 +2500,18 @@ class Table(Widget, WidgetContainerMixin[int]):
 
         It is ``None`` while the columns scroll it out of view.
         """
+        if (drawn := self._drawn_hbar(size, True)) is not None:
+            return drawn[0]._cursor_at(drawn[2])
+        return self._cursor_coords(size, self._overflow_markers)
+
+    def _cursor_coords(
+        self,
+        size: tuple[()] | tuple[int] | tuple[int, int],
+        markers: tuple[str, str] | None,
+    ) -> tuple[int, int] | None:
+        """Return the cursor with *markers* as the overflow markers, as :meth:`get_cursor_coords` describes."""
         arrangement = self._arrange(size)
-        if self._header_focused and (column := self._header_target(arrangement)) is not None:
+        if self._header_focused and (column := self._header_target(arrangement, markers)) is not None:
             coords: tuple[int, int] | None = self._header_cursor(arrangement, column)
         elif (body := self._body_call_size(size)) is None:
             return None
@@ -2255,7 +2519,7 @@ class Table(Widget, WidgetContainerMixin[int]):
             widget, body_size, arrangement = body
             if (coords := widget.get_cursor_coords(body_size)) is not None:
                 coords = coords[0], coords[1] + arrangement.header_rows
-        if coords is None or (view := self._scroll_view(arrangement)) is None:
+        if coords is None or (view := self._scroll_view(arrangement, markers)) is None:
             return coords
         col = self._screen_col(arrangement, view, coords[0])
         return None if col is None else (col, coords[1])

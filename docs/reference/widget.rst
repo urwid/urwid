@@ -385,4 +385,14 @@ ScrollBar
 .. autoclass:: urwid.widget.scrollable.ScrollbarSymbols
    :undoc-members:
 
+HorizontalScrollBar
+~~~~~~~~~~~~~~~~~~~
+
+.. autoclass:: HorizontalScrollBar
+
+.. autoclass:: urwid.widget.scrollable.HorizontalScrollbarSymbols
+   :undoc-members:
+
+.. autoclass:: urwid.widget.scrollable.SupportsHorizontalScroll
+
 .. currentmodule:: urwid

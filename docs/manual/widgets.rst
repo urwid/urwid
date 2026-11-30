@@ -164,6 +164,8 @@ content.
    * - :class:`Scrollable`
      - ``'box'``, and ``'flow'`` as well with ``flow=True`` around a flow
        widget; see `Scrollable Widget`_
+   * - :class:`HorizontalScrollBar`
+     - ``'box'``, and ``'flow'`` as well when the wrapped widget supports it
    * - :class:`Frame`
      - ``'box'``, and ``'flow'`` as well with ``flow=True`` when its body
        also supports ``'flow'``; it accepts a flow size whenever its body does
@@ -1270,6 +1272,30 @@ as ``Tabs.Symbols``, or any text::
         overflow_markers=(urwid.Table.Symbols.GUILLEMET_LEFT, urwid.Table.Symbols.GUILLEMET_RIGHT),
     )
 
+``overflow_scrollbar=None`` draws a :class:`HorizontalScrollBar` under the
+columns while they do not fit, and ``overflow_scrollbar=True`` always; the
+overflow markers are not drawn while the bar is.  The bar takes a row, and
+only while the table keeps a row of body beside it, so a table squeezed to its
+header shows the markers again.  A drag on the thumb stops at the column
+starts, at the last view, and every view width inside a column wider than the view.  The :class:`HorizontalScrollBar` parameters are passed with an
+``overflow_scrollbar_`` prefix::
+
+    table = urwid.Table(
+        columns,
+        rows,
+        overflow="scroll",
+        overflow_scrollbar=None,
+        overflow_scrollbar_end_markers=(
+            urwid.HorizontalScrollBar.Symbols.ARROW_TRIANGLE_LEFT,
+            urwid.HorizontalScrollBar.Symbols.ARROW_TRIANGLE_RIGHT,
+        ),
+    )
+
+    Col0 Col1 C
+    a00  a01  a
+    a10  a11  a
+    ◀████     ▶
+
 A column is named by its index in the list of columns, or by a ``key``.
 A ``key`` is any hashable value except a number, which would read as an index.
 A column without a ``key`` is also named by its label in lower case, while no
@@ -1651,6 +1677,37 @@ In case of other widget types, they should be wrapped to support BOX sizing.
 
 Keyboard positioning keys and mouse wheel is used for scrolling if not handled by the wrapped widget.
 Scrolling is done on per-line basis.
+
+HorizontalScrollBar Widget
+--------------------------
+The :class:`HorizontalScrollBar` widget draws a scroll bar row under its wrapped widget, or over it with
+``side="top"``, for a widget that scrolls its columns sideways.
+``visible`` works as for :class:`ScrollBar`, and so do ``end_markers``, the display attributes and
+``delegate_selectable``; its symbols are in ``HorizontalScrollBar.Symbols``.
+A press on the thumb grabs it, a press on the trough jumps there, and a click on an end marker
+is one notch of the horizontal mouse wheel for the wrapped widget.
+:class:`Table` builds one itself with ``overflow_scrollbar=``; see `Table Widgets`_.
+
+The wrapped widget supports the horizontal scroll protocol, :class:`~urwid.widget.scrollable.SupportsHorizontalScroll`:
+
+* ``cols_max(size, focus=False)`` returns the content columns in total.
+* ``hscroll_viewport(size, focus=False)`` returns the screen column at which the scrolling part starts, and its width.
+* ``get_hscrollpos(size, focus=False)`` returns the first content column shown.
+* ``set_hscrollpos(size, position, focus=False)``, optional, scrolls to a position, which the widget may move to
+  a position it can show; the thumb and the trough take clicks and drags only when the widget has it.
+
+*size* is the size the bar gives the widget, a flow or a box size, and each method answers from it and the
+widget's current state, so the bar is right before the first render and right after a resize.
+The widget may sit inside :class:`AttrMap` decorations, which keep its size and its columns.
+Any other decoration, such as :class:`Padding` or :class:`LineBox`, goes outside the bar.
+
+A :class:`Table` supports the protocol with ``overflow_markers=None``, or with ``overflow="hide"``, where it does
+not scroll; its protocol methods raise :exc:`TableError` with markers configured while the columns scroll.
+So a table wrapped from outside needs ``overflow_markers=None``, and ``overflow_scrollbar=False`` so that it draws
+no second bar::
+
+    table = urwid.Table(columns, rows, overflow="scroll", overflow_markers=None)
+    widget = urwid.HorizontalScrollBar(table, side="top")
 
 Scrollable Widget
 -----------------

@@ -81,6 +81,37 @@ class SupportsRelativeScroll(AbstractBoxWidget, typing.Protocol):
         ...
 
 
+@typing.runtime_checkable
+class SupportsHorizontalScroll(typing.Protocol):
+    """Horizontal scroll specific methods.
+
+    *size* is the size the scroll bar gives the widget: a flow size ``(maxcol,)`` or a box size ``(maxcol, maxrow)``.
+    Each method answers from *size* and the current state of the widget alone,
+    so the answer is correct before the first render and right after a resize.
+    The three answers describe one picture: the viewport shows exactly the content columns
+    from :meth:`get_hscrollpos` to :meth:`get_hscrollpos` plus the viewport width, in every cell of the viewport.
+
+    A widget that can be scrolled from the bar also defines ``set_hscrollpos(size, position, focus=False)``.
+    It limits *position* to the range of :meth:`get_hscrollpos`, may move it to a position it can show,
+    and invalidates itself when the position changed.
+    """
+
+    def cols_max(self, size: tuple[int] | tuple[int, int], focus: bool = False) -> int:
+        """Return the content columns in total."""
+        ...
+
+    def hscroll_viewport(self, size: tuple[int] | tuple[int, int], focus: bool = False) -> tuple[int, int]:
+        """Return the screen column at which the scrolling part starts, and its width.
+
+        A widget that scrolls its whole width returns ``(0, size[0])``.
+        """
+        ...
+
+    def get_hscrollpos(self, size: tuple[int] | tuple[int, int], focus: bool = False) -> int:
+        """Return the first content column shown, from 0 to :meth:`cols_max` less the viewport width."""
+        ...
+
+
 def orig_iter(w: AbstractWidget) -> Iterator[AbstractWidget]:
     """Yield `w` and each of its `original_widget` ancestors, stopping at the first cycle."""
     visited = {w}

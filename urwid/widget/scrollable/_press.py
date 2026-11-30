@@ -29,6 +29,31 @@ from urwid.util import is_mouse_press
 
 from ..constants import MouseButton
 
+
+class _Track(typing.Protocol):
+    """The thumb geometry of one axis of a scroll bar, in cells of the bar."""
+
+    @property
+    def track_start(self) -> int:
+        """Cell of the bar at which the track starts, after the start marker."""
+        ...
+
+    @property
+    def thumb_offset(self) -> int:
+        """Trough cells of the track before the thumb."""
+        ...
+
+    @property
+    def thumb_length(self) -> int:
+        """Cells of the thumb."""
+        ...
+
+    @property
+    def thumb_travel(self) -> int:
+        """Track cells the thumb does not cover, which are the cells it can move by."""
+        ...
+
+
 # Mouse wheel buttons, vertical and horizontal: they send no release, so they never start or follow a drag.
 _WHEEL_BUTTONS: typing.Final = frozenset(
     (
@@ -52,9 +77,9 @@ class _PressTracker:
     def __init__(self) -> None:
         self.on_bar: bool | None = None  # None while no press is held
         self.on_marker = False
-        # Set by the bar on a press of its thumb or its track, and read while that press is held:
+        # Set by thumb_target() on a press of the thumb or the track, and read while that press is held:
         self.grab = 0  # cells from the start of the thumb to the pressed cell
-        self.last_cell = 0  # bar cell of the press, or of the last drag the bar moved the thumb for
+        self.last_cell = 0  # bar cell of the press, or of the last drag the thumb was moved for
 
     def route(self, event: str, button: int, on_bar: bool, on_marker: bool) -> tuple[bool, bool, bool]:
         """Return where a mouse event goes, given where it is.
@@ -68,7 +93,7 @@ class _PressTracker:
         :param event: the mouse event name, such as ``'mouse press'``.
         :param button: the mouse button of the event.
         :param on_bar: the event is on the bar.
-        :param on_marker: the event is on an end marker of the bar.
+        :param on_marker: the event is on a cell of the bar that never moves the thumb, such as an end marker.
         :returns: whether the event goes to the bar, whether to an end marker,
             and whether it was routed by its press: a drag or a release.
         """
@@ -84,3 +109,30 @@ class _PressTracker:
         if "release" in event:
             self.on_bar, self.on_marker = None, False
         return on_bar, on_marker, follows_press
+
+    def thumb_target(self, event: str, cell: int, track: _Track) -> int | None:
+        """Return the thumb offset to scroll to for a mouse event of button 1 at bar *cell*, or ``None`` for none.
+
+        A press on the thumb records where in the thumb it was pressed and scrolls nothing.
+        A press on the trough moves the thumb start to *cell*, as far as the track allows,
+        and grabs the thumb where it is then under *cell*.
+        A drag or a release puts the thumb so that the grabbed cell is at *cell*, as far as the track allows.
+        It scrolls nothing at the cell of the last move, so a pointer that has not moved scrolls nothing,
+        although the position drawn at a thumb cell does not map back to itself.
+        It scrolls nothing either when the thumb would stay where it is drawn.
+
+        :returns: an offset in the track, beyond the travel for a press past the end of it.
+        """
+        place = cell - track.track_start
+        if is_mouse_press(event):
+            self.last_cell = cell
+            self.grab = place - track.thumb_offset
+            if 0 <= self.grab < track.thumb_length:
+                return None
+            self.grab = place - min(place, track.thumb_travel)
+            return place
+        if cell == self.last_cell:
+            return None
+        self.last_cell = cell
+        offset = min(max(place - self.grab, 0), track.thumb_travel)
+        return None if offset == track.thumb_offset else offset

@@ -28,6 +28,7 @@ class SymbolTablesTest(unittest.TestCase):
                     urwid.Divider.Symbols,
                     urwid.Tabs.Symbols,
                     urwid.ScrollBar.Symbols,
+                    urwid.HorizontalScrollBar.Symbols,
                     urwid.TreeWidget.Symbols,
                     urwid.CheckBox.Symbols,
                 )
