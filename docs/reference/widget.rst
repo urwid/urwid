@@ -258,6 +258,10 @@ ListBox
 ~~~~~~~
 
 .. autoclass:: ListBox
+   :inherited-members:
+   :exclude-members: base_widget, enter_selectable, focus_first_selectable, focus_last_selectable, get_focus_path,
+      get_focus_widgets, pack, request_focus, select_navigation, set_focus_path, unfocused_focus_attr,
+      unfocused_focus_attr_func
 
 TreeListBox
 ~~~~~~~~~~~
@@ -289,6 +293,8 @@ Table
 ~~~~~
 
 .. autoclass:: Table
+   :inherited-members:
+   :exclude-members: base_widget, get_focus_path, get_focus_widgets, request_focus, set_focus_path
 
 TableRow
 ~~~~~~~~
