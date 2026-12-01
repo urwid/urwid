@@ -11,6 +11,7 @@ from urwid.str_util import calc_width, move_next_char
 from urwid.util import LayeredAttr, rle_len
 
 from ..constants import Align, MouseButton, WrapMode
+from ..text import Text
 from ._undo import _EditUndo
 
 if typing.TYPE_CHECKING:
@@ -339,6 +340,47 @@ class _EditRender(_EditUndo):
         if (placeholder := self._placeholder_layout(size[0])) is not None:
             return len(placeholder[2])
         return self._w.rows(size, focus)
+
+    def pack(  # type: ignore[override]
+        self,
+        size: tuple[()] | tuple[int] | None = None,
+        focus: bool = False,
+    ) -> tuple[int, int]:
+        """Return the columns and rows the edit needs, with a column for the cursor after the text.
+
+        The cursor column is reserved whatever the focus and the cursor position,
+        so a layout sized by this method keeps its width while the cursor moves.
+        Rendered at the width returned for ``()``, left-aligned or centred text shows every character
+        and the cursor after the last one.
+        Right-aligned text gets no cursor column, because the spare column would be on its left.
+        While the :attr:`placeholder` is drawn, the columns cover it as well,
+        and the rows are those :meth:`rows` reports at the returned width.
+        With *size*, the columns never exceed its width,
+        so a line as wide as the size still puts the cursor on its last character.
+
+        >>> from urwid import Edit
+        >>> Edit("> ", "hello").pack(())
+        (8, 1)
+        >>> Edit("> ", "hello").pack((5,))
+        (5, 2)
+        >>> Edit("> ", "hello", align="right").pack(())
+        (7, 1)
+        >>> Edit("> ", placeholder="type here").pack(())
+        (11, 1)
+        """
+        cols, rows = self._w.pack(size, focus)
+        if self._w.align != Align.RIGHT:
+            cols += 1
+        placeholder = self._placeholder_ta is not None and not self._edit_text
+        if placeholder:
+            placeholder_text, _placeholder_attrib = self._placeholder_ta  # type: ignore[misc]  # checked above
+            text = self._caption + placeholder_text  # type: ignore[operator]  # type normalised
+            cols = max(cols, Text(text, self._w.align, self._w.wrap, self._w.layout).pack(size, focus)[0])
+        if size:
+            cols = min(cols, size[0])
+        if placeholder and cols:
+            rows = self.rows((cols,), focus)
+        return cols, rows
 
     def _placeholder_layout(
         self,
