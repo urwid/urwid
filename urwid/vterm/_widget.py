@@ -23,7 +23,7 @@
 from __future__ import annotations
 
 import atexit
-import errno
+import contextlib
 import os
 import selectors
 import types
@@ -60,6 +60,7 @@ from urwid.vterm._keys import (
     _kitty_key_report,
     _xterm_key_sequence,
 )
+from urwid.vterm._transport import InputClosedError, SessionClosedError, TerminalTransport, TransportClosedError
 from urwid.widget import MouseButton, Sizing, Widget
 
 if typing.TYPE_CHECKING:
@@ -142,6 +143,59 @@ def _mouse_report(code: int, col: int, row: int, release: bool, encoding: Privat
     return f"{CSI}M".encode("ascii") + bytes(values)
 
 
+class _MasterView(TerminalTransport):
+    """The pty master that a subclass assigned to :attr:`Terminal.master` itself, read through the transport calls.
+
+    The widget owns no child behind it: :meth:`close` does nothing, and :meth:`Terminal.terminate` ends the child.
+    The master may be blocking, so a read waits for nothing and a write is non-blocking for that write only.
+    """
+
+    __slots__ = ("_widget",)
+
+    def __init__(self, widget: Terminal) -> None:
+        self._widget = widget
+
+    def start(self, width: int, height: int) -> None:
+        """Refuse to start: the subclass started its child itself.
+
+        :raises RuntimeError: always.
+        """
+        raise RuntimeError("the child of a pty master assigned by hand is started by its subclass")
+
+    def fileno(self) -> int:
+        """Return the master."""
+        return typing.cast("int", self._widget.master)
+
+    def read(self) -> bytes | None:
+        """Read what arrived, only when the master is readable.
+
+        :raises OSError: as :func:`urwid.vterm._pty.read`.
+        """
+        with selectors.DefaultSelector() as selector:
+            selector.register(self.fileno(), selectors.EVENT_READ)
+            if not selector.select(0):
+                return None
+        return _pty.read(self.fileno())
+
+    def write(self, data: bytes) -> int:
+        """Write what the master takes now.
+
+        :raises SessionClosedError: the child side of the pty is closed.
+        :raises OSError: as :func:`urwid.vterm._pty.write`.
+        """
+        return _pty.write_to_blocking(self.fileno(), data)
+
+    def resize(self, width: int, height: int) -> None:
+        """Set the pty's size.
+
+        :raises OSError: as :func:`urwid.vterm._pty.set_size`.
+        """
+        _pty.set_size(self.fileno(), width, height)
+
+    def close(self) -> None:
+        """Do nothing: :meth:`Terminal.terminate` ends the child and closes the master."""
+
+
 class Terminal(Widget):
     """Widget that runs a child process (or callable) and renders its terminal output."""
 
@@ -156,12 +210,19 @@ class Terminal(Widget):
     _SYNCHRONIZED_OUTPUT_DRAIN_LIMIT: typing.ClassVar[int] = 1 << 16
 
     def __init_subclass__(cls, **kwargs: typing.Any) -> None:
-        """Warn about a subclass that overrides the deprecated :meth:`_reap_child`."""
+        """Warn about a subclass that overrides the deprecated :meth:`_reap_child` or :meth:`_send`."""
         super().__init_subclass__(**kwargs)
         if "_reap_child" in cls.__dict__:
             _deprecation.warn(
                 f"{cls.__module__}.{cls.__qualname__} overrides Terminal._reap_child(). "
                 "Terminal.terminate() reaps the child itself.",
+                since="5.3.0",
+                removed_in="6.0",
+            )
+        if "_send" in cls.__dict__:
+            _deprecation.warn(
+                f"{cls.__module__}.{cls.__qualname__} overrides Terminal._send(). "
+                "Give the Terminal a transport to send its input elsewhere.",
                 since="5.3.0",
                 removed_in="6.0",
             )
@@ -171,7 +232,7 @@ class Terminal(Widget):
         command: tuple[str | bytes | os.PathLike[str] | os.PathLike[bytes], ...]
         | list[str | bytes | os.PathLike[str] | os.PathLike[bytes]]
         | Callable[[], typing.Any]
-        | None,
+        | None = None,
         env: Mapping[str, str] | Iterable[tuple[str, str]] | None = None,
         main_loop: _WatchLoop | None = None,
         escape_sequence: str | None = None,
@@ -179,7 +240,8 @@ class Terminal(Widget):
         *,
         scroll_on_output: bool = True,
         pass_signal_keys: bool = True,
-        term: TermType = "linux",
+        term: TermType | None = None,
+        transport: TerminalTransport | None = None,
     ) -> None:
         """Initialize a terminal emulator widget.
 
@@ -215,11 +277,18 @@ class Terminal(Widget):
         Set it to ``False`` when that terminal is not the one the user types into, as for a widget shown in a browser,
         to keep the application's own terminal as it is.
 
-        ``term`` is the terminal type the child is given as ``TERM``: ``"linux"`` follows the Linux console where it
-        differs from xterm, and ``"xterm-256color"`` follows xterm, in the keys sent and in the control functions read,
+        ``term`` is the terminal type: ``"linux"`` follows the Linux console where it differs from xterm,
+        and ``"xterm-256color"`` follows xterm, in the keys sent and in the control functions read,
         as :ref:`the manual <basic-grafic-widgets>` describes.
+        ``None`` means ``"linux"``.
+        A child on a pty is given it as ``TERM``; what the peer of another transport takes the terminal to be is
+        that transport's business.
 
-        :raises ValueError: *term* is not one of those terminal types.
+        ``transport`` is the channel to the program shown, a :class:`TerminalTransport`,
+        instead of a child process on a pty; *command* and *env* are then left out.
+
+        :raises ValueError: *term* is not one of those terminal types, or *command* or *env* is given with
+            *transport*.
 
         .. note::
 
@@ -227,8 +296,12 @@ class Terminal(Widget):
             It is taken from the locale at start-up, and ``urwid.set_encoding("utf-8")`` sets it.
             See :ref:`text-encodings` for more details.
         """
+        if term is None:
+            term = "linux"
         if term not in _term_state.TERM_TYPES:
             raise ValueError(f"term must be one of {sorted(_term_state.TERM_TYPES)}, not {term!r}")
+        if transport is not None and (command is not None or env is not None):
+            raise ValueError("command and env are for a child on a pty, which a transport replaces")
         super().__init__()
 
         #: The terminal type the child is given, see :meth:`__init__`.
@@ -260,14 +333,29 @@ class Terminal(Widget):
 
         self.main_loop = main_loop
 
-        self.master: int | None = None
+        # the channel to the program shown: given, or the PtyTransport spawn() builds; None before that
+        self._transport = transport
+        # spawn() returned, so the session runs or ran
+        self._started = False
+        # spawn() ran by a direct call, and the next render or key installs the watch
+        self._unwatched_start = False
+        # the size touch_term() is about to apply, which spawn() starts the session at
+        self._start_size: tuple[int, int] | None = None
+        # the latest size whose in-band report the transport took none of, sent when it has room
+        self._pending_size: tuple[int, int] | None = None
+        # the peer takes no more input, while its output may still come
+        self._input_closed = False
+        # request_terminate() was called; the widget ends the session where it is in control
+        self._terminate_requested = False
+        # the pty master and the child of a subclass that assigns them itself, without a transport
+        self._master: int | None = None
+        self._pid: int | None = None
         # the loop add_watch() watches the pty on, None while no watch is set
         self._watch_loop: _WatchLoop | None = None
         # what _watch_loop.watch_file() returned for the pty; not always the descriptor, as tornado and trio show
         self._watch_handle: typing.Any = None
         # for a MainLoop found running, the start it was found in: the watch lasts for that one start
         self._watch_activation: object = None
-        self.pid: int | None = None
         # how the child ended, see exit_status
         self._exit_status: int | None = None
 
@@ -291,8 +379,138 @@ class Terminal(Widget):
         It is ``None`` while the child runs, and stays ``None`` when the child was reaped elsewhere,
         or did not exit on the hangup alone within the time :meth:`terminate` waits for it.
         For a child that SIGKILL did not end within that time, it is set when the child exits.
+        With a transport other than a pty, it is the transport's :attr:`~TerminalTransport.exit_status`.
         """
+        if self._transport is not None:
+            return self._transport.exit_status
         return self._exit_status
+
+    @property
+    def pid(self) -> int | None:
+        """The pid of the child on the pty, ``None`` before the start and with a transport other than a pty.
+
+        .. deprecated:: 5.3.0
+            Assigning it is deprecated: give the widget a transport instead.
+            This API will be removed in version 8.0.
+        """
+        if isinstance(self._transport, _pty.PtyTransport):
+            return self._transport.pid
+        if self._transport is not None:
+            return None
+        return self._pid
+
+    @pid.setter
+    def pid(self, pid: int | None) -> None:
+        _deprecation.warn(
+            "Assigning Terminal.pid is deprecated. Give the Terminal a transport instead.",
+            since="5.3.0",
+            removed_in="8.0",
+            category=PendingDeprecationWarning,
+        )
+        if isinstance(self._transport, _pty.PtyTransport):
+            self._transport.pid = pid
+        else:
+            self._pid = pid
+
+    @property
+    def master(self) -> int | None:
+        """The pty master, ``None`` before the start and with a transport other than a pty.
+
+        It is non-blocking from the start on.
+
+        .. deprecated:: 5.3.0
+            Assigning it is deprecated: give the widget a transport instead.
+            This API will be removed in version 8.0.
+        """
+        if isinstance(self._transport, _pty.PtyTransport):
+            return self._transport.master
+        if self._transport is not None:
+            return None
+        return self._master
+
+    @master.setter
+    def master(self, master: int | None) -> None:
+        _deprecation.warn(
+            "Assigning Terminal.master is deprecated. Give the Terminal a transport instead.",
+            since="5.3.0",
+            removed_in="8.0",
+            category=PendingDeprecationWarning,
+        )
+        transport = self._transport
+        if not isinstance(transport, _pty.PtyTransport):
+            self._master = master
+        elif master is None or master == transport.master:
+            transport.master = master
+        elif self._watch_loop is None:
+            _pty.set_nonblocking(master)
+            transport.master = master
+        else:
+            self._replace_watched_master(transport, master)
+
+    def _replace_watched_master(self, transport: _pty.PtyTransport, master: int) -> None:
+        """Make *master* the descriptor of *transport*, moving the watch to it as one step.
+
+        The old descriptor is the caller's from then on.
+        When the loop refuses the new descriptor, the old one is put back with its watch, and the error is raised.
+        When it refuses the old one again too, the session cannot be read any more and is ended.
+        """
+        old = typing.cast("int", transport.master)
+        loop = typing.cast("_WatchLoop", self._watch_loop)
+        activation = self._watch_activation
+        self.remove_watch()
+        flags: int | None = None
+        try:
+            flags = _pty.set_nonblocking(master)
+            transport.master = master
+            self._watch_handle = loop.watch_file(master, self.feed)
+        except BaseException as first:
+            transport.master = old
+            if flags is not None:
+                _pty.restore_flags(master, flags)
+            try:
+                self._watch_handle = loop.watch_file(old, self.feed)
+            except Exception:
+                self.logger.exception("Watching the pty master again failed")
+                self.terminate()
+                raise first from None
+            self._watch_loop, self._watch_activation = loop, activation
+            self._write_unsent()
+            raise
+        self._watch_loop, self._watch_activation = loop, activation
+        self._write_unsent()
+
+    def request_terminate(self) -> None:
+        """End the session from any thread, as end of file does: the widget terminates and sends ``"closed"``.
+
+        The request is kept until the widget acts on it, at its next render, key, output, or watch registration.
+        On a :class:`MainLoop` that watches the widget, it acts at once, through :meth:`MainLoop.call_from_thread`.
+        With an event loop given as *main_loop* that is not a :class:`MainLoop`, it acts at its next operation.
+        A request during the start is acted on when the start returns.
+        """
+        self._terminate_requested = True
+        loop = self._watch_loop
+        if isinstance(loop, event_loop.MainLoop):
+            # a loop that stops leaves the request to the widget's next operation
+            with contextlib.suppress(RuntimeError):
+                loop.call_from_thread(self._terminate_if_watched_on, loop)
+
+    def _terminate_if_watched_on(self, loop: event_loop.MainLoop) -> None:
+        """Act on a termination request on *loop*, unless the watch moved to another loop meanwhile."""
+        if self._watch_loop is loop:
+            self._consume_terminate_request()
+
+    def _consume_terminate_request(self) -> bool:
+        """End the session when a termination was requested, and return whether the widget is terminated."""
+        if self._terminate_requested:
+            self._end_session()
+        return self.terminated
+
+    def _end_session(self) -> None:
+        """Terminate the widget and send ``"closed"``, once."""
+        if self.terminated:
+            return
+        self.terminate()
+        self._emit("closed")
 
     def get_cursor_coords(self, size: tuple[int, int]) -> tuple[int, int] | None:
         """Return where the cursor is drawn at *size* when the widget has focus.
@@ -322,24 +540,51 @@ class Terminal(Widget):
         return (x, y + self.term.scrolling_up)
 
     def spawn(self) -> None:
-        """Fork the child process running :attr:`command` and connect it to a new pty."""
-        env = self.env
-        env["TERM"] = self.term_type
+        """Start the session: start the transport, or fork the child running :attr:`command` on a new pty.
 
-        self.pid, self.master = _pty.fork_child(self.command, env)
+        It starts at the size the render or key that needs the session is about to apply, or at 80 by 24 when it is
+        called before any.
+        A started widget is not started again.
+
+        :raises TransportClosedError: the given transport was closed before.
+        :raises Exception: what the transport's :meth:`~TerminalTransport.start` raised.
+        """
+        if self._started:
+            return
+        width, height = self._start_size or (80, 24)
+        if self._transport is None:
+            env = self.env
+            env["TERM"] = self.term_type
+            transport = _pty.PtyTransport(
+                self.command,
+                env,
+                # a subclass that overrides the deprecated _reap_child() keeps waiting through it
+                poll=(
+                    None
+                    if type(self)._reap_child is Terminal._reap_child
+                    else lambda _pid, timeout, _store_status: self._reap_child(timeout)
+                ),
+            )
+            transport.start(width, height)
+            self._transport = transport
+        else:
+            self._transport.start(width, height)
+        self._started = True
+        self._unwatched_start = True
         atexit.register(self.terminate)
 
     def terminate(self) -> None:
-        """Stop watching the pty, end the child process and close the pty master.
+        """Stop watching the transport and close it: end the child process and close the pty master.
 
         Signals escalate from SIGHUP to SIGKILL until the child exits.
         A child that may not be signalled, such as a setuid program, only gets the hangup from closing the master.
         It is then waited for at most one second, and left unreaped if it keeps running.
         A child that SIGKILL did not end within that second is left to a daemon thread,
         which waits for it and sets :attr:`exit_status` when it exits.
+        A transport other than a pty is closed within its own deadline.
 
         Removing the retry alarm, the watch, and resizing the pty to zero are best effort: an error from any is logged.
-        The master is closed, the child is reaped or left to that thread,
+        The transport is closed, the child is reaped or left to that thread,
         and the outer terminal's signal keys are restored also when an earlier step raises.
         """
         if self.terminated:
@@ -349,12 +594,27 @@ class Terminal(Widget):
         atexit.unregister(self.terminate)
         try:
             self._unsent.clear()
+            self._pending_size = None
             try:
                 self._cancel_unsent_retry()
             except Exception:
                 self.logger.exception("Removing the alarm that retries the unsent input failed")
 
-            if self.pid is not None and self.pid > 0:
+            transport = self._transport
+            if transport is not None:
+                if self._started:
+                    try:
+                        self.remove_watch()
+                    except Exception:
+                        self.logger.exception("Removing the watch of the transport failed")
+                    if isinstance(transport, _pty.PtyTransport):
+                        try:
+                            self.set_termsize(0, 0)
+                        except Exception:
+                            self.logger.exception("Resizing the pty before ending the child failed")
+                transport.close()
+            elif self.pid is not None and self.pid > 0:
+                # a child and a master a subclass assigned itself
                 try:
                     self.remove_watch()
                 except Exception:
@@ -374,7 +634,6 @@ class Terminal(Widget):
                     self.pid,
                     typing.cast("int", self.master),
                     store_status,
-                    # a subclass that overrides the deprecated _reap_child() keeps waiting through it
                     poll=(
                         None
                         if type(self)._reap_child is Terminal._reap_child
@@ -408,7 +667,10 @@ class Terminal(Widget):
             )
 
         def store_status(status: int) -> None:
-            self._exit_status = status
+            if isinstance(self._transport, _pty.PtyTransport):
+                self._transport.exit_status = status
+            else:
+                self._exit_status = status
 
         return _pty.poll_exit(typing.cast("int", self.pid), timeout, store_status)
 
@@ -425,51 +687,186 @@ class Terminal(Widget):
         self.response_buffer.append(string)
 
     def flush_responses(self) -> None:
-        """Send every buffered response to the child, see :meth:`_send`, and clear the buffer."""
+        """Send every buffered response to the child, see :meth:`_send`, and clear the buffer.
+
+        A size report among them supersedes a pending one, once the responses are kept for sending.
+        """
         if self.response_buffer:
-            self._send("".join(self.response_buffer).encode("ascii"))
+            replies = self.response_buffer
+            # taken out while the replies are admitted, so it is not sent ahead of them
+            pending, self._pending_size = self._pending_size, None
+            kept = self._send_input("".join(replies).encode("ascii"))
+            if (
+                pending is not None
+                and self.width is not None
+                and self.height is not None
+                and window_size_report(self.width, self.height) in replies
+            ):
+                pending = None if kept else (self.width, self.height)
+            if pending is not None and not self.terminated:
+                self._pending_size = pending
+                self._write_unsent()
         self.response_buffer = []
 
-    def _write_report(self, data: bytes) -> None:
-        """Send *data* to the child when the pty can take input now and nothing is still unsent, and drop it otherwise.
+    def _write_report(self, data: bytes) -> bool:
+        """Send *data*, a report the terminal sends unasked, when no input waits ahead of it, and drop it otherwise.
 
-        It is for what the terminal sends without a key typed, such as a size or focus report, which a child that
-        stopped reading its input does not need later.
+        It is for a size or focus report, or wheel keys, which a child that stopped reading does not need later.
+        The transport decides through :meth:`~TerminalTransport.write_report` whether it takes the report now.
+        What it takes part of is sent to the end, in order with later input.
+
+        :returns: whether any of *data* was taken.
+        :raises Exception: the transport failed; the session is over.
         """
+        if self._input_closed or self.terminated:
+            return False
         self._write_unsent()
-        if self._unsent:
-            return
-        with selectors.DefaultSelector() as selector:
-            selector.register(typing.cast("int", self.master), selectors.EVENT_WRITE)
-            if selector.select(0):
-                self._send(data)
+        if self._unsent or self.terminated:
+            return False
+        if type(self)._send is not Terminal._send or (self._transport is None and self.master is None):
+            # a subclass that sends its input through its own _send(), with or without a pty
+            self._send(data)
+            return True
+        try:
+            taken = self._io().write_report(data)
+        except BaseException as exc:
+            if not self._write_failed(exc):
+                raise
+            return False
+        if not taken:
+            return False
+        if taken < len(data):
+            self._unsent += data[taken:]
+            self._write_unsent()
+        return True
+
+    def _report_size(self, width: int, height: int) -> None:
+        """Send the in-band size report of *width* by *height*, or keep the size to send when the transport has room."""
+        self._pending_size = None
+        if not self._write_report(window_size_report(width, height).encode("ascii")) and not (
+            self.terminated or self._input_closed
+        ):
+            self._pending_size = (width, height)
+            self._retry_unsent_later()
 
     def _send(self, data: bytes) -> None:
-        """Write *data* to the child's input, after what the pty has not taken yet, without blocking the event loop.
+        """Write *data* to the child's input, after what the transport has not taken yet, without blocking.
 
-        What the pty does not take now is kept and written, in order, as the child reads its input: at the next render,
-        key, mouse report or reply, and every ``_UNSENT_RETRY_DELAY`` seconds on the event loop the pty is watched on,
-        when it is an urwid one. *data* that would make more than ``_UNSENT_INPUT_LIMIT`` bytes kept, after the pty
-        took what it can, is dropped.
+        What the transport does not take now is kept and written, in order, as the child reads its input:
+        at the next render, key, mouse report or reply, and every ``_UNSENT_RETRY_DELAY`` seconds on the event loop
+        the transport is watched on, when it is an urwid one.
+        *data* that would make more than ``_UNSENT_INPUT_LIMIT`` bytes kept, after the transport took what it can,
+        is dropped.
+
+        .. deprecated:: 5.3.0
+            Overriding it to send the input elsewhere is deprecated: give the widget a transport instead.
+            This API will be removed in version 6.0.
         """
+        self._queue_input(data)
+
+    def _send_input(self, data: bytes) -> bool:
+        """Send *data* through :meth:`_send`, and return whether it was kept for sending.
+
+        An overridden :meth:`_send` delivers it itself, which counts as kept.
+        """
+        if type(self)._send is not Terminal._send:
+            self._send(data)
+            return True
+        return self._queue_input(data)
+
+    def _queue_input(self, data: bytes) -> bool:
+        """Keep *data* after the input not sent yet and write what the transport takes, see :meth:`_send`.
+
+        :returns: whether *data* was kept; it is dropped over the limit, after the peer closed its input,
+            and once the session is over.
+        """
+        if self._input_closed or self.terminated:
+            return False
         if len(self._unsent) + len(data) > _UNSENT_INPUT_LIMIT:
             self._write_unsent()
         if len(self._unsent) + len(data) > _UNSENT_INPUT_LIMIT:
-            return
+            return False
         self._unsent += data
         self._write_unsent()
+        return True
 
     def _write_unsent(self) -> None:
-        """Write as much of the input :meth:`_send` kept as the pty takes now, and try the rest again later."""
+        """Write as much of the kept input as the transport takes now, then a pending size report, and retry later.
+
+        :raises Exception: the transport failed; the session is over.
+        """
         self._cancel_unsent_retry()
-        if not self._unsent or self.terminated:
+        if self.terminated:
             return
-        _pty.write_available(typing.cast("int", self.master), self._unsent)
-        if not self._unsent:
+        if self._unsent:
+            io = self._io()
+            try:
+                while self._unsent and (taken := io.write(bytes(self._unsent))):
+                    del self._unsent[:taken]
+            except BaseException as exc:
+                if not self._write_failed(exc):
+                    raise
+                return
+        if not self._unsent and self._pending_size is not None:
+            # taken out before it is sent, so the write below does not send it a second time
+            size, self._pending_size = self._pending_size, None
+            if self.term_modes.in_band_resize:
+                self._report_size(*size)
+        if self._unsent or self._pending_size is not None:
+            self._retry_unsent_later()
+
+    def _retry_unsent_later(self) -> None:
+        """Set the alarm that calls :meth:`_write_unsent` again, on the urwid event loop the widget is watched on."""
+        if self._unsent_retry is not None or self.terminated:
             return
         loop = self._watch_loop.event_loop if isinstance(self._watch_loop, event_loop.MainLoop) else self._watch_loop
         if isinstance(loop, event_loop.EventLoop):
             self._unsent_retry = (loop, loop.alarm(_UNSENT_RETRY_DELAY, self._write_unsent))
+
+    def _write_failed(self, error: BaseException) -> bool:
+        """Handle *error* of a write to the transport, and return whether it was handled.
+
+        The input not sent yet and a pending size report are dropped in every case:
+
+        - :exc:`InputClosedError`: later input is dropped too, while the output is still shown.
+        - :exc:`SessionClosedError`: later input is dropped, and the output that arrived is shown.
+          The session ends when that reaches end of file, here or at a later read.
+          A read that fails here ends it too, and its error is logged.
+        - anything else: the session ends, and it is not handled.
+        """
+        self._unsent.clear()
+        self._pending_size = None
+        self._cancel_unsent_retry()
+        if isinstance(error, InputClosedError):
+            self._input_closed = True
+            return True
+        if isinstance(error, SessionClosedError):
+            self._input_closed = True
+            io = self._io()
+            drained = 0
+            while drained < self._SYNCHRONIZED_OUTPUT_DRAIN_LIMIT:
+                try:
+                    data = io.read()
+                except Exception:
+                    self.logger.exception("Reading the output after the peer left failed")
+                    self._end_session()
+                    break
+                if data is None:
+                    break
+                if not data:
+                    self._end_session()
+                    break
+                self.term.addstr(data)  # type: ignore[union-attr]
+                drained += len(data)
+            return True
+        self._end_session()
+        return False
+
+    def _io(self) -> TerminalTransport:
+        """Return the transport, or for a pty master a subclass assigned itself, a view of it."""
+        if self._transport is not None:
+            return self._transport
+        return _MasterView(self)
 
     def _cancel_unsent_retry(self) -> None:
         """Remove the alarm that tries to write the unsent input again, when one is set."""
@@ -479,8 +876,8 @@ class Terminal(Widget):
             loop.remove_alarm(handle)
 
     def set_termsize(self, width: int, height: int) -> None:
-        """Tell the pty the terminal window is now *width* by *height* characters."""
-        _pty.set_size(typing.cast("int", self.master), width, height)
+        """Tell the transport the terminal window is now *width* by *height* characters."""
+        self._io().resize(width, height)
 
     def touch_term(self, width: int, height: int) -> None:
         """Spawn the child process if needed, then resize the pty and terminal canvas to *width* by *height*.
@@ -492,10 +889,20 @@ class Terminal(Widget):
 
         Either way the outer terminal's signal keys are restored, and no watch is left.
         """
-        process_opened = self.pid is None
+        process_opened = not self._started and self.pid is None
         try:
             if process_opened:
-                self.spawn()
+                self._start_size = (width, height)
+                try:
+                    self.spawn()
+                except TransportClosedError:
+                    # whoever closed the transport ended the session; there is nothing to report
+                    process_opened = False
+                    self.terminate()
+                    return
+                # a termination requested during the start ends the session before anything is watched
+                if self._consume_terminate_request():
+                    return
 
             if self.width == width and self.height == height:
                 return
@@ -514,19 +921,23 @@ class Terminal(Widget):
                 self.term.resize(width, height)
                 if self.term.modes.in_band_resize:
                     # Sent after the size the child reads on SIGWINCH is set, as a terminal sends it.
-                    # A dropped report loses nothing the child cannot read with TIOCGWINSZ.
-                    self._write_report(window_size_report(width, height).encode("ascii"))
+                    # A peer without a size of its own has only this report, so one not taken is sent later.
+                    self._report_size(width, height)
 
             self.width = width
             self.height = height
 
-            if process_opened:
+            if process_opened or self._unwatched_start:
+                self._unwatched_start = False
                 self.add_watch()
         except BaseException:
             if process_opened:
                 self._roll_back_start()
             raise
 
+        # a session that ended meanwhile, at a termination request or at end of file, sent "closed" already
+        if self.terminated:
+            return
         self._emit("resize", (width, height))
 
     def _roll_back_start(self) -> None:
@@ -537,7 +948,7 @@ class Terminal(Widget):
         so the exception that made the start fail is the one the caller sees.
         """
         try:
-            if self.pid is not None:
+            if self._started or self.pid is not None:
                 self.terminate()
             elif self.has_focus:
                 # The focused render that tried the start took the signal keys; the next one takes them again.
@@ -577,11 +988,13 @@ class Terminal(Widget):
 
         A widget terminated before it made its canvas, by :meth:`terminate` or by a failed start, renders blank.
         """
-        if not self.terminated:
+        if not self._consume_terminate_request():
             self.change_focus(focus)
 
             width, height = size
             self.touch_term(width, height)
+
+        if not self.terminated:
             self._read_display()
 
             if self.main_loop is None:
@@ -593,7 +1006,8 @@ class Terminal(Widget):
                 ):
                     self.remove_watch()
                 self.add_watch()
-                if self._watch_loop is None:
+                # add_watch() ends the session when a termination request is waiting
+                if self._watch_loop is None and not self.terminated:
                     self.wait_and_feed(0)
             self._write_unsent()
 
@@ -607,7 +1021,7 @@ class Terminal(Widget):
         The loop is :attr:`main_loop`, or without one the started :class:`MainLoop` running in the caller's context.
         Nothing is registered while a watch is set, or when there is no such loop.
         """
-        if self._watch_loop is not None:
+        if self._watch_loop is not None or self._consume_terminate_request():
             return
         loop = self.main_loop
         if loop is None:
@@ -617,8 +1031,10 @@ class Terminal(Widget):
                 return
             self._watch_activation = running._activation  # pylint: disable=protected-access
             loop = running
-        self._watch_handle = loop.watch_file(typing.cast("int", self.master), self.feed)
+        self._watch_handle = loop.watch_file(self._io().fileno(), self.feed)
         self._watch_loop = loop
+        # A request from another thread during watch_file() found no loop to wake; it is acted on here instead.
+        self._consume_terminate_request()
 
     def remove_watch(self) -> None:
         """Unregister the pty from the loop :meth:`add_watch` registered it on, when it did.
@@ -634,7 +1050,7 @@ class Terminal(Widget):
     def wait_and_feed(self, timeout: float = 1.0) -> None:
         """Block up to *timeout* seconds for pty output, then read and process whatever has arrived."""
         with selectors.DefaultSelector() as selector:
-            selector.register(typing.cast("int", self.master), selectors.EVENT_READ)
+            selector.register(self._io().fileno(), selectors.EVENT_READ)
 
             if not selector.select(timeout):
                 return
@@ -656,70 +1072,58 @@ class Terminal(Widget):
             self.term.display_default_colors = getattr(screen_loop.screen, "terminal_default_colors", (None, None))
 
     def feed(self) -> None:
-        """Read pending output from the pty and feed it to the terminal, terminating the child on EOF.
+        """Read pending output from the transport and feed it to the terminal, ending the session on end of file.
 
-        A terminated widget reads nothing: its master is closed, and the descriptor number may belong to another file
-        when a watch outlived it because removing the watch failed.
+        A terminated widget reads nothing: its transport is closed, and a pty's descriptor number may belong to
+        another file when a watch outlived it because removing the watch failed.
         It tries to remove such a watch again instead, so the loop does not keep calling it.
+
+        :raises Exception: the transport failed; the session is over.
         """
         if self.terminated:
             try:
                 self.remove_watch()
             except Exception:
-                self.logger.exception("Removing the watch of the closed pty failed")
+                self.logger.exception("Removing the watch of the closed transport failed")
             return
-        data = EOF
+        if self._consume_terminate_request():
+            return
 
+        io = self._io()
         try:
-            data = os.read(typing.cast("int", self.master), 4096)
-        except OSError as e:
-            if e.errno == errno.EIO:  # EIO, child terminated
-                data = EOF
-            elif e.errno == errno.EWOULDBLOCK:  # empty buffer
-                return
-            else:
-                raise
-
+            data = io.read()
+        except Exception:
+            self._end_session()
+            raise
+        if data is None:
+            return
         if data == EOF:
-            self.terminate()
-            self._emit("closed")
+            self._end_session()
             return
 
         self._read_display()
         self.term.addstr(data)  # type: ignore[union-attr]
 
         # The child just opened a synchronized-output block (CSI ?2026h) and is still writing to it:
-        # draining whatever it has already queued on the pty before returning keeps the next
+        # draining whatever it has already queued before returning keeps the next
         # render() from ever handing out a half-painted mid-block canvas.
         # A child that never closes the block (CSI ?2026l) still gets control back
         # once _SYNCHRONIZED_OUTPUT_DRAIN_LIMIT is hit
-        # or the pty simply has nothing more buffered right now.
-        if self.term_modes.synchronized_output:
-            # The master fd is blocking, so read only what select() reports as ready.
-            with selectors.DefaultSelector() as selector:
-                selector.register(typing.cast("int", self.master), selectors.EVENT_READ)
-                drained = 0
-                while (
-                    self.term_modes.synchronized_output
-                    and drained < self._SYNCHRONIZED_OUTPUT_DRAIN_LIMIT
-                    and selector.select(0)
-                ):
-                    try:
-                        more = os.read(typing.cast("int", self.master), 4096)
-                    except OSError as e:
-                        if e.errno == errno.EWOULDBLOCK:
-                            break
-                        if e.errno != errno.EIO:
-                            raise
-                        more = EOF
-
-                    if more == EOF:
-                        self.terminate()
-                        self._emit("closed")
-                        return
-
-                    self.term.addstr(more)  # type: ignore[union-attr]
-                    drained += len(more)
+        # or the transport simply has nothing more buffered right now.
+        drained = 0
+        while self.term_modes.synchronized_output and drained < self._SYNCHRONIZED_OUTPUT_DRAIN_LIMIT:
+            try:
+                more = io.read()
+            except Exception:
+                self._end_session()
+                raise
+            if more is None:
+                break
+            if more == EOF:
+                self._end_session()
+                return
+            self.term.addstr(more)  # type: ignore[union-attr]
+            drained += len(more)
 
         self.flush_responses()
 
@@ -730,7 +1134,7 @@ class Terminal(Widget):
             handed down to the parent outside a key grab, or the terminal type the child is given has no byte form for
             it, as the ``linux`` one has none for a cursor or function key with shift, meta or ctrl.
         """
-        if self.terminated:
+        if self._consume_terminate_request():
             return key
 
         grabbed = self.keygrab
@@ -812,6 +1216,8 @@ class Terminal(Widget):
             # Only touch_term() starts the child and creates the canvas, and render() normally calls it first.
             width, height = size
             self.touch_term(width, height)
+            if self.terminated:
+                return key
 
         self.term.scroll_buffer(reset=True)  # type: ignore[union-attr]
 

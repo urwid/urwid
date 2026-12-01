@@ -535,9 +535,9 @@ else:
 
 # OS Specific
 if sys.platform != "win32":
-    from .vterm import Terminal
+    from .vterm import Terminal, TerminalTransport, ThreadedTransport
 
-    __all__ += ("Terminal",)
+    __all__ += ("Terminal", "TerminalTransport", "ThreadedTransport")
 
     # ZMQEventLoop cause interpreter crash on Windows
     try:

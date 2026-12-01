@@ -145,8 +145,9 @@ class TermProcessTest(TermTestBase):
     def test_failed_start_is_undone(self) -> None:
         """Undo a start that fails at any step, from a focused render or from a key, and raise the error of that step.
 
-        Without a child the widget stays not started, and the next render starts it.
-        With one, the child is ended without a ``"closed"`` signal, and the widget renders as terminated.
+        A start that fails in the transport, before or after the fork, leaves the widget not started,
+        and the next render starts it.
+        A failure after the start ends the child without a ``"closed"`` signal, and the widget renders as terminated.
         An error of the cleanup is logged instead of raised.
         """
         failure = OSError(errno.EIO, "injected failure")
@@ -160,20 +161,15 @@ class TermProcessTest(TermTestBase):
 
         for label, patches, child_started, logged in (
             ("fork", lambda: [mock.patch("urwid.vterm._pty.pty.fork", side_effect=failure)], False, False),
-            (
-                "first resize",
-                lambda: [mock.patch("urwid.vterm._pty.fcntl.ioctl", side_effect=[failure, 0])],
-                True,
-                False,
-            ),
-            (
-                "first resize and the resize of the rollback",
-                lambda: [mock.patch("urwid.vterm._pty.fcntl.ioctl", side_effect=failure)],
-                True,
-                True,
-            ),
+            ("first resize", lambda: [mock.patch("urwid.vterm._pty.fcntl.ioctl", side_effect=failure)], False, False),
             ("canvas", lambda: [mock.patch("urwid.vterm._widget.TermCanvas", side_effect=failure)], True, False),
             ("watch", lambda: [watch_failing()], True, False),
+            (
+                "watch, then the resize of the rollback",
+                lambda: [watch_failing(), mock.patch("urwid.vterm._pty.fcntl.ioctl", side_effect=[0, failure])],
+                True,
+                True,
+            ),
             (
                 "watch, then closing the master in the rollback",
                 lambda: [watch_failing(), mock.patch("urwid.vterm._pty.os.close", side_effect=close_failing)],
@@ -214,6 +210,7 @@ class TermProcessTest(TermTestBase):
                     else:
                         self.assertIsNone(self.term.pid)
                         self.assertFalse(self.term.has_focus)
+                        self.pty.reset()
                         self.term.render(self.termsize, focus=True)
                         self.assertEqual(self.term.pid, FAKE_PID)
                         self.event_loop.watch_file.assert_called_once_with(FAKE_MASTER_FD, self.term.feed)
@@ -302,7 +299,8 @@ class TermProcessTest(TermTestBase):
         self.assertEqual([b"one", b"one two"], lines)
         self.assertIsNone(term.main_loop)
         self.assertIsNone(term._watch_loop)
-        typing.cast("mock.Mock", urwid.vterm._pty.fcntl.fcntl).assert_not_called()
+        # the reads cannot wait: the master is non-blocking from the start on
+        self.assertTrue(self.pty.nonblocking)
 
     def test_default_watches_on_the_running_loop(self) -> None:
         """Without ``main_loop=``, a render under a started loop watches the pty there, until terminate()."""
@@ -445,7 +443,8 @@ class TermWindowSizeTest(unittest.TestCase):
         self.addCleanup(os.close, child_side)
         self.addCleanup(os.close, master)
         term = urwid.Terminal(["/bin/false"])
-        term.master = master
+        with self.assertWarns(PendingDeprecationWarning):
+            term.master = master
         with (
             mock.patch.object(term, "spawn"),
             mock.patch("urwid.vterm._pty.os.kill", side_effect=forbidden("os.kill")),

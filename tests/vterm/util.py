@@ -95,11 +95,13 @@ class FakePTY:
         return bool(self.to_widget) or self.exited or self.closed
 
     def read(self, fd: int, n: int) -> bytes:
-        """Stand in for ``os.read`` on a blocking master fd."""
+        """Stand in for ``os.read`` on the master fd, which answers EAGAIN when non-blocking and empty."""
         if fd != FAKE_MASTER_FD:
             return REAL_OS_READ(fd, n)
         if self.closed or self.exited:
             raise OSError(errno.EIO, os.strerror(errno.EIO))
+        if not self.to_widget and self.nonblocking:
+            raise BlockingIOError(errno.EAGAIN, os.strerror(errno.EAGAIN))
         if not self.to_widget:
             msg = "os.read() on a PTY master with nothing to read would hang a real event loop"
             raise AssertionError(msg)
@@ -111,7 +113,7 @@ class FakePTY:
         """Stand in for ``os.write``, echoing what the master receives like a PTY in cooked mode."""
         if fd != FAKE_MASTER_FD:
             return REAL_OS_WRITE(fd, data)
-        taken = len(data) if self.room is None else min(len(data), self.room)
+        taken = 0 if not self.child_reads else len(data) if self.room is None else min(len(data), self.room)
         if taken < len(data) and not self.nonblocking:
             msg = "a blocking os.write() on a PTY master the child does not read would hang a real event loop"
             raise AssertionError(msg)

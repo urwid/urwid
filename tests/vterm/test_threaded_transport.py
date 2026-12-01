@@ -1,0 +1,361 @@
+from __future__ import annotations
+
+import os
+import queue
+import selectors
+import sys
+import threading
+import time
+import traceback
+import typing
+import unittest
+
+import urwid
+from urwid.vterm import InputClosedError, SessionClosedError, TransportClosedError
+
+if typing.TYPE_CHECKING:
+    from collections.abc import Callable
+
+#: seconds a test waits for a worker thread before it fails instead of hanging
+WAIT = 5.0
+
+IS_LINUX = sys.platform.startswith("linux")
+
+
+class Channel(urwid.ThreadedTransport):
+    """A blocking channel driven by the test: :meth:`receive` returns what the test puts into :attr:`incoming`."""
+
+    def __init__(self, **kwargs: float) -> None:
+        super().__init__(**kwargs)  # type: ignore[arg-type]
+        self.incoming: queue.Queue[bytes | BaseException] = queue.Queue()
+        self.sent: list[bytes] = []
+        # cleared to hold send() until the test sets it
+        self.send_gate = threading.Event()
+        self.send_gate.set()
+        self.sending = threading.Event()
+        self.send_error: BaseException | None = None
+        self.connected: tuple[int, int] | None = None
+        self.connect_error: BaseException | None = None
+        self.disconnects = 0
+        self.receives = 0
+        # set when disconnect() should not wake receive(), as for a call nothing can interrupt
+        self.uninterruptible = False
+
+    def connect(self, width: int, height: int) -> None:
+        if self.connect_error is not None:
+            raise self.connect_error
+        self.connected = (width, height)
+
+    def receive(self) -> bytes:
+        self.receives += 1
+        try:
+            item = self.incoming.get(timeout=WAIT)
+        except queue.Empty:
+            return b""
+        if isinstance(item, BaseException):
+            raise item
+        return item
+
+    def send(self, data: bytes) -> None:
+        self.sending.set()
+        if not self.send_gate.wait(WAIT):
+            raise AssertionError("send() was not released")
+        if self.send_error is not None:
+            raise self.send_error
+        self.sent.append(data)
+
+    def disconnect(self) -> None:
+        self.disconnects += 1
+        self.send_gate.set()
+        if not self.uninterruptible:
+            self.incoming.put(b"discarded")
+
+
+def read_until_eof(transport: urwid.ThreadedTransport) -> bytes:
+    """Read the transport until end of file, waiting for its descriptor, and return what came before it."""
+    received = bytearray()
+    with selectors.DefaultSelector() as selector:
+        selector.register(transport.fileno(), selectors.EVENT_READ)
+        deadline = time.monotonic() + WAIT
+        while time.monotonic() < deadline:
+            selector.select(WAIT)
+            data = transport.read()
+            if data == b"":
+                return bytes(received)
+            if data is not None:
+                received += data
+    raise AssertionError(f"no end of file, after {bytes(received)!r}")
+
+
+def wait_for(condition: Callable[[], bool], what: str) -> None:
+    """Wait until *condition* holds, or fail the test naming *what*."""
+    deadline = time.monotonic() + WAIT
+    while not condition():
+        if time.monotonic() > deadline:
+            raise AssertionError(f"timed out waiting for {what}")
+        time.sleep(0.005)
+
+
+def open_descriptors() -> int:
+    """Return how many descriptors the process has open."""
+    return len(os.listdir("/proc/self/fd"))
+
+
+class ThreadedTransportTest(unittest.TestCase):
+    def started(self, **kwargs: float) -> Channel:
+        transport = Channel(**kwargs)
+        transport.start(80, 24)
+        self.addCleanup(transport.close)
+        return transport
+
+    def test_output_arrives_in_order_then_end_of_file(self) -> None:
+        """Pass the output on in order, read end of file when receive() returns ``b""``, and again after it."""
+        transport = self.started()
+        self.assertEqual((80, 24), transport.connected)
+        for chunk in (b"one ", b"two ", b"three", b""):
+            transport.incoming.put(chunk)
+        self.assertEqual(b"one two three", read_until_eof(transport))
+        self.assertEqual(b"", transport.read())
+        self.assertIsNone(transport.exit_status)
+
+    def test_receive_error_comes_after_the_output_before_it(self) -> None:
+        """Return the output before an error of receive(), raise the error once, then read end of file."""
+        transport = self.started()
+        error = RuntimeError("the channel broke")
+        transport.incoming.put(b"last words")
+        transport.incoming.put(error)
+        received = bytearray()
+        with selectors.DefaultSelector() as selector:
+            selector.register(transport.fileno(), selectors.EVENT_READ)
+            with self.assertRaises(RuntimeError) as raised:
+                while True:
+                    selector.select(WAIT)
+                    received += transport.read() or b""
+        self.assertIs(error, raised.exception)
+        self.assertEqual(b"last words", bytes(received))
+        self.assertEqual(b"", transport.read())
+
+    def test_input_is_sent_in_order(self) -> None:
+        """Hand each accepted chunk to send() on the writer thread, in order."""
+        transport = self.started()
+        for chunk in (b"a", b"bc", b"def"):
+            self.assertEqual(len(chunk), transport.write(chunk))
+        wait_for(lambda: len(transport.sent) == 3, "three sends")
+        self.assertEqual([b"a", b"bc", b"def"], transport.sent)
+
+    def test_queue_is_bounded_while_send_blocks(self) -> None:
+        """Take at most *max_queued* bytes, counting the chunk being sent, and nothing more while send() blocks."""
+        transport = self.started(max_queued=10)
+        transport.send_gate.clear()
+        started = time.monotonic()
+        self.assertEqual(8, transport.write(b"x" * 8))
+        self.assertTrue(transport.sending.wait(WAIT))
+        self.assertEqual(2, transport.write(b"y" * 8))
+        self.assertEqual(0, transport.write(b"z"))
+        self.assertLess(time.monotonic() - started, 1.0)
+        transport.send_gate.set()
+        wait_for(lambda: transport.sent == [b"x" * 8, b"yy"], "the queued input")
+        self.assertEqual(1, transport.write(b"z"))
+
+    def test_report_is_taken_only_while_the_writer_is_idle(self) -> None:
+        """Refuse a report while a chunk is queued or being sent, and take it once the writer is idle."""
+        transport = self.started()
+        transport.send_gate.clear()
+        transport.write(b"input")
+        self.assertTrue(transport.sending.wait(WAIT))
+        self.assertEqual(0, transport.write_report(b"focus"))
+        transport.write(b"more")
+        self.assertEqual(0, transport.write_report(b"focus"))
+        transport.send_gate.set()
+        wait_for(lambda: len(transport.sent) == 2 and not transport._in_flight, "an idle writer")
+        self.assertEqual(5, transport.write_report(b"focus"))
+        wait_for(lambda: len(transport.sent) == 3, "the report")
+        self.assertEqual([b"input", b"more", b"focus"], transport.sent)
+
+    def test_closure_reported_by_send(self) -> None:
+        """Raise the closure send() reported from the next write; a session closure also ends the output."""
+        for error in (InputClosedError("no more input"), SessionClosedError("gone")):
+            with self.subTest(type(error).__name__):
+                transport = self.started()
+                transport.send_error = error
+                transport.write(b"lost")
+                wait_for(lambda transport=transport: transport._input_closed is not None, "the closure")
+                depths = []
+                for _ in range(3):
+                    # caught by hand: assertRaises resets the traceback this measures
+                    try:
+                        transport.write(b"later")
+                    except type(error) as raised:
+                        depths.append(len(traceback.extract_tb(raised.__traceback__)))
+                self.assertEqual(3, len(depths))
+                # raised again and again without a traceback growing by each raise
+                self.assertEqual(1, len(set(depths)))
+                with self.assertRaises(type(error)):
+                    transport.write_report(b"report")
+                if isinstance(error, SessionClosedError):
+                    self.assertEqual(b"", read_until_eof(transport))
+                else:
+                    transport.incoming.put(b"still talking")
+                    transport.incoming.put(b"")
+                    self.assertEqual(b"still talking", read_until_eof(transport))
+
+    def test_end_of_file_stays_after_a_later_error(self) -> None:
+        """Keep reading end of file once it was read, and keep no error of send() that fails after it."""
+        transport = self.started()
+        transport.incoming.put(b"")
+        self.assertEqual(b"", read_until_eof(transport))
+        transport.send_error = RuntimeError("too late")
+        transport.write(b"x")
+        writer = transport._threads[1]
+        writer.join(WAIT)
+        self.assertFalse(writer.is_alive())
+        # nobody would raise or drop it, and its traceback would keep the writer's frames alive
+        self.assertIsNone(transport._error)
+        self.assertEqual(b"", transport.read())
+
+    @unittest.skipUnless(IS_LINUX, "counts descriptors in /proc/self/fd")
+    def test_close_while_connect_runs(self) -> None:
+        """Refuse to start when close() ran during connect(): disconnect, close the bridge, start no thread."""
+        before = open_descriptors()
+        threads = threading.active_count()
+        transport = Channel()
+        transport.connect_error = None
+        original = transport.connect
+
+        def connect(width: int, height: int) -> None:
+            original(width, height)
+            transport.close()
+
+        transport.connect = connect  # type: ignore[method-assign]
+        with self.assertRaises(TransportClosedError):
+            transport.start(80, 24)
+        self.assertEqual(1, transport.disconnects)
+        self.assertEqual(before, open_descriptors())
+        self.assertEqual(threads, threading.active_count())
+
+    @unittest.skipUnless(IS_LINUX, "counts descriptors in /proc/self/fd")
+    def test_close_finishes_when_disconnect_raises(self) -> None:
+        """Join the threads and close the bridge when disconnect() raises, and raise its error."""
+        before = open_descriptors()
+        transport = Channel(close_timeout=WAIT)
+        transport.start(80, 24)
+
+        def disconnect() -> None:
+            transport.incoming.put(b"wake")
+            raise RuntimeError("disconnect failed")
+
+        transport.disconnect = disconnect  # type: ignore[method-assign]
+        with self.assertRaises(RuntimeError):
+            transport.close()
+        self.assertFalse(any(thread.is_alive() for thread in transport._threads))
+        self.assertEqual(before, open_descriptors())
+
+    def test_send_error_wakes_the_reader_side(self) -> None:
+        """Make the descriptor readable for an error of send(), with no output arriving, and raise it from read()."""
+        transport = self.started()
+        error = RuntimeError("send failed")
+        transport.send_error = error
+        transport.write(b"x")
+        with selectors.DefaultSelector() as selector:
+            selector.register(transport.fileno(), selectors.EVENT_READ)
+            self.assertTrue(selector.select(WAIT))
+        with self.assertRaises(RuntimeError) as raised:
+            transport.read()
+        self.assertIs(error, raised.exception)
+
+    @unittest.skipUnless(IS_LINUX, "counts descriptors in /proc/self/fd")
+    def test_close_ends_both_threads_and_leaks_no_descriptor(self) -> None:
+        """End the threads within the deadline and close the bridge, while receive() and send() block."""
+        before = open_descriptors()
+        transport = Channel(close_timeout=WAIT)
+        transport.start(80, 24)
+        transport.send_gate.clear()
+        transport.write(b"held")
+        self.assertTrue(transport.sending.wait(WAIT))
+        started = time.monotonic()
+        transport.close()
+        self.assertLess(time.monotonic() - started, 1.0)
+        self.assertFalse(any(thread.is_alive() for thread in transport._threads))
+        self.assertEqual(before, open_descriptors())
+        self.assertEqual(1, transport.disconnects)
+        transport.close()
+        self.assertEqual(1, transport.disconnects)
+        self.assertEqual(0, transport.write(b"after close"))
+
+    def test_close_wakes_a_reader_blocked_on_the_unread_bridge(self) -> None:
+        """End the reader that waits to pass output the widget never reads."""
+        transport = self.started(close_timeout=WAIT)
+        for _ in range(64):
+            transport.incoming.put(b"x" * 65536)
+        wait_for(lambda: transport.incoming.qsize() < 64, "the reader")
+
+        def stalled() -> bool:
+            left = transport.incoming.qsize()
+            time.sleep(0.05)
+            return left == transport.incoming.qsize()
+
+        wait_for(stalled, "a reader blocked on the bridge")
+        self.assertGreater(transport.incoming.qsize(), 0)
+        started = time.monotonic()
+        transport.close()
+        self.assertLess(time.monotonic() - started, 1.0)
+        self.assertFalse(transport._threads[0].is_alive())
+
+    def test_close_returns_at_the_deadline_when_receive_never_returns(self) -> None:
+        """Return after *close_timeout* when disconnect() cannot interrupt receive(), and log the thread left."""
+        transport = self.started(close_timeout=0.2)
+        transport.uninterruptible = True
+        # a reader that has not reached receive() yet sees the close and ends by itself
+        wait_for(lambda: transport.receives == 1, "the reader inside receive()")
+        started = time.monotonic()
+        with self.assertLogs("urwid.vterm", "WARNING"):
+            transport.close()
+        self.assertLess(time.monotonic() - started, 1.0)
+        reader = transport._threads[0]
+        self.assertTrue(reader.is_alive())
+        # what the call returns now belongs to a session that is over
+        transport.incoming.put(b"late")
+        reader.join(WAIT)
+        self.assertFalse(reader.is_alive())
+        self.assertEqual(1, transport.receives)
+
+    def test_receive_is_not_called_after_close(self) -> None:
+        """Stop calling receive() after close(), so a subclass that reconnects in it opens nothing new."""
+        transport = self.started()
+        transport.incoming.put(b"first")
+        wait_for(lambda: transport.receives == 2, "the second receive()")
+        transport.close()
+        self.assertEqual(2, transport.receives)
+
+    @unittest.skipUnless(IS_LINUX, "counts descriptors in /proc/self/fd")
+    def test_failed_connect_leaves_nothing(self) -> None:
+        """Close the bridge and start no thread when connect() raises, and raise its error."""
+        before = open_descriptors()
+        threads = threading.active_count()
+        transport = Channel()
+        transport.connect_error = ConnectionRefusedError("refused")
+        with self.assertRaises(ConnectionRefusedError):
+            transport.start(80, 24)
+        self.assertEqual(before, open_descriptors())
+        self.assertEqual(threads, threading.active_count())
+        transport.close()
+        self.assertEqual(0, transport.disconnects)
+
+    def test_start_once_and_not_after_close(self) -> None:
+        """Refuse a second start, and a start after close() with the closed error."""
+        transport = self.started()
+        with self.assertRaises(RuntimeError):
+            transport.start(80, 24)
+        closed = Channel()
+        closed.close()
+        with self.assertRaises(TransportClosedError):
+            closed.start(80, 24)
+
+    def test_max_queued_must_be_positive(self) -> None:
+        """Refuse a queue that could take nothing."""
+        with self.assertRaises(ValueError):
+            Channel(max_queued=0)
+
+
+if __name__ == "__main__":
+    unittest.main()

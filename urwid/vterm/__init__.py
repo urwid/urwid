@@ -53,6 +53,13 @@ from urwid.vterm._keys import KEY_TRANSLATIONS, KEY_TRANSLATIONS_DECCKM
 from urwid.vterm._keys import _kitty_key_report as _kitty_key_report
 from urwid.vterm._keys import _split_key_modifiers as _split_key_modifiers
 from urwid.vterm._keys import _xterm_key_sequence as _xterm_key_sequence
+from urwid.vterm._transport import (
+    InputClosedError,
+    SessionClosedError,
+    TerminalTransport,
+    ThreadedTransport,
+    TransportClosedError,
+)
 from urwid.vterm._widget import _ALTERNATE_SCROLL_KEYS as _ALTERNATE_SCROLL_KEYS
 from urwid.vterm._widget import _ALTERNATE_SCROLL_LINES as _ALTERNATE_SCROLL_LINES
 from urwid.vterm._widget import _FOCUS_REPORTS as _FOCUS_REPORTS
@@ -80,8 +87,13 @@ __all__ = (
     "MAX_OSC_LENGTH",
     "CSIAlias",
     "CSICommand",
+    "InputClosedError",
+    "SessionClosedError",
     "TermCanvas",
     "TermCharset",
     "TermModes",
     "Terminal",
+    "TerminalTransport",
+    "ThreadedTransport",
+    "TransportClosedError",
 )

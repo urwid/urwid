@@ -374,6 +374,16 @@ Terminal
 
 .. autoclass:: TerminalOutput
 
+.. autoclass:: TerminalTransport
+
+.. autoclass:: ThreadedTransport
+
+.. autoexception:: urwid.vterm.TransportClosedError
+
+.. autoexception:: urwid.vterm.InputClosedError
+
+.. autoexception:: urwid.vterm.SessionClosedError
+
 
 Scroll Widget Classes
 ---------------------
