@@ -19,7 +19,8 @@ IS_WINDOWS = sys.platform == "win32"
 _PLATFORM_ONLY: typing.Final[dict[str, bool]] = {
     "_posix_raw_display.py": not IS_WINDOWS,
     "vterm.py": not IS_WINDOWS,
-    "test_vterm.py": not IS_WINDOWS,
+    # the tests/vterm package
+    "vterm": not IS_WINDOWS,
     "_win32.py": IS_WINDOWS,
     "_win32_raw_display.py": IS_WINDOWS,
     # ZMQEventLoop crashes the interpreter on Windows, so urwid never imports it there.

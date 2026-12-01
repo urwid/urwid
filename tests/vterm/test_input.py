@@ -1,0 +1,642 @@
+from __future__ import annotations
+
+import unittest
+
+import urwid
+import urwid.ansi_parser
+import urwid.vterm
+from tests.vterm.util import TermTestBase
+
+
+class TermKeysTest(TermTestBase):
+    def test_keyboard_flags(self) -> None:
+        """Answer the kitty keyboard flags query after pushing, popping and setting the flags, on each screen."""
+        # none of these sequences is the restore of the cursor that CSI u is without a private marker
+        self.write(r"a\e[s\e[2;1Hb\e[>1u\e[=1u\e[<uc")
+        self.expect("a\nbc")
+        steps = (
+            ("", 0),
+            (r"\e[>1u", 1),
+            (r"\e[>5u", 5),
+            (r"\e[<u", 1),
+            (r"\e[=4;2u", 5),
+            (r"\e[=1;3u", 4),
+            (r"\e[=8u", 8),
+            (r"\e[=1;4u", 8),
+            (r"\e[>1:2u\e[>1;2:3u", 8),
+            (r"\e[<5u", 0),
+            (r"\e[=3u", 3),
+            (r"\e[<u", 0),
+            (r"\e[>255u", 31),
+            (r"\e[>u", 0),
+            ("".join(rf"\e[>{flags}u" for flags in range(1, 11)) + r"\e[<7u", 3),
+            (r"\e[<u", 0),
+            (r"\e[>2u\e[?47h", 0),
+            (r"\e[>4u", 4),
+            (r"\e[?47l", 2),
+            (r"\e[?47h", 4),
+        )
+        for written, flags in steps:
+            with self.subTest(written=written):
+                self.pty.from_widget.clear()
+                self.write(rf"{written}\e[?u")
+                self.read()
+                self.assertEqual(bytes(self.pty.from_widget), f"\x1b[?{flags}u".encode())
+
+    def test_wait_and_feed_without_output_returns(self) -> None:
+        """Return after the timeout without reading when the child wrote nothing."""
+        self.term.wait_and_feed(0)
+        self.expect("")
+
+    def test_synchronized_output_block_left_open_returns(self) -> None:
+        """Return from feed() once the PTY is drained, even inside an unfinished synchronized-output block."""
+        self.write(r"\e[?2026hpartial")
+        self.expect("partial")
+        self.assertTrue(self.term.term_modes.synchronized_output)
+
+    def test_ctrl_keys_send_control_characters(self) -> None:
+        r"""Send the C0 control character for ctrl with a letter or one of @[\]^_."""
+        for key, sent in (
+            ("ctrl b", b"\x02"),
+            ("ctrl B", b"\x02"),
+            ("ctrl @", b"\x00"),
+            ("ctrl [", b"\x1b"),
+            ("ctrl _", b"\x1f"),
+        ):
+            with self.subTest(key=key):
+                self.pty.from_widget.clear()
+                self.term.keygrab = True
+                self.assertIsNone(self.term.keypress(self.termsize, key))
+                self.assertEqual(bytes(self.pty.from_widget), sent)
+
+    def test_keypress_before_first_render(self) -> None:
+        """Start the child at the keypress size only for a key sent to it before the first render."""
+        for key, handled, sent in (
+            ("a", None, b"a"),
+            ("page up", None, None),
+            ("page down", None, None),
+            ("up", "up", None),
+            ("shift up", "shift up", None),
+        ):
+            with self.subTest(key=key):
+                self.restart(40, 10, soft=True)
+                self.assertEqual(self.term.keypress(self.termsize, key), handled)
+                if sent is None:
+                    self.assertIsNone(self.term.term)
+                    self.assertIsNone(self.term.pid)
+                else:
+                    self.assertEqual((self.term.term.width, self.term.term.height), self.termsize)
+                    self.assertEqual(bytes(self.pty.from_widget), sent)
+
+    def test_ctrl_keys_without_control_character_are_not_handled(self) -> None:
+        """Return a ctrl key that has no C0 control character unhandled, writing nothing to the child."""
+        for key in (
+            "ctrl f5",
+            "ctrl up",
+            "ctrl 5",
+            "ctrl \N{LATIN SMALL LETTER LONG S}",
+            "ctrl \N{LATIN SMALL LETTER DOTLESS I}",
+        ):
+            with self.subTest(key=key):
+                self.term.keygrab = True
+                self.assertEqual(self.term.keypress(self.termsize, key), key)
+                self.assertEqual(bytes(self.pty.from_widget), b"")
+
+    def test_backarrow_key_mode(self) -> None:
+        """Send BS for Backspace while DECBKM is set, and DEL while it is reset, its default."""
+        for mode, key, sent in (
+            ("", "backspace", b"\x7f"),
+            (r"\e[?67h", "backspace", b"\x08"),
+            (r"\e[?67h", "shift backspace", b"\x08"),
+            (r"\e[?67h\e[?67l", "backspace", b"\x7f"),
+        ):
+            with self.subTest(mode=mode, key=key):
+                self.restart()
+                self.write(mode)
+                self.read()
+                self.pty.from_widget.clear()
+                self.term.keygrab = True
+                self.assertIsNone(self.term.keypress(self.termsize, key))
+                self.assertEqual(bytes(self.pty.from_widget), sent)
+
+    def test_meta_keys_send_escape_prefix(self) -> None:
+        """Send ESC before the key's character for a meta key, which urwid's own input parser reads back as that key."""
+        for key, sent in (
+            ("meta x", b"\x1bx"),
+            ("meta X", b"\x1bX"),
+            ("meta ctrl x", b"\x1b\x18"),
+            ("meta enter", b"\x1b\r"),
+            ("meta backspace", b"\x1b\x7f"),
+            ("meta tab", b"\x1b\t"),
+        ):
+            with self.subTest(key=key):
+                self.pty.from_widget.clear()
+                self.term.keygrab = True
+                self.assertIsNone(self.term.keypress(self.termsize, key))
+                self.assertEqual(bytes(self.pty.from_widget), sent)
+                self.assertEqual(urwid.display.escape.process_keyqueue(list(sent), more_available=False), ([key], []))
+
+    def test_c1_control_keys_send_the_character(self) -> None:
+        """Send the C1 control character that the input decoder names by its value, as in ``'<133>'``."""
+        for key, sent in (("<128>", "\x80"), ("<133>", "\x85"), ("<159>", "\x9f"), ("meta <155>", "\x1b\x9b")):
+            with self.subTest(key=key):
+                self.pty.from_widget.clear()
+                self.term.keygrab = True
+                self.assertIsNone(self.term.keypress(self.termsize, key))
+                self.assertEqual(bytes(self.pty.from_widget), sent.encode(self.term.encoding))
+
+    def test_keyboard_protocol_keys_are_sent_as_a_legacy_terminal_sends_them(self) -> None:
+        """Send a key only the keyboard protocols report apart as the legacy key it collapses to."""
+        for key, sent in (
+            ("ctrl enter", b"\r"),
+            ("shift enter", b"\r"),
+            ("shift ctrl enter", b"\r"),
+            ("meta ctrl enter", b"\x1b\r"),
+            ("ctrl tab", b"\t"),
+            ("shift ctrl tab", b"\x1b\t"),
+            ("shift backspace", b"\x7f"),
+            ("ctrl backspace", b"\x08"),
+            ("ctrl esc", b"\x1b"),
+            ("ctrl  ", b"\x00"),
+            ("ctrl /", b"\x1f"),
+            ("ctrl ?", b"\x7f"),
+            ("ctrl ~", b"\x1e"),
+            ("shift ctrl /", b"\x1f"),
+        ):
+            with self.subTest(key=key):
+                self.pty.from_widget.clear()
+                self.term.keygrab = True
+                self.assertIsNone(self.term.keypress(self.termsize, key))
+                self.assertEqual(bytes(self.pty.from_widget), sent)
+
+    def test_meta_enter_in_lf_nl_mode(self) -> None:
+        """Send ESC CR LF for meta enter while LF/NL mode is set, as for enter."""
+        self.write(r"\e[20h")
+        self.drain()
+        self.assertTrue(self.term.term_modes.lfnl)
+        self.term.keygrab = True
+        self.assertIsNone(self.term.keypress(self.termsize, "meta enter"))
+        self.assertEqual(bytes(self.pty.from_widget), b"\x1b\r\n")
+
+    def test_meta_keys_without_single_character_are_not_handled(self) -> None:
+        """Return a meta key sent as an escape sequence, or without a control character, unhandled."""
+        for key in ("meta up", "meta f5", "meta ctrl up", "meta ctrl 5", "meta shift tab"):
+            with self.subTest(key=key):
+                self.term.keygrab = True
+                self.assertEqual(self.term.keypress(self.termsize, key), key)
+                self.assertEqual(bytes(self.pty.from_widget), b"")
+
+    def test_shift_tab_sends_linux_back_tab(self) -> None:
+        """Send shift tab as ESC TAB, the back-tab key of the linux terminal type the child is given."""
+        self.term.keygrab = True
+        self.assertIsNone(self.term.keypress(self.termsize, "shift tab"))
+        self.assertEqual(bytes(self.pty.from_widget), b"\x1b\t")
+
+    def test_key_names_without_byte_form_are_not_handled(self) -> None:
+        """Return a key name the linux terminal type has no byte form for unhandled instead of writing it as text."""
+        for key in (
+            "shift up",
+            "shift f1",
+            "shift meta ctrl f12",
+            "meta shift up",
+            "f21",
+            "focus in",
+            "<255>",
+            "<160>",
+            "<0133>",
+            "super enter",
+            "super a",
+            "super \u0436",
+            "hyper \u00e9",
+        ):
+            with self.subTest(key=key):
+                self.term.keygrab = True
+                self.assertEqual(self.term.keypress(self.termsize, key), key)
+                self.assertEqual(bytes(self.pty.from_widget), b"")
+
+    def test_unhandled_key_keeps_the_key_grab_state(self) -> None:
+        """A key the child has no byte form for neither starts nor ends a key grab."""
+        for grabbed in (False, True):
+            for key in ("focus in", "ctrl up", "meta up"):
+                with self.subTest(grabbed=grabbed, key=key):
+                    self.term.keygrab = grabbed
+                    self.assertEqual(self.term.keypress(self.termsize, key), key)
+                    self.assertEqual(self.term.keygrab, grabbed)
+
+    def test_unhandled_key_keeps_the_scrollback_view(self) -> None:
+        """A key the child has no byte form for leaves the view where it was scrolled to."""
+        self.resize(10, 3)
+        self.write("1\n2\n3\n4\n5")
+        self.drain()
+        self.term.term.scroll_buffer(up=True, lines=2)
+        self.term.keygrab = True
+        self.assertEqual(self.term.keypress(self.termsize, "shift up"), "shift up")
+        self.assertEqual(self.term.term.scrolling_up, 2)
+
+    def test_output_while_scrolled_back(self) -> None:
+        """Return the view to the bottom on output, or keep it on the lines being read with scroll_on_output off."""
+        for scroll_on_output, view in ((True, "6\n7\n8"), (False, "1\n2\n3")):
+            with self.subTest(scroll_on_output=scroll_on_output):
+                self.restart(10, 3, scroll_on_output=scroll_on_output)
+                self.write("1\n2\n3\n4\n5")
+                self.drain()
+                self.term.term.scroll_buffer(up=True, lines=2)
+                self.write("\n6\n7\n8")
+                self.expect(view)
+
+    def test_xterm_keys(self) -> None:
+        """Send the cursor, editing and function keys as xterm does under the xterm-256color terminal type.
+
+        urwid's own input parser reads each one back as the same key, except F13 to F24, which it reads as F1 to F12
+        with shift, and F3 with modifiers, whose report it reads as a cursor position report.
+        """
+        for mode, key, sent in (
+            ("", "up", b"\x1b[A"),
+            ("\\e[?1h", "up", b"\x1bOA"),
+            ("", "home", b"\x1b[H"),
+            ("", "end", b"\x1b[F"),
+            ("\\e[?1h", "end", b"\x1bOF"),
+            ("", "f1", b"\x1bOP"),
+            ("", "f4", b"\x1bOS"),
+            ("", "f5", b"\x1b[15~"),
+            ("", "f12", b"\x1b[24~"),
+            ("", "insert", b"\x1b[2~"),
+            ("", "page down", b"\x1b[6~"),
+            ("", "shift tab", b"\x1b[Z"),
+            ("", "shift ctrl tab", b"\x1b[Z"),
+            ("", "shift up", b"\x1b[1;2A"),
+            ("\\e[?1h", "shift up", b"\x1b[1;2A"),
+            ("", "meta left", b"\x1b[1;3D"),
+            ("", "ctrl home", b"\x1b[1;5H"),
+            ("", "shift meta ctrl f1", b"\x1b[1;8P"),
+            ("", "ctrl f5", b"\x1b[15;5~"),
+            ("", "meta delete", b"\x1b[3;3~"),
+            ("", "f13", b"\x1b[1;2P"),
+            ("", "ctrl f20", b"\x1b[19;6~"),
+            ("", "f3", b"\x1bOR"),
+            ("", "ctrl f3", b"\x1b[1;5R"),
+            # the other keys are sent as under the linux terminal type
+            ("", "backspace", b"\x7f"),
+            ("", "meta x", b"\x1bx"),
+            ("", "ctrl b", b"\x02"),
+        ):
+            with self.subTest(mode=mode, key=key):
+                self.restart(term="xterm-256color")
+                self.write(mode)
+                self.read()
+                self.pty.from_widget.clear()
+                self.term.keygrab = True
+                self.assertIsNone(self.term.keypress(self.termsize, key))
+                self.assertEqual(bytes(self.pty.from_widget), sent)
+                if key not in {"f13", "ctrl f20", "ctrl f3", "shift ctrl tab"}:
+                    self.assertEqual(
+                        urwid.display.escape.process_keyqueue(list(sent), more_available=False), ([key], [])
+                    )
+
+    def test_xterm_keys_without_byte_form_are_not_handled(self) -> None:
+        """Return a key xterm has no byte form for unhandled under the xterm-256color terminal type."""
+        self.restart(term="xterm-256color")
+        for key in ("super up", "shift f13", "focus in"):
+            with self.subTest(key=key):
+                self.term.keygrab = True
+                self.assertEqual(self.term.keypress(self.termsize, key), key)
+                self.assertEqual(bytes(self.pty.from_widget), b"")
+
+    def test_terminal_type(self) -> None:
+        """Give the child the terminal type as TERM, and refuse a terminal type the widget does not emulate.
+
+        G1 starts as DEC Special Graphics on the Linux console, and as ASCII in xterm, also after RIS and DECSTR.
+        """
+        for term, g1 in (("linux", b"0"), ("xterm-256color", b"B")):
+            with self.subTest(term=term):
+                self.restart(term=term)
+                self.assertEqual(self.term.env["TERM"], term)
+                for reset in ("", "\\e)A\\ec", "\\e)A\\e[!p"):
+                    self.write(reset)
+                    self.read()
+                    self.assertEqual(self.term.term.charset.designations[0][1:2], g1)
+        with self.assertRaises(ValueError):
+            urwid.Terminal(["/bin/false"], term="vt100")  # type: ignore[arg-type]
+
+    def test_xterm_control_functions(self) -> None:
+        """Read the control functions the Linux console and xterm differ in as xterm under xterm-256color."""
+        for label, output, screen in (
+            ("SO selects G1 only", "\\e)Ba\x0e\tb", "a       b"),
+            ("SGR 11 is ignored", "\\e[11ma\x01\tb", "a       b"),
+            ("CSI 3 h is ignored", "\\e[3ha\tb", "a       b"),
+            ("the palette set is an OSC string up to BEL", "a\\e]P1ff0000b\x07c", "ac"),
+            ("the palette reset is an OSC string up to ST", "a\\e]Rb\\e\\c", "ac"),
+        ):
+            with self.subTest(label):
+                self.restart(term="xterm-256color")
+                self.write(output)
+                self.expect(screen)
+                self.assertEqual(self.term.term._palette, {})
+
+    def test_xterm_reports_display_control_mode_as_reset(self) -> None:
+        """Report display control mode (3) to DECRQM as reset under xterm-256color also after CSI 3 h, as in xterm."""
+        self.restart(term="xterm-256color")
+        self.write("\\e[3h\\e[3$p")
+        self.read()
+        self.assertEqual(bytes(self.pty.from_widget), b"\x1b[3;2$y")
+
+    def test_function_keys_above_f12_send_linux_sequences(self) -> None:
+        """Send F13-F20 as the linux terminal type defines them, which urwid's own input parser reads back."""
+        for sent in (
+            b"\x1b[25~",
+            b"\x1b[26~",
+            b"\x1b[28~",
+            b"\x1b[29~",
+            b"\x1b[31~",
+            b"\x1b[32~",
+            b"\x1b[33~",
+            b"\x1b[34~",
+        ):
+            with self.subTest(sent=sent):
+                self.pty.from_widget.clear()
+                keys, rest = urwid.display.escape.process_keyqueue(list(sent), more_available=False)
+                self.assertEqual(rest, [])
+                self.term.keygrab = True
+                self.assertIsNone(self.term.keypress(self.termsize, keys[0]))
+                self.assertEqual(bytes(self.pty.from_widget), sent)
+
+    def test_keys_in_the_kitty_keyboard_protocol(self) -> None:
+        """Send keys as the kitty keyboard protocol reports them under the flags the child set.
+
+        urwid's own input parser reads each report back as the same key.
+        """
+        for flags, key, sent in (
+            # disambiguate escape codes
+            (1, "a", b"a"),
+            (1, "A", b"A"),
+            (1, "ctrl b", b"\x1b[98;5u"),
+            (1, "ctrl A", b"\x1b[97;6u"),
+            (1, "ctrl c", b"\x1b[99;5u"),
+            (1, "meta a", b"\x1b[97;3u"),
+            (1, "meta ctrl super hyper x", b"\x1b[120;31u"),
+            (1, "ctrl  ", b"\x1b[32;5u"),
+            (1, "shift 1", b"\x1b[49;2u"),
+            (1, "ctrl 5", b"\x1b[53;5u"),
+            (1, "ctrl \u0436", b"\x1b[1078;5u"),
+            (1, "ctrl \u0416", b"\x1b[1078;6u"),
+            (1, "esc", b"\x1b[27u"),
+            (1, "enter", b"\r"),
+            (1, "tab", b"\t"),
+            (1, "backspace", b"\x7f"),
+            (1, "shift enter", b"\x1b[13;2u"),
+            (1, "shift tab", b"\x1b[9;2u"),
+            (1, "ctrl backspace", b"\x1b[127;5u"),
+            (1, "up", b"\x1b[A"),
+            (1, "ctrl up", b"\x1b[1;5A"),
+            (1, "f1", b"\x1b[P"),
+            (1, "shift f4", b"\x1b[1;2S"),
+            (1, "f3", b"\x1b[13~"),
+            (1, "shift f3", b"\x1b[13;2~"),
+            (1, "page up", b"\x1b[5~"),
+            (1, "f12", b"\x1b[24~"),
+            (1, "f13", b"\x1b[57376u"),
+            (1, "media play", b"\x1b[57428u"),
+            (1, "left shift", None),
+            (1, "caps lock", None),
+            (1, "focus in", None),
+            (1, "<130>", None),
+            # event types are accepted, and only presses are reported
+            (3, "ctrl b", b"\x1b[98;5u"),
+            # report alternate keys
+            (5, "ctrl A", b"\x1b[97:65;6u"),
+            (5, "meta A", b"\x1b[97:65;4u"),
+            (5, "ctrl b", b"\x1b[98;5u"),
+            (5, "A", b"A"),
+            # report all keys as escape codes
+            (8, "a", b"\x1b[97u"),
+            (8, "A", b"\x1b[97;2u"),
+            (8, "1", b"\x1b[49u"),
+            (8, "enter", b"\x1b[13u"),
+            (8, "left shift", b"\x1b[57441u"),
+            (8, "shift caps lock", b"\x1b[57358;2u"),
+            # and associated text
+            (28, "a", b"\x1b[97;;97u"),
+            (28, "A", b"\x1b[97:65;2;65u"),
+            (28, "ctrl b", b"\x1b[98;5u"),
+            # event types or alternate keys alone change no key press
+            (2, "ctrl b", b"\x02"),
+            (4, "f1", b"\x1b[[A"),
+            (20, "meta a", b"\x1ba"),
+        ):
+            with self.subTest(flags=flags, key=key):
+                self.restart()
+                self.write(rf"\e[={flags}u")
+                self.read()
+                self.term.keygrab = True
+                self.assertEqual(self.term.keypress(self.termsize, key), None if sent else key)
+                self.assertEqual(bytes(self.pty.from_widget), sent or b"")
+                if sent is not None:
+                    keys, rest = urwid.display.escape.process_keyqueue(
+                        list(sent), more_available=False, keyboard_protocol="kitty"
+                    )
+                    self.assertEqual((keys, rest), ([key], []))
+
+    def test_kitty_keyboard_protocol_keeps_cursor_key_and_lf_nl_modes_apart(self) -> None:
+        """Send the cursor keys in their CSI form also in cursor key mode, and enter as CR LF in LF/NL mode."""
+        self.write(r"\e[?1h\e[20h\e[=1u")
+        self.read()
+        self.term.keygrab = True
+        for key in ("up", "enter"):
+            self.term.keypress(self.termsize, key)
+        self.assertEqual(bytes(self.pty.from_widget), b"\x1b[A\r\n")
+
+    def test_pasted_text_is_sent_as_text_under_the_kitty_keyboard_protocol(self) -> None:
+        """Send the keys between "begin paste" and "end paste" as typed, also when all keys are escape codes."""
+        self.write(r"\e[?2004h\e[=8u")
+        self.read()
+        self.term.keygrab = True
+        for key in ("begin paste", "a", "enter", "end paste", "a"):
+            self.term.keypress(self.termsize, key)
+        self.assertEqual(bytes(self.pty.from_widget), b"\x1b[200~a\r\x1b[201~\x1b[97u")
+
+
+class TermMouseTest(TermTestBase):
+    def test_mouse_events_reported_as_xterm_does(self) -> None:
+        """Report mouse events to a child that tracks the mouse, in its tracking mode and encoding."""
+        for modes, events, sent in (
+            ("1000", [("mouse press", 1, 4, 2), ("mouse release", 0, 4, 2)], b"\x1b[M %#\x1b[M#%#"),
+            (
+                "1000",
+                [
+                    ("mouse press", 1, 0, 0),
+                    ("mouse press", 3, 0, 0),
+                    ("mouse release", 0, 0, 0),
+                    ("mouse release", 0, 0, 0),
+                ],
+                b'\x1b[M !!\x1b[M"!!\x1b[M#!!\x1b[M#!!',
+            ),
+            ("1000", [("mouse press", 1, 0, 0), ("shift mouse release", 0, 0, 0)], b"\x1b[M !!\x1b[M'!!"),
+            ("1000", [("shift ctrl mouse press", 3, 0, 0)], b"\x1b[M6!!"),
+            ("1002", [("mouse drag", 0, 0, 0)], b""),
+            (
+                "1002",
+                [("mouse press", 1, 0, 0), ("mouse press", 4, 0, 0), ("mouse drag", 0, 1, 0)],
+                b'\x1b[M !!\x1b[M`!!\x1b[M@"!',
+            ),
+            (
+                "1000;1006",
+                [("mouse press", 1, 0, 0), ("mouse release", 0, 0, 0), ("mouse release", 0, 0, 0)],
+                b"\x1b[<0;1;1M\x1b[<0;1;1m",
+            ),
+            ("1000;1006", [("mouse press", 9, 0, 0), ("mouse release", 9, 0, 0)], b"\x1b[<129;1;1M\x1b[<129;1;1m"),
+            ("1000", [("meta mouse press", 8, 0, 0)], b"\x1b[M\xa8!!"),
+            ("1000", [("mouse press", 5, 0, 0), ("mouse release", 5, 0, 0)], b"\x1b[Ma!!"),
+            ("1000", [("mouse press", 1, 0, 0), ("mouse drag", 1, 1, 0)], b"\x1b[M !!"),
+            ("1002", [("mouse press", 1, 0, 0), ("mouse drag", 1, 1, 0)], b'\x1b[M !!\x1b[M@"!'),
+            ("1003", [("mouse press", 2, 0, 0), ("mouse drag", 0, 1, 0)], b'\x1b[M!!!\x1b[MA"!'),
+            ("1000", [("mouse press", 1, 222, 300)], b"\x1b[M \xff\x00"),
+            ("1000;1005", [("mouse press", 1, 94, 300)], b"\x1b[M \x7f\xc5\x8d"),
+            ("1000;1005", [("mouse press", 1, 3000, 0)], b"\x1b[M \x00!"),
+            ("1000;1006", [("mouse press", 2, 4, 2), ("mouse release", 2, 4, 2)], b"\x1b[<1;5;3M\x1b[<1;5;3m"),
+            ("1000;1006", [("mouse press", 3, 4, 2), ("mouse release", 0, 4, 2)], b"\x1b[<2;5;3M\x1b[<2;5;3m"),
+            ("1000;1006", [("mouse release", 0, 0, 0)], b""),
+            ("1000;1006", [("mouse press", 4, 300, 0)], b"\x1b[<64;301;1M"),
+            ("1002;1006", [("ctrl mouse drag", 1, 0, 0)], b"\x1b[<48;1;1M"),
+            ("1000;1005;1006", [("mouse press", 1, 0, 0)], b"\x1b[<0;1;1M"),
+            ("9", [("shift ctrl mouse press", 1, 4, 2)], b"\x1b[M %#"),
+            (
+                "9",
+                [
+                    ("mouse press", 3, 0, 0),
+                    ("mouse drag", 3, 1, 0),
+                    ("mouse release", 0, 1, 0),
+                    ("mouse press", 4, 0, 0),
+                ],
+                b'\x1b[M"!!',
+            ),
+            ("9;1006", [("meta mouse press", 2, 4, 2), ("mouse release", 2, 4, 2)], b"\x1b[<1;5;3M"),
+        ):
+            with self.subTest(modes=modes, events=events):
+                self.restart()
+                self.write(f"\\e[?{modes}h")
+                self.drain()
+                self.assertEqual(self.mouse(*events), ([True] * len(events), sent))
+
+    def test_alternate_scroll_sends_the_wheel_as_cursor_keys(self) -> None:
+        """Send a wheel press as five cursor keys on the alternate screen in mode 1007, as xterm does.
+
+        Only a wheel press without modifiers is sent, only while the child does not track the mouse.
+        The keys the pty cannot take, as the child reads no input, are dropped rather than waited for.
+        """
+        up, down = ("mouse press", 4, 0, 0), ("mouse press", 5, 0, 0)
+        for label, modes, events, results, sent in (
+            ("wheel up and down", "1049;1007", [up, down], [True, True], b"\x1b[A" * 5 + b"\x1b[B" * 5),
+            ("the child reads no input", "1049;1007", [up], [True], None),
+            ("application cursor keys", "1049;1007;1", [up], [True], b"\x1bOA" * 5),
+            ("on the main screen", "1007", [up], [False], b""),
+            ("without the mode", "1049", [up], [False], b""),
+            ("with a modifier", "1049;1007", [("shift mouse press", 4, 0, 0)], [False], b""),
+            ("not a wheel button", "1049;1007", [("mouse press", 1, 0, 0)], [False], b""),
+            ("while the child tracks the mouse", "1049;1007;1000;1006", [up], [True], b"\x1b[<64;1;1M"),
+        ):
+            with self.subTest(label):
+                self.restart()
+                self.write(f"\\e[?{modes}h")
+                self.drain()
+                self.pty.child_reads = sent is not None
+                self.assertEqual(self.mouse(*events), (results, sent or b""))
+
+    def test_mouse_reports_read_back_as_the_same_event(self) -> None:
+        """Encode a mouse event so that urwid's own input parser reads the event back."""
+        for modes in ("1002", "1002;1006"):
+            for event in (
+                ("mouse press", 1, 4, 2),
+                ("shift meta ctrl mouse press", 3, 0, 0),
+                ("mouse press", 7, 0, 0),
+                ("mouse press", 11, 0, 0),
+                ("mouse drag", 2, 9, 9),
+            ):
+                with self.subTest(modes=modes, event=event):
+                    self.restart()
+                    self.write(f"\\e[?{modes}h")
+                    self.drain()
+                    _, sent = self.mouse(event)
+                    keys, rest = urwid.display.escape.process_keyqueue(list(sent), more_available=False)
+                    self.assertEqual((keys, rest), ([event], []))
+
+    def test_mouse_events_not_handled(self) -> None:
+        """Leave a mouse event to the parent when the child does not track the mouse or cannot receive it."""
+        self.assertEqual(self.mouse(("mouse press", 1, 0, 0)), ([False], b""))
+
+        self.write("\\e[?1000h")
+        self.drain()
+        for event in ("double mouse click", "mouse click"):
+            with self.subTest(event=event):
+                self.assertEqual(self.mouse((event, 1, 0, 0)), ([False], b""))
+
+        # highlight tracking is not implemented, so its press would wait for a CSI T answer that never comes
+        self.write("\\e[?1001h")
+        self.drain()
+        self.assertEqual(self.mouse(("mouse press", 1, 0, 0)), ([False], b""))
+        self.write("\\e[?1000h")
+        self.drain()
+
+        self.resize(10, 3)
+        self.write("1\n2\n3\n4\n5")
+        self.drain()
+        self.term.term.scroll_buffer(up=True, lines=1)
+        self.assertEqual(self.mouse(("mouse press", 1, 0, 0)), ([False], b""))
+
+        self.term.term.scroll_buffer(reset=True)
+        self.term.terminate()
+        self.assertEqual(self.mouse(("mouse press", 1, 0, 0)), ([False], b""))
+
+    def test_mouse_modes_set_and_reset(self) -> None:
+        """Track the mouse modes as xterm does: one tracking mode and one encoding at a time."""
+        mode = urwid.display.escape.PrivateMode
+        for sequence, tracking, encoding in (
+            ("\\e[?1000h\\e[?1003h", mode.MOUSE_ANY_EVENT_TRACKING, None),
+            ("\\e[?1003h\\e[?1000l", None, None),
+            ("\\e[?1006h\\e[?1005h", None, mode.MOUSE_UTF8_MODE),
+            ("\\e[?1006h\\e[?1005l", None, mode.MOUSE_SGR_MODE),
+            ("\\e[?1006h\\e[?1006l", None, None),
+            ("\\e[?1002;1006h\\ec", None, None),
+            ("\\e[?1000h\\e[?1001h", mode.MOUSE_HIGHLIGHT_TRACKING, None),
+            ("\\e[?1003h\\e[?1001l", None, None),
+            ("\\e[?1006h\\e[?1015h", None, mode.MOUSE_SGR_MODE),
+            ("\\e[?1015h", None, None),
+            ("\\e[?9h", mode.MOUSE_X10, None),
+            ("\\e[?9h\\e[?9l", None, None),
+            ("\\e[?1000h\\e[?9h", mode.MOUSE_REPORTING, None),
+            ("\\e[?1003h\\e[?9h\\e[?9l", mode.MOUSE_ANY_EVENT_TRACKING, None),
+            ("\\e[?9h\\e[?1002h", mode.MOUSE_BUTTON_TRACKING, None),
+            ("\\e[?9h\\e[?1000l", None, None),
+            ("\\e[?1002;1006h\\e[?12;1036;1039h", mode.MOUSE_BUTTON_TRACKING, mode.MOUSE_SGR_MODE),
+        ):
+            with self.subTest(sequence=sequence):
+                self.restart()
+                self.write(sequence)
+                self.drain()
+                modes = self.term.term_modes
+                self.assertEqual((modes.mouse_tracking, modes.mouse_encoding), (tracking, encoding))
+
+    def test_focus_restores_tty_signal_keys(self) -> None:
+        """Restore the tty signal keys seen before the first focused render, on unfocus and on terminate."""
+        original = self.tty.signal_keys
+        self.read(focus=True)
+        self.read(focus=True)
+        self.assertEqual(self.tty.signal_keys, (0, 0, 0, 0, 0))
+        self.read(focus=False)
+        self.assertEqual(self.tty.signal_keys, original)
+        self.read(focus=True)
+        self.term.terminate()
+        self.assertEqual(self.tty.signal_keys, original)
+
+    def test_focus_leaves_tty_signal_keys_on_request(self) -> None:
+        """Leave the tty signal keys alone with pass_signal_keys=False, focused or not."""
+        self.restart(pass_signal_keys=False)
+        original = self.tty.signal_keys
+        self.read(focus=True)
+        self.assertEqual(self.tty.signal_keys, original)
+        self.read(focus=False)
+        self.term.terminate()
+        self.assertEqual(self.tty.signal_keys, original)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,986 @@
+from __future__ import annotations
+
+import asyncio
+import concurrent.futures
+import contextlib
+import doctest
+import importlib
+import io
+import math
+import os
+import pkgutil
+import socket
+import sys
+import threading
+import time
+import typing
+import unittest.mock
+
+import urwid
+import urwid.testing
+from tests.main_loop.util import (
+    ClosingScreenIO,
+    LimitedInputScreen,
+    RecordingWidget,
+    ScriptedInputScreen,
+    dummy_raw_main_loop,
+    stop_screen_cb,
+)
+from tests.util import NonExternalLoopScreen
+from urwid.display.common import INPUT_DESCRIPTORS_CHANGED
+from urwid.event_loop import main_loop as main_loop_module
+
+if typing.TYPE_CHECKING:
+    from collections.abc import Callable
+
+IS_WINDOWS = sys.platform == "win32"
+
+
+class TestMainLoop(unittest.TestCase):
+    def test_run_stops_the_screen_when_start_fails(self):
+        """A failure in start() after the screen started leaves the terminal restored."""
+        screen = unittest.mock.Mock(spec=urwid.display.raw.Screen)
+        screen.set_mouse_tracking.side_effect = OSError
+        event_loop = unittest.mock.Mock(spec=urwid.SelectEventLoop)
+        loop = urwid.MainLoop(urwid.SolidFill(), screen=screen, event_loop=event_loop)
+
+        with self.assertRaises(OSError):
+            loop.run()
+
+        screen.start.assert_called_once_with()
+        screen.stop.assert_called_once_with()
+        event_loop.run.assert_not_called()
+
+    @unittest.skipIf(IS_WINDOWS, "selectors for pipe are not supported on Windows")
+    def test_watch_pipe_removed_at_end_of_file(self):
+        """Once every write end is closed, the callback gets b"" once and the watch is gone."""
+        loop = urwid.MainLoop(
+            urwid.SolidFill(),
+            screen=unittest.mock.Mock(spec=urwid.display.raw.Screen),
+            event_loop=urwid.SelectEventLoop(),
+        )
+        received: list[bytes] = []
+
+        def stop() -> typing.NoReturn:
+            raise urwid.ExitMainLoop
+
+        def on_data(data: bytes) -> None:
+            received.append(data)
+            if len(received) > 2:
+                stop()  # caps the b"" calls a watch left on the closed pipe makes on every pass
+            if not data:
+                loop.event_loop.alarm(0.1, stop)  # time for a second b"" to arrive, counted from the first
+
+        pipe_wr = loop.watch_pipe(on_data)
+        os.write(pipe_wr, b"data")
+        os.close(pipe_wr)
+        loop.event_loop.alarm(5, stop)  # guard: end of file never reported
+        loop.event_loop.run()
+
+        self.assertEqual([b"data", b""], received)
+        self.assertFalse(loop.remove_watch_pipe(pipe_wr))
+
+    @unittest.skipIf(IS_WINDOWS, "AsyncioEventLoop is not supported on Windows here")
+    def test_watch_pipe_async_callback_reads_each_write_once(self):
+        """Wake-ups queued before the first task read the pipe do not fail on the drained descriptor."""
+        asyncio_loop = asyncio.new_event_loop()
+        self.addCleanup(asyncio_loop.close)
+        loop = urwid.MainLoop(
+            urwid.SolidFill(),
+            screen=unittest.mock.Mock(spec=urwid.display.raw.Screen),
+            event_loop=urwid.AsyncioEventLoop(loop=asyncio_loop),
+        )
+        received: list[bytes] = []
+
+        async def on_data(data: bytes) -> bool:
+            received.append(data)
+            if data == b"first":
+                # Counted from this read, so the two writes never arrive in one read,
+                # and the task queued by the extra wake-up finds the pipe drained first.
+                loop.event_loop.alarm(0.05, lambda: os.write(pipe_wr, b"last"))
+                return True
+            loop.event_loop.alarm(0.1, stop)  # time for the wake-ups still queued, counted from the last read
+            return False
+
+        def stop() -> typing.NoReturn:
+            raise urwid.ExitMainLoop
+
+        pipe_wr = loop.watch_pipe(on_data)
+        self.addCleanup(os.close, pipe_wr)
+        os.write(pipe_wr, b"first")
+        loop.event_loop.alarm(5, stop)  # guard: a write never read
+        loop.event_loop.run()
+
+        self.assertEqual([b"first", b"last"], received)
+        self.assertFalse(loop.remove_watch_pipe(pipe_wr))
+
+    @unittest.skipIf(IS_WINDOWS, "AsyncioEventLoop is not supported on Windows here")
+    def test_watch_pipe_async_callback_gets_end_of_file_once(self):
+        """An async callback still running at the end of the pipe does not get b"" again on later passes."""
+        asyncio_loop = asyncio.new_event_loop()
+        self.addCleanup(asyncio_loop.close)
+        loop = urwid.MainLoop(
+            urwid.SolidFill(),
+            screen=unittest.mock.Mock(spec=urwid.display.raw.Screen),
+            event_loop=urwid.AsyncioEventLoop(loop=asyncio_loop),
+        )
+        received: list[bytes] = []
+
+        async def on_data(data: bytes) -> None:
+            received.append(data)
+            await asyncio.sleep(0.05)
+            loop.event_loop.alarm(0.1, stop)  # later passes over the closed pipe, counted from the callback's end
+
+        def stop() -> typing.NoReturn:
+            raise urwid.ExitMainLoop
+
+        pipe_wr = loop.watch_pipe(on_data)
+        os.close(pipe_wr)
+        loop.event_loop.alarm(5, stop)  # guard: end of file never reported
+        loop.event_loop.run()
+
+        self.assertEqual([b""], received)
+        self.assertFalse(loop.remove_watch_pipe(pipe_wr))
+
+    @unittest.skipIf(IS_WINDOWS, "selectors for pipe are not supported on Windows")
+    def test_watch_pipe(self):
+        """Test watching pipe is stopped on explicit False only."""
+        evt = threading.Event()  # We need thread synchronization
+        outcome: list[bytes] = []
+
+        def pipe_cb(data: bytes) -> typing.Any:
+            outcome.append(data)
+
+            if not evt.is_set():
+                evt.set()
+
+            if data == b"false":
+                # the watch is removed when this returns, before the loop takes the alarm
+                evl.set_alarm_in(0, stop_screen_cb)
+                return False
+            if data == b"true":
+                return True
+            if data == b"null":
+                return None
+            return object()
+
+        def pipe_writer(fd: int) -> None:
+            # each write waits for the callback of the previous one, so no two writes arrive in one read
+            os.write(fd, b"something")
+            for data in (b"true", b"null", b"false"):
+                if not evt.wait(5):
+                    return
+                evt.clear()
+                os.write(fd, data)
+
+        with (
+            ClosingScreenIO() as (screen_input, screen_output),
+            concurrent.futures.ThreadPoolExecutor(
+                max_workers=1,
+            ) as executor,
+            unittest.mock.patch(
+                "subprocess.Popen",  # we want to be sure that nothing outside is called
+                autospec=True,
+            ),
+        ):
+            evl = urwid.MainLoop(
+                urwid.SolidFill(),
+                # We need screen which support mocked IO
+                screen=urwid.display.raw.Screen(input=screen_input, output=screen_output),
+                handle_mouse=False,  # Less external calls - better
+            )
+            evl.set_alarm_in(5, stop_screen_cb)  # guard: a write never handled
+            pipe_fd = evl.watch_pipe(pipe_cb)
+            executor.submit(pipe_writer, pipe_fd)
+
+            evl.run()
+            self.assertEqual([b"something", b"true", b"null", b"false"], outcome)
+            not_removed = evl.remove_watch_pipe(pipe_fd)
+            self.assertFalse(not_removed)
+
+    def test_set_alarm_in(self):
+        """Loop_customizations schedules work with set_alarm_in and ExitMainLoop."""
+        seen: list[tuple[urwid.MainLoop, object]] = []
+
+        def on_alarm(loop: urwid.MainLoop, user_data: object) -> typing.NoReturn:
+            seen.append((loop, user_data))
+            raise urwid.ExitMainLoop
+
+        with dummy_raw_main_loop() as evl:
+            evl.set_alarm_in(0.01, on_alarm, user_data="token")
+            evl.run()
+
+        self.assertEqual(1, len(seen))
+        self.assertIs(seen[0][0], evl)
+        self.assertEqual("token", seen[0][1])
+
+    def test_set_alarm_in_async_callback(self):
+        """An async def callback is awaited, not silently dropped, on a loop that supports it."""
+        seen: list[tuple[urwid.MainLoop, object]] = []
+
+        async def on_alarm(loop: urwid.MainLoop, user_data: object) -> typing.NoReturn:
+            seen.append((loop, user_data))
+            raise urwid.ExitMainLoop
+
+        with dummy_raw_main_loop(event_loop=urwid.AsyncioEventLoop()) as evl:
+            evl.set_alarm_in(0.01, on_alarm, user_data="token")
+            evl.run()
+
+        self.assertEqual(1, len(seen))
+        self.assertIs(seen[0][0], evl)
+        self.assertEqual("token", seen[0][1])
+
+    def test_set_alarm_in_reschedule(self):
+        """Drain reschedules set_alarm_in until finished."""
+        ticks: list[int] = []
+        remaining = 3
+
+        def drain(loop: urwid.MainLoop, _user_data: object) -> None:
+            nonlocal remaining
+            remaining -= 1
+            ticks.append(remaining)
+            if remaining:
+                loop.set_alarm_in(0.01, drain)
+            else:
+                raise urwid.ExitMainLoop
+
+        with dummy_raw_main_loop() as evl:
+            evl.set_alarm_in(0.01, drain)
+            evl.run()
+
+        self.assertEqual([2, 1, 0], ticks)
+
+    def test_set_alarm_in_callback_error_logged(self):
+        """A mis-shaped alarm callback logs its traceback and does not kill the loop."""
+        calls: list[str] = []
+
+        def mis_shaped(rect: object) -> None:
+            raise AssertionError("must not run: set_alarm_in passes (loop, user_data)")
+
+        def healthy(loop: urwid.MainLoop, _user_data: object) -> typing.NoReturn:
+            calls.append("healthy")
+            raise urwid.ExitMainLoop
+
+        with dummy_raw_main_loop() as evl, self.assertLogs(evl.logger, level="ERROR") as logs:
+            evl.set_alarm_in(0.01, typing.cast("typing.Callable[..., None]", mis_shaped))
+            evl.set_alarm_in(0.02, healthy)
+            evl.run()
+
+        self.assertEqual(["healthy"], calls)
+        self.assertTrue(any("mis_shaped" in output for output in logs.output))
+        self.assertTrue(any("TypeError" in output for output in logs.output))
+
+    def test_draw_screen_from_alarm(self):
+        """Update widgets then call draw_screen."""
+        text = urwid.Text("wait")
+        widget = urwid.Filler(text, valign="top")
+        draws = 0
+        original_draw: typing.Callable[..., None] | None = None
+
+        def counting_draw(*args: typing.Any, **kwargs: typing.Any) -> None:
+            nonlocal draws
+            draws += 1
+            typing.cast("typing.Callable[..., None]", original_draw)(*args, **kwargs)
+
+        def on_alarm(loop: urwid.MainLoop, _user_data: object) -> typing.NoReturn:
+            text.set_text("done")
+            loop.draw_screen()
+            raise urwid.ExitMainLoop
+
+        with dummy_raw_main_loop(widget) as evl:
+            original_draw = evl.screen.draw_screen
+            evl.screen.draw_screen = counting_draw  # type: ignore[method-assign]
+            evl.set_alarm_in(0.01, on_alarm)
+            evl.run()
+
+        self.assertEqual("done", text.text)
+        self.assertGreaterEqual(draws, 1)
+
+    def test_widget_replace_and_draw_screen(self):
+        """Replaces the top widget then redraw."""
+        first = urwid.SolidFill(".")
+        second = urwid.SolidFill("#")
+
+        def on_alarm(loop: urwid.MainLoop, _user_data: object) -> typing.NoReturn:
+            loop.widget = second
+            loop.draw_screen()
+            raise urwid.ExitMainLoop
+
+        with dummy_raw_main_loop(first) as evl:
+            evl.set_alarm_in(0.01, on_alarm)
+            evl.run()
+            self.assertIs(second, evl.widget)
+
+    def test_remove_alarm(self):
+        fired = False
+
+        def should_not_run(_loop: urwid.MainLoop, _user_data: object) -> None:
+            nonlocal fired
+            fired = True
+
+        with dummy_raw_main_loop() as evl:
+            handle = evl.set_alarm_in(50, should_not_run)
+            self.assertTrue(evl.remove_alarm(handle))
+            self.assertFalse(evl.remove_alarm(handle))
+            evl.set_alarm_in(0.01, stop_screen_cb)
+            evl.run()
+
+        self.assertFalse(fired)
+
+    def test_unhandled_input(self):
+        """Pass unhandled_key as unhandled_input."""
+        seen: list[str | tuple[str, int, int, int]] = []
+
+        def unhandled(key: str | tuple[str, int, int, int]) -> bool:
+            seen.append(key)
+            return True
+
+        with dummy_raw_main_loop(unhandled_input=unhandled) as evl:
+            evl.screen_size = (80, 24)
+            self.assertTrue(evl.process_input(["esc"]))
+
+        self.assertEqual(["esc"], seen)
+
+    def test_pop_ups(self):
+        """Construct MainLoop with pop_ups enabled."""
+        with dummy_raw_main_loop(pop_ups=True) as evl:
+            self.assertTrue(evl.pop_ups)
+            evl.set_alarm_in(0.01, stop_screen_cb)
+            evl.run()
+
+    def test_default_screen_created(self):
+        """No screen given: MainLoop constructs its own raw display Screen."""
+        evl = urwid.MainLoop(urwid.SolidFill())
+        self.assertIsInstance(evl.screen, urwid.display.raw.Screen)
+
+    def test_register_palette_via_constructor(self):
+        """A non-empty palette passed to the constructor is registered on the screen."""
+        with ClosingScreenIO() as (screen_input, screen_output):
+            screen = urwid.display.raw.Screen(input=screen_input, output=screen_output)
+            urwid.MainLoop(urwid.SolidFill(), palette=[("body", "black", "white")], screen=screen)
+        self.assertIn("body", screen._palette)
+
+    def test_explicit_event_loop_used_directly(self):
+        """An explicit event_loop is stored as-is, without constructing a default SelectEventLoop."""
+        with ClosingScreenIO() as (screen_input, screen_output):
+            screen = urwid.display.raw.Screen(input=screen_input, output=screen_output)
+            loop = urwid.SelectEventLoop()
+            evl = urwid.MainLoop(urwid.SolidFill(), screen=screen, event_loop=loop)
+        self.assertIs(loop, evl.event_loop)
+
+    def test_widget_setter_updates_pop_up_target(self):
+        """Replacing widget while pop_ups is enabled updates the PopUpTarget's original_widget."""
+        first = urwid.SolidFill(".")
+        second = urwid.SolidFill("#")
+        with dummy_raw_main_loop(first, pop_ups=True) as evl:
+            self.assertIs(first, evl._topmost_widget.original_widget)
+            evl.widget = second
+            self.assertIs(second, evl._topmost_widget.original_widget)
+
+    def test_set_alarm_at(self):
+        """set_alarm_at schedules a callback at an absolute time."""
+        seen: list[object] = []
+
+        def on_alarm(loop: urwid.MainLoop, user_data: object) -> typing.NoReturn:
+            seen.append(user_data)
+            raise urwid.ExitMainLoop
+
+        with dummy_raw_main_loop() as evl:
+            evl.set_alarm_at(time.time() + 0.01, on_alarm, user_data="at")
+            evl.run()
+
+        self.assertEqual(["at"], seen)
+
+    def test_set_alarm_at_async_callback(self):
+        """An async def callback is awaited, not silently dropped, on a loop that supports it."""
+        seen: list[object] = []
+
+        async def on_alarm(loop: urwid.MainLoop, user_data: object) -> typing.NoReturn:
+            seen.append(user_data)
+            raise urwid.ExitMainLoop
+
+        with dummy_raw_main_loop(event_loop=urwid.AsyncioEventLoop()) as evl:
+            evl.set_alarm_at(time.time() + 0.01, on_alarm, user_data="at")
+            evl.run()
+
+        self.assertEqual(["at"], seen)
+
+    @unittest.skipIf(IS_WINDOWS, "selectors for pipe are not supported on Windows")
+    def test_watch_pipe_async_callback(self):
+        """An async def watch_pipe callback is awaited, and its return value still controls removal."""
+        outcome: list[bytes] = []
+
+        async def pipe_cb(data: bytes) -> bool | None:
+            outcome.append(data)
+            # the watch is removed when this returns, in the same step of the task, before the loop takes the alarm
+            evl.set_alarm_in(0, stop_screen_cb)
+            return False
+
+        with dummy_raw_main_loop(event_loop=urwid.AsyncioEventLoop()) as evl:
+            pipe_fd = evl.watch_pipe(pipe_cb)
+            os.write(pipe_fd, b"hi")
+            evl.set_alarm_in(5, stop_screen_cb)  # guard: the callback never runs
+            evl.run()
+
+        self.assertEqual([b"hi"], outcome)
+        # already removed by the callback returning False, so a second removal fails
+        self.assertFalse(evl.remove_watch_pipe(pipe_fd))
+
+    @unittest.skipIf(IS_WINDOWS, "selectors for pipe are not supported on Windows")
+    def test_remove_watch_pipe_missing_fd(self):
+        """Removing a watch pipe that was never created returns False."""
+        with dummy_raw_main_loop() as evl:
+            self.assertFalse(evl.remove_watch_pipe(999999))
+
+    @unittest.skipIf(IS_WINDOWS, "selectors for pipe are not supported on Windows")
+    def test_remove_watch_pipe_active(self):
+        """Removing a still-active watch pipe succeeds once and fails on a second attempt."""
+        with dummy_raw_main_loop() as evl:
+            pipe_fd = evl.watch_pipe(lambda data: None)
+            self.assertTrue(evl.remove_watch_pipe(pipe_fd))
+            self.assertFalse(evl.remove_watch_pipe(pipe_fd))
+
+    def test_watch_file_and_remove_watch_file(self):
+        """watch_file and remove_watch_file delegate directly to the event loop."""
+        with dummy_raw_main_loop() as evl:
+            pipe_rd, pipe_wr = os.pipe()
+            try:
+                handle = evl.watch_file(pipe_rd, lambda: None)
+                self.assertTrue(evl.remove_watch_file(handle))
+                self.assertFalse(evl.remove_watch_file(handle))
+            finally:
+                os.close(pipe_rd)
+                os.close(pipe_wr)
+
+    def test_start_sets_mouse_tracking_when_handled(self):
+        """start() enables mouse tracking on the screen when handle_mouse is True."""
+        with ClosingScreenIO() as (screen_input, screen_output):
+            screen = urwid.display.raw.Screen(input=screen_input, output=screen_output)
+            calls: list[bool] = []
+            screen.set_mouse_tracking = lambda enable=True: calls.append(enable)
+            evl = urwid.MainLoop(urwid.SolidFill(), screen=screen, handle_mouse=True)
+            with evl.start():
+                pass
+        self.assertEqual([True], calls)
+
+    def test_screen_stop_removes_its_input_from_the_event_loop(self):
+        """Stopping the screen of a started loop stops watching its input, also after a later re-notification."""
+        event_loop = urwid.SelectEventLoop()
+        with dummy_raw_main_loop(event_loop=event_loop) as evl, evl.start():
+            self.assertTrue(event_loop._watch_files)
+
+            # The one watch left is the loop's own, for call_from_thread().
+            thread_calls = {evl._thread_calls.reader.fileno()}
+            evl.screen.stop()
+            self.assertEqual(thread_calls, set(event_loop._watch_files))
+
+            urwid.emit_signal(evl.screen, INPUT_DESCRIPTORS_CHANGED)
+            self.assertEqual(thread_calls, set(event_loop._watch_files))
+
+    def test_paused_stops_and_restarts_the_screen(self) -> None:
+        """paused() stops the screen and its input for the block and restarts them for a full redraw."""
+        with dummy_raw_main_loop() as evl, evl.start():
+            screen = typing.cast("urwid.display.raw.Screen", evl.screen)
+            evl.screen_size = (10, 5)
+            with evl.paused():
+                self.assertFalse(screen.started)
+                self.assertEqual([], screen.get_input_descriptors())
+                screen.screen_buf = [[]]
+
+            self.assertTrue(screen.started)
+            self.assertTrue(screen.get_input_descriptors())
+            self.assertIsNone(evl.screen_size)
+            self.assertIsNone(screen.screen_buf)
+
+    def test_paused_restores_mouse_tracking_when_handled(self) -> None:
+        """paused() enables mouse tracking again on resume when handle_mouse is True."""
+        with ClosingScreenIO() as (screen_input, screen_output):
+            screen = urwid.display.raw.Screen(input=screen_input, output=screen_output)
+            evl = urwid.MainLoop(urwid.SolidFill(), screen=screen, handle_mouse=True)
+            with (
+                unittest.mock.patch.object(screen, "set_mouse_tracking") as set_mouse_tracking,
+                evl.start(),
+                evl.paused(),
+            ):
+                pass
+        self.assertEqual([unittest.mock.call(), unittest.mock.call()], set_mouse_tracking.call_args_list)
+
+    def test_paused_restarts_the_screen_when_the_block_raises(self) -> None:
+        """An exception in the paused block propagates and the screen is started again."""
+        with dummy_raw_main_loop() as evl, evl.start():
+            with self.assertRaises(RuntimeError), evl.paused():
+                raise RuntimeError("editor failed")
+            self.assertTrue(evl.screen.started)
+
+    def test_paused_leaves_a_stopped_screen_alone(self) -> None:
+        """paused() on a screen that was not started runs the block and starts nothing."""
+        with dummy_raw_main_loop() as evl:
+            ran: list[bool] = []
+            with evl.paused():
+                ran.append(evl.screen.started)
+            self.assertEqual([False], ran)
+            self.assertFalse(evl.screen.started)
+
+    def test_paused_redraws_after_resume(self) -> None:
+        """A change made while paused is drawn once the block ends."""
+        text = urwid.Text("before")
+
+        def unhandled(key: str | tuple[str, int, int, int]) -> bool:
+            with evl.paused():
+                text.set_text("after")
+            return True
+
+        screen = urwid.testing.ScriptedScreen(size=(6, 1), inputs=[["e"]])
+        evl = urwid.MainLoop(urwid.Filler(text), screen=screen, unhandled_input=unhandled)
+        evl.run()
+        self.assertEqual(["after "], screen.last_text)
+
+    def test_paused_in_screen_event_loop_restarts_before_the_next_read(self) -> None:
+        """With a screen that drives its own loop, input after a pause is read from a started screen."""
+
+        class StartedRecordingScreen(LimitedInputScreen):
+            """Scripted screen recording whether it was started at each read."""
+
+            def __init__(self, responses: list[tuple[list[typing.Any], list[int]]]) -> None:
+                super().__init__(responses)
+                self.started_at_read: list[bool] = []
+
+            def get_input(self, raw_keys: bool = False) -> tuple[list[typing.Any], list[int]]:
+                self.started_at_read.append(self.started)
+                return super().get_input(raw_keys)
+
+        def unhandled(key: str | tuple[str, int, int, int]) -> bool:
+            if key == "q":
+                raise urwid.ExitMainLoop
+            with evl.paused():
+                pass
+            return True
+
+        screen = StartedRecordingScreen([(["e"], []), (["q"], [])])
+        evl = urwid.MainLoop(urwid.SolidFill(), screen=screen, handle_mouse=False, unhandled_input=unhandled)
+        evl.run()
+        self.assertEqual([True, True], screen.started_at_read)
+
+    def test_process_input_gives_a_size_to_keys_after_a_pause(self) -> None:
+        """A key after a pausing handler in the same batch is given the screen size, not None."""
+        widget = RecordingWidget(selectable=True, keypress_return="z")
+        paused: list[bool] = []
+
+        def unhandled(key: str | tuple[str, int, int, int]) -> bool:
+            if not paused:
+                paused.append(True)
+                with evl.paused():
+                    pass
+            return True
+
+        with dummy_raw_main_loop(typing.cast("urwid.Widget", widget), unhandled_input=unhandled) as evl, evl.start():
+            evl.process_input(["e", "x"])
+        self.assertEqual(["e", "x"], widget.keypress_calls)
+        self.assertIsInstance(widget.keypress_sizes[1], tuple)
+        self.assertEqual(2, len(widget.keypress_sizes[1]))
+
+    def test_start_raises_when_screen_lacks_external_loop_support(self):
+        """start() raises CantUseExternalLoop for a screen without hook_event_loop."""
+        evl = urwid.MainLoop(urwid.SolidFill(), screen=NonExternalLoopScreen())
+        with self.assertRaises(main_loop_module.CantUseExternalLoop):
+            evl.start()
+
+    def test_run_uses_screen_event_loop_when_unsupported(self):
+        """run() falls back to _run_screen_event_loop for a screen without external loop support."""
+        screen = NonExternalLoopScreen()
+        evl = urwid.MainLoop(urwid.SolidFill(), screen=screen, handle_mouse=False)
+        evl.set_alarm_in(0, stop_screen_cb)
+        evl.run()
+        self.assertGreaterEqual(screen.input_calls, 1)
+        self.assertEqual([0.0], screen.timeouts)
+        self.assertFalse(screen.started)
+
+    def test_run_screen_event_loop_processes_keys_without_alarms(self):
+        """_run_screen_event_loop handles real keys and a resize with no alarms scheduled."""
+        screen = ScriptedInputScreen([([], []), (["window resize"], []), (["quit"], [])])
+
+        def unhandled(data: str) -> bool | None:
+            if data == "quit":
+                raise urwid.ExitMainLoop
+            return False
+
+        evl = urwid.MainLoop(urwid.SolidFill(), screen=screen, handle_mouse=False, unhandled_input=unhandled)
+        evl.run()
+        self.assertGreaterEqual(screen.input_calls, 3)
+        self.assertEqual({None}, set(screen.timeouts))
+
+    def test_run_screen_event_loop_processes_multiple_alarms(self):
+        """_run_screen_event_loop pops and fires alarms one at a time across outer iterations."""
+        order: list[str] = []
+
+        def cb_a(loop: urwid.MainLoop, data: object) -> None:
+            order.append("a")
+
+        def cb_b(loop: urwid.MainLoop, data: object) -> typing.NoReturn:
+            order.append("b")
+            raise urwid.ExitMainLoop
+
+        screen = NonExternalLoopScreen()
+        evl = urwid.MainLoop(urwid.SolidFill(), screen=screen, handle_mouse=False)
+        evl.set_alarm_in(0, cb_a)
+        evl.set_alarm_in(0.03, cb_b)
+        evl.run()
+        self.assertEqual(["a", "b"], order)
+
+    def test_run_screen_event_loop_input_changes_pending_alarms(self):
+        """Input handled while an alarm is pending can remove that alarm and add an earlier one."""
+        removed: list[bool] = []
+
+        def late(loop: urwid.MainLoop, data: object) -> None:
+            raise AssertionError("removed alarm fired")
+
+        def exit_clean(loop: urwid.MainLoop, data: object) -> typing.NoReturn:
+            raise urwid.ExitMainLoop
+
+        def unhandled(data: str) -> bool:
+            removed.append(evl.remove_alarm(late_handle))
+            evl.set_alarm_in(0, exit_clean)
+            return True
+
+        screen = LimitedInputScreen([(["x"], [])])
+        evl = urwid.MainLoop(urwid.SolidFill(), screen=screen, handle_mouse=False, unhandled_input=unhandled)
+        late_handle = evl.set_alarm_in(60, late)
+        evl.run()
+        self.assertEqual([True], removed)
+
+    def test_run_screen_event_loop_keeps_reading_input_once_the_alarm_queue_drains(self):
+        """_run_screen_event_loop keeps reading input once the alarm queue drains."""
+        order: list[str] = []
+
+        def cb_a(loop: urwid.MainLoop, data: object) -> None:
+            order.append("a")
+
+        screen = ScriptedInputScreen([([], []), (["quit"], [])])
+
+        def unhandled(data: str) -> bool | None:
+            if data == "quit":
+                raise urwid.ExitMainLoop
+            return False
+
+        evl = urwid.MainLoop(urwid.SolidFill(), screen=screen, handle_mouse=False, unhandled_input=unhandled)
+        evl.set_alarm_in(0, cb_a)
+        evl.run()
+        self.assertEqual(["a"], order)
+
+    def test_run_screen_event_loop_runs_a_watched_file_and_redraws(self) -> None:
+        """With a poll interval, a readable watched file is handled within one poll, and the screen is redrawn."""
+        received: list[bytes] = []
+        rd, wr = socket.socketpair()
+        self.addCleanup(rd.close)
+        self.addCleanup(wr.close)
+
+        class ExitOnRedraw(urwid.SolidFill):
+            """Fill that leaves the loop when it is drawn after being told to."""
+
+            exit_next = False
+
+            def render(self, size: tuple[int, int], focus: bool = False) -> urwid.SolidCanvas:
+                """Render the fill, or leave the loop once told to.
+
+                :raises ExitMainLoop: :attr:`exit_next` is set.
+                """
+                if self.exit_next:
+                    raise urwid.ExitMainLoop
+                return super().render(size, focus)
+
+        def on_ready() -> None:
+            received.append(rd.recv(1))
+            widget.exit_next = True
+            widget._invalidate()
+
+        def give_up(_loop: urwid.MainLoop, _data: object) -> typing.NoReturn:
+            received.append(b"timeout")
+            raise urwid.ExitMainLoop
+
+        widget = ExitOnRedraw()
+        screen = NonExternalLoopScreen()
+        evl = urwid.MainLoop(widget, screen=screen, handle_mouse=False, poll_interval=0.25)
+        evl.watch_file(rd.fileno(), on_ready)
+        evl.set_alarm_in(0, lambda *_args: wr.send(b"x"))
+        evl.set_alarm_in(10, give_up)
+        evl.run()
+
+        self.assertEqual([b"x"], received)
+        # Windows has no poll: the curses screen there cannot stop waiting before a key arrives.
+        self.assertEqual(not IS_WINDOWS, 0.25 in screen.timeouts)
+
+    def test_poll_interval_is_none_or_at_least_a_tenth_of_a_second(self) -> None:
+        """A poll interval shorter than the curses screen can wait, or not finite, is refused, also when assigned."""
+        loop = urwid.MainLoop(urwid.SolidFill(), screen=NonExternalLoopScreen(), poll_interval=0.1)
+        for poll_interval in (0, -0.1, 0.05, math.inf, math.nan):
+            with self.subTest(poll_interval=poll_interval):
+                with self.assertRaises(ValueError):
+                    urwid.MainLoop(urwid.SolidFill(), screen=NonExternalLoopScreen(), poll_interval=poll_interval)
+                with self.assertRaises(ValueError):
+                    loop.poll_interval = poll_interval
+                self.assertEqual(0.1, loop.poll_interval)
+
+        loop.poll_interval = None
+        self.assertIsNone(loop.poll_interval)
+
+    def test_run_screen_event_loop_stops_calling_a_removed_watch(self) -> None:
+        """A watch that removes itself is not called again, although its descriptor stays readable."""
+        calls: list[str] = []
+        rd, wr = socket.socketpair()
+        self.addCleanup(rd.close)
+        self.addCleanup(wr.close)
+
+        def on_ready() -> None:
+            calls.append("ready")
+            evl.remove_watch_file(handle)
+
+        screen = NonExternalLoopScreen()
+        evl = urwid.MainLoop(urwid.SolidFill(), screen=screen, handle_mouse=False)
+        handle = evl.watch_file(rd.fileno(), on_ready)
+        wr.send(b"x")
+        evl.set_alarm_in(0.05, stop_screen_cb)
+        evl.run()
+
+        self.assertEqual(["ready"], calls)
+
+    def test_run_screen_event_loop_skips_a_watch_changed_earlier_in_the_pass(self) -> None:
+        """A ready watch removed or replaced by an earlier callback of the same pass is not called."""
+
+        class OneReadScreen(NonExternalLoopScreen):
+            """Screen that leaves the loop on its second read, so a single pass of watches runs."""
+
+            def get_input(self, raw_keys: bool = False) -> tuple[list[typing.Any], list[int]]:
+                """Return no input on the first read.
+
+                :raises ExitMainLoop: this is the second read.
+                """
+                if self.input_calls:
+                    raise urwid.ExitMainLoop
+                return super().get_input(raw_keys)
+
+        for replace in (False, True):
+            with self.subTest(replace=replace):
+                called: list[str] = []
+                rd_1, wr_1 = socket.socketpair()
+                rd_2, wr_2 = socket.socketpair()
+                for sock in (rd_1, wr_1, rd_2, wr_2):
+                    self.addCleanup(sock.close)
+                evl = urwid.MainLoop(urwid.SolidFill(), screen=OneReadScreen(), handle_mouse=False)
+
+                def change(other: socket.socket, name: str, *, replace: bool = replace) -> None:
+                    called.append(name)
+                    evl.remove_watch_file(other.fileno())
+                    if replace:
+                        evl.watch_file(other.fileno(), lambda: called.append("replacement"))
+
+                evl.watch_file(rd_1.fileno(), lambda: change(rd_2, "first"))
+                evl.watch_file(rd_2.fileno(), lambda: change(rd_1, "second"))
+                wr_1.send(b"x")
+                wr_2.send(b"x")
+                evl.run()
+
+                self.assertEqual(1, len(called))
+                self.assertNotIn("replacement", called)
+
+    def test_run_screen_event_loop_without_polls_checks_watches_after_input(self) -> None:
+        """Without a poll interval, or on Windows, a watched file does not shorten the wait for input.
+
+        It is checked once the input returned.
+        Windows is simulated by patching the platform check; the curses screen's blocking read there is not run.
+        """
+        for windows, poll_interval in ((False, None), (True, 0.1)):
+            with self.subTest(windows=windows, poll_interval=poll_interval):
+                calls: list[str] = []
+                rd, wr = socket.socketpair()
+                self.addCleanup(rd.close)
+                self.addCleanup(wr.close)
+
+                def unhandled(
+                    key: str | tuple[str, int, int, int],
+                    *,
+                    record: Callable[[str], None] = calls.append,
+                ) -> typing.NoReturn:
+                    record(str(key))
+                    raise urwid.ExitMainLoop
+
+                screen = ScriptedInputScreen([(["k"], [])])
+                evl = urwid.MainLoop(
+                    urwid.SolidFill(),
+                    screen=screen,
+                    handle_mouse=False,
+                    unhandled_input=unhandled,
+                    poll_interval=poll_interval,
+                )
+                evl.watch_file(rd.fileno(), lambda rd=rd, calls=calls: calls.append(rd.recv(1).decode()))
+                wr.send(b"w")
+                with unittest.mock.patch("urwid.event_loop.main_loop._run.IS_WINDOWS", windows):
+                    evl.run()
+
+                self.assertEqual([None], screen.timeouts)
+                self.assertEqual(["w", "k"], calls)
+
+    def test_run_reraises_unexpected_event_loop_error(self):
+        """run() removes its event loop hooks, stops the screen and lets an unexpected event loop error propagate."""
+        with dummy_raw_main_loop() as evl:
+            with unittest.mock.patch.object(evl.event_loop, "run", side_effect=RuntimeError("boom")):
+                self.assertRaises(RuntimeError, evl.run)
+            self.assertFalse(evl.screen.started)
+            self.assertIsNone(evl.idle_handle)
+
+    def test_update_processes_keys_and_resets_screen_size_on_resize(self):
+        """_update runs process_input and clears screen_size on a window resize event."""
+        with dummy_raw_main_loop() as evl:
+            evl.screen_size = (10, 5)
+            evl._update(["window resize"], [])
+            self.assertIsNone(evl.screen_size)
+
+    def test_process_input_computes_screen_size(self):
+        """process_input queries the screen size when none is cached yet."""
+        with dummy_raw_main_loop() as evl:
+            self.assertIsNone(evl.screen_size)
+            evl.process_input([])
+            self.assertIsNotNone(evl.screen_size)
+
+    def test_process_input_window_resize(self):
+        """A 'window resize' key is skipped without being treated as handled."""
+        with dummy_raw_main_loop() as evl:
+            evl.screen_size = (10, 5)
+            self.assertFalse(evl.process_input(["window resize"]))
+
+    def test_process_input_gives_the_new_size_to_keys_after_a_resize(self) -> None:
+        """A key after a window resize in the same batch is given the size read after the resize."""
+        widget = RecordingWidget(selectable=True, keypress_return=None)
+        with dummy_raw_main_loop(typing.cast("urwid.Widget", widget)) as evl:
+            evl.screen_size = (80, 24)
+            with unittest.mock.patch.object(evl.screen, "get_cols_rows", return_value=(100, 30)):
+                evl.process_input(["a", "window resize", "b"])
+        self.assertEqual([(80, 24), (100, 30)], widget.keypress_sizes)
+
+    @unittest.skipIf(IS_WINDOWS, "the Windows screen reads its size from the console, which carries the report")
+    def test_keys_after_a_window_size_report_get_the_reported_size(self) -> None:
+        """Lay out the keys after an in-band resize at the size the report carried, not at the device's size."""
+        widget = RecordingWidget(selectable=True, keypress_return=None)
+        with dummy_raw_main_loop(typing.cast("urwid.Widget", widget)) as evl:
+            evl.screen_size = (80, 24)  # the size the screen was last drawn at
+            evl.screen._in_band_resize = True
+            report = urwid.display.escape.window_size_report(100, 30).encode()
+            keys, _raw = evl.screen.parse_input(None, None, [ord("a"), *report, ord("b")])
+
+            evl.process_input(keys)
+
+        self.assertEqual([(80, 24), (100, 30)], widget.keypress_sizes)
+
+    def test_update_reads_the_screen_size_once_per_resize(self) -> None:
+        """Read the screen size once for a resize followed by input, as a screen that scripts its sizes expects."""
+        widget = RecordingWidget(selectable=True, keypress_return=None)
+        with dummy_raw_main_loop(typing.cast("urwid.Widget", widget)) as evl:
+            evl.screen_size = (80, 24)
+            with unittest.mock.patch.object(evl.screen, "get_cols_rows", return_value=(100, 30)) as get_cols_rows:
+                evl._update(["window resize", "a"], [])
+        get_cols_rows.assert_called_once_with()
+        self.assertEqual((100, 30), evl.screen_size)
+
+    def test_process_input_keypress_handled_by_widget(self):
+        """A key fully consumed by the widget's keypress marks input as handled."""
+        widget = RecordingWidget(selectable=True, keypress_return=None)
+        with dummy_raw_main_loop(widget) as evl:
+            evl.screen_size = (10, 5)
+            self.assertTrue(evl.process_input(["a"]))
+        self.assertEqual(["a"], widget.keypress_calls)
+
+    def test_process_input_redraw_screen_command(self):
+        """An unhandled key mapped to REDRAW_SCREEN clears the screen."""
+        widget = RecordingWidget(selectable=True, keypress_return="ctrl l")
+        cleared: list[bool] = []
+        with dummy_raw_main_loop(widget) as evl:
+            evl.screen_size = (10, 5)
+            evl.screen.clear = lambda: cleared.append(True)
+            self.assertTrue(evl.process_input(["ctrl l"]))
+        self.assertEqual([True], cleared)
+
+    def test_process_input_mouse_event(self):
+        """A mouse event handled by the widget marks input as handled."""
+        widget = RecordingWidget(selectable=False, mouse_return=True)
+        with dummy_raw_main_loop(widget) as evl:
+            evl.screen_size = (10, 5)
+            self.assertTrue(evl.process_input([("mouse press", 1, 5, 4)]))
+        self.assertEqual([("mouse press", 1, 5, 4)], widget.mouse_calls)
+
+    def test_process_input_skips_a_cursor_position_report(self) -> None:
+        """Skip a cursor position report no input filter took.
+
+        It reaches no widget and no unhandled input handler, and does not count as handled input.
+        """
+        widget = RecordingWidget(selectable=True, keypress_return="a", mouse_return=True)
+        unhandled: list[object] = []
+        with dummy_raw_main_loop(widget, unhandled_input=unhandled.append) as evl:
+            evl.screen_size = (10, 5)
+            self.assertFalse(evl.process_input([("cursor position", 4, 2)]))
+            evl.process_input([("cursor position", 4, 2), "a"])
+        self.assertEqual(["a"], widget.keypress_calls)
+        self.assertEqual([], widget.mouse_calls)
+        self.assertEqual(["a"], unhandled)
+
+    def test_process_input_invalid_key_raises_type_error(self):
+        """A key that is neither a string nor a mouse event tuple raises TypeError."""
+        with dummy_raw_main_loop() as evl:
+            evl.screen_size = (10, 5)
+            with self.assertRaises(TypeError):
+                evl.process_input([123])
+
+    def test_process_input_empty_key(self):
+        """A falsy key value is still counted as handled."""
+        with dummy_raw_main_loop() as evl:
+            evl.screen_size = (10, 5)
+            self.assertTrue(evl.process_input([""]))
+
+    def test_input_filter_uses_constructor_callback(self):
+        """input_filter delegates to the function passed to the constructor."""
+        calls: list[tuple[list[str], list[int]]] = []
+
+        def custom_filter(keys: list[str], raw: list[int]) -> list[str]:
+            calls.append((keys, raw))
+            return keys[:1]
+
+        with dummy_raw_main_loop(input_filter=custom_filter) as evl:
+            result = evl.input_filter(["a", "b"], [1, 2])
+
+        self.assertEqual(["a"], result)
+        self.assertEqual([(["a", "b"], [1, 2])], calls)
+
+    def test_unhandled_input_default_returns_false(self):
+        """unhandled_input returns False when no callback was passed to the constructor."""
+        with dummy_raw_main_loop() as evl:
+            self.assertFalse(evl.unhandled_input("x"))
+
+    def test_entering_idle_skips_draw_when_screen_not_started(self):
+        """entering_idle does not draw the screen before it has been started."""
+        with dummy_raw_main_loop() as evl:
+            self.assertFalse(evl.screen.started)
+            evl.entering_idle()
+            self.assertIsNone(evl.screen_size)
+
+    def test_refl_loop_exit_raises_exit_main_loop(self):
+        """_refl(..., loop_exit=True) raises ExitMainLoop when called."""
+        reflected = main_loop_module._refl("scr", loop_exit=True)
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf), self.assertRaises(urwid.ExitMainLoop):
+            reflected()
+
+    def test_module_doctests_pass(self):
+        """The doctests of the package's modules (covering the _refl test helper) run cleanly."""
+        buf = io.StringIO()
+        failed = attempted = 0
+        with contextlib.redirect_stdout(buf):
+            for info in pkgutil.iter_modules(main_loop_module.__path__, f"{main_loop_module.__name__}."):
+                results = doctest.testmod(importlib.import_module(info.name), verbose=False)
+                failed += results.failed
+                attempted += results.attempted
+        self.assertEqual(0, failed)
+        self.assertLess(0, attempted)
+
+    def test_test_function_runs_doctests(self):
+        """main_loop._test() runs the module doctests via doctest.testmod()."""
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            main_loop_module._test()

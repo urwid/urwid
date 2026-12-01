@@ -1,0 +1,843 @@
+from __future__ import annotations
+
+import sys
+import typing
+import unittest
+import unittest.mock
+
+import urwid
+from tests.widgets.tree.util import SelfRegisteringChild, SelfRegisteringParent
+from urwid import TreeNode
+
+if typing.TYPE_CHECKING:
+    from collections.abc import Hashable
+
+
+class ComparisonCountingKey(str):
+    """String key counting the equality comparisons made against it."""
+
+    __slots__ = ()
+    comparisons = 0
+
+    def __eq__(self, other: object) -> bool:
+        """Count the comparison, then compare as a string."""
+        ComparisonCountingKey.comparisons += 1
+        return super().__eq__(other)
+
+    __hash__ = str.__hash__
+
+
+class ReloadingParent(urwid.ParentNode):
+    """Parent whose child keys change on every reload."""
+
+    def __init__(self, value: str, *, child_count: int) -> None:
+        """Create a parent with ``child_count`` changing child keys and one key present in every generation."""
+        super().__init__(value, key=value)
+        self.child_count = child_count
+        self.generation = 0
+
+    def load_child_keys(self) -> list[Hashable]:
+        """Return the keys of the next generation."""
+        self.generation += 1
+        return [*(f"{self.generation}-{idx}" for idx in range(self.child_count)), "kept"]
+
+    def load_child_node(self, key: Hashable) -> TreeNode:
+        """Create a leaf node for ``key``."""
+        return TreeNode(key, parent=self, key=key)
+
+
+class CyclicParent(urwid.ParentNode):
+    """Parent whose only child is ``self.child``, assigned after construction to close a cycle."""
+
+    def __init__(self, value: str, *, parent: CyclicParent | None = None) -> None:
+        """Create the node with no child yet and no ``has_children`` calls counted."""
+        super().__init__(value, parent=parent, key=value)
+        self.child: CyclicParent | None = None
+        self.has_children_calls = 0
+
+    def load_child_keys(self) -> list[Hashable]:
+        """Return the key of the only child."""
+        return [self.child.get_key()]
+
+    def load_child_node(self, key: Hashable) -> TreeNode:
+        """Return the only child."""
+        return self.child
+
+    def has_children(self) -> bool:
+        """Count the call, failing once a descent has clearly stopped making progress."""
+        self.has_children_calls += 1
+        if self.has_children_calls > 100:
+            raise RuntimeError("cycle guard: the descent did not stop")
+        return super().has_children()
+
+
+class CountingParentLink(urwid.TreeNode):
+    """Leaf whose parent link counts its reads, failing once a walk has clearly stopped making progress."""
+
+    def __init__(self, value: str) -> None:
+        """Create the node with no reads of its parent link counted."""
+        self.parent_reads = 0
+        self.link: urwid.TreeNode | None = None
+        super().__init__(value, key=value)
+
+    @property
+    def _parent(self) -> urwid.TreeNode | None:
+        """Return the parent link, counting the read."""
+        self.parent_reads += 1
+        if self.parent_reads > 100:
+            raise RuntimeError("cycle guard: the walk did not stop")
+        return self.link
+
+    @_parent.setter
+    def _parent(self, value: urwid.TreeNode | None) -> None:
+        self.link = value
+
+
+class FixedDepthParent(SelfRegisteringParent):
+    """Parent that reports a fixed depth through an overridden ``get_depth``."""
+
+    def get_depth(self) -> int:
+        """Return a depth no parent link implies."""
+        return 10
+
+
+class NoDescendantWidget(urwid.TreeWidget):
+    """Widget that reports no last descendant through an overridden ``last_child``."""
+
+    def last_child(self) -> None:
+        """Hide the children of this widget from a descent."""
+
+
+class NoDescendantParent(SelfRegisteringParent):
+    """Parent rendered with a :class:`NoDescendantWidget`."""
+
+    def load_widget(self) -> NoDescendantWidget:
+        """Create the overriding widget."""
+        return NoDescendantWidget(self)
+
+
+def build_chain(depth: int) -> SelfRegisteringParent:
+    """Build a single-branch tree ``depth`` levels deep bottom-up, so no node knows its depth yet."""
+    node: SelfRegisteringParent | SelfRegisteringChild = SelfRegisteringChild("leaf", key="leaf")
+    for level in range(depth, 0, -1):
+        node = SelfRegisteringParent(f"level_{level}", key=f"{level}/", children=(node,))
+    return node
+
+
+class TestTree(unittest.TestCase):
+    def test_wheel_view(self) -> None:
+        """A TreeListBox takes the wheel option of ListBox, and a notch in "view" mode scrolls one row."""
+        root = SelfRegisteringParent(
+            "root",
+            key="/",
+            children=(SelfRegisteringChild(f"child_{idx}", key=str(idx)) for idx in range(1, 6)),
+        )
+        widget = urwid.TreeListBox(urwid.TreeWalker(root), wheel="view")
+        size = (15, 3)
+        widget.render(size, focus=True)
+        self.assertTrue(widget.mouse_event(size, "mouse press", 5, 0, 0, focus=True))
+        self.assertEqual("   1: child_1  ", widget.render(size, focus=True).decoded_text[0])
+
+    def test_basic(self):
+        root = SelfRegisteringParent(
+            "root",
+            key="/",
+            children=(SelfRegisteringChild(f"child_{idx}", key=str(idx)) for idx in range(1, 4)),
+        )
+
+        widget = urwid.TreeListBox(urwid.TreeWalker(root))
+        size = (15, 5)
+        expanded = (
+            "- /: root      ",
+            "   1: child_1  ",
+            "   2: child_2  ",
+            "   3: child_3  ",
+            "               ",
+        )
+        collapsed = (
+            "+ /: root      ",
+            *(" " * size[0] for _ in range(size[1] - 1)),
+        )
+        self.assertEqual(expanded, widget.render(size).decoded_text)
+        widget.keypress(size, "-")
+        self.assertEqual(collapsed, widget.render(size).decoded_text)
+        widget.keypress(size, "+")
+        self.assertEqual(expanded, widget.render(size).decoded_text)
+        widget.keypress(size, "down")
+        self.assertIs(root, widget.focus_position)
+        widget.keypress(size, "-")
+        self.assertEqual(collapsed, widget.render(size).decoded_text)
+        widget.keypress(size, "right")
+        self.assertEqual(expanded, widget.render(size).decoded_text)
+
+    def test_nested_behavior(self):
+        root = SelfRegisteringParent(
+            "root",
+            key="/",
+            children=(
+                SelfRegisteringParent(
+                    f"nested_{idx}",
+                    key=f"{idx}/",
+                    children=(SelfRegisteringChild(f"child_{idx}{cidx}", key=str(cidx)) for cidx in range(1, 4)),
+                )
+                for idx in range(1, 4)
+            ),
+        )
+        widget = urwid.TreeListBox(urwid.TreeWalker(root))
+        size = (18, 13)
+        expanded = (
+            "- /: root         ",
+            "   - 1/: nested_1 ",
+            "      1: child_11 ",
+            "      2: child_12 ",
+            "      3: child_13 ",
+            "   - 2/: nested_2 ",
+            "      1: child_21 ",
+            "      2: child_22 ",
+            "      3: child_23 ",
+            "   - 3/: nested_3 ",
+            "      1: child_31 ",
+            "      2: child_32 ",
+            "      3: child_33 ",
+        )
+        collapsed = (
+            "+ /: root         ",
+            *(" " * size[0] for _ in range(size[1] - 1)),
+        )
+        self.assertEqual(expanded, widget.render(size).decoded_text)
+        widget.keypress(size, "-")
+        self.assertEqual(collapsed, widget.render(size).decoded_text)
+        widget.keypress(size, "+")
+        self.assertEqual(expanded, widget.render(size).decoded_text)
+        widget.keypress(size, "down")
+        widget.keypress(size, "-")
+        self.assertEqual(
+            (
+                "- /: root         ",
+                "   + 1/: nested_1 ",
+                "   - 2/: nested_2 ",
+                "      1: child_21 ",
+                "      2: child_22 ",
+                "      3: child_23 ",
+                "   - 3/: nested_3 ",
+                "      1: child_31 ",
+                "      2: child_32 ",
+                "      3: child_33 ",
+                "                  ",
+                "                  ",
+                "                  ",
+            ),
+            widget.render(size).decoded_text,
+        )
+        widget.keypress(size, "right")
+        self.assertEqual(expanded, widget.render(size).decoded_text)
+        widget.keypress(size, "left")
+        widget.keypress(size, "-")
+        self.assertEqual(collapsed, widget.render(size).decoded_text)
+        widget.keypress(size, "+")
+        widget.keypress(size, "page down")
+        widget.keypress(size, "-")
+        self.assertEqual(
+            (
+                "- /: root         ",
+                "   - 1/: nested_1 ",
+                "      1: child_11 ",
+                "      2: child_12 ",
+                "      3: child_13 ",
+                "   - 2/: nested_2 ",
+                "      1: child_21 ",
+                "      2: child_22 ",
+                "      3: child_23 ",
+                "   + 3/: nested_3 ",
+                "                  ",
+                "                  ",
+                "                  ",
+            ),
+            widget.render(size).decoded_text,
+        )
+
+    def test_deep_nested_collapse_expand(self):
+        root = SelfRegisteringParent(
+            "root",
+            key="/",
+            children=(
+                SelfRegisteringParent(
+                    f"nested_{top_idx}",
+                    key=f"{top_idx}/",
+                    children=(
+                        SelfRegisteringParent(
+                            f"nested_{top_idx}{first_idx}",
+                            key=f"{first_idx}/",
+                            children=(
+                                SelfRegisteringChild(f"child_{top_idx}{first_idx}{last_idx}", key=str(last_idx))
+                                for last_idx in range(1, 3)
+                            ),
+                        )
+                        for first_idx in range(1, 3)
+                    ),
+                )
+                for top_idx in range(1, 3)
+            ),
+        )
+        widget = urwid.TreeListBox(urwid.TreeWalker(root))
+        size = (21, 15)
+        expanded = (
+            "- /: root            ",
+            "   - 1/: nested_1    ",
+            "      - 1/: nested_11",
+            "         1: child_111",
+            "         2: child_112",
+            "      - 2/: nested_12",
+            "         1: child_121",
+            "         2: child_122",
+            "   - 2/: nested_2    ",
+            "      - 1/: nested_21",
+            "         1: child_211",
+            "         2: child_212",
+            "      - 2/: nested_22",
+            "         1: child_221",
+            "         2: child_222",
+        )
+        collapsed = (
+            "+ /: root            ",
+            *(" " * size[0] for _ in range(size[1] - 1)),
+        )
+        collapsed_last = (
+            "- /: root            ",
+            "   - 1/: nested_1    ",
+            "      - 1/: nested_11",
+            "         1: child_111",
+            "         2: child_112",
+            "      - 2/: nested_12",
+            "         1: child_121",
+            "         2: child_122",
+            "   - 2/: nested_2    ",
+            "      - 1/: nested_21",
+            "         1: child_211",
+            "         2: child_212",
+            "      + 2/: nested_22",
+            "                     ",
+            "                     ",
+        )
+        self.assertEqual(expanded, widget.render(size).decoded_text)
+        widget.keypress(size, "page down")
+        widget.keypress(size, "-")
+        self.assertEqual(collapsed_last, widget.render(size).decoded_text)
+        widget.keypress(size, "left")
+        widget.keypress(size, "-")
+        self.assertEqual(
+            (
+                "- /: root            ",
+                "   - 1/: nested_1    ",
+                "      - 1/: nested_11",
+                "         1: child_111",
+                "         2: child_112",
+                "      - 2/: nested_12",
+                "         1: child_121",
+                "         2: child_122",
+                "   + 2/: nested_2    ",
+                "                     ",
+                "                     ",
+                "                     ",
+                "                     ",
+                "                     ",
+                "                     ",
+            ),
+            widget.render(size).decoded_text,
+        )
+        widget.keypress(size, "right")
+        self.assertEqual(collapsed_last, widget.render(size).decoded_text)
+        widget.keypress(size, "home")
+        widget.keypress(size, "-")
+        self.assertEqual(collapsed, widget.render(size).decoded_text)
+
+
+class TestTreeNode(unittest.TestCase):
+    def setUp(self) -> None:
+        self.root = SelfRegisteringParent(
+            "root",
+            key="/",
+            children=(SelfRegisteringChild(f"child_{idx}", key=str(idx)) for idx in range(1, 4)),
+        )
+
+    def test_root_properties(self):
+        self.assertTrue(self.root.is_root())
+        self.assertEqual(0, self.root.get_depth())
+        self.assertEqual("/", self.root.get_key())
+        self.assertEqual("root", self.root.get_value())
+        self.assertIsNone(self.root.get_index())
+        self.assertIsNone(self.root.get_parent())
+        self.assertIs(self.root, self.root.get_root())
+        self.assertIsNone(self.root.next_sibling())
+        self.assertIsNone(self.root.prev_sibling())
+
+    def test_child_properties(self):
+        child = self.root.get_child_node("2")
+        self.assertFalse(child.is_root())
+        self.assertEqual(1, child.get_depth())
+        self.assertEqual(1, child.get_index())
+        self.assertIs(self.root, child.get_parent())
+        self.assertIs(self.root, child.get_root())
+
+    def test_siblings(self):
+        first, second, last = (self.root.get_child_node(key) for key in ("1", "2", "3"))
+        self.assertIs(second, first.next_sibling())
+        self.assertIs(last, second.next_sibling())
+        self.assertIsNone(last.next_sibling())
+        self.assertIs(second, last.prev_sibling())
+        self.assertIs(first, second.prev_sibling())
+        self.assertIsNone(first.prev_sibling())
+
+    def test_set_key(self):
+        child = self.root.get_child_node("2")
+        child.set_key("two")
+        self.assertEqual("two", child.get_key())
+
+    def test_change_key(self):
+        child = self.root.get_child_node("2")
+        child.change_key("two")
+
+        self.assertEqual("two", child.get_key())
+        self.assertIs(child, self.root.get_child_node("two"))
+        self.assertEqual(["1", "3", "two"], list(self.root.get_child_keys(reload=True)))
+
+    def test_change_key_in_use(self):
+        child = self.root.get_child_node("2")
+        with self.assertRaises(urwid.TreeWidgetError) as ctx:
+            child.change_key("3")
+
+        self.assertEqual("3 is already in use", str(ctx.exception))
+        self.assertEqual("2", child.get_key())
+
+    def test_get_child_index_unknown_key(self):
+        with self.assertRaises(urwid.TreeWidgetError) as ctx:
+            self.root.get_child_index("no_such_key")
+
+        self.assertIn("Can't find key no_such_key in ParentNode /", str(ctx.exception))
+
+    def test_get_child_widget(self):
+        child = self.root.get_child_node("1")
+        widget = self.root.get_child_widget("1")
+        self.assertIs(child.get_widget(), widget)
+        self.assertIs(child, widget.get_node())
+
+    def test_get_widget_reload(self):
+        child = self.root.get_child_node("1")
+        widget = child.get_widget()
+        self.assertIs(widget, child.get_widget())
+        self.assertIsNot(widget, child.get_widget(reload=True))
+
+    def test_set_child_node(self):
+        extra = SelfRegisteringChild("child_4", key="4")
+        self.root.set_child_node("4", extra)
+
+        self.assertIs(extra, self.root.get_child_node("4"))
+        self.assertIs(self.root.get_last_child(), extra)
+
+    def test_first_and_last_child(self):
+        self.assertIs(self.root.get_child_node("1"), self.root.get_first_child())
+        self.assertIs(self.root.get_child_node("3"), self.root.get_last_child())
+        self.assertTrue(self.root.has_children())
+
+    def test_no_children(self):
+        empty = SelfRegisteringParent("empty", key="empty")
+        self.assertFalse(empty.has_children())
+        self.assertEqual([], list(empty.get_child_keys()))
+
+    def test_get_depth_deeper_than_recursion_limit(self):
+        """A depth computed bottom-up does not recurse once per level."""
+        depth = sys.getrecursionlimit() * 2
+        node = build_chain(depth)
+        while isinstance(node, urwid.ParentNode):
+            node = node.get_last_child()
+
+        self.assertEqual(depth, node.get_depth())
+        self.assertEqual(depth - 1, node.get_parent().get_depth())
+
+    def test_get_depth_parent_cycle(self):
+        """A cycle in the parent links raises instead of walking it forever."""
+        first, second = CountingParentLink("first"), CountingParentLink("second")
+        first._parent, second._parent = second, first
+
+        with self.assertRaises(urwid.TreeWidgetError):
+            first.get_depth()
+
+    def test_get_depth_uses_overriding_ancestor(self):
+        """The walk asks an ancestor that overrides get_depth for its depth."""
+        parent = FixedDepthParent("parent", key="parent")
+        child = SelfRegisteringChild("child", parent=parent, key="child")
+
+        self.assertEqual(11, child.get_depth())
+
+    def test_get_child_index_does_not_scan_keys(self):
+        """Walking all siblings looks each key up instead of scanning the key list."""
+        count = 2000
+        root = SelfRegisteringParent(
+            "root",
+            key="/",
+            children=(SelfRegisteringChild(f"child_{idx}", key=ComparisonCountingKey(idx)) for idx in range(count)),
+        )
+        ComparisonCountingKey.comparisons = 0
+        node = root.get_first_child()
+        visited = 1
+        while (node := node.next_sibling()) is not None:
+            visited += 1
+
+        self.assertEqual(count, visited)
+        # Scanning the key list for each sibling makes about count**2 / 2 comparisons.
+        self.assertLess(ComparisonCountingKey.comparisons, count * 4)
+
+    def test_get_child_index_after_reload(self):
+        """Indexes follow the reloaded key list."""
+        parent = ReloadingParent("parent", child_count=3)
+
+        self.assertEqual(1, parent.get_child_index("1-1"))
+        parent.get_child_keys(reload=True)
+        self.assertEqual(2, parent.get_child_index("2-2"))
+        self.assertEqual(3, parent.get_child_index("kept"))
+        with self.assertRaises(urwid.TreeWidgetError):
+            parent.get_child_index("1-1")
+
+    def test_reload_drops_nodes_of_removed_keys(self):
+        """A reload keeps only the cached nodes whose keys are still listed."""
+        parent = ReloadingParent("parent", child_count=100)
+        kept = parent.get_child_node("kept")
+        for _ in range(50):
+            for key in parent.get_child_keys(reload=True):
+                parent.get_child_node(key)
+
+        self.assertEqual(set(parent.get_child_keys()), set(parent._children))
+        self.assertIs(kept, parent.get_child_node("kept"))
+
+    def test_load_parent_not_implemented(self):
+        orphan = TreeNode("orphan", key="orphan", depth=1)
+        with self.assertRaises(urwid.TreeWidgetError) as ctx:
+            orphan.get_parent()
+
+        self.assertEqual("virtual function.  Implement in subclass", str(ctx.exception))
+
+    def test_load_child_keys_not_implemented(self):
+        node = urwid.ParentNode("node", key="node")
+        with self.assertRaises(urwid.TreeWidgetError) as ctx:
+            node.get_child_keys()
+
+        self.assertEqual("virtual function.  Implement in subclass", str(ctx.exception))
+
+    def test_load_child_node_not_implemented(self):
+        node = urwid.ParentNode("node", key="node")
+        with self.assertRaises(urwid.TreeWidgetError) as ctx:
+            node.get_child_node("child")
+
+        self.assertEqual("virtual function.  Implement in subclass", str(ctx.exception))
+
+
+class TestLastChild(unittest.TestCase):
+    """Descent to the last visible descendant."""
+
+    def test_cycle(self):
+        """A node that is its own descendant raises instead of descending forever."""
+        first = CyclicParent("first")
+        second = CyclicParent("second", parent=first)
+        first.child, second.child = second, first
+
+        with self.assertRaises(urwid.TreeWidgetError):
+            first.get_widget().last_child()
+
+    def test_overriding_descendant_widget(self):
+        """A descendant widget that overrides last_child decides its own last descendant."""
+        hiding = NoDescendantParent("hiding", key="h/", children=(SelfRegisteringChild("hidden", key="x"),))
+        root = SelfRegisteringParent("root", key="/", children=(hiding,))
+
+        self.assertIs(hiding.get_widget(), root.get_widget().last_child())
+
+
+class TestDeepTree(unittest.TestCase):
+    """A subtree deeper than the recursion limit, built bottom-up."""
+
+    def setUp(self) -> None:
+        """Put the deep subtree before a leaf under the root."""
+        self.depth = sys.getrecursionlimit() * 2
+        self.deep = build_chain(self.depth)
+        self.root = SelfRegisteringParent("root", key="/", children=(self.deep, SelfRegisteringChild("tail", key="t")))
+        self.widget = urwid.TreeListBox(urwid.TreeWalker(self.root))
+        self.size = (20, 3)
+
+    def test_last_child_deeper_than_recursion_limit(self):
+        """The last descendant is found without recursing once per level."""
+        last = self.deep.get_widget().last_child()
+
+        self.assertEqual("leaf", last.get_node().get_key())
+        self.assertEqual(self.depth + 1, last.get_node().get_depth())
+
+    def test_render_below_deep_subtree(self):
+        """Rendering with the deep subtree above the focus fills the rows above it."""
+        tail = self.root.get_child_node("t")
+        self.widget.change_focus(self.size, tail, 2)
+        self.widget.render(self.size, focus=True)
+
+        self.assertIs(tail, self.widget.focus_position)
+        self.assertEqual("leaf", self.widget.body.get_prev(tail)[1].get_key())
+
+    def test_focus_end_inside_deep_subtree(self):
+        """The End key moves the focus to the deepest last node."""
+        deep = build_chain(self.depth)
+        root = SelfRegisteringParent("root", key="/", children=(SelfRegisteringChild("head", key="h"), deep))
+        widget = urwid.TreeListBox(urwid.TreeWalker(root))
+        widget.keypress(self.size, "end")
+
+        self.assertEqual("leaf", widget.focus_position.get_key())
+
+
+class TestTreeWalker(unittest.TestCase):
+    def setUp(self) -> None:
+        self.root = SelfRegisteringParent(
+            "root",
+            key="/",
+            children=(SelfRegisteringChild(f"child_{idx}", key=str(idx)) for idx in range(1, 4)),
+        )
+        self.walker = urwid.TreeWalker(self.root)
+
+    def test_get_focus(self):
+        widget, position = self.walker.get_focus()
+
+        self.assertIs(self.root, position)
+        self.assertIs(self.root.get_widget(), widget)
+
+    def test_set_focus(self):
+        modified = []
+        urwid.connect_signal(self.walker, "modified", lambda: modified.append(True))
+
+        child = self.root.get_child_node("2")
+        self.walker.set_focus(child)
+
+        self.assertIs(child, self.walker.focus)
+        self.assertEqual([True], modified)
+
+    def test_get_next(self):
+        widget, position = self.walker.get_next(self.root)
+
+        self.assertIs(self.root.get_child_node("1"), position)
+        self.assertIs(position.get_widget(), widget)
+
+    def test_get_next_at_end(self):
+        self.assertEqual((None, None), self.walker.get_next(self.root.get_child_node("3")))
+
+    def test_get_prev(self):
+        widget, position = self.walker.get_prev(self.root.get_child_node("2"))
+
+        self.assertIs(self.root.get_child_node("1"), position)
+        self.assertIs(position.get_widget(), widget)
+
+    def test_get_prev_at_start(self):
+        self.assertEqual((None, None), self.walker.get_prev(self.root))
+
+
+class TestTreeListBox(unittest.TestCase):
+    def setUp(self) -> None:
+        self.root = SelfRegisteringParent(
+            "root",
+            key="/",
+            children=(
+                SelfRegisteringParent(
+                    f"nested_{idx}",
+                    key=f"{idx}/",
+                    children=(SelfRegisteringChild(f"child_{idx}{cidx}", key=str(cidx)) for cidx in range(1, 3)),
+                )
+                for idx in range(1, 3)
+            ),
+        )
+        self.widget = urwid.TreeListBox(urwid.TreeWalker(self.root))
+        self.size = (21, 7)
+
+    def test_collapse_focus_parent_from_leaf(self):
+        self.widget.set_focus(self.root.get_child_node("1/").get_child_node("1"))
+
+        self.widget.keypress(self.size, "-")
+
+        self.assertIs(self.root.get_child_node("1/"), self.widget.focus_position)
+        self.assertEqual(
+            (
+                "- /: root            ",
+                "   + 1/: nested_1    ",
+                "   - 2/: nested_2    ",
+                "      1: child_21    ",
+                "      2: child_22    ",
+                "                     ",
+                "                     ",
+            ),
+            self.widget.render(self.size).decoded_text,
+        )
+
+    def test_collapse_focus_parent_keeps_root(self):
+        self.widget.collapse_focus_parent(self.size)
+
+        self.assertIs(self.root, self.widget.focus_position)
+        self.assertTrue(self.root.get_widget().expanded)
+
+    def test_left_on_root_keeps_focus(self):
+        self.assertIsNone(self.widget.keypress(self.size, "left"))
+        self.assertIs(self.root, self.widget.focus_position)
+
+    def test_unhandled_input_passes_other_keys_through(self):
+        self.assertEqual("f1", self.widget.unhandled_input(self.size, "f1"))
+
+    def test_focus_end(self):
+        self.widget.keypress(self.size, "end")
+
+        self.assertIs(self.root.get_child_node("2/").get_child_node("2"), self.widget.focus_position)
+        # the last node is placed on the bottom row before the next render, not on a row counted from the width
+        self.assertEqual((self.size[1] - 1, 0), self.widget.get_focus_offset_inset(self.size))
+
+    def test_focus_home(self):
+        self.widget.keypress(self.size, "end")
+        self.widget.keypress(self.size, "home")
+
+        self.assertIs(self.root, self.widget.focus_position)
+
+    def test_focus_end_without_children(self):
+        widget = urwid.TreeListBox(urwid.TreeWalker(SelfRegisteringParent("empty", key="empty")))
+        widget.keypress(self.size, "end")
+
+        self.assertEqual("empty", widget.focus_position.get_key())
+
+    def test_move_focus_to_parent_from_offscreen_child(self):
+        size = (21, 3)
+        self.widget.keypress(size, "end")
+        self.assertEqual("2", self.widget.focus_position.get_key())
+
+        self.widget.keypress(size, "left")
+
+        self.assertIs(self.root.get_child_node("2/"), self.widget.focus_position)
+
+    def test_navigation_to_offscreen_parent_above_nested_siblings(self):
+        for key in ("left", "-"):
+            with self.subTest(key=key):
+                inner = SelfRegisteringParent(
+                    "inner", key="inner", children=(SelfRegisteringChild(str(idx), key=str(idx)) for idx in range(2))
+                )
+                target = SelfRegisteringChild("target", key="target")
+                outer = SelfRegisteringParent("outer", key="outer", children=(inner, target))
+                root = SelfRegisteringParent("root", key="root", children=(outer,))
+                widget = urwid.TreeListBox(urwid.TreeWalker(root))
+                size = (30, 3)
+                widget.change_focus(size, target, offset_inset=2, snap_rows=0)
+                widget.render(size)
+                visible = widget.calculate_visible(size)
+                self.assertEqual(
+                    [inner.get_child_node("1"), inner.get_child_node("0")],
+                    [node for _widget, node, _rows in visible.top.fill],
+                )
+
+                widget.keypress(size, key)
+
+                self.assertIs(outer, widget.focus_position)
+                self.assertEqual(key == "left", outer.get_widget().expanded)
+                self.assertTrue(inner.get_widget().expanded)
+
+    def test_positions(self) -> None:
+        """Positions follow the display order and skip the children of a collapsed node."""
+        self.root.get_child_node("1/").get_widget().collapse()
+        nested_2 = typing.cast("SelfRegisteringParent", self.root.get_child_node("2/"))
+        expected = [
+            self.root,
+            self.root.get_child_node("1/"),
+            nested_2,
+            nested_2.get_child_node("1"),
+            nested_2.get_child_node("2"),
+        ]
+
+        walker = urwid.TreeWalker(nested_2)
+        self.assertEqual(expected, list(walker.positions()))
+        self.assertEqual(expected[::-1], list(walker.positions(reverse=True)))
+        with self.assertRaises(TypeError):
+            walker.positions(True)  # type: ignore[call-arg]  # pylint: disable=too-many-function-args
+
+    def test_positions_of_collapsed_root(self) -> None:
+        """A collapsed root is the only visible node, whatever node is in focus."""
+        self.root.get_widget().collapse()
+        walker = urwid.TreeWalker(self.root.get_child_node("2/"))
+
+        self.assertEqual([self.root], list(walker.positions()))
+        self.assertEqual([self.root], list(walker.positions(reverse=True)))
+
+    def test_plain_listbox_home_and_end(self) -> None:
+        """A plain ListBox over a TreeWalker moves to the first and last visible node."""
+        listbox = urwid.ListBox(urwid.TreeWalker(self.root))
+
+        listbox.keypress(self.size, "end")
+        self.assertIs(self.root.get_child_node("2/").get_child_node("2"), listbox.focus_position)
+
+        listbox.keypress(self.size, "home")
+        self.assertIs(self.root, listbox.focus_position)
+
+    def test_iteration_follows_display_order_from_any_focus(self) -> None:
+        """Iterating the ListBox starts at the root whatever node is in focus."""
+        self.widget.set_focus(self.root.get_child_node("2/"))
+        expected = ["/", "1/", "1", "2", "2/", "1", "2"]
+
+        self.assertEqual(expected, [node.get_key() for node in self.widget])
+        self.assertEqual(expected[::-1], [node.get_key() for node in reversed(self.widget)])
+
+    def test_focus_tree_navigation(self) -> None:
+        """Each focus method moves to its target, or keeps the focus when there is none."""
+        nested_1 = typing.cast("SelfRegisteringParent", self.root.get_child_node("1/"))
+        nested_2 = typing.cast("SelfRegisteringParent", self.root.get_child_node("2/"))
+        cases = (
+            ("focus_first_child", self.root, nested_1),
+            ("focus_last_child", self.root, nested_2),
+            ("focus_next_sibling", nested_1, nested_2),
+            ("focus_prev_sibling", nested_2, nested_1),
+            ("focus_first_child", nested_1.get_child_node("1"), nested_1.get_child_node("1")),
+            ("focus_last_child", nested_2.get_child_node("2"), nested_2.get_child_node("2")),
+            ("focus_next_sibling", nested_2, nested_2),
+            ("focus_next_sibling", self.root, self.root),
+            ("focus_prev_sibling", nested_1, nested_1),
+            ("focus_prev_sibling", self.root, self.root),
+        )
+        for method, start, expected in cases:
+            with self.subTest(method=method, start=start.get_value()):
+                self.widget.set_focus(start)
+                self.widget.render(self.size)
+
+                getattr(self.widget, method)()
+
+                self.assertIs(expected, self.widget.focus_position)
+
+    def test_focus_child_of_collapsed_node_keeps_focus(self) -> None:
+        """The hidden children of a collapsed node cannot take the focus."""
+        nested_1 = self.root.get_child_node("1/")
+        nested_1.get_widget().collapse()
+        for method in ("focus_first_child", "focus_last_child"):
+            with self.subTest(method=method):
+                self.widget.set_focus(nested_1)
+
+                getattr(self.widget, method)()
+
+                self.assertIs(nested_1, self.widget.focus_position)
+
+    def test_focus_prev_sibling_keeps_visible_target_on_its_row(self) -> None:
+        """A visible target is focused where it is drawn, without scrolling."""
+        self.widget.set_focus(self.root.get_child_node("2/"))
+        self.widget.render(self.size)
+
+        self.widget.focus_prev_sibling()
+        self.widget.render(self.size)
+
+        self.assertIs(self.root.get_child_node("1/"), self.widget.focus_position)
+        self.assertEqual((1, 0), self.widget.get_focus_offset_inset(self.size))
+
+    def test_focus_last_child_scrolls_offscreen_target_into_view(self) -> None:
+        """A target below the view is scrolled up to the bottom row."""
+        size = (21, 3)
+        self.widget.render(size)
+
+        self.widget.focus_last_child()
+
+        self.assertEqual(
+            (
+                "      1: child_11    ",
+                "      2: child_12    ",
+                "   - 2/: nested_2    ",
+            ),
+            self.widget.render(size).decoded_text,
+        )
