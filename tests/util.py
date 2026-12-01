@@ -3,6 +3,7 @@ from __future__ import annotations
 import contextlib
 import errno
 import gc
+import itertools
 import os
 import selectors
 import typing
@@ -299,6 +300,19 @@ def assert_redraws_after_child_change(
     test.assertIsNone(urwid.CanvasCache.fetch(container, type(container), size, focus))
     test.assertNotEqual(expected, tuple(old_canvas.text))
     test.assertEqual(expected, tuple(container.render(size, focus).text))
+
+
+def mock_loop() -> unittest.mock.Mock:
+    """Return a mock ``MainLoop`` whose ``set_alarm_in`` returns the handles ``"alarm 0"``, ``"alarm 1"``, ..."""
+    loop = unittest.mock.Mock(spec=urwid.MainLoop)
+    loop.set_alarm_in.side_effect = (f"alarm {n}" for n in itertools.count())
+    return loop
+
+
+def fire(loop: unittest.mock.Mock, call: int = -1) -> None:
+    """Call the alarm callback of the *call*-th ``set_alarm_in`` call of *loop*, as the loop does when it fires."""
+    _seconds, callback = loop.set_alarm_in.call_args_list[call].args
+    callback(loop, None)
 
 
 def external_loop(
