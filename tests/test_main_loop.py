@@ -7,10 +7,12 @@ import contextlib
 import contextvars
 import doctest
 import gc
+import importlib
 import inspect
 import io
 import math
 import os
+import pkgutil
 import socket
 import sys
 import threading
@@ -923,7 +925,7 @@ class TestMainLoop(unittest.TestCase):
                 )
                 evl.watch_file(rd.fileno(), lambda rd=rd, calls=calls: calls.append(rd.recv(1).decode()))
                 wr.send(b"w")
-                with unittest.mock.patch.object(main_loop_module, "IS_WINDOWS", windows):
+                with unittest.mock.patch("urwid.event_loop.main_loop._run.IS_WINDOWS", windows):
                     evl.run()
 
                 self.assertEqual([None], screen.timeouts)
@@ -1078,11 +1080,16 @@ class TestMainLoop(unittest.TestCase):
             reflected()
 
     def test_module_doctests_pass(self):
-        """The module's own doctests (covering the _refl test helper) run cleanly."""
+        """The doctests of the package's modules (covering the _refl test helper) run cleanly."""
         buf = io.StringIO()
+        failed = attempted = 0
         with contextlib.redirect_stdout(buf):
-            results = doctest.testmod(main_loop_module, verbose=False)
-        self.assertEqual(0, results.failed)
+            for info in pkgutil.iter_modules(main_loop_module.__path__, f"{main_loop_module.__name__}."):
+                results = doctest.testmod(importlib.import_module(info.name), verbose=False)
+                failed += results.failed
+                attempted += results.attempted
+        self.assertEqual(0, failed)
+        self.assertLess(0, attempted)
 
     def test_test_function_runs_doctests(self):
         """main_loop._test() runs the module doctests via doctest.testmod()."""
@@ -1895,7 +1902,7 @@ class TestCallFromThread(unittest.TestCase):
         event_loop.watch_file.side_effect = OSError
         loop = external_loop(event_loop=event_loop)
         with (
-            unittest.mock.patch.object(main_loop_module.socket, "socketpair", recording_socketpair),
+            unittest.mock.patch.object(socket, "socketpair", recording_socketpair),
             self.assertRaises(OSError),
         ):
             loop.run()
@@ -1916,7 +1923,7 @@ class TestCallFromThread(unittest.TestCase):
         event_loop = unittest.mock.Mock(spec=urwid.SelectEventLoop)
         event_loop.watch_file.side_effect = NotImplementedError
         loop = external_loop(event_loop=event_loop)
-        with unittest.mock.patch.object(main_loop_module.socket, "socketpair", recording_socketpair):
+        with unittest.mock.patch.object(socket, "socketpair", recording_socketpair):
             loop.start()
 
         with self.assertRaisesRegex(RuntimeError, "cannot watch files"):
