@@ -1,14 +1,9 @@
 from __future__ import annotations
 
-import typing
 import unittest
 
 import urwid
 import urwid.testing
-from tests.util import SelectableText
-
-if typing.TYPE_CHECKING:
-    from collections.abc import Callable
 
 
 class NotAWidget:
@@ -38,26 +33,6 @@ class NotAWidget:
         if len(max_col_row) == 1:
             return urwid.TextCanvas((line,), maxcol=maxcol)
         return urwid.TextCanvas((line,) * max_col_row[1], maxcol=maxcol)
-
-
-class ParentMutatingText(SelectableText):
-    """Selectable text that runs *callback* before returning a key unhandled or answering a cursor move."""
-
-    def __init__(self, markup: str, callback: Callable[[], object], *, accept_cursor: bool = True) -> None:
-        """Run *callback* on every keypress and cursor move, and answer cursor moves with *accept_cursor*."""
-        super().__init__(markup)
-        self.callback = callback
-        self.accept_cursor = accept_cursor
-
-    def keypress(self, size: tuple[int], key: str) -> str:
-        """Run the callback, then return *key* unhandled."""
-        self.callback()
-        return super().keypress(size, key)
-
-    def move_cursor_to_coords(self, _size: tuple[int], _col: int, _row: int) -> bool:
-        """Run the callback, then report whether the cursor move is accepted."""
-        self.callback()
-        return self.accept_cursor
 
 
 class PileTestBase(unittest.TestCase):

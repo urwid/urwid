@@ -2,8 +2,8 @@ from __future__ import annotations
 
 import urwid
 import urwid.testing
-from tests.util import SelectableText
-from tests.widgets.columns.util import ColumnsTestBase, ParentMutatingText
+from tests.util import ParentMutatingText, SelectableText
+from tests.widgets.columns.util import ColumnsTestBase
 
 
 class ColumnsHiddenColumnTest(ColumnsTestBase):

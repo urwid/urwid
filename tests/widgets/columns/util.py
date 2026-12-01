@@ -4,32 +4,12 @@ import typing
 import unittest
 
 import urwid
-from tests.util import SelectableText
 
 if typing.TYPE_CHECKING:
-    from collections.abc import Callable, Collection
+    from collections.abc import Collection
     from typing import Literal
 
     import urwid.testing
-
-
-class ParentMutatingText(SelectableText):
-    """Selectable text that runs *callback* before returning a key unhandled or accepting a cursor move."""
-
-    def __init__(self, markup: str, callback: Callable[[], object]) -> None:
-        """Run *callback* on every keypress and cursor move."""
-        super().__init__(markup)
-        self.callback = callback
-
-    def keypress(self, size: tuple[int], key: str) -> str:
-        """Run the callback, then return *key* unhandled."""
-        self.callback()
-        return super().keypress(size, key)
-
-    def move_cursor_to_coords(self, _size: tuple[int], _col: int, _row: int) -> bool:
-        """Run the callback, then accept the cursor move."""
-        self.callback()
-        return True
 
 
 class ColumnsTestBase(unittest.TestCase):

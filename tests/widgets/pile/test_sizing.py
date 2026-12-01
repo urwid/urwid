@@ -1,67 +1,11 @@
 from __future__ import annotations
 
-import typing
 import warnings
 
 import urwid
 import urwid.testing
-from tests.util import SelectableText
-from tests.widgets.pile.util import NotAWidget, ParentMutatingText, PileTestBase
-
-
-class ImplementWidget:
-    __slots__ = ("name", "symbol")
-
-    def sizing(self) -> frozenset[urwid.Sizing]:
-        return frozenset((urwid.BOX, urwid.FLOW))
-
-    @property
-    def base_widget(self) -> urwid.AbstractWidget:
-        return self
-
-    def __init__(self, name: str, symbol: bytes) -> None:
-        self.name = name
-        self.symbol = symbol
-
-    def __repr__(self) -> str:
-        return f"{self.__class__.__name__}(name={self.name!r}, symbol={self.symbol!r})"
-
-    def selectable(self) -> bool:
-        return False
-
-    @property
-    def focus(self) -> None:
-        return None
-
-    def _invalidate(self) -> None:
-        pass
-
-    def rows(self, max_col_row: tuple[int], focus: bool = False) -> int:
-        return 1
-
-    def pack(self, size: typing.Any, focus: bool = False) -> tuple[int, int]:
-        return self.rows(size, focus)
-
-    def render(self, max_col_row: tuple[int, int] | tuple[int], focus: bool = False) -> urwid.Canvas:
-        maxcol = max_col_row[0]
-        line = self.symbol * maxcol
-        if len(max_col_row) == 1:
-            return urwid.TextCanvas((line,), maxcol=maxcol)
-        return urwid.TextCanvas((line,) * max_col_row[1], maxcol=maxcol)
-
-    def keypress(self, size: tuple[int, int] | tuple[int], key: str) -> str | None:
-        return key
-
-    def mouse_event(
-        self,
-        size: tuple[int, int] | tuple[int],
-        event: str,
-        button: int,
-        col: int,
-        row: int,
-        focus: bool,
-    ) -> bool | None:
-        return False
+from tests.util import ImplementWidget, ParentMutatingText, SelectableText
+from tests.widgets.pile.util import NotAWidget, PileTestBase
 
 
 class ZeroRowsText(SelectableText):

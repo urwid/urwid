@@ -5,8 +5,12 @@ import unittest
 
 import urwid
 import urwid.testing
-from tests.util import SelectableText, assert_redraws_after_child_change
-from tests.widgets.columns.util import ColumnsTestBase, ParentMutatingText
+from tests.util import (
+    ParentMutatingText,
+    SelectableText,
+    assert_redraws_after_child_change,
+)
+from tests.widgets.columns.util import ColumnsTestBase
 
 
 class ColumnsCursorTest(ColumnsTestBase):

@@ -23,6 +23,81 @@ class SelectableText(urwid.Text):
         return key
 
 
+class ParentMutatingText(SelectableText):
+    """Selectable text that runs *callback* before returning a key unhandled or answering a cursor move."""
+
+    def __init__(self, markup: str, callback: Callable[[], object], *, accept_cursor: bool = True) -> None:
+        """Run *callback* on every keypress and cursor move, and answer cursor moves with *accept_cursor*."""
+        super().__init__(markup)
+        self.callback = callback
+        self.accept_cursor = accept_cursor
+
+    def keypress(self, size: tuple[int], key: str) -> str:
+        """Run the callback, then return *key* unhandled."""
+        self.callback()
+        return super().keypress(size, key)
+
+    def move_cursor_to_coords(self, _size: tuple[int], _col: int, _row: int) -> bool:
+        """Run the callback, then report whether the cursor move is accepted."""
+        self.callback()
+        return self.accept_cursor
+
+
+class ImplementWidget:
+    __slots__ = ("name", "symbol")
+
+    def sizing(self) -> frozenset[urwid.Sizing]:
+        return frozenset((urwid.BOX, urwid.FLOW))
+
+    @property
+    def base_widget(self) -> urwid.AbstractWidget:
+        return self
+
+    def __init__(self, name: str, symbol: bytes) -> None:
+        self.name = name
+        self.symbol = symbol
+
+    def __repr__(self) -> str:
+        return f"{self.__class__.__name__}(name={self.name!r}, symbol={self.symbol!r})"
+
+    def selectable(self) -> bool:
+        return False
+
+    @property
+    def focus(self) -> None:
+        return None
+
+    def _invalidate(self) -> None:
+        pass
+
+    def rows(self, max_col_row: tuple[int], focus: bool = False) -> int:
+        return 1
+
+    def pack(self, size: typing.Any, focus: bool = False) -> tuple[int, int]:
+        return self.rows(size, focus)
+
+    def render(self, max_col_row: tuple[int, int] | tuple[int], focus: bool = False) -> urwid.Canvas:
+        maxcol = max_col_row[0]
+        line = self.symbol * maxcol
+        if len(max_col_row) == 1:
+            return urwid.TextCanvas((line,), maxcol=maxcol)
+        return urwid.TextCanvas((line,) * max_col_row[1], maxcol=maxcol)
+
+    def keypress(self, size: tuple[int, int] | tuple[int], key: str) -> str | None:
+        return key
+
+    def mouse_event(
+        self,
+        size: tuple[int, int] | tuple[int],
+        event: str,
+        button: int,
+        col: int,
+        row: int,
+        focus: bool,
+    ) -> bool | None:
+        return False
+
+
 class FocusHeightWidget(urwid.Widget):
     """Selectable BOX and FLOW widget whose height depends on focus.
 
