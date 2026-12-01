@@ -1738,6 +1738,9 @@ Not every terminal passes :kbd:`Shift` with the wheel on to the application: xte
 A cursor of the wrapped widget that moved is scrolled into view in both directions.
 :class:`Scrollable` supports :class:`~urwid.widget.scrollable.SupportsHorizontalScroll`,
 so ``HorizontalScrollBar(Scrollable(BigText(...)))`` draws a bar under it.
+``ScrollBar(HorizontalScrollBar(Scrollable(...)))`` scrolls both ways:
+the vertical bar spans the scrolled rows only, and the cell beside the horizontal bar row is left blank.
+With ``visible=None`` each bar is drawn when the content overflows the room the other bar leaves.
 A flow widget is rendered at the width of the view, so it never scrolls sideways.
 
 .. note::

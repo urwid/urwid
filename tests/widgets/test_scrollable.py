@@ -2807,3 +2807,120 @@ class TestHorizontalScrollBar(unittest.TestCase):
             self.bar(side="left")
         with self.assertRaises(ValueError):
             self.bar(end_markers=("<",))
+
+
+class TestScrollBarAroundHorizontalScrollBar(unittest.TestCase):
+    """ScrollBar around a HorizontalScrollBar around a Scrollable: both axes, with a blank corner cell."""
+
+    SIZE = (12, 6)
+
+    @staticmethod
+    def lines(count: int, width: int) -> list[str]:
+        return [f"{index:02}" + string.ascii_lowercase[: width - 2] for index in range(count)]
+
+    def bars(
+        self,
+        count: int = 12,
+        width: int = 20,
+        *,
+        side: typing.Literal["top", "bottom"] = "bottom",
+        **options: typing.Any,
+    ) -> tuple[urwid.ScrollBar, urwid.Scrollable]:
+        scrollable = urwid.Scrollable(FixedLines(*self.lines(count, width)))
+        bars = urwid.ScrollBar(urwid.HorizontalScrollBar(scrollable, "#", ".", side=side), "|", " ", **options)
+        return bars, scrollable
+
+    def test_corner_and_end_of_the_rows(self) -> None:
+        """The track spans the scrolled rows only, and at the last row the thumb ends beside it."""
+        content = [f"{index:02}abcdefghi" for index in range(12)]
+        for side, start, end in (
+            (
+                "bottom",
+                [*(row + mark for row, mark in zip(content[:5], "||   ", strict=True)), "######..... "],
+                [*(row + mark for row, mark in zip(content[7:], "   ||", strict=True)), "######..... "],
+            ),
+            (
+                "top",
+                ["######..... ", *(row + mark for row, mark in zip(content[:5], "||   ", strict=True))],
+                ["######..... ", *(row + mark for row, mark in zip(content[7:], "   ||", strict=True))],
+            ),
+        ):
+            with self.subTest(side=side):
+                bars, scrollable = self.bars(side=side)
+                self.assertEqual(tuple(start), bars.render(self.SIZE, True).decoded_text)
+                self.assertIsNone(bars.keypress(self.SIZE, "end"))
+                self.assertEqual(tuple(end), bars.render(self.SIZE, True).decoded_text)
+                self.assertEqual(7, scrollable.get_scrollpos())
+
+    def test_drag_and_wheel_reach_the_last_row(self) -> None:
+        """A thumb drag to the last row of the bar column and the wheel both stop at the last row, not before it.
+
+        With the horizontal bar at the bottom, the drag ends on the corner cell.
+        """
+        for side, first in (("bottom", 0), ("top", 1)):
+            with self.subTest(side=side):
+                bars, scrollable = self.bars(side=side)
+                bars.render(self.SIZE, True)
+                self.assertTrue(bars.mouse_event(self.SIZE, "mouse press", 1, 11, first, True))
+                self.assertTrue(bars.mouse_event(self.SIZE, "mouse drag", 1, 11, 5, True))
+                self.assertTrue(bars.mouse_event(self.SIZE, "mouse release", 1, 11, 5, True))
+                self.assertEqual(7, scrollable.get_scrollpos())
+                for col in (3, 11):
+                    scrollable.set_scrollpos(0)
+                    for _ in range(10):
+                        bars.mouse_event(self.SIZE, "mouse press", urwid.MouseButton.WHEEL_DOWN, col, first, True)
+                    self.assertEqual(7, scrollable.get_scrollpos())
+
+    def test_wheel_without_the_vertical_bar(self) -> None:
+        """With visible=False the wheel still stops at the last row the horizontal bar leaves room for."""
+        bars, scrollable = self.bars(visible=False)
+        self.assertEqual(("00abcdefghij", "#######....."), bars.render(self.SIZE, True).decoded_text[::5])
+        for _ in range(10):
+            bars.mouse_event(self.SIZE, "mouse press", urwid.MouseButton.WHEEL_DOWN, 3, 0, True)
+        self.assertEqual(7, scrollable.get_scrollpos())
+
+    def test_corner_press(self) -> None:
+        """A press on the corner is not handled, and the drag and release after it do nothing."""
+        for side, corner in (("bottom", 5), ("top", 0)):
+            with self.subTest(side=side):
+                bars, scrollable = self.bars(side=side)
+                bars.render(self.SIZE, True)
+                self.assertFalse(bars.mouse_event(self.SIZE, "mouse press", 1, 11, corner, True))
+                self.assertTrue(bars.mouse_event(self.SIZE, "mouse drag", 1, 11, 3, True))
+                self.assertTrue(bars.mouse_event(self.SIZE, "mouse release", 1, 11, 3, True))
+                self.assertEqual(0, scrollable.get_scrollpos())
+
+    def test_each_bar_needs_the_room_the_other_leaves(self) -> None:
+        """With visible=None, each bar is drawn when the other bar's row or column makes the content overflow."""
+        for count, width, expected in (
+            (5, 20, [*(f"{index:02}abcdefghij" for index in range(5)), "#######....."]),
+            (6, 20, [*(f"{index:02}abcdefghi" + mark for index, mark in enumerate("|||| ")), "######..... "]),
+            (12, 12, [*(f"{index:02}abcdefghi" + mark for index, mark in enumerate("||   ")), "##########. "]),
+            (5, 12, [*(f"{index:02}abcdefghij" for index in range(5)), " " * 12]),
+        ):
+            with self.subTest(count=count, width=width):
+                bars, _scrollable = self.bars(count, width)
+                self.assertEqual(tuple(expected), bars.render(self.SIZE).decoded_text)
+
+    def test_end_markers_beside_the_rows_through_attr_map(self) -> None:
+        """End markers sit beside the scrolled rows, also with an AttrMap between the two bars."""
+        scrollable = urwid.Scrollable(FixedLines(*self.lines(12, 20)))
+        bars = urwid.ScrollBar(
+            urwid.AttrMap(urwid.HorizontalScrollBar(scrollable, "#", "."), "body"),
+            "|",
+            " ",
+            end_markers=("^", "v"),
+        )
+        self.assertEqual(
+            (
+                "00abcdefghi^",
+                "01abcdefghi|",
+                "02abcdefghi ",
+                "03abcdefghi ",
+                "04abcdefghiv",
+                "######..... ",
+            ),
+            bars.render(self.SIZE).decoded_text,
+        )
+        self.assertTrue(bars.mouse_event(self.SIZE, "mouse press", 1, 11, 4, True))
+        self.assertEqual(1, scrollable.get_scrollpos())

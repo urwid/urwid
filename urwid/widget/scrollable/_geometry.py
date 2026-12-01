@@ -33,7 +33,8 @@ class _ScrollbarLayout:
 
     Produced by :meth:`ScrollBar._scrollbar_layout` and shared between rendering and mouse handling
     so the scrollbar hit-box and the thumb placement always stay in sync.
-    The track is the part of the bar the thumb moves in: all of it, or all but the end marker cells.
+    The track is the part of the bar the thumb moves in.
+    It is all of the bar column except the end marker cells and the blank corner cell, when they are drawn.
     """
 
     ow_size: tuple[int, int]
@@ -47,6 +48,15 @@ class _ScrollbarLayout:
     markers: bool  # the cells before and after the track hold the end markers
     start_visible: bool  # the start of the content is on screen
     end_visible: bool  # the end of the content is on screen
+    corner_row: int | None  # row of the blank cell beside a horizontal scroll bar row, None without that row
+
+    @property
+    def cell_offset(self) -> int:
+        """Rows of the bar column above its first cell.
+
+        It is 1 below a blank corner at the top, and 0 otherwise.
+        """
+        return int(self.corner_row == 0)
 
     @property
     def track_start(self) -> int:
