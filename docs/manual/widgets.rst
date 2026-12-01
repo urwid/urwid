@@ -1303,6 +1303,18 @@ starts, at the last view, and every view width inside a column wider than the vi
     a10  a11  a
     ◀████     ▶
 
+``frozen_columns=N`` keeps the first *N* shown columns, in the order of
+:attr:`TableLayout.column_order`, in place at the left while the others
+scroll, such as a name column of a wide table.  The left marker is drawn after
+them, and a :class:`HorizontalScrollBar` covers only the columns that scroll.
+A width at which the frozen columns leave no room for the others scrolls every
+column, and with ``overflow="hide"`` the option has no effect.  Five columns
+in 16 screen columns, with the first one frozen, at the start and scrolled by
+one column::
+
+    Col0 Col1 Col2 >      Col0 <Col2 Col3>
+    a00  a01  a02  >      a00  <a02  a03 >
+
 A column is named by its index in the list of columns, or by a ``key``.
 A ``key`` is any hashable value except a number, which would read as an index.
 A column without a ``key`` is also named by its label in lower case, while no

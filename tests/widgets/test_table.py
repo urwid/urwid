@@ -3097,6 +3097,134 @@ class TableScrollTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.make(overflow="wrap")
 
+    def test_frozen_columns_stay(self) -> None:
+        """Frozen columns stay at the left while the others scroll, with the left marker after them."""
+        table = self.make(overflow="scroll", frozen_columns=1)
+        self.assertEqual(1, table.frozen_columns)
+        size = (16, 3)
+        self.assertEqual(["Col0 Col1 Col2 >", "a00  a01  a02  >", "a10  a11  a12  >"], render_text(table, size))
+        self.assertEqual([], press(table, size, "right"))
+        self.assertEqual(["Col0 <Col2 Col3>", "a00  <a02  a03 >", "a10  <a12  a13 >"], render_text(table, size))
+        self.assertEqual(["right"], press(table, size, "right", "right"))
+        self.assertEqual(["Col0 < Col3 Col4", "a00  < a03  a04 ", "a10  < a13  a14 "], render_text(table, size))
+        self.assertEqual(["left"], press(table, size, "left", "left", "left"))
+        self.assertEqual("Col0 Col1 Col2 >", render_text(table, size)[0])
+        # a press on the left marker scrolls, one on a frozen column does not
+        self.assertTrue(click(table, size, 15, 1))
+        self.assertEqual("Col0 <Col2 Col3>", render_text(table, size)[0])
+        self.assertTrue(click(table, size, 5, 1))
+        self.assertEqual("Col0 Col1 Col2 >", render_text(table, size)[0])
+        click(table, size, 2, 2)
+        self.assertEqual(1, table.focus_position)
+        self.assertEqual("Col0 Col1 Col2 >", render_text(table, size)[0])
+
+    def test_frozen_columns_without_effect(self) -> None:
+        """Frozen columns change nothing with "hide", when they are every column, or when they leave no room."""
+        # "hide" at a narrow width, a width that fits, a width the frozen column fills, every column frozen
+        cases: tuple[tuple[typing.Literal["hide", "scroll"], tuple[int, int], int], ...] = (
+            ("hide", (11, 3), 1),
+            ("scroll", (30, 3), 1),
+            ("scroll", (5, 3), 1),
+            ("scroll", (11, 3), 5),
+        )
+        for overflow, size, frozen in cases:
+            with self.subTest(overflow=overflow, size=size, frozen=frozen):
+                table = self.make(overflow=overflow, frozen_columns=frozen)
+                expected = self.make(overflow=overflow)
+                self.assertEqual(render_text(expected, size), render_text(table, size))
+                self.assertEqual(press(expected, size, "right"), press(table, size, "right"))
+                self.assertEqual(render_text(expected, size), render_text(table, size))
+
+    def test_frozen_cell_scrolls_nothing(self) -> None:
+        """Focus on a selectable cell of a frozen column keeps the scroll, and focus on another scrolls to it."""
+        columns = [Column(f"C{index}", width=4) for index in range(5)]
+        table = urwid.Table(
+            columns,
+            [[urwid.Edit("", f"s{index}") for index in range(5)]],
+            overflow="scroll",
+            frozen_columns=1,
+        )
+        size = (16, 2)
+        table.focus.focus_position = 4
+        self.assertEqual("C0   < C3   C4  ", render_text(table, size)[0])
+        self.assertEqual((14, 1), table.get_cursor_coords(size))
+        table.focus.focus_position = 0
+        self.assertEqual("C0   < C3   C4  ", render_text(table, size)[0])
+        self.assertEqual((2, 1), table.get_cursor_coords(size))
+        table.focus.focus_position = 1
+        self.assertEqual("C0   C1   C2   >", render_text(table, size)[0])
+
+    def test_frozen_columns_scroll_protocol(self) -> None:
+        """The scroll protocol and the horizontal bar cover only the columns right of the frozen ones."""
+        for side, lead in (("right", 0), ("left", 1)):
+            with self.subTest(side=side):
+                table = self.make(
+                    overflow="scroll",
+                    overflow_markers=None,
+                    frozen_columns=1,
+                    scrollbar=True,
+                    scrollbar_side=side,
+                )
+                size = (17, 3)
+                self.assertEqual(19, table.cols_max(size))
+                self.assertEqual((lead + 5, 11), table.hscroll_viewport(size))
+                self.assertEqual(0, table.get_hscrollpos(size))
+                table.set_hscrollpos(size, 6)
+                self.assertEqual(5, table.get_hscrollpos(size))
+                self.assertEqual("Col0 Col2 Col3 C", render_text(table, size)[0][lead : lead + 16])
+                table.set_hscrollpos(size, 100)
+                self.assertEqual(8, table.get_hscrollpos(size))
+                table.set_hscrollpos(size, -3)
+                self.assertEqual(0, table.get_hscrollpos(size))
+        table = self.make(overflow="scroll", frozen_columns=1, overflow_scrollbar=True)
+        size = (16, 4)
+        self.assertEqual("     \u2588\u2588\u2588\u2588\u2588\u2588     ", render_text(table, size)[3])
+        press(table, size, "right", "right")
+        self.assertEqual(
+            ["Col0 2 Col3 Col4", "          \u2588\u2588\u2588\u2588\u2588\u2588"], render_text(table, size)[::3]
+        )
+
+    def test_frozen_columns_header_wheel_and_width(self) -> None:
+        """The header focus, the wheel and a width change keep the frozen column in place and the offset stored."""
+        table = self.make(overflow="scroll", frozen_columns=1, sortable=True)
+        size = (16, 3)
+        self.assertEqual([], press(table, size, "up"))
+        self.assertEqual((0, 0), table.get_cursor_coords(size))
+        self.assertEqual([], press(table, size, "right", "right", "right"))
+        self.assertEqual(3, table.header_column)
+        self.assertEqual("Col0 <Col2 Col3>", render_text(table, size)[0])
+        self.assertEqual((11, 0), table.get_cursor_coords(size))
+        self.assertEqual([], press(table, size, "left", "left", "left"))
+        self.assertEqual(0, table.header_column)
+        self.assertEqual("Col0 <Col2 Col3>", render_text(table, size)[0])
+        self.assertEqual((0, 0), table.get_cursor_coords(size))
+        self.assertEqual([], press(table, size, "down"))
+        self.assertTrue(click(table, size, 8, 1, button=urwid.MouseButton.WHEEL_RIGHT))
+        self.assertEqual("Col0 < Col3 Col4", render_text(table, size)[0])
+        # a width the frozen column fills scrolls every column, from the same offset
+        self.assertEqual(["< Co>", "< a0>", "< a1>"], render_text(table, (5, 3)))
+        self.assertEqual("Col0 < Col3 Col4", render_text(table, size)[0])
+        self.assertTrue(click(table, size, 8, 1, button=urwid.MouseButton.WHEEL_LEFT))
+        self.assertTrue(click(table, size, 8, 1, button=urwid.MouseButton.WHEEL_LEFT))
+        self.assertFalse(click(table, size, 8, 1, button=urwid.MouseButton.WHEEL_LEFT))
+        self.assertEqual("Col0 Col1 Col2 >", render_text(table, size)[0])
+
+    def test_frozen_columns_set(self) -> None:
+        """The frozen columns can be changed after construction; anything but an int >= 0 is rejected."""
+        table = self.make(overflow="scroll")
+        size = (16, 3)
+        press(table, size, "right")
+        self.assertEqual("<Col1 Col2 Col3>", render_text(table, size)[0])
+        table.frozen_columns = 1
+        self.assertEqual("Col0 Col1 Col2 >", render_text(table, size)[0])
+        for value in (-1, True, 1.0, "1"):
+            with self.subTest(value=value):
+                with self.assertRaises(urwid.TableError):
+                    table.frozen_columns = value
+                with self.assertRaises(urwid.TableError):
+                    self.make(frozen_columns=value)
+        self.assertEqual(1, table.frozen_columns)
+
 
 if __name__ == "__main__":
     unittest.main()

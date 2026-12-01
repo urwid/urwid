@@ -74,6 +74,7 @@ class Table(_TableInput):
     - Each edge with columns hidden past it shows a marker of :attr:`overflow_markers` on every row.
       A click with button 1 on it scrolls towards that edge, as the horizontal mouse wheel does.
     - :attr:`overflow_scrollbar` draws a :class:`HorizontalScrollBar` under the columns in place of the markers.
+    - :attr:`frozen_columns` keeps columns at the left in place, such as a name column of a wide table.
     - The table supports :class:`SupportsHorizontalScroll` with ``overflow_markers=None`` or ``overflow="hide"``,
       see :meth:`cols_max`.
 
@@ -129,6 +130,7 @@ class Table(_TableInput):
         ),
         overflow_wheel_step: int = 1,
         overflow_scrollbar: bool | None = False,
+        frozen_columns: int = 0,
         **scrollbar_options: typing.Unpack[_BothScrollBarOptions],
     ) -> None:
         """Create the table.
@@ -173,6 +175,8 @@ class Table(_TableInput):
         :param overflow_scrollbar: draw a :class:`HorizontalScrollBar` for the scrolling columns, in place of the
             overflow markers: ``True`` always, ``None`` only while the columns do not fit, ``False`` never;
             see :attr:`overflow_scrollbar`
+        :param frozen_columns: how many columns at the left stay in place while the others scroll;
+            see :attr:`frozen_columns`
         :param scrollbar_options: the :class:`ScrollBar` parameters with a ``scrollbar_`` prefix,
             such as ``scrollbar_thumb_char``, ``scrollbar_end_markers``, ``scrollbar_side`` and ``scrollbar_attr``,
             ignored while *scrollbar* is ``False``;
@@ -180,7 +184,7 @@ class Table(_TableInput):
             such as ``overflow_scrollbar_side`` and ``overflow_scrollbar_end_markers``,
             ignored while *overflow_scrollbar* is ``False``
         :raises TableError: a column specification, *dividechars*, *max_rows*, a drop threshold, a row, the footer,
-            *sort_marks* or *header_focus_attr* is invalid.
+            *sort_marks*, *header_focus_attr* or *frozen_columns* is invalid.
             *sortable* is set without *header*.
         :raises TypeError: a keyword argument is neither a parameter of the table nor one of *scrollbar_options*,
             also while *scrollbar* is ``False``.
@@ -193,6 +197,7 @@ class Table(_TableInput):
         """
         overflow = self._valid_overflow(overflow)
         overflow_markers = _overflow.valid_markers(overflow_markers)
+        frozen_columns = self._valid_frozen_columns(frozen_columns)
         bar_options, hbar_options = _both_scrollbar_arguments("Table", scrollbar_options)
         if overflow_wheel_step < 1:
             raise ValueError(f"overflow_wheel_step must be at least 1, not {overflow_wheel_step!r}")
@@ -244,6 +249,7 @@ class Table(_TableInput):
         self._overflow = overflow
         self._overflow_markers = overflow_markers
         self._overflow_wheel_step = overflow_wheel_step
+        self._frozen_columns = frozen_columns
         # the first column of the scrolling columns shown, and the cell or label last scrolled into view
         self._scroll_offset = 0
         self._scroll_target: Hashable = None
