@@ -20,4 +20,3 @@ assignees: ''
 
 ##### Expected/actual outcome
 [...]
-
