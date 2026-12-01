@@ -2,8 +2,12 @@ repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v6.0.0
     hooks:
+      # COPYING is kept as the FSF publishes it: trailing-whitespace would empty its form-feed lines,
+      # end-of-file-fixer would strip its trailing blank lines
       - id: end-of-file-fixer
+        exclude: ^COPYING$
       - id: trailing-whitespace
+        exclude: ^COPYING$
       - id: mixed-line-ending
         args: [ --fix=lf ]
       - id: check-yaml
@@ -12,7 +16,7 @@ repos:
       - id: check-merge-conflict
 
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.17.0
+    rev: v0.17.6
     hooks:
       - id: ruff-check
         args: [ --show-fixes, --fix ]

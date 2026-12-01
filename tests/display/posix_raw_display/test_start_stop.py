@@ -1,0 +1,778 @@
+from __future__ import annotations
+
+import errno
+import os
+import signal
+import typing
+import unittest
+from unittest import mock
+
+import urwid
+from tests.display.posix_raw_display.util import (
+    IS_WINDOWS,
+    make_screen,
+    send_mode_queries,
+)
+from urwid.display import escape
+
+if not IS_WINDOWS:
+    import pty
+    import termios
+    import tty
+
+    from urwid.display._posix_raw_display import Screen
+
+
+class _StrictBytes(bytes):
+    """A termios key that fails on comparison with a str, as `python -bb` makes every bytes object do."""
+
+    __hash__ = bytes.__hash__
+
+    def __eq__(self, other: object) -> bool:
+        if isinstance(other, str):
+            raise BytesWarning(f"comparison of {self!r} with {other!r}")
+        return super().__eq__(other)
+
+
+@unittest.skipIf(IS_WINDOWS, "_posix_raw_display is not importable on Windows (no fcntl/termios/tty)")
+class TestStartStop(unittest.TestCase):
+    def test_start_stop_not_a_tty(self):
+        """Termios is left untouched when the input fd is not a tty (a pipe here)."""
+        read_fd, write_fd = os.pipe()
+        self.addCleanup(os.close, write_fd)
+        s = make_screen(
+            read_fd,
+            bracketed_paste_mode=True,
+            focus_reporting=True,
+        )
+        written: list[str] = []
+        s.write = written.append
+        s.flush = lambda: None
+
+        s.start()
+        self.addCleanup(s.stop)
+
+        output = "".join(written)
+        self.assertIn(escape.PrivateMode.ALTERNATE_SCREEN_BUFFER.enable_seq, output)
+        self.assertIn(escape.PrivateMode.BRACKETED_PASTE.enable_seq, output)
+        self.assertIn(escape.PrivateMode.FOCUS_REPORTING.enable_seq, output)
+        self.assertIsNone(s._old_termios_settings)
+
+        written.clear()
+        s.stop()
+        output = "".join(written)
+        self.assertIn(escape.PrivateMode.BRACKETED_PASTE.disable_seq, output)
+        self.assertIn(escape.PrivateMode.FOCUS_REPORTING.disable_seq, output)
+
+    def test_alternate_scroll_is_set_while_running_and_set_back(self) -> None:
+        """Set alternate scroll mode on start, and set back the state the terminal reported on stop.
+
+        Left to the terminal by default, the mode is neither queried nor written.
+        Without a report, or with one that does not recognise the mode, it stays as the screen set it.
+        """
+        mode = escape.PrivateMode.ALTERNATE_SCROLL
+        for alternate_scroll, report, on_start, on_stop in (
+            (None, None, None, None),
+            (True, 2, mode.enable_seq, mode.disable_seq),
+            (True, 1, mode.enable_seq, mode.enable_seq),
+            (False, 3, mode.disable_seq, mode.enable_seq),
+            (False, 4, mode.disable_seq, mode.disable_seq),
+            (True, 0, mode.enable_seq, None),
+            (True, None, mode.enable_seq, None),
+            (False, None, mode.disable_seq, None),
+        ):
+            with self.subTest(alternate_scroll=alternate_scroll, report=report):
+                read_fd, write_fd = os.pipe()
+                self.addCleanup(os.close, write_fd)
+                s = make_screen(
+                    read_fd,
+                    alternate_scroll=alternate_scroll,
+                )
+                written: list[str] = []
+                s.write = written.append
+                s.flush = lambda: None
+                send_mode_queries(s)
+                self.assertEqual(alternate_scroll is not None, mode.query in "".join(written))
+
+                s.start()
+                self.addCleanup(s.stop)
+                if report is not None:
+                    s._apply_terminal_reports([("private mode report", mode, report)])
+                started = "".join(written)
+                written.clear()
+                s.stop()
+                stopped = "".join(written)
+
+                for output, expected in ((started, on_start), (stopped, on_stop)):
+                    sent = [seq for seq in (mode.enable_seq, mode.disable_seq) if seq in output]
+                    self.assertEqual([] if expected is None else [expected], sent)
+
+        with self.subTest("a stop after a start that did not set it"):
+            read_fd, write_fd = os.pipe()
+            self.addCleanup(os.close, write_fd)
+            s = make_screen(
+                read_fd,
+                alternate_scroll=True,
+            )
+            written = []
+            s.write = written.append
+            s._write_alternate_scroll(restore=True)
+            self.assertEqual([], written)
+
+    @mock.patch("termios.tcsetattr")
+    @mock.patch("termios.tcgetattr")
+    @mock.patch("tty.setcbreak")
+    @mock.patch("os.isatty", return_value=True)
+    def test_start_stop_saves_and_restores_termios_for_a_tty(
+        self,
+        mock_isatty,
+        mock_setcbreak,
+        mock_tcgetattr,
+        mock_tcsetattr,
+    ):
+        """`start()` clears IEXTEN and FLUSHO and keeps ISIG as it was; `stop()` restores the saved attributes."""
+        for name, lflag in (
+            ("IEXTEN | ISIG", termios.IEXTEN | termios.ISIG),
+            ("IEXTEN | FLUSHO | ISIG", termios.IEXTEN | termios.FLUSHO | termios.ISIG),
+            ("ISIG", termios.ISIG),
+            ("IEXTEN", termios.IEXTEN),
+            ("none", 0),
+        ):
+            with self.subTest(lflag=name):
+                for patched in (mock_tcgetattr, mock_tcsetattr, mock_setcbreak):
+                    patched.reset_mock()
+                # A minimally realistic termios attribute list: [iflag, oflag, cflag, lflag, ispeed,
+                # ospeed, cc], with `cc` large enough to index by any of the VINTR/VQUIT/... constants
+                # that tty_signal_keys() reads out of it. A fresh list per call, as termios returns.
+                mock_tcgetattr.side_effect = lambda fd, lflag=lflag: [0, 0, 0, lflag, 0, 0, [0] * 32]
+                s = make_screen()
+                s.write = lambda data: None
+                s.flush = lambda: None
+
+                s.start()
+                self.addCleanup(s.stop)
+
+                fd = s._input_fileno()
+                mock_tcgetattr.assert_any_call(fd)
+                mock_setcbreak.assert_called_once_with(fd)
+                mock_tcsetattr.assert_any_call(
+                    fd, termios.TCSANOW, [0, 0, 0, lflag & ~(termios.IEXTEN | termios.FLUSHO), 0, 0, [0] * 32]
+                )
+                self.assertEqual([0, 0, 0, lflag, 0, 0, [0] * 32], s._old_termios_settings)
+
+                s.stop()
+                mock_tcsetattr.assert_any_call(fd, termios.TCSAFLUSH, [0, 0, 0, lflag, 0, 0, [0] * 32])
+
+    @mock.patch.dict(os.environ, {"TERM": "xterm"})  # keeps the gpm helper off
+    def test_start_clears_iexten_on_a_real_tty_and_stop_restores_it(self) -> None:
+        """The terminal driver accepts the mode `start()` sets, and `stop()` gives back the original in full.
+
+        FLUSHO is set before the start, as a ctrl o typed earlier leaves it.
+        """
+        for isig in (termios.ISIG, 0):
+            with self.subTest(isig=bool(isig)):
+                try:
+                    master, slave = pty.openpty()
+                except OSError as exc:
+                    raise unittest.SkipTest(f"no pseudo-terminal available: {exc}") from exc
+                self.addCleanup(os.close, master)
+                tty_in = os.fdopen(slave, "rb", buffering=0)
+                self.addCleanup(tty_in.close)
+                tty_out = open(os.devnull, "w")  # noqa: SIM115
+                self.addCleanup(tty_out.close)
+
+                mode = termios.tcgetattr(slave)
+                mode[tty.LFLAG] |= termios.IEXTEN | termios.FLUSHO | termios.ICANON | termios.ECHO
+                mode[tty.LFLAG] = (mode[tty.LFLAG] & ~termios.ISIG) | isig
+                termios.tcsetattr(slave, termios.TCSANOW, mode)
+                expected = termios.tcgetattr(slave)
+
+                s = Screen(input=tty_in, output=tty_out, bracketed_paste_mode=True, focus_reporting=True)
+                self.addCleanup(s.stop)
+                s.start()
+
+                lflag = termios.tcgetattr(slave)[tty.LFLAG]
+                self.assertFalse(lflag & (termios.IEXTEN | termios.FLUSHO | termios.ICANON | termios.ECHO))
+                self.assertEqual(isig, lflag & termios.ISIG)
+
+                s.stop()
+                self.assertEqual(expected, termios.tcgetattr(slave))
+
+    @mock.patch("termios.tcsetattr")
+    @mock.patch("termios.tcgetattr")
+    @mock.patch("tty.setcbreak")
+    @mock.patch("os.isatty", return_value=True)
+    def test_start_stop_restores_bytes_signal_keys_without_comparing_them_to_str(
+        self,
+        mock_isatty,
+        mock_setcbreak,
+        mock_tcgetattr,
+        mock_tcsetattr,
+    ):
+        """Termios reports the signal keys as bytes, and `stop()` passes them back to `tty_signal_keys()`.
+
+        Comparing them with the str "undefined" raises BytesWarning under `python -bb` (#512), so the keys
+        here fail on any comparison with a str, which needs no interpreter flag.
+        """
+        cc = [_StrictBytes(b"\0")] * 32
+        keys = {
+            termios.VINTR: _StrictBytes(b"\x03"),
+            termios.VQUIT: _StrictBytes(b"\x1c"),
+            termios.VSTART: _StrictBytes(b"\x11"),
+            termios.VSTOP: _StrictBytes(b"\x13"),
+            termios.VSUSP: _StrictBytes(b"\x1a"),
+        }
+        for index, key in keys.items():
+            cc[index] = key
+        mock_tcgetattr.side_effect = lambda fd: [0, 0, 0, 0, 0, 0, cc.copy()]
+        s = make_screen()
+        s.write = lambda data: None
+        s.flush = lambda: None
+
+        s.start()
+        self.addCleanup(s.stop)
+        self.assertEqual(tuple(keys.values()), s._old_signal_keys)
+
+        s.stop()
+        restored = mock_tcsetattr.call_args_list[-1].args
+        self.assertEqual((s._input_fileno(), termios.TCSADRAIN), restored[:2])
+        self.assertEqual(cc, restored[2][6])
+
+    def test_failed_start_leaves_the_alternate_screen_and_a_stopped_screen(self):
+        """A start that fails after entering the alternate screen leaves it again and marks the screen stopped.
+
+        A title set afterwards is not sent, as for any stopped screen.
+        """
+        s = make_screen()
+        written: list[str] = []
+        s.write = written.append
+        s.flush = lambda: None
+        s.signal_init = mock.Mock(side_effect=RuntimeError("boom"))
+
+        with self.assertRaises(RuntimeError):
+            s.start()
+
+        self.assertFalse(s.started)
+        output = "".join(written)
+        self.assertIn(escape.PrivateMode.ALTERNATE_SCREEN_BUFFER.disable_seq, output)
+        self.assertGreater(
+            output.rindex(escape.PrivateMode.ALTERNATE_SCREEN_BUFFER.disable_seq),
+            output.index(escape.PrivateMode.ALTERNATE_SCREEN_BUFFER.enable_seq),
+        )
+        written.clear()
+        s.set_title("app")
+        s.stop()  # nothing left to undo
+        self.assertEqual([], written)
+
+    def test_stop_moves_below_the_frame_before_leaving_the_alternate_screen(self):
+        """Stop works whether or not the terminal switched screens, and before any DECRQM reply."""
+        for reply in (b"", b"\x1b[?1049;0$y", b"\x1b[?1049;1$y"):
+            with self.subTest(reply=reply):
+                s = make_screen()
+                written: list[str] = []
+                s.write = written.append
+                s.flush = lambda: None
+                s.start()
+                send_mode_queries(s)
+                s.parse_input(None, None, list(reply))
+                s.maxrow = 5
+                written.clear()
+                s.stop()
+                self.assertIn(
+                    escape.set_cursor_position(0, 5) + "\n" + escape.PrivateMode.ALTERNATE_SCREEN_BUFFER.disable_seq,
+                    "".join(written),
+                )
+
+    def test_in_band_resize_is_on_while_started(self):
+        """A supported mode is turned on at each start and off at each stop, with the reported size forgotten."""
+        s = make_screen()
+        s.modes.in_band_resize = True
+        written: list[str] = []
+        s.write = written.append
+        s.flush = lambda: None
+
+        for _ in range(2):
+            written.clear()
+            s.start()
+            self.assertIn(escape.PrivateMode.IN_BAND_RESIZE.enable_seq, "".join(written))
+            self.assertTrue(s._in_band_resize)
+            s._reported_cols_rows = (100, 30)
+
+            written.clear()
+            s.stop()
+            self.assertIn(escape.PrivateMode.IN_BAND_RESIZE.disable_seq, "".join(written))
+            self.assertFalse(s._in_band_resize)
+            self.assertIsNone(s._reported_cols_rows)
+
+    def test_in_band_resize_is_left_alone_unless_supported(self):
+        """A mode not yet confirmed, or reported unsupported, is neither turned on nor off."""
+        for in_band_resize in (None, False):
+            with self.subTest(in_band_resize=in_band_resize):
+                s = make_screen()
+                s.modes.in_band_resize = in_band_resize
+                written: list[str] = []
+                s.write = written.append
+                s.flush = lambda: None
+
+                s.start()
+                s.stop()
+
+                self.assertNotIn("?2048", "".join(written))
+
+    def test_restart_after_no_alternate_screen_reported_skips_only_the_switch(self):
+        """The frames are still drawn on the whole screen, as on the first start."""
+        s = make_screen()
+        written: list[str] = []
+        s.write = written.append
+        s.flush = lambda: None
+        s.start()
+        send_mode_queries(s)
+        s.parse_input(None, None, list(b"\x1b[?1049;0$y"))
+        s.stop()
+
+        written.clear()
+        s.start()
+        self.addCleanup(s.stop)
+        self.assertNotIn(escape.PrivateMode.ALTERNATE_SCREEN_BUFFER.enable_seq, "".join(written))
+        self.assertTrue(s._alternate_buffer)
+        self.assertIsNone(s._rows_used)
+
+    def test_title_is_shown_on_start_and_given_back_on_stop(self) -> None:
+        """A title set before start is shown on each start, and the terminal's own title comes back on each stop."""
+        s = make_screen()
+        self.addCleanup(s._term_output_file.close)
+        s.term = "xterm-256color"
+        written: list[str] = []
+        s.write = written.append
+        s.flush = lambda: None
+        s.set_title("app")
+        self.assertEqual([], written)
+
+        for _ in range(2):
+            written.clear()
+            s.start()
+            self.assertIn(f"{escape.TITLE_PUSH}\x1b]2;app\x07", "".join(written))
+            written.clear()
+            s.stop()
+            self.assertEqual(1, "".join(written).count(escape.TITLE_POP))
+
+    def test_start_installs_signal_handlers_and_stop_restores_them(self):
+        s = make_screen()
+        s.write = lambda *_a: None
+        s.flush = lambda: None
+
+        previous_winch = signal.getsignal(signal.SIGWINCH)
+        previous_tstp = signal.getsignal(signal.SIGTSTP)
+        previous_cont = signal.signal(signal.SIGCONT, signal.SIG_IGN)
+        self.addCleanup(signal.signal, signal.SIGCONT, previous_cont)
+
+        s.start()
+        self.assertEqual(s._sigwinch_handler, signal.getsignal(signal.SIGWINCH))
+        self.assertEqual(s._sigtstp_handler, signal.getsignal(signal.SIGTSTP))
+
+        s.stop()
+        self.assertEqual(previous_winch, signal.getsignal(signal.SIGWINCH))
+        self.assertEqual(previous_tstp, signal.getsignal(signal.SIGTSTP))
+        # SIGCONT belongs to the application: neither start() nor stop() replaces it.
+        self.assertEqual(signal.SIG_IGN, signal.getsignal(signal.SIGCONT))
+
+    def test_subclass_start_failing_before_the_screen_starts_moves_no_cursor(self) -> None:
+        """A restart a subclass fails before its super()._start() undoes nothing a stop already undid."""
+
+        class FailingRestart(Screen):
+            """A screen whose second start fails in its own setup."""
+
+            def _start(self, *args: typing.Any, **kwargs: typing.Any) -> None:
+                if self.maxrow is not None:
+                    raise RuntimeError("setup failed")
+                super()._start(*args, **kwargs)
+
+        s = make_screen(screen_class=FailingRestart)
+        written: list[str] = []
+        s.write = written.append
+        s.flush = lambda: None
+        s.start(alternate_buffer=False)
+        s.maxrow = 23  # as get_cols_rows() of the first run leaves it
+        s.stop()
+        written.clear()
+
+        with self.assertRaisesRegex(RuntimeError, "setup failed"):
+            s.start(alternate_buffer=False)
+
+        self.assertNotIn(escape.set_cursor_position(0, 23), "".join(written))
+
+    def test_signal_init_failing_after_its_first_handler_restores_that_handler(self) -> None:
+        """The handler set before the failure is set back, since the undo of the failed start restores none."""
+        s = make_screen()
+        s.write = lambda *_a: None
+        s.flush = lambda: None
+        previous_handler = mock.Mock()
+        s.signal_handler_setter = setter = mock.Mock(
+            side_effect=[previous_handler, ValueError("SIGTSTP refused"), None]
+        )
+
+        with self.assertRaisesRegex(ValueError, "SIGTSTP refused"):
+            s.start()
+
+        self.assertFalse(s.started)
+        self.assertEqual(mock.call(signal.SIGWINCH, previous_handler), setter.call_args_list[-1])
+
+    @mock.patch("os.kill")  # guard: the gpm helper must be stopped through its Popen object only
+    @mock.patch("termios.tcsetattr")
+    @mock.patch("termios.tcgetattr", return_value=[0, 0, 0, 0, 0, 0, [b"\0"] * 32])
+    @mock.patch("tty.setcbreak")
+    @mock.patch("os.isatty", return_value=True)
+    def test_failed_start_undoes_only_what_it_changed(
+        self,
+        mock_isatty: mock.Mock,
+        mock_setcbreak: mock.Mock,
+        mock_tcgetattr: mock.Mock,
+        mock_tcsetattr: mock.Mock,
+        mock_kill: mock.Mock,
+    ) -> None:
+        """Undo a failed start as far as it got, and nothing an earlier start and stop already undid.
+
+        A restart that fails before changing anything restores no signal handler, no terminal settings saved by the
+        earlier start, and no screen.
+        A failed signal_init() still restores the terminal settings and leaves the alternate screen.
+        """
+        disable_alternate = escape.PrivateMode.ALTERNATE_SCREEN_BUFFER.disable_seq
+        with self.subTest("restart fails before any change"):
+            s = make_screen()
+            written: list[str] = []
+            s.write = written.append
+            s.flush = lambda: None
+            s.signal_handler_setter = setter = mock.Mock(return_value=None)
+            s.start()
+            s.maxrow = 23  # as get_cols_rows() of the first run leaves it
+            s.stop()
+            move_to_last_row = escape.set_cursor_position(0, 23)
+            self.assertIn(move_to_last_row, "".join(written))
+            written.clear()
+            setter.reset_mock()
+            mock_tcsetattr.reset_mock()
+
+            with self.assertRaises(TypeError):
+                s.start(unexpected=True)
+
+            self.assertFalse(s.started)
+            setter.assert_not_called()
+            # the signal keys saved by the first start are set back at every stop, so only the settings are checked
+            self.assertNotIn(termios.TCSAFLUSH, [call.args[1] for call in mock_tcsetattr.mock_calls])
+            self.assertNotIn(disable_alternate, "".join(written))
+            self.assertNotIn(move_to_last_row, "".join(written))
+            self.assertEqual(23, s.maxrow)  # kept for the next run that starts
+
+        with self.subTest("start fails after signal_init()"):
+            s = make_screen()
+            s.write = lambda *_a: None
+            s.flush = lambda: None
+            s.signal_handler_setter = setter = mock.Mock(return_value=None)
+
+            with (
+                mock.patch.object(s, "tty_signal_keys", side_effect=termios.error(5, "signal keys")),
+                self.assertRaises(termios.error),
+            ):
+                s.start()
+
+            self.assertFalse(s.started)
+            self.assertEqual(
+                [signal.SIGWINCH, signal.SIGTSTP, signal.SIGTSTP, signal.SIGWINCH],
+                [call.args[0] for call in setter.call_args_list],
+            )
+
+        with self.subTest("signal_init() fails"):
+            s = make_screen()
+            written = []
+            s.write = written.append
+            s.flush = lambda: None
+            s.signal_handler_setter = setter = mock.Mock(side_effect=ValueError("not the main thread"))
+            mock_tcsetattr.reset_mock()
+
+            with self.assertRaisesRegex(ValueError, "not the main thread"):
+                s.start()
+
+            self.assertFalse(s.started)
+            setter.assert_called_once()
+            self.assertIn(disable_alternate, "".join(written))
+            self.assertIn(
+                mock.call(s._input_fileno(), termios.TCSAFLUSH, mock_tcgetattr.return_value), mock_tcsetattr.mock_calls
+            )
+
+    @mock.patch.dict(os.environ, {"TERM": "xterm"})  # fbterm has no palette reset to flush
+    @mock.patch("os.kill")  # guard: the gpm helper must be stopped through its Popen object only
+    @mock.patch("termios.tcsetattr")
+    @mock.patch("termios.tcgetattr", return_value=[0, 0, 0, 0, 0, 0, [b"\0"] * 32])
+    @mock.patch("tty.setcbreak")
+    @mock.patch("os.isatty", return_value=True)
+    def test_stop_on_a_hung_up_terminal_ends_stopped_and_restores_the_rest(
+        self,
+        mock_isatty: mock.Mock,
+        mock_setcbreak: mock.Mock,
+        mock_tcgetattr: mock.Mock,
+        mock_tcsetattr: mock.Mock,
+        mock_kill: mock.Mock,
+    ) -> None:
+        """Stop without raising when the output is gone.
+
+        Everything that is not written to the output is still restored.
+        The first flush that fails is the palette reset, so the steps after it never run.
+        """
+        previous_winch = signal.getsignal(signal.SIGWINCH)
+        for error in (errno.EIO, errno.ENXIO, errno.EPIPE):
+            with self.subTest(error=errno.errorcode[error]):
+                mock_tcsetattr.reset_mock()
+                s = make_screen()
+                write = self.enterContext(mock.patch.object(s, "write"))
+                flush = self.enterContext(mock.patch.object(s, "flush"))
+                s.start()
+                s._modified_palette_entries.add(1)
+                s.set_title("run")
+                s._keyboard_protocol_enabled = "kitty"
+                gpm_mev = s.gpm_mev = mock.MagicMock()
+                flush.side_effect = OSError(error, os.strerror(error))
+
+                s.stop()
+
+                self.assertFalse(s.started)
+                self.assertEqual(previous_winch, signal.getsignal(signal.SIGWINCH))
+                mock_tcsetattr.assert_any_call(s._input_fileno(), termios.TCSAFLUSH, mock_tcgetattr.return_value)
+                gpm_mev.send_signal.assert_called_once_with(signal.SIGINT)
+                self.assertIsNone(s.gpm_mev)
+                # undoing a later start that fails moves no cursor below frames it never drew,
+                # and leaves no alternate screen it never switched to
+                self.assertFalse(s._start_complete)
+                flush.side_effect = None
+                write.reset_mock()
+                with self.assertRaises(TypeError):
+                    s.start(unexpected=True)
+                written = "".join(call.args[0] for call in write.call_args_list)
+                for sequence in (
+                    escape.PrivateMode.ALTERNATE_SCREEN_BUFFER.disable_seq,
+                    "\x1b]104",
+                    escape.TITLE_POP,
+                    escape.KITTY_KEYBOARD_POP,
+                ):
+                    self.assertNotIn(sequence, written)
+                # the next run that starts saves the title again before its stop gives the saved one back
+                write.reset_mock()
+                s.start()
+                s.stop()
+                written = "".join(call.args[0] for call in write.call_args_list)
+                self.assertLess(written.index(escape.TITLE_PUSH), written.index(escape.TITLE_POP))
+
+    @mock.patch("termios.tcsetattr")
+    @mock.patch("termios.tcgetattr", return_value=[0, 0, 0, 0, 0, 0, [b"\0"] * 32])
+    @mock.patch("tty.setcbreak")
+    @mock.patch("os.isatty", return_value=True)
+    def test_stop_failing_at_its_first_write_ends_like_a_full_stop(
+        self,
+        mock_isatty: mock.Mock,
+        mock_setcbreak: mock.Mock,
+        mock_tcgetattr: mock.Mock,
+        mock_tcsetattr: mock.Mock,
+    ) -> None:
+        """Leave no state of the run behind when an unbuffered write fails before every stop step."""
+        s = make_screen()
+        written: list[str] = []
+        write = self.enterContext(mock.patch.object(s, "write", side_effect=written.append))
+        self.enterContext(mock.patch.object(s, "flush"))
+        s.start()
+        s.modes.bracketed_paste = True
+        s._keyboard_protocol_enabled = "kitty"
+        s._keyboard_query_pending = True
+        write.side_effect = OSError(errno.EIO, os.strerror(errno.EIO))
+
+        s.stop()
+
+        self.assertEqual(
+            (None, False, False, False, False),
+            (
+                s._keyboard_protocol_enabled,
+                s._keyboard_query_pending,
+                s._in_band_resize,
+                s._alternate_buffer,
+                s._setup_G1_done,
+            ),
+        )
+
+    @mock.patch.dict(os.environ, {"TERM": "xterm"})  # fbterm has no palette reset to flush
+    @mock.patch("termios.tcsetattr")
+    @mock.patch("termios.tcgetattr", return_value=[0, 0, 0, 0, 0, 0, [b"\0"] * 32])
+    @mock.patch("tty.setcbreak")
+    @mock.patch("os.isatty", return_value=True)
+    def test_stop_raises_other_output_errors(
+        self,
+        mock_isatty: mock.Mock,
+        mock_setcbreak: mock.Mock,
+        mock_tcgetattr: mock.Mock,
+        mock_tcsetattr: mock.Mock,
+    ) -> None:
+        """Raise an output error that does not mean the terminal is gone, such as a full disk.
+
+        The terminal settings are restored all the same.
+        """
+        s = make_screen()
+        self.enterContext(mock.patch.object(s, "write"))
+        flush = self.enterContext(mock.patch.object(s, "flush"))
+        s.start()
+        s._modified_palette_entries.add(1)
+        flush.side_effect = OSError(errno.ENOSPC, os.strerror(errno.ENOSPC))
+
+        with self.assertRaises(OSError) as raised:
+            s.stop()
+        self.assertEqual(errno.ENOSPC, raised.exception.errno)
+        mock_tcsetattr.assert_any_call(s._input_fileno(), termios.TCSAFLUSH, mock_tcgetattr.return_value)
+        flush.side_effect = None
+        s.stop()
+
+    @mock.patch("termios.tcsetattr")
+    @mock.patch("termios.tcgetattr", return_value=[0, 0, 0, 0, 0, 0, [b"\0"] * 32])
+    @mock.patch("tty.setcbreak")
+    @mock.patch("os.isatty")
+    def test_stop_ignores_a_hang_up_during_the_termios_restore_only(
+        self,
+        mock_isatty: mock.Mock,
+        mock_setcbreak: mock.Mock,
+        mock_tcgetattr: mock.Mock,
+        mock_tcsetattr: mock.Mock,
+    ) -> None:
+        """Ignore a termios error during the restore only when the terminal is no tty any more.
+
+        A terminal that is still a tty reports its error.
+        The hang-up lands between the isatty() check and the call, as a hang-up during the teardown can.
+        """
+        for failing in (mock_tcsetattr, mock_tcgetattr):
+            for hung_up in (True, False):
+                with self.subTest(failing=failing._mock_name, hung_up=hung_up):
+                    mock_isatty.return_value = True
+                    failing.side_effect = None
+                    s = make_screen()
+                    self.enterContext(mock.patch.object(s, "write"))
+                    self.enterContext(mock.patch.object(s, "flush"))
+                    s.start()
+
+                    def hang_up(*_args: object, hung_up: bool = hung_up) -> None:
+                        mock_isatty.return_value = not hung_up
+                        raise termios.error(errno.EIO, os.strerror(errno.EIO))
+
+                    failing.side_effect = hang_up
+
+                    if hung_up:
+                        s.stop()
+                        self.assertFalse(s.started)
+                    else:
+                        with self.assertRaises(termios.error):
+                            s.stop()
+                        failing.side_effect = None
+                        s.stop()
+
+
+@unittest.skipIf(IS_WINDOWS, "_posix_raw_display is not importable on Windows (no fcntl/termios/tty)")
+class TestSignalHandlers(unittest.TestCase):
+    def test_sigwinch_handler_chains_to_previous(self):
+        s = make_screen()
+        calls = []
+        s._prev_sigwinch_handler = lambda signum, frame: calls.append((signum, frame))
+        s._resized = False
+
+        s._sigwinch_handler(signal.SIGWINCH, None)
+
+        self.assertTrue(s._resized)
+        self.assertEqual([(signal.SIGWINCH, None)], calls)
+
+    def _started_screen(self) -> Screen:
+        """Start a screen over a pipe whose write end stays open, so reading input finds nothing rather than EOF."""
+        read_fd, write_fd = os.pipe()
+        self.addCleanup(os.close, write_fd)
+        s = make_screen(read_fd)
+        s.write = lambda *_a: None
+        s.flush = lambda: None
+        s.start()
+        self.addCleanup(s.stop)
+        return s
+
+    @mock.patch("os.kill")
+    def test_sigtstp_handler_only_requests_a_suspend(self, mock_kill):
+        """The handler leaves the terminal alone and wakes the input loop instead."""
+        s = self._started_screen()
+
+        signal.getsignal(signal.SIGTSTP)(signal.SIGTSTP, None)
+
+        self.assertTrue(s.started)
+        mock_kill.assert_not_called()
+        self.assertEqual(b"R", s.get_input_descriptors()[0].recv(16))
+
+    def test_requested_suspend_runs_in_the_input_path(self):
+        """The screen is stopped, with the previous SIGTSTP disposition back, before the process suspends."""
+        previous_tstp = signal.getsignal(signal.SIGTSTP)
+        s = self._started_screen()
+        handler = signal.getsignal(signal.SIGTSTP)
+        state_at_kill = []
+
+        def fake_kill(pid: int, signum: int) -> None:
+            state_at_kill.append((pid, signum, s.started, signal.getsignal(signal.SIGTSTP)))
+
+        handler(signal.SIGTSTP, None)
+        with mock.patch("os.kill", side_effect=fake_kill):
+            keys, _raw = s.parse_input(None, None, s.get_available_raw_input())
+
+        self.assertEqual([(os.getpid(), signal.SIGTSTP, False, previous_tstp)], state_at_kill)
+        self.assertTrue(s.started)
+        self.assertEqual(handler, signal.getsignal(signal.SIGTSTP))
+        self.assertEqual(["window resize"], keys)
+
+    @mock.patch("os.kill")
+    def test_suspend_requested_while_reading_input_is_not_lost(self, mock_kill):
+        """A request whose wake-up byte is drained by the same pass is still carried out in that pass."""
+        s = self._started_screen()
+        handler = signal.getsignal(signal.SIGTSTP)
+
+        def read_while_signalled() -> list[int]:
+            handler(signal.SIGTSTP, None)
+            return []
+
+        with mock.patch.object(s, "_get_input_codes", side_effect=read_while_signalled):
+            s.get_available_raw_input()
+
+        mock_kill.assert_called_once_with(os.getpid(), signal.SIGTSTP)
+
+    def test_suspend_from_a_main_loop_watch_re_hooks_the_event_loop(self):
+        """A suspend carried out from the main loop's input watch leaves the loop watching the restarted screen.
+
+        While the process is suspended, the screen is stopped and the loop watches none of its descriptors.
+        """
+        # pylint: disable=protected-access  # the event loop's watches and the screen's pipe have no public view
+        s = self._started_screen()
+        event_loop = urwid.SelectEventLoop()
+        loop = urwid.MainLoop(urwid.SolidFill(), screen=s, event_loop=event_loop, handle_mouse=False)
+        loop.start()
+        self.addCleanup(loop.stop)
+        watched = set(event_loop._watch_files)
+        thread_calls = {loop._thread_calls.reader.fileno()}
+        state_at_kill = []
+
+        def fake_kill(pid: int, signum: int) -> None:
+            state_at_kill.append((signum, s.started, set(event_loop._watch_files) - thread_calls))
+
+        signal.getsignal(signal.SIGTSTP)(signal.SIGTSTP, None)
+        with mock.patch("os.kill", side_effect=fake_kill):
+            # what the event loop calls when the wake-up byte makes the descriptor readable
+            event_loop._watch_files[s._resize_pipe_rd.fileno()]()
+
+        self.assertEqual([(signal.SIGTSTP, False, set())], state_at_kill)
+        self.assertTrue(s.started)
+        self.assertEqual(watched, set(event_loop._watch_files))
+        self.assertIn(s._resize_pipe_rd.fileno(), watched)
+
+    @mock.patch("os.kill")
+    def test_stop_discards_a_pending_suspend(self, mock_kill):
+        """A suspend requested before stop() does not stop the process after the next start()."""
+        s = self._started_screen()
+        signal.getsignal(signal.SIGTSTP)(signal.SIGTSTP, None)
+
+        s.stop()
+        s.start()
+        s.get_available_raw_input()
+
+        mock_kill.assert_not_called()
