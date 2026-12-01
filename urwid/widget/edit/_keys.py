@@ -171,11 +171,11 @@ class _EditKeys(_EditRender):
         pos = self.edit_pos
         if (
             self.allow_select
-            and key.startswith("shift ")
+            and (move_key := key.removeprefix("shift ")) != key
             and self._command_map[key] is None
-            and self._command_map[key[6:]] in _SELECT_MOVES
+            and self._command_map[move_key] in _SELECT_MOVES
         ):
-            return None if self._extend_highlight(size, key[6:]) else key
+            return None if self._extend_highlight(size, move_key) else key
 
         if self.valid_char(key):
             self._undo_kind = "insert"
