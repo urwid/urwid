@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import contextlib
 import errno
 import fcntl
 import gc
@@ -10,6 +11,7 @@ import signal
 import struct
 import sys
 import termios
+import threading
 import typing
 import unittest
 import weakref
@@ -19,7 +21,10 @@ import urwid
 import urwid.ansi_parser
 import urwid.vterm
 from tests.util import NonExternalLoopScreen, pipe_terminal
-from tests.vterm.util import FAKE_MASTER_FD, IS_WINDOWS, TermTestBase, forbidden
+from tests.vterm.util import FAKE_MASTER_FD, FAKE_PID, IS_WINDOWS, TermTestBase, forbidden
+
+if typing.TYPE_CHECKING:
+    from collections.abc import Callable
 
 IS_CPYTHON = sys.implementation.name == "cpython"
 
@@ -68,12 +73,146 @@ class TermProcessTest(TermTestBase):
                 with (
                     mock.patch("urwid.vterm.time.monotonic", side_effect=itertools.count(step=0.05)),
                     mock.patch("urwid.vterm.time.sleep"),
+                    # the reaper thread is only for a child that SIGKILL does not end in time
+                    mock.patch("urwid.vterm.threading.Thread", side_effect=forbidden("threading.Thread")),
                 ):
                     self.term.terminate()
                 self.assertEqual(self.pty.signals_sent, sent)
                 self.assertEqual(self.pty.reaped, reaped)
                 self.assertEqual(self.term.exit_status, exit_status)
                 self.assertTrue(self.pty.closed)
+
+    def test_child_surviving_sigkill_is_reaped_by_a_thread(self) -> None:
+        """Return from terminate() when SIGKILL does not end the child in time, and reap it in a daemon thread.
+
+        The thread sets the exit status when the child exits, and takes a child reaped elsewhere as gone.
+        It does not keep the widget alive while it waits.
+        """
+        real_thread = threading.Thread
+        for label, wait_result, exit_status, free_widget in (
+            ("child exiting later", (FAKE_PID, signal.SIGKILL), -signal.SIGKILL, False),
+            ("child reaped elsewhere", ChildProcessError(errno.ECHILD, "No child processes"), None, False),
+            ("widget freed while the thread waits", (FAKE_PID, signal.SIGKILL), None, True),
+        ):
+            if free_widget and not IS_CPYTHON:
+                continue  # relies on reference counting to free the terminal at once
+            with self.subTest(label):
+                self.restart()
+                exited = threading.Event()
+                threads: list[threading.Thread] = []
+
+                def waitpid(_pid: int, options: int, result: object = wait_result) -> tuple[int, int]:
+                    if options & os.WNOHANG:
+                        return 0, 0
+                    if not exited.wait(5):
+                        msg = "the blocking wait was not released"
+                        raise AssertionError(msg)
+                    if isinstance(result, BaseException):
+                        raise result
+                    return typing.cast("tuple[int, int]", result)
+
+                def thread(*, target: Callable[[], object], name: str, daemon: bool) -> threading.Thread:
+                    threads.append(real_thread(target=target, name=name, daemon=daemon))
+                    return threads[-1]
+
+                with (
+                    mock.patch("urwid.vterm.os.waitpid", side_effect=waitpid),
+                    mock.patch("urwid.vterm.time.monotonic", side_effect=itertools.count(step=0.05)),
+                    mock.patch("urwid.vterm.time.sleep"),
+                    mock.patch("urwid.vterm.threading.Thread", side_effect=thread),
+                    mock.patch("threading.excepthook") as excepthook,
+                ):
+                    self.term.terminate()
+                    self.assertEqual(self.pty.signals_sent[-1], signal.SIGKILL)
+                    self.assertTrue(self.pty.closed)
+                    self.assertIsNone(self.term.exit_status)
+                    self.assertEqual(1, len(threads))
+                    self.assertTrue(threads[0].daemon)
+                    if free_widget:
+                        ref = weakref.ref(self.term)
+                        self.event_loop.reset_mock()  # its record of watch_file() holds the terminal's feed()
+                        self.term = urwid.Terminal(["/bin/false"], main_loop=self.event_loop)
+                        gc.collect()
+                        self.assertIsNone(ref())
+                    exited.set()
+                    threads[0].join(5)
+
+                self.assertFalse(threads[0].is_alive())
+                excepthook.assert_not_called()
+                if not free_widget:
+                    self.assertEqual(self.term.exit_status, exit_status)
+
+    def test_failed_start_is_undone(self) -> None:
+        """Undo a start that fails at any step, from a focused render or from a key, and raise the error of that step.
+
+        Without a child the widget stays not started, and the next render starts it.
+        With one, the child is ended without a ``"closed"`` signal, and the widget renders as terminated.
+        An error of the cleanup is logged instead of raised.
+        """
+        failure = OSError(errno.EIO, "injected failure")
+
+        def close_failing(fd: int) -> None:
+            self.pty.close(fd)
+            raise OSError(errno.EBADF, "injected failure of close")
+
+        def watch_failing() -> contextlib.AbstractContextManager[object]:
+            return mock.patch.object(self.event_loop, "watch_file", side_effect=failure)
+
+        for label, patches, child_started, logged in (
+            ("fork", lambda: [mock.patch("urwid.vterm.pty.fork", side_effect=failure)], False, False),
+            ("first resize", lambda: [mock.patch("urwid.vterm.fcntl.ioctl", side_effect=[failure, 0])], True, False),
+            (
+                "first resize and the resize of the rollback",
+                lambda: [mock.patch("urwid.vterm.fcntl.ioctl", side_effect=failure)],
+                True,
+                True,
+            ),
+            ("canvas", lambda: [mock.patch("urwid.vterm.TermCanvas", side_effect=failure)], True, False),
+            ("watch", lambda: [watch_failing()], True, False),
+            (
+                "watch, then closing the master in the rollback",
+                lambda: [watch_failing(), mock.patch("urwid.vterm.os.close", side_effect=close_failing)],
+                True,
+                True,
+            ),
+        ):
+            for entry in ("focused render", "key"):
+                with self.subTest(step=label, entry=entry):
+                    self.restart(soft=True)
+                    self.event_loop.reset_mock()
+                    closed = mock.Mock()
+                    urwid.connect_signal(self.term, "closed", closed)
+                    signal_keys = self.tty.signal_keys
+                    with contextlib.ExitStack() as stack:
+                        for patch in patches():
+                            stack.enter_context(patch)
+                        if logged:
+                            stack.enter_context(self.assertLogs("urwid.vterm.Terminal", "ERROR"))
+                        else:
+                            stack.enter_context(self.assertNoLogs("urwid.vterm.Terminal"))
+                        raised = stack.enter_context(self.assertRaises(OSError))
+                        if entry == "key":
+                            self.term.keypress(self.termsize, "x")
+                        else:
+                            self.term.render(self.termsize, focus=True)
+
+                    self.assertIs(raised.exception, failure)
+                    self.assertEqual(self.tty.signal_keys, signal_keys)
+                    self.assertIsNone(self.term._watch_loop)
+                    self.assertEqual(self.term.terminated, child_started)
+                    if child_started:
+                        self.assertTrue(self.pty.closed)
+                        self.assertTrue(self.pty.reaped)
+                        canvas = self.term.render(self.termsize, focus=True)
+                        self.assertEqual((canvas.cols(), canvas.rows()), self.termsize)
+                        self.event_loop.watch_file.assert_not_called()
+                    else:
+                        self.assertIsNone(self.term.pid)
+                        self.assertFalse(self.term.has_focus)
+                        self.term.render(self.termsize, focus=True)
+                        self.assertEqual(self.term.pid, FAKE_PID)
+                        self.event_loop.watch_file.assert_called_once_with(FAKE_MASTER_FD, self.term.feed)
+                    closed.assert_not_called()
 
     def test_exit_status_is_set_before_closed(self) -> None:
         """Give a ``"closed"`` handler the exit status of the child whose output ended."""
@@ -99,6 +238,38 @@ class TermProcessTest(TermTestBase):
         term.remove_watch()
         loop.remove_watch_file.assert_called_once_with(handle)
         self.assertTrue(self.pty.closed)
+
+    def test_terminate_goes_on_after_a_failing_cleanup_step(self) -> None:
+        """End the child and close the master when removing the retry alarm or the watch raises, and log the error.
+
+        A watch the loop still holds afterwards reads nothing from the closed master, and is removed when it fires.
+        """
+        for step in ("retry alarm", "watch"):
+            with self.subTest(step):
+                self.pty.reset()
+                loop = mock.create_autospec(urwid.EventLoop, instance=True)
+                term = urwid.Terminal(["/bin/false"], main_loop=loop)
+                term.render(self.termsize)
+                closed = mock.Mock()
+                urwid.connect_signal(term, "closed", closed)
+                if step == "retry alarm":
+                    term._unsent_retry = (loop, object())
+                    loop.remove_alarm.side_effect = RuntimeError("injected failure")
+                else:
+                    loop.remove_watch_file.side_effect = RuntimeError("injected failure")
+                with self.assertLogs("urwid.vterm.Terminal", "ERROR"):
+                    term.terminate()
+
+                self.assertTrue(self.pty.closed)
+                self.assertTrue(self.pty.reaped)
+                self.assertEqual([signal.SIGHUP], self.pty.signals_sent)
+                loop.remove_watch_file.side_effect = None
+                with mock.patch("urwid.vterm.os.read", side_effect=forbidden("os.read")):
+                    term.feed()
+                    term.feed()
+                closed.assert_not_called()
+                self.assertIsNone(term._watch_loop)
+                self.assertEqual(1 if step == "retry alarm" else 2, loop.remove_watch_file.call_count)
 
     def test_default_reads_the_pty_on_render_while_no_loop_runs(self) -> None:
         """Without ``main_loop=`` and with no loop running, each render shows the child's output."""
@@ -204,11 +375,15 @@ class TermProcessTest(TermTestBase):
         explicit.watch_file.assert_called_once()
 
     def test_terminate_before_spawn(self) -> None:
-        """Mark a terminal that never spawned its child as terminated without touching any process."""
+        """Mark a terminal that never spawned its child as terminated without touching any process.
+
+        It renders blank, since it has no canvas.
+        """
         term = urwid.Terminal(["/bin/false"])
         term.terminate()
         self.assertTrue(term.terminated)
         self.assertEqual(self.pty.signals_sent, [])
+        self.assertEqual([b"       "] * 3, term.render((7, 3)).text)
 
     @unittest.skipUnless(IS_CPYTHON, "relies on reference counting to free the terminal at once")
     def test_terminated_terminal_is_freed(self) -> None:
