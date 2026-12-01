@@ -591,15 +591,22 @@ an ``"edit_pos"`` handler raises after the new text is stored, so that no
 and the runs colour parts of the text, so they cannot be combined with
 ``validation_attr`` or ``validation_focus_attr``, which colour the whole text.
 
-An :class:`Edit` created with ``mouse_select=True`` selects text with a drag
+An :class:`Edit` created with ``allow_select=True`` selects text with a drag
 of the left mouse button: the character pressed and the character released on
-are both selected, as in a terminal's own selection.  The range is
+are both selected, as in a terminal's own selection.  It also selects with the
+keyboard, as text editors do: :kbd:`shift` with a key bound to a cursor command,
+such as :kbd:`shift left`, :kbd:`shift down` or :kbd:`shift end`, moves the
+cursor and extends the range from where the cursor was.  :kbd:`left` and
+:kbd:`right` go to the start and the end of the range, and every other cursor
+move clears it.  The edit returns a :kbd:`shift` key it does not select with,
+and the ``CommandMap`` binding of a :kbd:`shift` key wins.  The range is
 :attr:`Edit.highlight`, which typing and the delete keys replace or delete, and
 :attr:`Edit.selected_text` is its text.  ``select_attr`` is the display
 attribute it is drawn with, placed over the colours of a ``highlighter``.  The
-``"highlight"`` signal is sent once the drag ends, not for each step of it::
+``"highlight"`` signal is sent once the drag ends, not for each step of it,
+and once for each :kbd:`shift` key::
 
-    edit = urwid.Edit("> ", mouse_select=True, select_attr="selected")
+    edit = urwid.Edit("> ", allow_select=True, select_attr="selected")
     urwid.connect_signal(edit, "highlight", lambda _edit, _old, new: status.set_text(str(new)))
 
 Copy is :attr:`Edit.selected_text`, and :meth:`Edit.insert_text` replaces the
@@ -609,7 +616,7 @@ selects nothing.  In a running :class:`MainLoop` the range it shows is dropped
 at that release; without one it stays drawn until the edit loses focus, gets a
 key, or is pressed again.  While the application has mouse
 tracking on, the terminal's own selection needs its modifier key, usually
-:kbd:`shift`.  The edit.py_ example program uses ``mouse_select``.
+:kbd:`shift`.  The edit.py_ example program uses ``allow_select``.
 
 A :class:`PathCompleter` is a ``text_completer`` for a path: :kbd:`tab`
 completes the component around the cursor from the entries of its directory,

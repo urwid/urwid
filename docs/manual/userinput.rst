@@ -354,5 +354,5 @@ after a wheel step.
 An :class:`Edit` ignores a drag or a release that comes without a press of
 button 1 on it, so a press made over another widget does not move its cursor.
 The curses screen receives no drag reports from a terminal, only the press and
-the release. :class:`Edit` with ``mouse_select=True`` selects from the press
+the release. :class:`Edit` with ``allow_select=True`` selects from the press
 and the release alone in that case.

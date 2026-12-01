@@ -14,6 +14,22 @@ from ._render import _EditRender
 if typing.TYPE_CHECKING:
     from collections.abc import Callable, Sequence
 
+#: Cursor commands whose key with :kbd:`shift` extends :attr:`Edit.highlight` when :attr:`Edit.allow_select` is set.
+_SELECT_MOVES: typing.Final = frozenset(
+    {
+        Command.LEFT,
+        Command.RIGHT,
+        Command.UP,
+        Command.DOWN,
+        Command.MAX_LEFT,
+        Command.MAX_RIGHT,
+        Command.WORD_LEFT,
+        Command.WORD_RIGHT,
+        Command.LINE_START,
+        Command.LINE_END,
+    }
+)
+
 
 class _EditKeys(_EditRender):
     """Key handling and completion steps of :class:`Edit`."""
@@ -105,7 +121,17 @@ class _EditKeys(_EditRender):
 
         A key that completes steps the completion cycle, and any other key ends it, see :attr:`text_completer`.
 
-        A key ends an unfinished :attr:`mouse_select` drag with nothing selected, see :meth:`mouse_event`.
+        A key ends an unfinished :attr:`allow_select` drag with nothing selected, see :meth:`mouse_event`.
+
+        With :attr:`allow_select`, the keyboard selects as text editors do:
+
+        - :kbd:`shift` with a key the command map binds to a cursor command moves the cursor and the free end of
+          :attr:`highlight` with it, as :kbd:`shift left` or :kbd:`shift home` do.
+          The range starts at the cursor.
+          The free end is the one the cursor is on, and *stop* when the cursor is not on *start*.
+          A :kbd:`shift` key the command map binds itself keeps its command.
+        - :kbd:`left` and :kbd:`right` move the cursor to the start or the end of the range and clear it.
+        - Every other cursor move clears the range, and typing replaces it, as without :attr:`allow_select`.
 
         A key that changes the text is one step of the undo history, see :attr:`undo_limit`.
         A subclass that changes the text after this method returns makes a change from elsewhere, which clears the
@@ -131,7 +157,7 @@ class _EditKeys(_EditRender):
         :raises Exception: what :meth:`set_edit_text` raises for a completion, see :attr:`text_completer`.
             What it raises for the text of ``'undo'``, ``'redo'`` or ``'yank'``, see :meth:`undo`.
         """
-        if self._select_anchor is not None:  # a key ends an unfinished mouse_select drag, with nothing selected
+        if self._select_anchor is not None:  # a key ends an unfinished allow_select drag, with nothing selected
             self._select_anchor = None
             self._invalidate()
         with self.editing():
@@ -143,6 +169,14 @@ class _EditKeys(_EditRender):
             self._end_completion()
 
         pos = self.edit_pos
+        if (
+            self.allow_select
+            and key.startswith("shift ")
+            and self._command_map[key] is None
+            and self._command_map[key[6:]] in _SELECT_MOVES
+        ):
+            return None if self._extend_highlight(size, key[6:]) else key
+
         if self.valid_char(key):
             self._undo_kind = "insert"
             typed = key.encode("utf-8") if isinstance(key, str) and not isinstance(self._caption, str) else key
@@ -229,6 +263,9 @@ class _EditKeys(_EditRender):
             return None
 
         if self._command_map[key] == Command.LEFT:
+            if self.allow_select and self._highlight is not None:
+                self.set_edit_pos(self._highlight[0])
+                return None
             if pos == 0:
                 return key
             pos = move_prev_char(self.edit_text, 0, pos)
@@ -236,6 +273,9 @@ class _EditKeys(_EditRender):
             return None
 
         if self._command_map[key] == Command.RIGHT:
+            if self.allow_select and self._highlight is not None:
+                self.set_edit_pos(self._highlight[1])
+                return None
             if pos >= len(self.edit_text):
                 return key
             pos = move_next_char(self.edit_text, pos, len(self.edit_text))
@@ -297,6 +337,36 @@ class _EditKeys(_EditRender):
 
         # key wasn't handled
         return key
+
+    def _extend_highlight(self, size: tuple[int], move_key: str) -> bool:
+        """Move the cursor as *move_key* does, and with it the free end of :attr:`highlight`, see :meth:`keypress`.
+
+        The range changes once, so ``"highlight"`` is sent once.
+        When the cursor is inside the range, as a forward mouse drag leaves it, it moves to *stop* first,
+        with an ``"edit_pos"`` signal of its own.
+
+        :returns: whether the cursor moved; when it did not, the cursor and the range are left as they were.
+        """
+        pos, old = self._edit_pos, self._highlight
+        if old is None:
+            anchor = end = pos
+        elif pos == old[0]:
+            end, anchor = old
+        else:  # the cursor is on stop, or inside the range after a forward mouse drag
+            anchor, end = old
+        self._highlight = None  # the moves below would otherwise clear the range, with a signal of their own
+        moved = False
+        try:
+            if end != pos:  # each "edit_pos" signal then names positions the cursor had
+                self.set_edit_pos(end)
+            moved = self.__keypress(size, move_key) is None
+        finally:
+            if not moved and self._edit_pos != pos:
+                self.set_edit_pos(pos)
+            self._highlight = old
+        if moved:
+            self.highlight = (anchor, self._edit_pos)
+        return moved
 
     def _line_bounds(self, pos: int) -> tuple[int, int]:
         """Return the start and the end of the line *pos* is on, where a line ends at a newline."""

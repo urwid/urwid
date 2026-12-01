@@ -27,8 +27,9 @@ class _EditRender(_EditUndo):
     _select_drag: object | None
     _shift_view_to_cursor: bool
 
-    #: Whether a drag with mouse button 1 selects text into :attr:`highlight`, see :meth:`mouse_event`.
-    mouse_select: bool
+    #: Whether a drag with mouse button 1 and :kbd:`shift` with a cursor key select text into :attr:`highlight`,
+    #: see :meth:`mouse_event` and :meth:`keypress`.
+    allow_select: bool
 
     ignore_focus = False
 
@@ -39,7 +40,7 @@ class _EditRender(_EditUndo):
         It is placed over the attribute of each run under the range, as by :meth:`LayeredAttr.layer`.
         An attribute that inherits the foreground keeps the colours of :attr:`highlighter` under it,
         and one with its own foreground replaces them.
-        It also draws the unfinished range of a :attr:`mouse_select` drag, and a range the application sets.
+        It also draws the unfinished range of a :attr:`allow_select` drag, and a range the application sets.
         It is not drawn over the :attr:`placeholder`; over a masked text it is drawn over the mask characters.
         Setting it redraws the widget.
         """
@@ -136,7 +137,7 @@ class _EditRender(_EditUndo):
         focus: bool,
     ) -> bool | None:
         """
-        Move the cursor to the location clicked for button 1, and select text with :attr:`mouse_select`.
+        Move the cursor to the location clicked for button 1, and select text with :attr:`allow_select`.
 
         Flow, with the value returned::
 
@@ -146,10 +147,10 @@ class _EditRender(_EditUndo):
             +- otherwise: move the cursor, record the press ........ True
             drag or release
             +- no press recorded, or the event of another button ... False
-            +- without mouse_select
+            +- without allow_select
             |  +- drag: move the cursor ............................ whether it moved
             |  +- release: forget the press, move the cursor ....... whether it moved, False for button 0
-            +- with mouse_select: move the cursor, rows clipped to the text
+            +- with allow_select: move the cursor, rows clipped to the text
                +- drag ............................................. True
                +- release: forget the press, set highlight ......... True
 
@@ -157,7 +158,7 @@ class _EditRender(_EditUndo):
         A drag or a release of a press made over another widget does nothing.
         Modifier keys and a double or triple click do not change how an event is handled.
 
-        With :attr:`mouse_select`, a drag selects from the character pressed to the character under the pointer,
+        With :attr:`allow_select`, a drag selects from the character pressed to the character under the pointer,
         both included:
 
         - a press of button 1 on a row of the text moves the cursor, which clears :attr:`highlight`,
@@ -180,7 +181,7 @@ class _EditRender(_EditUndo):
         True
         >>> e.edit_pos
         2
-        >>> e = Edit("", "words here", mouse_select=True)
+        >>> e = Edit("", "words here", allow_select=True)
         >>> e.mouse_event(size, "mouse press", 1, 1, 0, True)
         True
         >>> e.mouse_event(size, "mouse release", 1, 3, 0, True)
@@ -213,7 +214,7 @@ class _EditRender(_EditUndo):
             or (release and button in {MouseButton.LEFT, MouseButton.UNKNOWN})
         ):
             return False  # the press was over another widget, or the event belongs to another button
-        if not self.mouse_select:
+        if not self.allow_select:
             if release:
                 self._select_anchor = None
             return button == MouseButton.LEFT and self.move_cursor_to_coords(size, col, row)
@@ -236,7 +237,7 @@ class _EditRender(_EditUndo):
             self._invalidate()
 
     def _drag_range(self) -> tuple[int, int] | None:
-        """Return the range the unfinished :attr:`mouse_select` drag selects, or ``None`` when it selects nothing.
+        """Return the range the unfinished :attr:`allow_select` drag selects, or ``None`` when it selects nothing.
 
         It runs from the smaller of the press offset and the cursor to after the character at the larger one.
         A newline at the larger one and the end of the text are not taken in.
@@ -279,7 +280,7 @@ class _EditRender(_EditUndo):
         else:
             text, attr = self.get_text()
             trans = self.get_line_translation(maxcol, (text, attr))
-            selected = self._drag_range() if self.mouse_select and self._select_anchor is not None else self._highlight
+            selected = self._drag_range() if self.allow_select and self._select_anchor is not None else self._highlight
             if self._select_attr is not None and selected is not None:
                 attr = self._layer_selection(attr, len(text), *(len(self.caption) + offset for offset in selected))
         canv: TextCanvas | CompositeCanvas = apply_text_layout(text, attr, trans, maxcol)

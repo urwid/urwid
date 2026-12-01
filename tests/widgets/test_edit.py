@@ -2886,7 +2886,7 @@ class EditMouseSelectTest(unittest.TestCase):
         )
         for label, press, release, button in cases:
             with self.subTest(case=label):
-                e = urwid.Edit("> ", "hello world", mouse_select=True)
+                e = urwid.Edit("> ", "hello world", allow_select=True)
                 seen = record_highlight(e)
                 moves = () if label == "press and release only" else ((5, 0), (7, 0))
                 drag(e, press, *moves, release=release, release_button=button)
@@ -2894,14 +2894,14 @@ class EditMouseSelectTest(unittest.TestCase):
                 self.assertEqual(e.edit_pos, 7 if press < release else 1)
 
     def test_click_selects_nothing_and_clears(self) -> None:
-        e = urwid.Edit("", "hello world", mouse_select=True)
+        e = urwid.Edit("", "hello world", allow_select=True)
         drag(e, (1, 0), release=(4, 0))
         seen = record_highlight(e)
         drag(e, (6, 0), release=(6, 0))
         self.assertEqual((seen, e.highlight, e.edit_pos), ([((1, 5), None)], None, 6))
 
     def test_unfinished_drag_is_drawn_only(self) -> None:
-        e = urwid.Edit("", "hello", mouse_select=True, select_attr="sel")
+        e = urwid.Edit("", "hello", allow_select=True, select_attr="sel")
         seen = record_highlight(e)
         drag(e, (1, 0), (3, 0))
         self.assertEqual((seen, e.highlight, e.edit_pos), ([], None, 3))
@@ -2920,12 +2920,12 @@ class EditMouseSelectTest(unittest.TestCase):
         )
         for label, press, release, expected in cases:
             with self.subTest(case=label):
-                e = urwid.Edit("", "ab\ncd", multiline=True, mouse_select=True)
+                e = urwid.Edit("", "ab\ncd", multiline=True, allow_select=True)
                 drag(e, press, release, release=release)
                 self.assertEqual(e.highlight, expected)
 
     def test_wrapped_rows(self) -> None:
-        e = urwid.Edit("", "one two three", mouse_select=True)
+        e = urwid.Edit("", "one two three", allow_select=True)
         drag(e, (4, 0), release=(2, 1), size=(8,))
         self.assertEqual(e.selected_text, "two thr")
 
@@ -2938,12 +2938,12 @@ class EditMouseSelectTest(unittest.TestCase):
         )
         for label, text, release, expected in cases:
             with self.subTest(case=label):
-                e = urwid.Edit("", text, mouse_select=True)
+                e = urwid.Edit("", text, allow_select=True)
                 drag(e, (0, 0), release=release)
                 self.assertEqual(e.selected_text, expected)
 
     def test_clip_wrap_extends_as_the_view_scrolls(self) -> None:
-        e = urwid.Edit("", "0123456789abcdef", wrap="clip", mouse_select=True, edit_pos=0)
+        e = urwid.Edit("", "0123456789abcdef", wrap="clip", allow_select=True, edit_pos=0)
         e.render((5,), focus=True)
         drag(e, (1, 0), size=(5,))
         for _report in range(3):  # a report one column past the edge, as at the edge of the screen
@@ -2953,7 +2953,7 @@ class EditMouseSelectTest(unittest.TestCase):
         self.assertEqual(e.selected_text, "1234567")
 
     def test_mask(self) -> None:
-        e = urwid.Edit("", "secret", mask="*", mouse_select=True)
+        e = urwid.Edit("", "secret", mask="*", allow_select=True)
         drag(e, (0, 0), release=(2, 0))
         self.assertEqual(e.selected_text, "sec")
 
@@ -2966,7 +2966,7 @@ class EditMouseSelectTest(unittest.TestCase):
         )
         for label, step, text in steps:
             with self.subTest(case=label):
-                e = urwid.Edit("", "hello", mouse_select=True)
+                e = urwid.Edit("", "hello", allow_select=True)
                 seen = record_highlight(e)
                 drag(e, (0, 0), (2, 0))
                 step(e)
@@ -2974,13 +2974,13 @@ class EditMouseSelectTest(unittest.TestCase):
                 self.assertEqual((seen, e.highlight, e.edit_text), ([], None, text))
 
     def test_press_starts_a_new_drag(self) -> None:
-        e = urwid.Edit("", "hello world", mouse_select=True)
+        e = urwid.Edit("", "hello world", allow_select=True)
         drag(e, (0, 0), (3, 0))
         drag(e, (6, 0), release=(10, 0))
         self.assertEqual(e.selected_text, "world")
 
     def test_focus_loss_drops_the_cached_range(self) -> None:
-        e = urwid.Edit("", "hello", mouse_select=True, select_attr="sel")
+        e = urwid.Edit("", "hello", allow_select=True, select_attr="sel")
         drag(e, (0, 0), (2, 0))
         self.assertEqual([attr for attr, _text in first_row(e.render((10,), focus=True))], ["sel", None])
         e.render((10,), focus=False)
@@ -2988,7 +2988,7 @@ class EditMouseSelectTest(unittest.TestCase):
 
     def test_release_over_a_sibling(self) -> None:
         """A drag released over another widget of a Pile selects nothing and keeps the range drawn."""
-        e = urwid.Edit("", "hello", mouse_select=True, select_attr="sel")
+        e = urwid.Edit("", "hello", allow_select=True, select_attr="sel")
         other = urwid.Edit("", "other")
         pile = urwid.Pile([e, other])
         pile.mouse_event((10,), "mouse press", 1, 0, 0, True)
@@ -3012,7 +3012,7 @@ class EditMouseSelectTest(unittest.TestCase):
         )
         for label, events, interruption in cases:
             with self.subTest(case=label):
-                e = urwid.Edit("", "hello", mouse_select=True, select_attr="sel")
+                e = urwid.Edit("", "hello", allow_select=True, select_attr="sel")
                 pile = urwid.Pile([e, urwid.Edit("", "other")])
                 seen = record_highlight(e)
                 loop = urwid.MainLoop(urwid.Filler(pile, "top"), screen=urwid.testing.ScriptedScreen(size=(10, 3)))
@@ -3032,7 +3032,7 @@ class EditMouseSelectTest(unittest.TestCase):
         """A click of another button, or a wheel step reported as a press and a release of button 4, keeps the drag."""
         for other in (3, 4):
             with self.subTest(button=other):
-                e = urwid.Edit("", "hello world", mouse_select=True)
+                e = urwid.Edit("", "hello world", allow_select=True)
                 loop = urwid.MainLoop(urwid.Filler(e, "top"), screen=urwid.testing.ScriptedScreen(size=(20, 2)))
                 loop.process_input(
                     [
@@ -3047,13 +3047,13 @@ class EditMouseSelectTest(unittest.TestCase):
 
     def test_press_after_a_lost_release_in_a_running_loop(self) -> None:
         """A press that shows the release was lost ends the old drag before it starts a new one."""
-        e = urwid.Edit("", "hello world", mouse_select=True)
+        e = urwid.Edit("", "hello world", allow_select=True)
         loop = urwid.MainLoop(urwid.Filler(e, "top"), screen=urwid.testing.ScriptedScreen(size=(20, 2)))
         loop.process_input([("mouse press", 1, 0, 0), ("mouse drag", 1, 3, 0)])
         loop.process_input([("mouse press", 1, 6, 0), ("mouse release", 1, 10, 0)])
         self.assertEqual(e.selected_text, "world")
 
-    def test_other_events_as_without_mouse_select(self) -> None:
+    def test_other_events_as_without_allow_select(self) -> None:
         """Other buttons, the wheel and a release with no drag behave as on a plain Edit."""
         events = (
             ("mouse press", 3, 2, 0),
@@ -3065,7 +3065,7 @@ class EditMouseSelectTest(unittest.TestCase):
         for event in events:
             with self.subTest(event=event):
                 plain = urwid.Edit("", "hello world")
-                selecting = urwid.Edit("", "hello world", mouse_select=True)
+                selecting = urwid.Edit("", "hello world", allow_select=True)
                 self.assertEqual(
                     selecting.mouse_event((20,), *event, True),
                     plain.mouse_event((20,), *event, True),
@@ -3075,7 +3075,102 @@ class EditMouseSelectTest(unittest.TestCase):
     def test_default_is_off(self) -> None:
         e = urwid.Edit("", "hello world")
         drag(e, (1, 0), (3, 0), release=(5, 0))
-        self.assertEqual((e.edit_pos, e.highlight, e.mouse_select, e.select_attr), (5, None, False, None))
+        self.assertEqual((e.edit_pos, e.highlight, e.allow_select, e.select_attr), (5, None, False, None))
+
+
+class EditKeyboardSelectTest(unittest.TestCase):
+    size = (20,)
+
+    def press(self, e: urwid.Edit, *keys: str) -> list[str | None]:
+        return [e.keypress(self.size, key) for key in keys]
+
+    def test_shift_keys_extend_from_the_cursor(self) -> None:
+        """Each shift key moves the cursor and the free end of the range, which starts at the cursor."""
+        cases = (
+            ("right twice", 2, ("shift right", "shift right"), (2, 4), 4),
+            ("left twice", 4, ("shift left", "shift left"), (2, 4), 2),
+            ("back over the anchor", 2, ("shift right", "shift left", "shift left"), (1, 2), 1),
+            ("max right", 2, ("shift end",), (2, 11), 11),
+            ("max left", 4, ("shift home",), (0, 4), 0),
+            ("down a row", 2, ("shift down",), (2, 14), 14),
+            ("down and back up", 2, ("shift down", "shift up"), None, 2),
+        )
+        for label, start, keys, highlight, pos in cases:
+            with self.subTest(case=label):
+                e = urwid.Edit("", "hello world\nsecond line", multiline=True, allow_select=True, edit_pos=start)
+                self.assertEqual(self.press(e, *keys), [None] * len(keys))
+                self.assertEqual((e.highlight, e.edit_pos), (highlight, pos))
+
+    def test_one_signal_per_key(self) -> None:
+        e = urwid.Edit("", "hello world", allow_select=True, edit_pos=2)
+        seen = record_highlight(e)
+        self.press(e, "shift right", "shift right", "shift left", "shift left")
+        self.assertEqual(seen, [(None, (2, 3)), ((2, 3), (2, 4)), ((2, 4), (2, 3)), ((2, 3), None)])
+
+    def test_word_keys_follow_the_command_map(self) -> None:
+        e = urwid.Edit("", "one two three", allow_select=True, edit_pos=0)
+        e._command_map = e._command_map.copy()
+        e._command_map["ctrl right"] = Command.WORD_RIGHT
+        self.press(e, "shift ctrl right", "shift ctrl right")
+        self.assertEqual(e.selected_text, "one two")
+
+    def test_edge_returns_the_key_and_keeps_the_range(self) -> None:
+        e = urwid.Edit("", "hello", allow_select=True, edit_pos=1)
+        self.press(e, "shift left")
+        seen = record_highlight(e)
+        self.assertEqual(self.press(e, "shift left"), ["shift left"])
+        self.assertEqual((e.highlight, e.edit_pos, seen), ((0, 1), 0, []))
+
+    def test_left_and_right_collapse_to_the_range_ends(self) -> None:
+        for key, pos in (("left", 2), ("right", 5)):
+            with self.subTest(key=key):
+                e = urwid.Edit("", "hello world", allow_select=True, edit_pos=2)
+                self.press(e, "shift right", "shift right", "shift right")
+                self.assertEqual(self.press(e, key), [None])
+                self.assertEqual((e.edit_pos, e.highlight), (pos, None))
+
+    def test_other_keys_clear_or_replace(self) -> None:
+        """A cursor move clears the range, also one that cannot move, and typing or a delete key replaces it."""
+        cases = (
+            ("home", "hello world", 0),
+            ("up", "hello world", 3),
+            ("X", "heXlo world", 3),
+            ("backspace", "helo world", 2),
+        )
+        for key, text, pos in cases:
+            with self.subTest(key=key):
+                e = urwid.Edit("", "hello world", allow_select=True, edit_pos=2)
+                self.press(e, "shift right")
+                e.keypress(self.size, key)
+                self.assertEqual((e.edit_text, e.edit_pos, e.highlight), (text, pos, None))
+
+    def test_extends_a_mouse_selection(self) -> None:
+        """After a forward drag the cursor is on the last selected character, and stop is the free end."""
+        cases = (
+            ("shift right", (1, 5), 5, [(3, 4), (4, 5)]),
+            ("shift left", (1, 3), 3, [(3, 4), (4, 3)]),
+            ("shift end", (1, 11), 11, [(3, 4), (4, 11)]),
+        )
+        for key, highlight, pos, moves in cases:
+            with self.subTest(key=key):
+                e = urwid.Edit("", "hello world", allow_select=True)
+                drag(e, (1, 0), release=(3, 0))
+                self.assertEqual((e.highlight, e.edit_pos), ((1, 4), 3))
+                seen: list[tuple[int, int]] = []
+                urwid.connect_signal(e, "edit_pos", lambda _edit, old, new: seen.append((old, new)))
+                self.press(e, key)
+                self.assertEqual((e.highlight, e.edit_pos, seen), (highlight, pos, moves))
+
+    def test_shift_keys_returned_without_allow_select_or_when_bound(self) -> None:
+        e = urwid.Edit("", "hello world", edit_pos=2)
+        keys = ("shift left", "shift right", "shift up", "shift home")
+        self.assertEqual(self.press(e, *keys), list(keys))
+        self.assertEqual((e.edit_pos, e.highlight), (2, None))
+        e = urwid.Edit("", "hello world", allow_select=True, edit_pos=2)
+        e._command_map = e._command_map.copy()
+        e._command_map["shift left"] = Command.WORD_LEFT
+        self.press(e, "shift left")
+        self.assertEqual((e.edit_pos, e.highlight), (0, None))
 
 
 class IntEditTest(unittest.TestCase):

@@ -455,7 +455,7 @@ class _EditText(_EditCompletionState):
         Typing, :meth:`insert_text` and the delete keys replace or delete the range.
         A cursor move and a new text clear it.
         Setting it does not move the cursor.
-        :attr:`select_attr` draws it, and :attr:`mouse_select` lets a mouse drag set it.
+        :attr:`select_attr` draws it, and :attr:`allow_select` lets a mouse drag and the keyboard set it.
         It is unrelated to :attr:`highlighter`, which colours the text by its content.
 
         On assignment the offsets are put in order and clipped to the text.

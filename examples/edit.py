@@ -27,7 +27,7 @@
 #     "pygments>=2.20",
 # ]
 # ///
-"""Example: a text editor with a menu bar, Open and Save As dialogs, syntax highlighting and mouse selection.
+"""Example: a text editor with a menu bar, Open and Save As dialogs, syntax highlighting and text selection.
 
 The screen has a menu bar on the top row, the text in the middle and a status line on the bottom row.
 The menus open with :kbd:`meta f` and :kbd:`meta e`, with :kbd:`f10`, or from the focused bar with :kbd:`enter`.
@@ -35,7 +35,7 @@ The whole file is read into one multiline :class:`urwid.Edit`, in a :class:`urwi
 :class:`urwid.ScrollBar` on its right.
 :kbd:`page up`, :kbd:`page down` and the mouse wheel scroll the view, and the next key the text takes scrolls back
 to the cursor.
-A drag with the left mouse button selects text.
+A drag with the left mouse button selects text, and so do :kbd:`shift` with the arrow keys, :kbd:`home` and :kbd:`end`.
 :menuselection:`Edit --> Copy` and :menuselection:`Edit --> Cut` are enabled while there is a selection.
 They put it on the terminal's clipboard, which works in a terminal that accepts OSC 52 clipboard writes.
 Not every terminal does: Konsole copies the text, the terminal of PyCharm does not.
@@ -323,7 +323,7 @@ class EditorApp:
             multiline=True,
             allow_tab=True,
             undo_limit=200,
-            mouse_select=True,
+            allow_select=True,
             select_attr="selected",
         )
         self.status = urwid.Text("")

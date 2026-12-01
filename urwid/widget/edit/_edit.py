@@ -62,7 +62,8 @@ class Edit(_EditKeys):
       and does not send it when the cursor keeps its offset.
     * ``"highlight"`` is sent when :attr:`highlight`, the selected range, changes.
       It receives the old and the new range as arguments.
-      A mouse drag with :attr:`mouse_select` sends it once, when the button is released, not for each step.
+      A mouse drag with :attr:`allow_select` sends it once, when the button is released, not for each step.
+      A key that extends the range sends it once per key.
     """
 
     _sizing = frozenset([Sizing.FLOW])
@@ -104,7 +105,7 @@ class Edit(_EditKeys):
         text_completer: Callable[[str, int], Sequence[tuple[str, int]]] | None = None,
         undo_limit: int = 0,
         kill_buffer: MutableSequence[str | bytes] | None = None,
-        mouse_select: bool = False,
+        allow_select: bool = False,
         select_attr: Hashable | None = None,
     ) -> None:
         """Create the Edit widget.
@@ -134,7 +135,8 @@ class Edit(_EditKeys):
         :param undo_limit: the number of changes :meth:`undo` can take back, see :attr:`undo_limit`
         :param kill_buffer: list that the word and line delete commands put the deleted text into,
             see :attr:`kill_buffer`
-        :param mouse_select: ``True``: a drag with mouse button 1 selects text, see :attr:`mouse_select`
+        :param allow_select: ``True``: a mouse drag and :kbd:`shift` with a cursor key select text,
+            see :attr:`allow_select`
         :param select_attr: attribute the :attr:`highlight` range is drawn with, see :attr:`select_attr`
         :raises ValueError: *max_length* is negative, or *edit_text* is longer than it.
             *undo_limit* is negative.
@@ -177,9 +179,9 @@ class Edit(_EditKeys):
         self._max_length: int | None = None
         self.max_length = max_length
         self._highlight: tuple[int, int] | None = None
-        self.mouse_select = mouse_select
+        self.allow_select = allow_select
         self._select_attr = select_attr
-        # edit offset of the button 1 press on this widget until its release; with mouse_select, where the drag started
+        # edit offset of the button 1 press on this widget until its release; with allow_select, where the drag started
         self._select_anchor: int | None = None
         # identifies the press that set _select_anchor, for the MainLoop.subscribe_mouse_release() callback
         self._select_drag: object | None = None
