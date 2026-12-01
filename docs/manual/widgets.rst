@@ -1749,6 +1749,14 @@ so ``HorizontalScrollBar(Scrollable(BigText(...)))`` draws a bar under it.
 the vertical bar spans the scrolled rows only, and the cell beside the horizontal bar row is left blank.
 With ``visible=None`` each bar is drawn when the content overflows the room the other bar leaves.
 A flow widget is rendered at the width of the view, so it never scrolls sideways.
+With ``natural_width=True`` it is rendered at the width its ``pack(())`` reports, at least the view width,
+so a :class:`Text` or an :class:`Edit` keeps its long lines and scrolls them sideways instead of wrapping them.
+A flow widget that has no ``pack(())`` then raises :exc:`~urwid.widget.scrollable.ScrollableError`.
+That includes a :class:`Pile` or a :class:`Columns` of :class:`Edit` widgets:
+an :class:`Edit` is a flow widget only, so the container cannot measure it with ``pack(())``.
+:meth:`Edit.pack` leaves a column for the cursor after the text, so the cursor at the end of the text has a cell.
+Right-aligned text gets no such column, because it would be on the left of the text.
+While the placeholder is drawn, :meth:`Edit.pack` measures it as well.
 
 .. note::
     :class:`Scrollable` do not recognize if selectable wrapped widget part visible or not
