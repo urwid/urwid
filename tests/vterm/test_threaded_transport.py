@@ -305,6 +305,8 @@ class ThreadedTransportTest(unittest.TestCase):
         """Return after *close_timeout* when disconnect() cannot interrupt receive(), and log the thread left."""
         transport = self.started(close_timeout=0.2)
         transport.uninterruptible = True
+        # a reader that has not reached receive() yet sees the close and ends by itself
+        wait_for(lambda: transport.receives == 1, "the reader inside receive()")
         started = time.monotonic()
         with self.assertLogs("urwid.vterm", "WARNING"):
             transport.close()
