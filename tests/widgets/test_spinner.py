@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import contextvars
-import itertools
 import math
 import typing
 import unittest
@@ -11,26 +10,13 @@ import unittest.mock
 import weakref
 
 import urwid
-from tests.util import collect_and_count_alive, external_loop
+from tests.util import collect_and_count_alive, external_loop, fire, mock_loop
 from urwid.testing import check_sizing, render_text
 
 LINE = ("-", "\\", "|", "/")
 # Exact in binary floating point, so the frame boundaries computed from the clock below are exact too.
 INTERVAL = 0.5
 START = 100.0
-
-
-def mock_loop() -> unittest.mock.Mock:
-    """Return a mock ``MainLoop`` whose ``set_alarm_in`` returns the handles ``"alarm 0"``, ``"alarm 1"``, ..."""
-    loop = unittest.mock.Mock(spec=urwid.MainLoop)
-    loop.set_alarm_in.side_effect = (f"alarm {n}" for n in itertools.count())
-    return loop
-
-
-def fire(loop: unittest.mock.Mock, call: int = -1) -> None:
-    """Call the alarm callback of the *call*-th ``set_alarm_in`` call of *loop*, as the loop does when it fires."""
-    _seconds, callback = loop.set_alarm_in.call_args_list[call].args
-    callback(loop, None)
 
 
 class FakeTime:
