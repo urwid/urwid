@@ -727,6 +727,22 @@ class GridFlowTest(unittest.TestCase):
         self.assertEqual(gf.contents, [(t2, ("given", 5))])
         self.assertEqual(len(gf), 1)
 
+    def test_selectable_follows_contents(self) -> None:
+        """A contents change is reflected by ``selectable()`` before the grid is rendered again."""
+        cases = (
+            # name, cell rendered first, cells after the change, expected selectable()
+            ("cleared", urwid.Edit(), (), False),
+            ("selectable cell added", urwid.Text("a"), (urwid.Text("a"), urwid.Edit()), True),
+        )
+        for name, first, cells, expected in cases:
+            with self.subTest(name):
+                grid = urwid.GridFlow([first], cell_width=5, h_sep=0, v_sep=0, align=urwid.LEFT)
+                grid.render((10,))
+
+                grid.contents[:] = [(cell, grid.options()) for cell in cells]
+
+                self.assertEqual(expected, grid.selectable())
+
     def test_v_sep_gt_1(self):
         """Divider height grows with v_sep when wrapping to multiple rows."""
         widget = urwid.GridFlow([urwid.Text("first"), urwid.Text("second")], 10, 0, 2, "left")

@@ -99,8 +99,12 @@ class GridFlow(
 
     # base_widget is typed as GridFlow rather than Widget.
     def selectable(self) -> bool:
-        """Return whether the internal Pile (or Divider) is selectable."""
-        return self._w.selectable()
+        """Return whether any cell is selectable.
+
+        Asked of the cells rather than of the display widget.
+        The display widget is rebuilt only when the grid is laid out again.
+        """
+        return any(w.selectable() for w, _ in self.contents)
 
     @property
     def base_widget(self) -> GridFlow:
