@@ -560,6 +560,242 @@ class TestScrollableFlow(unittest.TestCase):
         self.assertEqual([(0, 1)], content.seen)
 
 
+class FixedLines(urwid.Widget):
+    """A FIXED widget of text lines with an optional cursor, drawn only with focus.
+
+    It handles only the keys of *cursor_keys*, each by moving the cursor to its column and row.
+    It records the position of every mouse event and of every cursor move it gets,
+    and leaves the mouse events unhandled.
+    """
+
+    _sizing = frozenset((urwid.FIXED,))
+
+    def __init__(
+        self,
+        *lines: str,
+        cursor: tuple[int, int] | None = None,
+        pref_col: int | None = None,
+        cursor_keys: dict[str, tuple[int, int]] | None = None,
+    ) -> None:
+        super().__init__()
+        self.lines = lines
+        self.cursor = cursor
+        self.pref_col = pref_col
+        self.cursor_keys = cursor_keys or {}
+        self.seen: list[tuple[str, int, int, int]] = []
+        self.moved_to: list[tuple[int | str, int]] = []
+
+    def selectable(self) -> bool:
+        return True
+
+    def pack(self, size: tuple[()] = (), focus: bool = False) -> tuple[int, int]:
+        return max(len(line) for line in self.lines), len(self.lines)
+
+    def render(self, size: tuple[()], focus: bool = False) -> urwid.TextCanvas:
+        cols, _rows = self.pack()
+        return urwid.TextCanvas(
+            [line.ljust(cols).encode() for line in self.lines],
+            cursor=self.cursor if focus else None,
+            maxcol=cols,
+        )
+
+    def keypress(self, size: tuple[()], key: str) -> str | None:
+        if key in self.cursor_keys:
+            self.cursor = self.cursor_keys[key]
+            self._invalidate()
+            return None
+        return key
+
+    def mouse_event(
+        self,
+        size: tuple[()],
+        event: str,
+        button: int,
+        col: int,
+        row: int,
+        focus: bool,
+    ) -> bool:
+        self.seen.append((event, button, col, row))
+        return False
+
+    def get_cursor_coords(self, size: tuple[()]) -> tuple[int, int] | None:
+        return self.cursor
+
+    def get_pref_col(self, size: tuple[()]) -> int | None:
+        return self.pref_col
+
+    def move_cursor_to_coords(self, size: tuple[()], col: int | str, row: int) -> bool:
+        self.moved_to.append((col, row))
+        return True
+
+
+class TestScrollableHorizontal(unittest.TestCase):
+    """Scrollable scrolling a FIXED widget wider than the view sideways."""
+
+    LINE = "0123456789abcdefghij"  # 20 columns
+    SIZE = (8, 1)
+
+    def scrollable(self, **kwargs: typing.Any) -> tuple[urwid.Scrollable, FixedLines]:
+        content = FixedLines(self.LINE, **kwargs)
+        return urwid.Scrollable(content), content
+
+    def test_protocol_before_and_after_render(self) -> None:
+        """The protocol answers from the size alone; set_hscrollpos limits the position to the content."""
+        widget, _content = self.scrollable()
+        self.assertIsInstance(widget, urwid.widget.scrollable.SupportsHorizontalScroll)
+        self.assertEqual(20, widget.cols_max(self.SIZE))
+        self.assertEqual((0, 8), widget.hscroll_viewport(self.SIZE))
+        self.assertEqual(0, widget.get_hscrollpos(self.SIZE))
+        for position, expected, text in (
+            (5, 5, "56789abc"),
+            (100, 12, "cdefghij"),
+            (-3, 0, "01234567"),
+        ):
+            with self.subTest(position=position):
+                widget.set_hscrollpos(self.SIZE, position)
+                self.assertEqual(expected, widget.get_hscrollpos(self.SIZE))
+                self.assertEqual((text,), widget.render(self.SIZE).decoded_text)
+
+    def test_content_that_fits_does_not_scroll(self) -> None:
+        """A FIXED widget as wide as the view, and a FLOW widget at any width, keep column 0 and return the keys."""
+        for content, size in (
+            (FixedLines("01234567"), (8, 1)),
+            (urwid.Text(self.LINE), (8, 3)),
+            (urwid.GridFlow([], cell_width=1, h_sep=3, v_sep=1, align="left"), (8, 3)),
+        ):
+            with self.subTest(content=content):
+                widget = urwid.Scrollable(content)
+                self.assertEqual(8, widget.cols_max(size))
+                widget.set_hscrollpos(size, 3)
+                self.assertEqual(0, widget.get_hscrollpos(size))
+                self.assertEqual("right", widget.keypress(size, "right"))
+                self.assertEqual("left", widget.keypress(size, "left"))
+
+    def test_left_and_right_keys(self) -> None:
+        """Left and right scroll by a column, and are returned at the end of the content."""
+        widget, _content = self.scrollable()
+        self.assertEqual("left", widget.keypress(self.SIZE, "left"))
+        self.assertIsNone(widget.keypress(self.SIZE, "right"))
+        self.assertEqual(("12345678",), widget.render(self.SIZE).decoded_text)
+        widget.set_hscrollpos(self.SIZE, 12)
+        self.assertEqual("right", widget.keypress(self.SIZE, "right"))
+        self.assertIsNone(widget.keypress(self.SIZE, "left"))
+        self.assertEqual(("bcdefghi",), widget.render(self.SIZE).decoded_text)
+
+    def test_keys_leave_a_scrollable_in_columns_at_the_end(self) -> None:
+        """Columns moves the focus on the key the Scrollable returns at the end of the content."""
+        widget, _content = self.scrollable()
+        columns = urwid.Columns([(8, urwid.BoxAdapter(widget, 1)), urwid.Edit()])
+        size = (20,)
+        widget.set_hscrollpos(self.SIZE, 11)
+        self.assertIsNone(columns.keypress(size, "right"))
+        self.assertEqual(0, columns.focus_position)
+        self.assertIsNone(columns.keypress(size, "right"))
+        self.assertEqual(1, columns.focus_position)
+
+    def test_wheel(self) -> None:
+        """The horizontal wheel and the vertical wheel with shift scroll by a column, until the end."""
+        for event, button, start, expected in (
+            ("mouse press", urwid.MouseButton.WHEEL_RIGHT, 0, 1),
+            ("mouse press", urwid.MouseButton.WHEEL_LEFT, 5, 4),
+            ("shift mouse press", urwid.MouseButton.WHEEL_DOWN, 0, 1),
+            ("shift mouse press", urwid.MouseButton.WHEEL_UP, 5, 4),
+        ):
+            with self.subTest(event=event, button=button):
+                widget, content = self.scrollable()
+                widget.set_hscrollpos(self.SIZE, start)
+                self.assertTrue(widget.mouse_event(self.SIZE, event, button, 0, 0, True))
+                self.assertEqual(expected, widget.get_hscrollpos(self.SIZE))
+                self.assertEqual([], content.seen)
+        widget, content = self.scrollable()
+        self.assertFalse(widget.mouse_event(self.SIZE, "mouse press", urwid.MouseButton.WHEEL_LEFT, 0, 0, True))
+        self.assertEqual([], content.seen)
+
+    def test_wheel_reaches_content_that_fits(self) -> None:
+        """While the content fits, the wheel goes to the wrapped widget as any other event."""
+        content = FixedLines("0123")
+        widget = urwid.Scrollable(content)
+        widget.mouse_event(self.SIZE, "mouse press", urwid.MouseButton.WHEEL_RIGHT, 2, 0, True)
+        widget.mouse_event(self.SIZE, "shift mouse press", urwid.MouseButton.WHEEL_DOWN, 2, 0, True)
+        self.assertEqual(
+            [
+                ("mouse press", urwid.MouseButton.WHEEL_RIGHT, 2, 0),
+                ("shift mouse press", urwid.MouseButton.WHEEL_DOWN, 2, 0),
+            ],
+            content.seen,
+        )
+
+    def test_mouse_column(self) -> None:
+        """Other mouse events reach the wrapped widget at the content column under the pointer."""
+        widget, content = self.scrollable()
+        widget.set_hscrollpos(self.SIZE, 5)
+        widget.render(self.SIZE)
+        urwid.testing.click(widget, self.SIZE, 2, 0)
+        self.assertEqual(("mouse press", 1, 7, 0), content.seen[0])
+
+    def test_cursor(self) -> None:
+        """A cursor that moved is scrolled into view, and the cursor methods use view columns."""
+        widget, content = self.scrollable(cursor=(15, 0), pref_col=15)
+        canvas = widget.render(self.SIZE, focus=True)
+        self.assertEqual(("89abcdef",), canvas.decoded_text)
+        self.assertEqual((7, 0), canvas.cursor)
+        self.assertEqual((7, 0), widget.get_cursor_coords(self.SIZE))
+        self.assertEqual(7, widget.get_pref_col(self.SIZE))
+        widget.move_cursor_to_coords(self.SIZE, 2, 0)
+        widget.move_cursor_to_coords(self.SIZE, "left", 0)
+        self.assertEqual([(10, 0), ("left", 0)], content.moved_to)
+        # a cursor that stays where it was lets the view scroll away from it
+        self.assertIsNone(widget.keypress(self.SIZE, "right"))
+        self.assertEqual((6, 0), widget.get_cursor_coords(self.SIZE))
+        canvas = widget.render(self.SIZE, focus=True)
+        self.assertEqual(("9abcdefg",), canvas.decoded_text)
+        self.assertEqual((6, 0), canvas.cursor)
+        widget.set_hscrollpos(self.SIZE, 0)
+        canvas = widget.render(self.SIZE, focus=True)
+        self.assertIsNone(canvas.cursor)
+        self.assertIsNone(widget.get_cursor_coords(self.SIZE))
+
+    def test_cursor_moved_left_of_the_view(self) -> None:
+        """A cursor moved left of a scrolled view brings the view back to it."""
+        widget, _content = self.scrollable(cursor=(15, 0), cursor_keys={"x": (2, 0)})
+        widget.render(self.SIZE, focus=True)
+        self.assertIsNone(widget.keypress(self.SIZE, "x"))
+        canvas = widget.render(self.SIZE, focus=True)
+        self.assertEqual(("23456789",), canvas.decoded_text)
+        self.assertEqual((0, 0), canvas.cursor)
+
+    def test_key_the_moved_cursor_would_undo_is_returned(self) -> None:
+        """Right is returned when a cursor moved by an earlier key keeps the view where it is."""
+        widget, _content = self.scrollable(cursor=(15, 0), cursor_keys={"x": (8, 0)})
+        self.assertEqual(("89abcdef",), widget.render(self.SIZE, focus=True).decoded_text)
+        self.assertIsNone(widget.keypress(self.SIZE, "x"))
+        self.assertEqual("right", widget.keypress(self.SIZE, "right"))
+        self.assertEqual(8, widget.get_hscrollpos(self.SIZE, focus=True))
+        self.assertEqual(("89abcdef",), widget.render(self.SIZE, focus=True).decoded_text)
+
+    def test_unfocused_view_ignores_the_cursor(self) -> None:
+        """Without focus the cursor is not drawn, so the bar and the wheel follow the view, not the cursor."""
+        widget, _content = self.scrollable(cursor=(15, 0))
+        bar = urwid.HorizontalScrollBar(widget, "#", ".")
+        bar_size = (8, 2)
+        self.assertEqual(("01234567", "###....."), bar.render(bar_size).decoded_text)
+        self.assertFalse(widget.mouse_event(self.SIZE, "mouse press", urwid.MouseButton.WHEEL_LEFT, 0, 0, False))
+        self.assertEqual(("01234567", "###....."), bar.render(bar_size).decoded_text)
+
+    def test_in_a_horizontal_scroll_bar(self) -> None:
+        """A HorizontalScrollBar draws the position, steps on its markers and scrolls on a thumb drag."""
+        widget, _content = self.scrollable()
+        bar = urwid.HorizontalScrollBar(widget, "#", ".", end_markers=("<", ">"))
+        bar_size = (8, 2)
+        self.assertEqual(("01234567", "<##....>"), bar.render(bar_size).decoded_text)
+        self.assertTrue(bar.mouse_event(bar_size, "mouse press", 1, 7, 1, False))
+        self.assertEqual(1, widget.get_hscrollpos(self.SIZE))
+        self.assertTrue(bar.mouse_event(bar_size, "mouse press", 1, 6, 1, False))
+        self.assertTrue(bar.mouse_event(bar_size, "mouse release", 1, 6, 1, False))
+        self.assertEqual(12, widget.get_hscrollpos(self.SIZE))
+        self.assertEqual(("cdefghij", "<....##>"), bar.render(bar_size).decoded_text)
+
+
 class TestScrollBarScrollable(unittest.TestCase):
     def test_degenerate_sizes(self):
         """The canvas has the requested size, including no rows, whether or not the scrollbar is drawn."""

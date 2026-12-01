@@ -41,3 +41,10 @@ if typing.TYPE_CHECKING:
         urwid.HorizontalScrollBar(table, side="left")  # type: ignore[arg-type]
         assert_type(table.get_hscrollpos((10,)), int)
         assert_type(table.hscroll_viewport((10, 3)), tuple[int, int])
+
+    def horizontal_scrollable(text: urwid.BigText) -> None:
+        """Type a horizontal bar around a Scrollable, which supports the protocol."""
+        scrollable = urwid.Scrollable(text)
+        assert_type(urwid.HorizontalScrollBar(scrollable), urwid.HorizontalScrollBar[urwid.Scrollable[urwid.BigText]])
+        assert_type(scrollable.get_hscrollpos((10, 3)), int)
+        scrollable.set_hscrollpos((10, 3), 2)

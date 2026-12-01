@@ -19,7 +19,7 @@
 # Re-licensed from gpl-3.0 with author permission.
 # Permission comment link: https://github.com/markqvist/NomadNet/pull/46#issuecomment-1892712616
 
-"""Scrollable: a decoration that scrolls a FLOW or FIXED widget in a box."""
+"""Scrollable: a decoration that scrolls a FLOW or FIXED widget in a box, and a wider FIXED widget sideways."""
 
 from __future__ import annotations
 
@@ -28,7 +28,7 @@ import typing
 
 from urwid import _deprecation
 
-from ..constants import Sizing
+from ..constants import MouseButton, Sizing
 from ..widget import _InvalidatingAttribute
 from ..widget_decoration import WidgetDecoration
 from ._protocol import (
@@ -48,13 +48,24 @@ if typing.TYPE_CHECKING:
     from urwid import CompositeCanvas
 
     from ..container import WidgetContainerListContentsMixin
-    from ..widget import AbstractFlowWidget, AbstractWidget
+    from ..widget import AbstractFixedWidget, AbstractFlowWidget, AbstractWidget
 
 
 class Scrollable(WidgetDecoration[WrappedScrollWidget]):
-    """Widget decoration that makes a fixed or flow widget vertically scrollable.
+    """Widget decoration that makes a fixed or flow widget scrollable.
 
     It is a box widget, and a flow widget as well with :attr:`flow` set.
+
+    A FIXED widget wider than the view, such as a :class:`BigText`, also scrolls sideways.
+    The Scrollable supports :class:`~urwid.widget.scrollable.SupportsHorizontalScroll`
+    for a :class:`HorizontalScrollBar` around it.
+    A FLOW widget is rendered at the width of the view, so it never scrolls sideways.
+    While the content is wider than the view:
+
+    - :kbd:`left` and :kbd:`right` that the wrapped widget returns scroll by a column.
+      A key that would not move the view, such as one at the end of the content, is returned.
+    - A notch of the horizontal mouse wheel, or of the vertical wheel with :kbd:`shift`, scrolls by a column.
+    - A cursor of the wrapped widget that moved is scrolled into view, as it is vertically.
 
     .. deprecated:: 5.3.0
         Setting ``automove_cursor_on_scroll`` on the wrapped container is deprecated.
@@ -106,7 +117,7 @@ class Scrollable(WidgetDecoration[WrappedScrollWidget]):
         delegate_selectable: bool = False,
         flow: bool = False,
     ) -> None:
-        """Make a fixed or flow widget vertically scrollable.
+        """Make a fixed or flow widget scrollable.
 
         .. note::
             Focusable widgets are handled, including switching focus, but possibly not intuitively,
@@ -135,6 +146,8 @@ class Scrollable(WidgetDecoration[WrappedScrollWidget]):
             raise ValueError(f"Not a flow widget, which flow=True needs: {widget!r}")
 
         self._trim_top = 0
+        # content columns hidden left of the view
+        self._trim_left = 0
         self._scroll_action: str | None = None
         self._forward_keypress: bool | None = None
         # cursor of the wrapped widget at the last focused render; a different one is scrolled into view
@@ -227,6 +240,7 @@ class Scrollable(WidgetDecoration[WrappedScrollWidget]):
             canv.pad_trim_top_bottom(0, fill_height)
 
         trim_top = self._resolve_trim_top(maxrow, canv_rows, canv_full.cursor)
+        trim_left = self._resolve_trim_left(maxcol, canv_cols, canv_full.cursor)
         # A scroll key moves the view once: at the render that follows it.
         self._scroll_action = None
         if canv_full.cursor is not None:
@@ -238,22 +252,23 @@ class Scrollable(WidgetDecoration[WrappedScrollWidget]):
             return canv
 
         self._trim_top = trim_top
+        self._trim_left = trim_left
 
         # Trim canvas if necessary
         trim_end = canv_rows - maxrow - trim_top
-        trim_right = canv_cols - maxcol
+        trim_right = canv_cols - maxcol - trim_left
         if trim_top > 0:
             canv.trim(trim_top)
         if trim_end > 0:
             canv.trim_end(trim_end)
-        if trim_right > 0:
-            canv.pad_trim_left_right(0, -trim_right)
+        if trim_left > 0 or trim_right > 0:
+            canv.pad_trim_left_right(-trim_left, -trim_right)
 
         # Disable cursor display if cursor is outside of visible canvas parts
         if canv.cursor is not None:
             # Pylint check acts here a bit weird.
             curscol, cursrow = canv.cursor  # pylint: disable=unpacking-non-sequence,useless-suppression
-            if not (0 <= cursrow < maxrow and curscol < maxcol):
+            if not (0 <= cursrow < maxrow and 0 <= curscol < maxcol):
                 canv.cursor = None
 
         # A widget with a cursor gets every key first, also while its cursor is scrolled out of view:
@@ -302,6 +317,7 @@ class Scrollable(WidgetDecoration[WrappedScrollWidget]):
         A scrolling key that would not move the view is returned, so that a container can move the focus instead.
         That is a key towards an end the view already shows, or any scrolling key while the content fits,
         which is always the case at a flow *size*.
+        :kbd:`left` and :kbd:`right` scroll the columns, as the class documentation describes.
         """
         from urwid.command_map import Command
 
@@ -333,15 +349,16 @@ class Scrollable(WidgetDecoration[WrappedScrollWidget]):
         elif command_map[key] == Command.MAX_RIGHT:  # 'end'
             action = SCROLL_TO_END
 
+        elif command_map[key] in {Command.LEFT, Command.RIGHT}:
+            step = 1 if command_map[key] == Command.RIGHT else -1
+            return None if self._scroll_columns(size, step, True) else key
+
         else:
             return key
 
         if len(size) == 1:
             return key
-        ow = self._original_widget
-        cursor = None
-        if hasattr(ow, "get_cursor_coords"):
-            cursor = ow.get_cursor_coords(self._get_original_widget_size(size))
+        cursor = self._ow_cursor(size)
         rows = self.rows_max(size, True)
         # The key replaces a scroll still pending from an earlier key, so it is taken when it moves the view
         # from where it stands or from where the pending scroll would put it.
@@ -366,7 +383,21 @@ class Scrollable(WidgetDecoration[WrappedScrollWidget]):
         row: int,
         focus: bool,
     ) -> bool | None:
-        """Forward a mouse event to the wrapped widget, adjusting the row for the current scroll position."""
+        """Forward a mouse event to the wrapped widget, adjusting the row and the column for the scroll position.
+
+        While the content is wider than the view, a notch of the horizontal wheel,
+        or of the vertical wheel with :kbd:`shift`, scrolls the columns instead.
+
+        :returns: what the wrapped widget returns, ``False`` when it has no ``mouse_event``,
+            and for a wheel notch that scrolls the columns, whether they moved.
+        """
+        # Content no wider than the view does not scroll sideways, so the wrapped widget gets the notch.
+        if (
+            (event == "mouse press" and button in {MouseButton.WHEEL_LEFT, MouseButton.WHEEL_RIGHT})
+            or (event == "shift mouse press" and button in {MouseButton.WHEEL_UP, MouseButton.WHEEL_DOWN})
+        ) and self.cols_max(size, focus) > size[0]:
+            step = 1 if button in {MouseButton.WHEEL_RIGHT, MouseButton.WHEEL_DOWN} else -1
+            return self._scroll_columns(size, step, focus)
         ow = self._original_widget
         if hasattr(ow, "mouse_event"):
             ow_size = self._get_original_widget_size(size)
@@ -374,6 +405,8 @@ class Scrollable(WidgetDecoration[WrappedScrollWidget]):
             # A flow size always fits the content.
             if len(size) == 2 and self.rows_max(size, focus) > size[1]:
                 row += self._trim_top
+            if self.cols_max(size, focus) > size[0]:
+                col += self._trim_left
             return ow.mouse_event(
                 ow_size,  # type: ignore[arg-type]
                 event,
@@ -424,6 +457,50 @@ class Scrollable(WidgetDecoration[WrappedScrollWidget]):
 
         return max(0, min(rows - maxrow, trim_top))
 
+    def _resolve_trim_left(self, maxcol: int, cols: int, cursor: tuple[int, int] | None) -> int:
+        """Return the columns to hide left of the view, with a moved cursor scrolled into view.
+
+        It changes no state, as :meth:`_resolve_trim_top` does not.
+
+        :param maxcol: columns of the view.
+        :param cols: columns of the wrapped widget.
+        :param cursor: cursor of the wrapped widget, ``None`` when it shows none.
+        """
+        if cols <= maxcol:
+            return 0
+        trim_left = self._trim_left
+        if cursor is not None and cursor != self._cursor_seen:
+            curscol, _cursrow = cursor
+            trim_left = min(max(trim_left, curscol - maxcol + 1), curscol)
+        return max(0, min(cols - maxcol, trim_left))
+
+    def _ow_cursor(self, size: tuple[int] | tuple[int, int]) -> tuple[int, int] | None:
+        """Return the cursor of the wrapped widget, ``None`` when it has none or no ``get_cursor_coords``."""
+        ow = self._original_widget
+        if not hasattr(ow, "get_cursor_coords"):
+            return None
+        return typing.cast(
+            "tuple[int, int] | None",
+            ow.get_cursor_coords(self._get_original_widget_size(size)),
+        )
+
+    def _scroll_columns(self, size: tuple[int] | tuple[int, int], step: int, focus: bool) -> bool:
+        """Scroll the columns by *step* from the position the next render draws.
+
+        A step that would not move the view changes nothing.
+        That is a step past the end of the content, a step while the content fits,
+        and a step that a moved cursor, scrolled into view, would undo.
+
+        :returns: whether the view moves.
+        """
+        stored = self._trim_left
+        position = self.get_hscrollpos(size, focus)
+        self.set_hscrollpos(size, position + step, focus)
+        if self.get_hscrollpos(size, focus) != position:
+            return True
+        self._trim_left = stored
+        return False
+
     def _visible_trim_top(self, size: tuple[int] | tuple[int, int], cursor: tuple[int, int] | None) -> int:
         """Return the rows the next render at *size* hides above the view.
 
@@ -434,35 +511,36 @@ class Scrollable(WidgetDecoration[WrappedScrollWidget]):
         return self._resolve_trim_top(size[1], self.rows_max(size, True), cursor)
 
     def get_cursor_coords(self, size: tuple[int] | tuple[int, int]) -> tuple[int, int] | None:
-        """Return the cursor of the wrapped widget, moved up by the rows scrolled out of view.
+        """Return the cursor of the wrapped widget, moved by the rows and the columns scrolled out of view.
 
         :returns: ``None`` when the wrapped widget has no ``get_cursor_coords``, no cursor,
             or its cursor is outside the view.
         """
-        ow = self._original_widget
-        if not hasattr(ow, "get_cursor_coords"):
-            return None
-        if (cursor := ow.get_cursor_coords(self._get_original_widget_size(size))) is None:
+        if (cursor := self._ow_cursor(size)) is None:
             return None
         col, row = cursor
         row -= self._visible_trim_top(size, cursor)
+        col -= self._resolve_trim_left(size[0], self.cols_max(size, True), cursor)
         maxcol, maxrow = self._box_size(size, True)
-        if not (0 <= row < maxrow and col < maxcol):
+        if not (0 <= row < maxrow and 0 <= col < maxcol):
             return None
         return col, row
 
     def get_pref_col(self, size: tuple[int] | tuple[int, int]) -> int | Literal["left", "right"] | None:
-        """Return the preferred column of the wrapped widget.
+        """Return the preferred column of the wrapped widget, moved by the columns scrolled out of view.
 
         :returns: ``None`` when the wrapped widget has no ``get_pref_col`` or no preferred column.
         """
         ow = self._original_widget
         if not hasattr(ow, "get_pref_col"):
             return None
-        return typing.cast(
+        pref_col = typing.cast(
             "int | Literal['left', 'right'] | None",
             ow.get_pref_col(self._get_original_widget_size(size)),
         )
+        if isinstance(pref_col, int):
+            return pref_col - self.get_hscrollpos(size, True)
+        return pref_col
 
     def move_cursor_to_coords(
         self,
@@ -479,6 +557,8 @@ class Scrollable(WidgetDecoration[WrappedScrollWidget]):
             return True
         # The moved cursor lands inside the view as it stands, so the next render keeps that view.
         trim_top = self._visible_trim_top(size, None)
+        if isinstance(col, int):
+            col += self._resolve_trim_left(size[0], self.cols_max(size, True), None)
         return typing.cast(
             "bool",
             ow.move_cursor_to_coords(self._get_original_widget_size(size), col, row + trim_top),
@@ -544,3 +624,45 @@ class Scrollable(WidgetDecoration[WrappedScrollWidget]):
             else:
                 raise ScrollableError(f"Not a flow/fixed widget: {self._original_widget!r}")
         return self._rows_max_cached
+
+    def cols_max(self, size: tuple[int] | tuple[int, int], focus: bool = False) -> int:
+        """Return the columns of the content at *size*.
+
+        A FLOW widget is rendered at the width of *size*, so that is its width.
+
+        :raises ScrollableError: the wrapped widget is neither a FLOW nor a FIXED widget.
+        """
+        ow_size = self._get_original_widget_size(size)
+        if ow_size:
+            return size[0]
+        return typing.cast("AbstractFixedWidget", self._original_widget).pack((), focus)[0]
+
+    def hscroll_viewport(self, size: tuple[int] | tuple[int, int], focus: bool = False) -> tuple[int, int]:
+        """Return ``(0, size[0])``, as the columns scroll across the whole width."""
+        return 0, size[0]
+
+    def get_hscrollpos(self, size: tuple[int] | tuple[int, int], focus: bool = False) -> int:
+        """Return the first content column the next render at *size* shows.
+
+        In a focused render, a cursor of the wrapped widget that moved since the last render is scrolled into view.
+
+        :raises ScrollableError: as :meth:`cols_max` does.
+        """
+        cols = self.cols_max(size, focus)
+        # Content that fits has no position to resolve, so the wrapped widget is not asked for its cursor.
+        if cols <= size[0]:
+            return 0
+        # A widget draws its cursor only with focus, and render() follows the cursor it draws.
+        return self._resolve_trim_left(size[0], cols, self._ow_cursor(size) if focus else None)
+
+    def set_hscrollpos(self, size: tuple[int] | tuple[int, int], position: int, focus: bool = False) -> None:
+        """Scroll the columns so that *position* is the first one shown.
+
+        *position* is limited to the range of :meth:`get_hscrollpos`.
+
+        :raises ScrollableError: as :meth:`cols_max` does.
+        """
+        position = max(0, min(self.cols_max(size, focus) - size[0], position))
+        if position != self._trim_left:
+            self._trim_left = position
+            self._invalidate()
