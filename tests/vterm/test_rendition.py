@@ -182,7 +182,7 @@ class TermRenditionAndScreensTest(TermTestBase):
         """Pass each new size to the pty and emit "resize" once per change."""
         on_resize = mock.Mock()
         urwid.connect_signal(self.term, "resize", on_resize)
-        with mock.patch("urwid.vterm.fcntl.ioctl", return_value=0) as ioctl:
+        with mock.patch("urwid.vterm._pty.fcntl.ioctl", return_value=0) as ioctl:
             for size in ((100, 30), (100, 30), (60, 10)):
                 self.resize(*size)
         sizes = [(100, 30), (60, 10)]

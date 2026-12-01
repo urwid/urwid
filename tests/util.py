@@ -374,13 +374,13 @@ def pipe_terminal() -> Iterator[tuple[urwid.Terminal, int]]:
     rd, wr = os.pipe()
     try:
         with (
-            mock.patch("urwid.vterm.pty.fork", return_value=(1 << 30, rd)),
-            mock.patch("urwid.vterm.atexit"),
-            mock.patch("urwid.vterm.fcntl.ioctl", return_value=0),
-            mock.patch("urwid.vterm.RealTerminal"),
-            mock.patch("urwid.vterm.os.kill", side_effect=_forbidden_process_call),
-            mock.patch("urwid.vterm.os.killpg", side_effect=_forbidden_process_call),
-            mock.patch("urwid.vterm.signal.pthread_kill", side_effect=_forbidden_process_call),
+            mock.patch("urwid.vterm._pty.pty.fork", return_value=(1 << 30, rd)),
+            mock.patch("urwid.vterm._widget.atexit"),
+            mock.patch("urwid.vterm._pty.fcntl.ioctl", return_value=0),
+            mock.patch("urwid.vterm._widget.RealTerminal"),
+            mock.patch("urwid.vterm._pty.os.kill", side_effect=_forbidden_process_call),
+            mock.patch("urwid.vterm._pty.os.killpg", side_effect=_forbidden_process_call),
+            mock.patch("urwid.vterm._pty.signal.pthread_kill", side_effect=_forbidden_process_call),
             mock.patch.object(urwid.Terminal, "terminate"),
         ):
             yield urwid.Terminal(["/bin/false"]), wr

@@ -71,10 +71,10 @@ class TermProcessTest(TermTestBase):
                 for name, value in child.items():
                     setattr(self.pty, name, value)
                 with (
-                    mock.patch("urwid.vterm.time.monotonic", side_effect=itertools.count(step=0.05)),
-                    mock.patch("urwid.vterm.time.sleep"),
+                    mock.patch("urwid.vterm._pty.time.monotonic", side_effect=itertools.count(step=0.05)),
+                    mock.patch("urwid.vterm._pty.time.sleep"),
                     # the reaper thread is only for a child that SIGKILL does not end in time
-                    mock.patch("urwid.vterm.threading.Thread", side_effect=forbidden("threading.Thread")),
+                    mock.patch("urwid.vterm._pty.threading.Thread", side_effect=forbidden("threading.Thread")),
                 ):
                     self.term.terminate()
                 self.assertEqual(self.pty.signals_sent, sent)
@@ -116,10 +116,10 @@ class TermProcessTest(TermTestBase):
                     return threads[-1]
 
                 with (
-                    mock.patch("urwid.vterm.os.waitpid", side_effect=waitpid),
-                    mock.patch("urwid.vterm.time.monotonic", side_effect=itertools.count(step=0.05)),
-                    mock.patch("urwid.vterm.time.sleep"),
-                    mock.patch("urwid.vterm.threading.Thread", side_effect=thread),
+                    mock.patch("urwid.vterm._pty.os.waitpid", side_effect=waitpid),
+                    mock.patch("urwid.vterm._pty.time.monotonic", side_effect=itertools.count(step=0.05)),
+                    mock.patch("urwid.vterm._pty.time.sleep"),
+                    mock.patch("urwid.vterm._pty.threading.Thread", side_effect=thread),
                     mock.patch("threading.excepthook") as excepthook,
                 ):
                     self.term.terminate()
@@ -159,19 +159,24 @@ class TermProcessTest(TermTestBase):
             return mock.patch.object(self.event_loop, "watch_file", side_effect=failure)
 
         for label, patches, child_started, logged in (
-            ("fork", lambda: [mock.patch("urwid.vterm.pty.fork", side_effect=failure)], False, False),
-            ("first resize", lambda: [mock.patch("urwid.vterm.fcntl.ioctl", side_effect=[failure, 0])], True, False),
+            ("fork", lambda: [mock.patch("urwid.vterm._pty.pty.fork", side_effect=failure)], False, False),
+            (
+                "first resize",
+                lambda: [mock.patch("urwid.vterm._pty.fcntl.ioctl", side_effect=[failure, 0])],
+                True,
+                False,
+            ),
             (
                 "first resize and the resize of the rollback",
-                lambda: [mock.patch("urwid.vterm.fcntl.ioctl", side_effect=failure)],
+                lambda: [mock.patch("urwid.vterm._pty.fcntl.ioctl", side_effect=failure)],
                 True,
                 True,
             ),
-            ("canvas", lambda: [mock.patch("urwid.vterm.TermCanvas", side_effect=failure)], True, False),
+            ("canvas", lambda: [mock.patch("urwid.vterm._widget.TermCanvas", side_effect=failure)], True, False),
             ("watch", lambda: [watch_failing()], True, False),
             (
                 "watch, then closing the master in the rollback",
-                lambda: [watch_failing(), mock.patch("urwid.vterm.os.close", side_effect=close_failing)],
+                lambda: [watch_failing(), mock.patch("urwid.vterm._pty.os.close", side_effect=close_failing)],
                 True,
                 True,
             ),
@@ -187,9 +192,9 @@ class TermProcessTest(TermTestBase):
                         for patch in patches():
                             stack.enter_context(patch)
                         if logged:
-                            stack.enter_context(self.assertLogs("urwid.vterm.Terminal", "ERROR"))
+                            stack.enter_context(self.assertLogs("urwid.vterm._widget.Terminal", "ERROR"))
                         else:
-                            stack.enter_context(self.assertNoLogs("urwid.vterm.Terminal"))
+                            stack.enter_context(self.assertNoLogs("urwid.vterm._widget.Terminal"))
                         raised = stack.enter_context(self.assertRaises(OSError))
                         if entry == "key":
                             self.term.keypress(self.termsize, "x")
@@ -224,6 +229,21 @@ class TermProcessTest(TermTestBase):
         self.term.feed()
         self.assertEqual(seen, [1])
 
+    def test_terminate_resizes_through_the_hook_before_signalling(self) -> None:
+        """Resize to zero through ``set_termsize``, which a subclass may override, before the first signal."""
+        events: list[tuple[object, ...]] = []
+
+        def kill(pid: int, sig: int) -> None:
+            events.append(("signal", sig))
+            self.pty.kill(pid, sig)
+
+        with (
+            mock.patch.object(self.term, "set_termsize", side_effect=lambda *size: events.append(("resize", *size))),
+            mock.patch("urwid.vterm._pty.os.kill", side_effect=kill),
+        ):
+            self.term.terminate()
+        self.assertEqual([("resize", 0, 0), ("signal", signal.SIGHUP)], events)
+
     def test_terminate_removes_the_watch_by_its_handle(self) -> None:
         """Remove the pty watch by the handle watch_file() returned, once.
 
@@ -257,14 +277,14 @@ class TermProcessTest(TermTestBase):
                     loop.remove_alarm.side_effect = RuntimeError("injected failure")
                 else:
                     loop.remove_watch_file.side_effect = RuntimeError("injected failure")
-                with self.assertLogs("urwid.vterm.Terminal", "ERROR"):
+                with self.assertLogs("urwid.vterm._widget.Terminal", "ERROR"):
                     term.terminate()
 
                 self.assertTrue(self.pty.closed)
                 self.assertTrue(self.pty.reaped)
                 self.assertEqual([signal.SIGHUP], self.pty.signals_sent)
                 loop.remove_watch_file.side_effect = None
-                with mock.patch("urwid.vterm.os.read", side_effect=forbidden("os.read")):
+                with mock.patch("urwid.vterm._widget.os.read", side_effect=forbidden("os.read")):
                     term.feed()
                     term.feed()
                 closed.assert_not_called()
@@ -282,7 +302,7 @@ class TermProcessTest(TermTestBase):
         self.assertEqual([b"one", b"one two"], lines)
         self.assertIsNone(term.main_loop)
         self.assertIsNone(term._watch_loop)
-        typing.cast("mock.Mock", urwid.vterm.fcntl.fcntl).assert_not_called()
+        typing.cast("mock.Mock", urwid.vterm._pty.fcntl.fcntl).assert_not_called()
 
     def test_default_watches_on_the_running_loop(self) -> None:
         """Without ``main_loop=``, a render under a started loop watches the pty there, until terminate()."""
@@ -401,10 +421,10 @@ class TermProcessTest(TermTestBase):
         """Exit the forked child with status 127 when the command cannot be run, instead of returning to the caller."""
         term = urwid.Terminal(["/nonexistent"])
         with (
-            mock.patch("urwid.vterm.pty.fork", return_value=(0, FAKE_MASTER_FD)),
-            mock.patch("urwid.vterm.os.execvpe", side_effect=FileNotFoundError(errno.ENOENT, "No such file")),
-            mock.patch("urwid.vterm.os._exit", side_effect=_ChildExit) as exit_,
-            mock.patch("urwid.vterm.os.write") as write,
+            mock.patch("urwid.vterm._pty.pty.fork", return_value=(0, FAKE_MASTER_FD)),
+            mock.patch("urwid.vterm._pty.os.execvpe", side_effect=FileNotFoundError(errno.ENOENT, "No such file")),
+            mock.patch("urwid.vterm._pty.os._exit", side_effect=_ChildExit) as exit_,
+            mock.patch("urwid.vterm._pty.os.write") as write,
             self.assertRaises(_ChildExit),
         ):
             term.spawn()
@@ -428,8 +448,8 @@ class TermWindowSizeTest(unittest.TestCase):
         term.master = master
         with (
             mock.patch.object(term, "spawn"),
-            mock.patch("urwid.vterm.os.kill", side_effect=forbidden("os.kill")),
-            mock.patch("urwid.vterm.os.killpg", side_effect=forbidden("os.killpg")),
+            mock.patch("urwid.vterm._pty.os.kill", side_effect=forbidden("os.kill")),
+            mock.patch("urwid.vterm._pty.os.killpg", side_effect=forbidden("os.killpg")),
         ):
             for width, height in ((80, 24), (132, 43)):
                 term.render((width, height))
