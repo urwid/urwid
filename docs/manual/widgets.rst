@@ -1730,6 +1730,16 @@ While it has the focus it takes the scrolling keys, also when the whole text is 
 so :kbd:`Up` and :kbd:`Down` do not move the focus of the container past it.
 ``flow=True`` needs a flow widget: a fixed widget has no rows for a given number of columns.
 
+A fixed widget wider than the view, such as a :class:`BigText`, also scrolls sideways.
+:kbd:`Left` and :kbd:`Right` that the wrapped widget leaves unhandled scroll by a column,
+and are returned at the end of the content, so that a :class:`Columns` moves the focus instead.
+A notch of the horizontal mouse wheel, or of the vertical wheel with :kbd:`Shift`, scrolls by a column too.
+Not every terminal passes :kbd:`Shift` with the wheel on to the application: xterm and the Linux console do not.
+A cursor of the wrapped widget that moved is scrolled into view in both directions.
+:class:`Scrollable` supports :class:`~urwid.widget.scrollable.SupportsHorizontalScroll`,
+so ``HorizontalScrollBar(Scrollable(BigText(...)))`` draws a bar under it.
+A flow widget is rendered at the width of the view, so it never scrolls sideways.
+
 .. note::
     :class:`Scrollable` do not recognize if selectable wrapped widget part visible or not
     if wrapped widget do not draw cursor.
