@@ -14,7 +14,7 @@ from urwid.widget import overlay as overlay_mod
 class NotAWidget:
     """A top widget deliberately missing the :class:`urwid.AbstractWidget` protocol methods.
 
-    See :meth:`Pile._check_widget_subclass` (`tests/widgets/pile/util.py`) for the same pattern.
+    See :meth:`Pile._check_widget_subclass` (`tests/util.py`) for the same pattern.
     """
 
 

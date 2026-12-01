@@ -2,8 +2,8 @@ from __future__ import annotations
 
 import urwid
 import urwid.testing
-from tests.util import ParentMutatingText, SelectableText
-from tests.widgets.pile.util import NotAWidget, PileTestBase
+from tests.util import NotAWidget, ParentMutatingText, SelectableText
+from tests.widgets.pile.util import PileTestBase
 
 
 class BoxWithRows(urwid.Widget):

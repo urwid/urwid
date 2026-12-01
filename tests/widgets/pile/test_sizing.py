@@ -4,8 +4,8 @@ import warnings
 
 import urwid
 import urwid.testing
-from tests.util import ImplementWidget, ParentMutatingText, SelectableText
-from tests.widgets.pile.util import NotAWidget, PileTestBase
+from tests.util import ImplementWidget, NotAWidget, ParentMutatingText, SelectableText
+from tests.widgets.pile.util import PileTestBase
 
 
 class ZeroRowsText(SelectableText):
