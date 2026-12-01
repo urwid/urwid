@@ -27,10 +27,12 @@ import typing
 
 from urwid.util import is_mouse_press
 
+from ..attr_map import AttrMap
 from ..constants import MouseButton, Sizing
 from ..listbox import ListBox
 from ..widget_decoration import WidgetDecoration
 from ._geometry import _pos_at_thumb_offset, _ScrollbarLayout, _thumb_extent
+from ._horizontal_bar import HorizontalScrollBar
 from ._listbox import _listbox_ends_visible, _scroll_listbox_to, _scrolls_by_scrollpos
 from ._options import SCROLLBAR_LEFT, SCROLLBAR_RIGHT
 from ._press import _PressTracker
@@ -213,6 +215,29 @@ class ScrollBar(WidgetDecoration[WrappedScrollableWidget]):
         self._original_widget_size = size
         return self._original_widget.render(size, focus)
 
+    def _base_size(
+        self,
+        ow_size: tuple[int, int],
+        focus: bool,
+    ) -> tuple[tuple[int, int], Literal["top", "bottom"] | None]:
+        """Return the size the scrolled widget gets when the wrapped widget gets *ow_size*.
+
+        A :class:`HorizontalScrollBar` wrapped directly, or under :class:`AttrMap` decorations,
+        takes a row of *ow_size* when it draws its bar there.
+
+        :returns: the size of the scrolled widget, and the side of the horizontal bar row,
+            ``None`` when no such row is drawn.
+        """
+        widget: object = self._original_widget
+        while isinstance(widget, AttrMap):
+            widget = widget.original_widget
+        if not isinstance(widget, HorizontalScrollBar):
+            return ow_size, None
+        layout = widget._layout(ow_size, focus)  # pylint: disable=protected-access
+        if not layout.drawn:
+            return ow_size, None
+        return typing.cast("tuple[int, int]", layout.ow_size), widget.scrollbar_side
+
     def _scrollbar_layout(
         self,
         size: tuple[int, int],
@@ -224,6 +249,11 @@ class ScrollBar(WidgetDecoration[WrappedScrollableWidget]):
 
         With *shows_all*, the wrapped widget is known to show all its rows, as at a flow size,
         so the geometry is measured in rows rather than estimated from item counts.
+        Beside the row of a :class:`HorizontalScrollBar` it wraps, the bar column has a blank corner cell,
+        and the track spans the rows of the scrolled widget only.
+        The geometry follows that row as drawn at the width this scrollbar leaves.
+        With :attr:`visible` ``None`` and a scroll measured in rows,
+        whether this scrollbar is needed is decided from that row as drawn at the full width.
 
         :returns: ``None`` is returned as a "not shown" flag when no scrollbar is drawn:
             :attr:`visible` is ``False``, or it is ``None`` and the wrapped widget fits without scrolling.
@@ -238,8 +268,10 @@ class ScrollBar(WidgetDecoration[WrappedScrollableWidget]):
 
         ow_size = (max(0, maxcol - self._scrollbar_width), maxrow)
         sb_width = maxcol - ow_size[0]
-        markers = self._end_markers is not None and maxrow >= 4
-        track_length = maxrow - 2 * markers
+        base_size, hbar_side = self._base_size(ow_size, focus)
+        base_rows = base_size[1]
+        markers = self._end_markers is not None and base_rows >= 4
+        track_length = base_rows - 2 * markers
         ends_visible: tuple[bool, bool] | None = None  # set where the item counts cannot tell
 
         ow_base = self.scrolling_base_widget
@@ -257,8 +289,8 @@ class ScrollBar(WidgetDecoration[WrappedScrollableWidget]):
             # `operator.length_hint` is Protocol (Spec) over class base and can end false-negative on the instance
             # use length_hint-like approach with safe `AttributeError` handling
             ow_len = len_getter()
-            visible_amount = ow_base.get_visible_amount(ow_size, focus)
-            pos = ow_base.get_first_visible_pos(ow_size, focus)
+            visible_amount = ow_base.get_visible_amount(base_size, focus)
+            pos = ow_base.get_first_visible_pos(base_size, focus)
 
             # in the case of estimated length, it can be smaller than real widget length
             ow_len = max(ow_len, visible_amount, pos)
@@ -270,22 +302,24 @@ class ScrollBar(WidgetDecoration[WrappedScrollableWidget]):
                 require_absolute = False
 
                 if markers and isinstance(ow_base, ListBox):
-                    ends_visible = _listbox_ends_visible(ow_base, ow_size, focus)
+                    ends_visible = _listbox_ends_visible(ow_base, base_size, focus)
 
         if require_absolute:
             if not isinstance(ow_base, SupportsScroll):
                 raise TypeError(f"Not a scrollable widget: {ow_base!r}")
 
             # The full-width check is skipped when the scrollbar is drawn anyway
-            if self._visible is None and ow_base.rows_max(size, focus) <= maxrow:
-                # Canvas fits without scrolling - no scrollbar needed
-                return None
+            if self._visible is None:
+                full_size, _side = self._base_size(size, focus)
+                if ow_base.rows_max(full_size, focus) <= full_size[1]:
+                    # Canvas fits without scrolling - no scrollbar needed
+                    return None
 
             # re-calculate using wrapped size
-            ow_rows_max = ow_base.rows_max(ow_size, focus)
-            pos = ow_base.get_scrollpos(ow_size, focus)
-            posmax = max(0, ow_rows_max - maxrow)
-            thumb_weight = min(1.0, maxrow / max(1, ow_rows_max))
+            ow_rows_max = ow_base.rows_max(base_size, focus)
+            pos = ow_base.get_scrollpos(base_size, focus)
+            posmax = max(0, ow_rows_max - base_rows)
+            thumb_weight = min(1.0, base_rows / max(1, ow_rows_max))
 
         # pylint: disable-next=possibly-used-before-assignment
         thumb_offset, thumb_length = _thumb_extent(thumb_weight, pos, posmax, track_length)
@@ -302,6 +336,7 @@ class ScrollBar(WidgetDecoration[WrappedScrollableWidget]):
             markers=markers,
             start_visible=pos <= 0 if ends_visible is None else ends_visible[0],
             end_visible=pos >= posmax if ends_visible is None else ends_visible[1],
+            corner_row=None if hbar_side is None else (0 if hbar_side == "top" else base_rows),
         )
 
     def render(
@@ -359,6 +394,8 @@ class ScrollBar(WidgetDecoration[WrappedScrollableWidget]):
             up_char, down_char = self._end_markers
             rows.insert(0, row_canvas(up_char, dim_attr if layout.start_visible else bar_attr))
             rows.append(row_canvas(down_char, dim_attr if layout.end_visible else bar_attr))
+        if layout.corner_row is not None:
+            rows.insert(layout.corner_row, row_canvas(" ", bar_attr))
         if rows:
             sb_canv = canvas.CanvasCombine([(row, None, False) for row in rows])
         else:
@@ -522,6 +559,8 @@ class ScrollBar(WidgetDecoration[WrappedScrollableWidget]):
         So does its release on displays that report the button of a release, such as curses, which send no drags.
         A press of button 1 on an end marker scrolls one step towards that end, as the mouse wheel does,
         and the drag and release that follow it do nothing.
+        A press on the blank corner cell beside a :class:`HorizontalScrollBar` row is not handled,
+        and the drag and release that follow it do nothing.
         Events in the wrapped widget's columns go to it.
         On the scrollbar, the vertical mouse wheel of a widget the scrollbar does not scroll through `set_scrollpos`
         (such as :class:`ListBox`) is passed on, together with the drags and releases described below;
@@ -555,7 +594,10 @@ class ScrollBar(WidgetDecoration[WrappedScrollableWidget]):
             else:
                 on_scrollbar = col >= layout.ow_size[0]
 
-        at_marker = on_scrollbar and layout is not None and layout.marker_step(row) != 0
+        # bar cell of the row, and whether the row is the blank corner, which never moves the thumb
+        cell = row - (0 if layout is None else layout.cell_offset)
+        at_corner = layout is not None and row == layout.corner_row
+        at_marker = on_scrollbar and layout is not None and (at_corner or layout.marker_step(cell) != 0)
         on_scrollbar, on_marker, follows_press = self._press.route(event, button, on_scrollbar, at_marker)
         if follows_press and layout is not None and not on_scrollbar:
             # A drag can leave the wrapped widget's columns; it still gets a column it owns.
@@ -564,10 +606,11 @@ class ScrollBar(WidgetDecoration[WrappedScrollableWidget]):
         if layout is not None:
             if on_scrollbar and button == MouseButton.LEFT:
                 if not on_marker:
-                    return self._move_thumb(layout, event, row, focus)
-                step = layout.marker_step(row)
-                if not is_mouse_press(event) or not step:
-                    return True  # the drag or release of a marker press
+                    return self._move_thumb(layout, event, cell, focus)
+                if not is_mouse_press(event):
+                    return True  # the drag or release of a marker or corner press
+                if at_corner or not (step := layout.marker_step(cell)):
+                    return False
                 # A marker press scrolls one step, as the wheel does.
                 button = (MouseButton.WHEEL_UP if step < 0 else MouseButton.WHEEL_DOWN).value
 
@@ -588,8 +631,9 @@ class ScrollBar(WidgetDecoration[WrappedScrollableWidget]):
             and supports_scroll
             and button in {MouseButton.WHEEL_UP, MouseButton.WHEEL_DOWN}
         ):
-            pos = ow_base.get_scrollpos(ow_size)
-            posmax = ow_base.rows_max(ow_size) - ow_size[1]
+            base_size, _side = self._base_size(ow_size, focus)
+            pos = ow_base.get_scrollpos(base_size)
+            posmax = ow_base.rows_max(base_size) - base_size[1]
             # Content that fits keeps its position, as with the scroll keys, and the wheel stops at the last row.
             if posmax > 0:
                 step = self._wheel_step
