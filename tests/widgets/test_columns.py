@@ -598,6 +598,15 @@ class ColumnsTest(unittest.TestCase):
     def test_keypress_empty_contents(self) -> None:
         self.assertEqual("x", urwid.Columns([]).keypress((10,), "x"))
 
+    def test_cursor_empty_contents(self) -> None:
+        """An empty Columns has no cursor and nothing to move to, as an empty Pile."""
+        columns = urwid.Columns([])
+        for size in ((10,), (10, 3)):
+            with self.subTest(size=size):
+                self.assertIsNone(columns.get_cursor_coords(size))
+                self.assertIsNone(columns.get_pref_col(size))
+                self.assertFalse(columns.move_cursor_to_coords(size, 0, 0))
+
     def test_keypress_skips_hidden_column(self) -> None:
         """A column that is not drawn is skipped by the arrow keys and Tab.
 

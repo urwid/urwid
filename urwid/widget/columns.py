@@ -1137,8 +1137,11 @@ class Columns(
     def get_cursor_coords(self, size: tuple[()] | tuple[int] | tuple[int, int]) -> tuple[int, int] | None:
         """Return the cursor coordinates from the focus widget.
 
+        :returns: ``None`` when there is no column or the focus widget shows no cursor.
         :raises ColumnsError: *size* is ``()`` and the children cannot be sized as a fixed widget.
         """
+        if not self.contents:
+            return None
         w, _ = self.contents[self.focus_position]
 
         if not w.selectable():
@@ -1288,8 +1291,11 @@ class Columns(
     ) -> Literal["left", "right", Align.LEFT, Align.RIGHT] | int | None:
         """Return the pref col from the column in focus.
 
+        :returns: ``None`` when there is no column or the column in focus has no preferred column.
         :raises ColumnsError: *size* is ``()`` and the children cannot be sized as a fixed widget.
         """
+        if not self.contents:
+            return None
         widths, _, size_args = self.get_column_sizes(size, focus=True)
 
         w, _ = self.contents[self.focus_position]

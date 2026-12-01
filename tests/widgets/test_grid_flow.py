@@ -702,6 +702,13 @@ class GridFlowTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 grid.render(())
 
+        with self.subTest("Cursor"):
+            # the answers of an empty Pile: no cell, so no cursor and nothing to move to
+            self.assertIsNone(grid.get_cursor_coords((10,)))
+            self.assertIsNone(grid.get_pref_col((10,)))
+            self.assertFalse(grid.move_cursor_to_coords((10,), 0, 0))
+            self.assertEqual("down", urwid.Scrollable(grid).keypress((10, 5), "down"))
+
     def test_cell_width_setter(self):
         t1 = urwid.Text("one")
         t2 = urwid.Text("two")
@@ -719,6 +726,22 @@ class GridFlowTest(unittest.TestCase):
         gf.contents = [(t2, gf.options())]
         self.assertEqual(gf.contents, [(t2, ("given", 5))])
         self.assertEqual(len(gf), 1)
+
+    def test_selectable_follows_contents(self) -> None:
+        """A contents change is reflected by ``selectable()`` before the grid is rendered again."""
+        cases = (
+            # name, cell rendered first, cells after the change, expected selectable()
+            ("cleared", urwid.Edit(), (), False),
+            ("selectable cell added", urwid.Text("a"), (urwid.Text("a"), urwid.Edit()), True),
+        )
+        for name, first, cells, expected in cases:
+            with self.subTest(name):
+                grid = urwid.GridFlow([first], cell_width=5, h_sep=0, v_sep=0, align=urwid.LEFT)
+                grid.render((10,))
+
+                grid.contents[:] = [(cell, grid.options()) for cell in cells]
+
+                self.assertEqual(expected, grid.selectable())
 
     def test_v_sep_gt_1(self):
         """Divider height grows with v_sep when wrapping to multiple rows."""
