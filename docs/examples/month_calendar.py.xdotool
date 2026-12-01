@@ -1,0 +1,2 @@
+windowsize --usehints $TERMWINDOWID 60 16
+key --window $TERMWINDOWID Right Right Right Down

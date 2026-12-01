@@ -1,3 +1,4 @@
+babel==2.19.0
 pyrefly==1.5.0
 types-Pygments==2.21.0.20261122
 types-pyserial==3.5.0.20261122

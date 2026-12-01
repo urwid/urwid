@@ -1,1 +1,2 @@
+babel==2.19.0
 pygments==2.21.0

@@ -60,6 +60,7 @@ documentation = [
 ]
 # The example programs' tests, run apart from urwid's: an example may need packages urwid does not.
 examples = [
+  "babel",
   "pygments",
   { include-group = "pytest" },
 ]
@@ -69,6 +70,7 @@ lint = [
   { include-group = "ruff" },
 ]
 mypy = [
+  "babel",
   "mypy[faster-cache,reports]",
   "types-pygments",
   "types-pyserial",
@@ -80,11 +82,13 @@ pylint = [
   "pylint",
 ]
 pyrefly = [
+  "babel",
   "pyrefly",
   "types-pygments",
   "types-pyserial",
 ]
 pyright = [
+  "babel",
   "pyright[nodejs]",
   "types-pygments",
   "types-pyserial",
