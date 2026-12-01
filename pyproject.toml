@@ -133,6 +133,8 @@ skip = [ "pp*", "*-musllinux_*" ]
 [tool.ruff]
 target-version = "py311"
 line-length = 120
+# A twistd application file (examples/twisted_serve_ssh.tac) is Python, and the pre-commit hook checks it too.
+extend-include = [ "*.tac" ]
 # The test suite is not linted by ruff, or checked by mypy, pyrefly, pylint or refurb yet: it is not clean against
 # their rule sets, and that is a gap to close rather than a decision. Its formatting is checked.
 # tests/type_checks is the exception for mypy and pyrefly: it is a fixture written for them, and they check it.
