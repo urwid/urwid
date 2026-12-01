@@ -1210,6 +1210,34 @@ class EditRenderTest(unittest.TestCase):
         self.assertIsNot(e.render((6,)), plain)
         self.assertIsNot(e.render((6,), focus=True), focused)
 
+    def test_pack_reserves_the_cursor_column(self) -> None:
+        """Pack leaves a column for the cursor after the text, except for right-aligned text."""
+        for name, edit, unlimited, narrow in (
+            ("text", urwid.Edit("> ", "hello"), (8, 1), (5, 2)),
+            ("empty", urwid.Edit(), (1, 1), (1, 1)),
+            ("multiline", urwid.Edit("", "ab\ncdef", multiline=True), (5, 2), (5, 2)),
+            ("centre", urwid.Edit("> ", "hello", align="center"), (8, 1), (5, 2)),
+            ("right", urwid.Edit("> ", "hello", align="right"), (7, 1), (5, 2)),
+            ("as wide as the size", urwid.Edit("", "abcde"), (6, 1), (5, 1)),
+        ):
+            with self.subTest(name):
+                self.assertEqual(unlimited, edit.pack(()))
+                self.assertEqual(unlimited, edit.pack((), focus=True))
+                self.assertEqual(narrow, edit.pack((5,)))
+
+    def test_pack_width_shows_the_end_cursor(self) -> None:
+        """At its pack width, a focused edit draws the cursor after the last character, also inside containers."""
+        for name, widget, size, text in (
+            ("edit", urwid.Edit("> ", "hello"), (8,), "> hello "),
+            ("clip edit", urwid.Edit("> ", "hello", wrap="clip"), (8,), "> hello "),
+            ("padding", urwid.Padding(urwid.Edit("> ", "hello"), width="pack"), (10,), "> hello   "),
+            ("columns", urwid.Columns([("pack", urwid.Edit("> ", "hello")), urwid.Text("|")]), (10,), "> hello | "),
+        ):
+            with self.subTest(name):
+                canvas = widget.render(size, focus=True)
+                self.assertEqual((text,), canvas.decoded_text)
+                self.assertEqual((7, 0), canvas.cursor)
+
 
 class EditPlaceholderTest(unittest.TestCase):
     def test_drawn_while_empty_focused_or_not(self) -> None:
@@ -1225,8 +1253,26 @@ class EditPlaceholderTest(unittest.TestCase):
         e = urwid.Edit("? ", placeholder="name", max_length=1)
         self.assertEqual(e.get_text(), ("? ", []))
         self.assertEqual(e.edit_text, "")
-        self.assertEqual(e.pack((10,)), urwid.Edit("? ").pack((10,)))
+        self.assertEqual((6, 1), e.pack((10,)))  # pack measures the drawn placeholder, "? name"
         self.assertIsNone(e.keypress((10,), "x"))
+
+    def test_pack_measures_the_placeholder(self) -> None:
+        """A pack-sized edit shows its whole placeholder, and pack agrees with rows() at the packed width."""
+        for name, edit, packed, rows in (
+            ("one line", urwid.Edit("> ", placeholder="type here"), (11, 1), ("> type here|",)),
+            (
+                "multiline",
+                urwid.Edit("", multiline=True, placeholder="line one\nline two"),
+                (8, 2),
+                ("line one|   ", "line two    "),
+            ),
+            ("short", urwid.Edit("> ", placeholder="x"), (3, 1), ("> x|        ",)),
+        ):
+            with self.subTest(name):
+                self.assertEqual(packed, edit.pack(()))
+                self.assertEqual(packed[1], edit.rows((packed[0],)))
+                columns = urwid.Columns([("pack", edit), urwid.Text("|")])
+                self.assertEqual(rows, columns.render((12,), focus=True).decoded_text)
 
     def test_attributes_follow_caption(self) -> None:
         e = urwid.Edit("? ", placeholder=("hint", "name"))

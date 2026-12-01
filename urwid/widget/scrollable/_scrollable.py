@@ -30,7 +30,7 @@ from urwid import _deprecation
 
 from ..constants import MouseButton, Sizing
 from ..widget import _InvalidatingAttribute
-from ..widget_decoration import WidgetDecoration
+from ..widget_decoration import WidgetDecoration, WidgetError
 from ._protocol import (
     SCROLL_LINE_DOWN,
     SCROLL_LINE_UP,
@@ -60,6 +60,8 @@ class Scrollable(WidgetDecoration[WrappedScrollWidget]):
     The Scrollable supports :class:`~urwid.widget.scrollable.SupportsHorizontalScroll`
     for a :class:`HorizontalScrollBar` around it.
     A FLOW widget is rendered at the width of the view, so it never scrolls sideways.
+    With :attr:`natural_width` set, it is rendered at its natural width instead, as ``pack(())`` reports it,
+    so long lines scroll sideways rather than wrap.
     While the content is wider than the view:
 
     - :kbd:`left` and :kbd:`right` that the wrapped widget returns scroll by a column.
@@ -77,6 +79,8 @@ class Scrollable(WidgetDecoration[WrappedScrollWidget]):
 
     #: Whether this Scrollable reports FLOW sizing as well, around a FLOW widget; see :meth:`sizing`.
     flow = _InvalidatingAttribute[bool](default=False)
+    #: Whether a FLOW widget is rendered at the width of its ``pack(())``, at least the view width.
+    natural_width = _InvalidatingAttribute[bool](default=False)
 
     def sizing(self) -> frozenset[Sizing]:
         """Return BOX, and FLOW as well when :attr:`flow` is set and the wrapped widget is a FLOW widget."""
@@ -85,16 +89,19 @@ class Scrollable(WidgetDecoration[WrappedScrollWidget]):
         return frozenset((Sizing.BOX,))
 
     def rows(self, size: tuple[int], focus: bool = False) -> int:
-        """Return the rows of the wrapped widget at the width of *size*.
+        """Return the rows of the wrapped widget at the width it is rendered at within *size*.
 
         A flow render shows all of them.
 
         :raises ScrollableError: the wrapped widget is not a FLOW widget.
+        :raises ScrollableError: :attr:`natural_width` is set and ``pack(())`` of the wrapped widget raises
+            :exc:`WidgetError`.
         """
         ow = self._original_widget
         if Sizing.FLOW not in ow.sizing():
             raise ScrollableError(f"Not a flow widget: {ow!r}")
-        return typing.cast("AbstractFlowWidget", ow).rows(size, focus)
+        ow_size = typing.cast("tuple[int]", self._get_original_widget_size(size, focus))
+        return typing.cast("AbstractFlowWidget", ow).rows(ow_size, focus)
 
     def _box_size(self, size: tuple[int] | tuple[int, int], focus: bool) -> tuple[int, int]:
         """Return *size* as a box size, giving a flow size the rows of the wrapped widget."""
@@ -116,6 +123,7 @@ class Scrollable(WidgetDecoration[WrappedScrollWidget]):
         *,
         delegate_selectable: bool = False,
         flow: bool = False,
+        natural_width: bool = False,
     ) -> None:
         """Make a fixed or flow widget scrollable.
 
@@ -135,6 +143,9 @@ class Scrollable(WidgetDecoration[WrappedScrollWidget]):
             A widget that is not, such as a :class:`Text`, then cannot be scrolled by keys.
         :param flow: report FLOW sizing as well, so that a container can lay the Scrollable out
             with the rows of *widget*; see :meth:`sizing`.
+        :param natural_width: render a FLOW *widget* at its natural width, so that long lines scroll sideways;
+            see :attr:`natural_width`.
+            A FIXED-only *widget* is always rendered at its natural width.
 
         :raises ValueError: *widget* is neither a FIXED nor a FLOW widget.
         :raises ValueError: *flow* is set and *widget* is not a FLOW widget.
@@ -160,6 +171,7 @@ class Scrollable(WidgetDecoration[WrappedScrollWidget]):
         self.delegate_selectable = delegate_selectable
         super().__init__(widget)
         self.flow = flow
+        self.natural_width = natural_width
 
     def render(
         self,
@@ -224,7 +236,7 @@ class Scrollable(WidgetDecoration[WrappedScrollWidget]):
 
         # Render complete original widget
         ow = self._original_widget
-        ow_size = self._get_original_widget_size(size)
+        ow_size = self._get_original_widget_size(size, focus)
         canv_full = ow.render(ow_size, focus)  # type: ignore[arg-type]
 
         # Make full canvas editable
@@ -324,7 +336,7 @@ class Scrollable(WidgetDecoration[WrappedScrollWidget]):
         # Maybe offer key to original widget
         if self._forward_keypress or self.force_forward_keypress:
             ow = self._original_widget
-            ow_size = self._get_original_widget_size(size)
+            ow_size = self._get_original_widget_size(size, True)
             if (handled := ow.keypress(ow_size, key)) is not None:  # type: ignore[arg-type]
                 key = handled
             else:
@@ -400,7 +412,7 @@ class Scrollable(WidgetDecoration[WrappedScrollWidget]):
             return self._scroll_columns(size, step, focus)
         ow = self._original_widget
         if hasattr(ow, "mouse_event"):
-            ow_size = self._get_original_widget_size(size)
+            ow_size = self._get_original_widget_size(size, focus)
             # render() keeps the position while the content fits, but draws the content from its first row.
             # A flow size always fits the content.
             if len(size) == 2 and self.rows_max(size, focus) > size[1]:
@@ -481,7 +493,7 @@ class Scrollable(WidgetDecoration[WrappedScrollWidget]):
             return None
         return typing.cast(
             "tuple[int, int] | None",
-            ow.get_cursor_coords(self._get_original_widget_size(size)),
+            ow.get_cursor_coords(self._get_original_widget_size(size, True)),
         )
 
     def _scroll_columns(self, size: tuple[int] | tuple[int, int], step: int, focus: bool) -> bool:
@@ -536,7 +548,7 @@ class Scrollable(WidgetDecoration[WrappedScrollWidget]):
             return None
         pref_col = typing.cast(
             "int | Literal['left', 'right'] | None",
-            ow.get_pref_col(self._get_original_widget_size(size)),
+            ow.get_pref_col(self._get_original_widget_size(size, True)),
         )
         if isinstance(pref_col, int):
             return pref_col - self.get_hscrollpos(size, True)
@@ -561,22 +573,34 @@ class Scrollable(WidgetDecoration[WrappedScrollWidget]):
             col += self._resolve_trim_left(size[0], self.cols_max(size, True), None)
         return typing.cast(
             "bool",
-            ow.move_cursor_to_coords(self._get_original_widget_size(size), col, row + trim_top),
+            ow.move_cursor_to_coords(self._get_original_widget_size(size, True), col, row + trim_top),
         )
 
     def _get_original_widget_size(
         self,
         size: tuple[int] | tuple[int, int],
+        focus: bool = False,
     ) -> tuple[int] | tuple[()]:
-        """
-        Return the size to render the wrapped widget with.
+        """Return the size to render the wrapped widget with.
+
+        A FLOW widget gets the width of *size*.
+        With :attr:`natural_width` it gets the width of its ``pack(())`` instead, when that is wider.
+        A widget that is FIXED only gets ``()``.
 
         :raises ScrollableError: the wrapped widget supports neither FLOW nor FIXED sizing.
+        :raises ScrollableError: :attr:`natural_width` is set and ``pack(())`` of the wrapped widget raises
+            :exc:`WidgetError`.
         """
         ow = self._original_widget
         sizing = ow.sizing()
         if Sizing.FLOW in sizing:
-            return (size[0],)
+            if not self.natural_width:
+                return (size[0],)
+            try:
+                width = ow.pack((), focus)[0]  # type: ignore[arg-type]
+            except WidgetError as exc:
+                raise ScrollableError(f"natural_width needs a widget that answers pack(()), not {ow!r}") from exc
+            return (max(size[0], width),)
         if Sizing.FIXED in sizing:
             return ()
         raise ScrollableError(f"{ow!r} sizing is not supported")
@@ -609,32 +633,32 @@ class Scrollable(WidgetDecoration[WrappedScrollWidget]):
         If `size` is not given, the currently rendered number of rows is returned.
 
         :raises ScrollableError: the wrapped widget is neither a FLOW nor a FIXED widget.
+        :raises ScrollableError: :attr:`natural_width` is set and ``pack(())`` of the wrapped widget raises
+            :exc:`WidgetError`.
         """
         if size is not None:
             ow = self._original_widget
-            ow_size = self._get_original_widget_size(size)
-            sizing = ow.sizing()
-            if Sizing.FIXED in sizing:
-                self._rows_max_cached = ow.pack(ow_size, focus)[1]  # type: ignore[arg-type]
-            elif Sizing.FLOW in sizing:
-                self._rows_max_cached = typing.cast("AbstractFlowWidget", ow).rows(
-                    typing.cast("tuple[int]", ow_size),
-                    focus,
-                )
+            ow_size = self._get_original_widget_size(size, focus)
+            if ow_size:
+                self._rows_max_cached = typing.cast("AbstractFlowWidget", ow).rows(ow_size, focus)
             else:
-                raise ScrollableError(f"Not a flow/fixed widget: {self._original_widget!r}")
+                self._rows_max_cached = typing.cast("AbstractFixedWidget", ow).pack((), focus)[1]
         return self._rows_max_cached
 
     def cols_max(self, size: tuple[int] | tuple[int, int], focus: bool = False) -> int:
         """Return the columns of the content at *size*.
 
-        A FLOW widget is rendered at the width of *size*, so that is its width.
+        It is the width the wrapped widget is rendered at: the width of *size* for a FLOW widget,
+        or its ``pack(())`` width when that is wider and :attr:`natural_width` is set,
+        and the ``pack(())`` width of a widget that is FIXED only.
 
         :raises ScrollableError: the wrapped widget is neither a FLOW nor a FIXED widget.
+        :raises ScrollableError: :attr:`natural_width` is set and ``pack(())`` of the wrapped widget raises
+            :exc:`WidgetError`.
         """
-        ow_size = self._get_original_widget_size(size)
+        ow_size = self._get_original_widget_size(size, focus)
         if ow_size:
-            return size[0]
+            return ow_size[0]
         return typing.cast("AbstractFixedWidget", self._original_widget).pack((), focus)[0]
 
     def hscroll_viewport(self, size: tuple[int] | tuple[int, int], focus: bool = False) -> tuple[int, int]:

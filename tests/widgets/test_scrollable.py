@@ -436,10 +436,9 @@ class TestScrollable(unittest.TestCase):
             widget.render((10, 3))
 
     def test_rows_max_raises_for_unsupported_sizing(self):
-        # sizing() is queried twice inside rows_max(): once (indirectly, via _get_original_widget_size())
-        # to compute ow_size, and again to pick the FIXED/FLOW branch. Reporting FLOW for the first two
-        # calls (construction, then the ow_size lookup) and nothing for the third exercises the `else`
-        # branch inside rows_max() itself, rather than the one in _get_original_widget_size().
+        """rows_max() raises ScrollableError for a wrapped widget that stops reporting FLOW or FIXED."""
+
+        # Reporting FLOW only for the construction check lets the Scrollable be built around the widget.
         class TwoStageSizingText(urwid.Text):
             def __init__(self, markup):
                 super().__init__(markup)
@@ -447,7 +446,7 @@ class TestScrollable(unittest.TestCase):
 
             def sizing(self):
                 self.calls += 1
-                if self.calls <= 2:
+                if self.calls <= 1:
                     return frozenset((urwid.FLOW,))
                 return frozenset()
 
@@ -794,6 +793,71 @@ class TestScrollableHorizontal(unittest.TestCase):
         self.assertTrue(bar.mouse_event(bar_size, "mouse release", 1, 6, 1, False))
         self.assertEqual(12, widget.get_hscrollpos(self.SIZE))
         self.assertEqual(("cdefghij", "<....##>"), bar.render(bar_size).decoded_text)
+
+
+class TestScrollableNaturalWidth(unittest.TestCase):
+    """Scrollable(natural_width=True) renders a FLOW widget at its pack(()) width and scrolls it sideways."""
+
+    def test_long_lines_scroll_instead_of_wrapping(self) -> None:
+        """A Text keeps its lines and scrolls; without the option it wraps at the view width."""
+        text = "first line is long\nshort"
+        wrapped = urwid.Scrollable(urwid.Text(text))
+        self.assertEqual(8, wrapped.cols_max((8, 3)))
+        self.assertEqual(("first   ", "line is ", "long    "), wrapped.render((8, 3)).decoded_text)
+        widget = urwid.Scrollable(urwid.Text(text), natural_width=True)
+        size = (8, 3)
+        self.assertEqual(18, widget.cols_max(size))
+        self.assertEqual(2, widget.rows_max(size))
+        self.assertEqual(("first li", "short   ", "        "), widget.render(size).decoded_text)
+        self.assertIsNone(widget.keypress(size, "right"))
+        self.assertEqual(("irst lin", "hort    ", "        "), widget.render(size).decoded_text)
+
+    def test_content_narrower_than_the_view_fills_it(self) -> None:
+        """The wrapped widget gets at least the view width, so it is laid out as it is without the option."""
+        widget = urwid.Scrollable(urwid.Text("ab", align="right"), natural_width=True)
+        self.assertEqual(6, widget.cols_max((6, 1)))
+        self.assertEqual(("    ab",), widget.render((6, 1)).decoded_text)
+
+    def test_edit_grows_and_the_view_follows_its_cursor(self) -> None:
+        """Typing past the view widens the content, and the cursor stays in view after the text."""
+        edit = urwid.Edit("> ", "hello")
+        widget = urwid.Scrollable(edit, natural_width=True)
+        size = (5, 1)
+        canvas = widget.render(size, focus=True)
+        self.assertEqual(8, widget.cols_max(size))
+        self.assertEqual(("ello ",), canvas.decoded_text)
+        self.assertEqual((4, 0), canvas.cursor)
+        for key in "xyz":
+            self.assertIsNone(widget.keypress(size, key))
+        canvas = widget.render(size, focus=True)
+        self.assertEqual(11, widget.cols_max(size))
+        self.assertEqual(("oxyz ",), canvas.decoded_text)
+        self.assertEqual((4, 0), canvas.cursor)
+        self.assertEqual("helloxyz", edit.edit_text)
+
+    def test_flow_size(self) -> None:
+        """At a flow size the Scrollable takes the rows of the natural width, not of the view width."""
+        widget = urwid.Scrollable(urwid.Text("first line is long\nshort"), flow=True, natural_width=True)
+        self.assertEqual(2, widget.rows((8,)))
+        self.assertEqual(("first li", "short   "), widget.render((8,)).decoded_text)
+
+    def test_widget_without_a_natural_width(self) -> None:
+        """A FLOW-only widget whose pack(()) raises makes the Scrollable raise ScrollableError."""
+
+        class FlowOnly(urwid.Widget):
+            _sizing = frozenset((urwid.FLOW,))
+
+            def rows(self, size: tuple[int], focus: bool = False) -> int:
+                return 1
+
+            def render(self, size: tuple[int], focus: bool = False) -> urwid.Canvas:
+                return urwid.SolidCanvas("x", size[0], 1)
+
+        widget = urwid.Scrollable(FlowOnly(), natural_width=True)
+        with self.assertRaises(ScrollableError):
+            widget.render((5, 2))
+        widget.natural_width = False
+        self.assertEqual(("xxxxx", "     "), widget.render((5, 2)).decoded_text)
 
 
 class TestScrollBarScrollable(unittest.TestCase):
