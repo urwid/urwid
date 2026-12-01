@@ -702,6 +702,13 @@ class GridFlowTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 grid.render(())
 
+        with self.subTest("Cursor"):
+            # the answers of an empty Pile: no cell, so no cursor and nothing to move to
+            self.assertIsNone(grid.get_cursor_coords((10,)))
+            self.assertIsNone(grid.get_pref_col((10,)))
+            self.assertFalse(grid.move_cursor_to_coords((10,), 0, 0))
+            self.assertEqual("down", urwid.Scrollable(grid).keypress((10, 5), "down"))
+
     def test_cell_width_setter(self):
         t1 = urwid.Text("one")
         t2 = urwid.Text("two")

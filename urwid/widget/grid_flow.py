@@ -593,7 +593,13 @@ class GridFlow(
         return super().render(size, focus)
 
     def get_cursor_coords(self, size: tuple[int] | tuple[()]) -> tuple[int, int] | None:
-        """Get cursor from display widget, or None if the widget in focus shows no cursor."""
+        """Get the cursor from the display widget.
+
+        :returns: ``None`` when there is no cell or the widget in focus shows no cursor.
+        """
+        if not self.contents:
+            # the display widget is a Divider, which has no cursor methods
+            return None
         self.get_display_widget(size)
         return super().get_cursor_coords(size)
 
@@ -602,7 +608,11 @@ class GridFlow(
 
         The column, limited to the cell that gets the focus, is kept as the preferred column.
         A cell that changes the contents while it moves its cursor leaves no column kept.
+
+        :returns: ``False`` when there is no cell to move to.
         """
+        if not self.contents:
+            return False
         self.get_display_widget(size)
         generation_before = self._contents_generation
         rval = super().move_cursor_to_coords(size, col, row)
@@ -643,6 +653,11 @@ class GridFlow(
         return handled or self.contents.focus != focus_before
 
     def get_pref_col(self, size: tuple[int] | tuple[()]) -> int | None:
-        """Return pref col from display widget, or None if the widget in focus has no preferred column."""
+        """Return the preferred column from the display widget.
+
+        :returns: ``None`` when there is no cell or the widget in focus has no preferred column.
+        """
+        if not self.contents:
+            return None
         self.get_display_widget(size)
         return super().get_pref_col(size)
