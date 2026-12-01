@@ -15,6 +15,7 @@ from ..columns import Columns
 from ..constants import Align, Sizing, WHSettings, WrapMode
 from ..container import WidgetContainerMixin
 from ..list_walker import SimpleFocusListWalker
+from ..padding import Padding
 from ..text import Text
 from ..widget import Widget, WidgetWrap
 from ._common import TableError
@@ -55,6 +56,15 @@ class _TableColumns(Columns):
         self._span = span
         # the column index at each position of the contents; the layout's display order once _sync() ran
         self._display = layout._identity
+        aligns = [column.align for column in layout.columns]
+        if span:
+            # the span cell takes the first column's align; a layout without columns still has a span cell
+            aligns = aligns[:1] or [Align.LEFT]
+        # a FIXED-only cell is shown at its own size, aligned as the column's text, and cut to a narrower column
+        cells = [
+            cell if Sizing.FLOW in cell.sizing() else Padding(cell, align, WHSettings.CLIP)
+            for cell, align in zip(cells, aligns, strict=True)
+        ]
         if column_attrs and not span:
             cells = [
                 cell if attr is None else AttrMap(cell, attr) for cell, attr in zip(cells, layout._attrs, strict=True)
@@ -140,8 +150,8 @@ class TableRow(WidgetWrap[_TableColumns], WidgetContainerMixin[int]):
     It is a container whose positions are the indexes of its cells.
     They stay the column indexes whatever :attr:`TableLayout.column_order` shows.
     A span row has one position.
-    The widget at a position is the cell as the row lays it out: the cell in an :class:`AttrMap` when its column
-    has an ``attr``.
+    The widget at a position is the cell as the row lays it out: a cell that supports only FIXED sizing in a
+    :class:`Padding` that aligns and cuts it, then in an :class:`AttrMap` when its column has an ``attr``.
     ``row[i]`` gives the cell's :attr:`base_widget`, as for any container.
 
     The attribute map applied to the row's canvas is, in this order:
@@ -183,7 +193,7 @@ class TableRow(WidgetWrap[_TableColumns], WidgetContainerMixin[int]):
         :param span: one cell drawn across every column, which the column widths do not measure
         :raises TableError: *cells* is a string rather than a sequence of cells, there are more cells than columns,
             a span row does not have exactly one cell,
-            or a cell widget does not support FLOW sizing.
+            or a cell widget supports neither FLOW nor FIXED sizing.
         """
         if isinstance(cells, (str, bytes)):
             raise TableError(f"a row is a sequence of cells, not text: {cells!r}")
@@ -196,8 +206,8 @@ class TableRow(WidgetWrap[_TableColumns], WidgetContainerMixin[int]):
         widgets: list[Widget] = []
         for index, cell in enumerate(cells):
             if isinstance(cell, Widget):
-                if Sizing.FLOW not in cell.sizing():
-                    raise TableError(f"cell {index}: {cell!r} does not support FLOW sizing")
+                if not cell.sizing() & {Sizing.FLOW, Sizing.FIXED}:
+                    raise TableError(f"cell {index}: {cell!r} supports neither FLOW nor FIXED sizing")
                 widgets.append(cell)
             else:
                 column = columns[0] if span else columns[index]

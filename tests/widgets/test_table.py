@@ -246,7 +246,7 @@ class TableLayoutTest(unittest.TestCase):
             self.assertEqual(4, table.layout.natural_width())
 
     def test_cell_kinds(self) -> None:
-        """Buttons, check boxes, decorations and nested Columns are cells; a BOX-only widget is not."""
+        """Buttons, check boxes, decorations, nested Columns and FIXED widgets are cells; a BOX-only widget is not."""
         layout = TableLayout([Column(), Column(), Column()])
         row = layout.row([urwid.Button("ok"), urwid.CheckBox("c"), urwid.AttrMap(urwid.Text("t"), "x")])
         self.assertEqual(1, row.rows((40,)))
@@ -254,6 +254,30 @@ class TableLayoutTest(unittest.TestCase):
         layout.row([urwid.Columns([(PACK, urwid.Text("a")), (PACK, urwid.Text("b"))])])
         with self.assertRaises(urwid.TableError):
             layout.row([urwid.SolidFill("x")])
+
+    def test_fixed_cell(self) -> None:
+        """A FIXED-only cell sizes its PACK column, is aligned as the column says, and is cut to a narrower column."""
+        font = urwid.Thin3x3Font()
+        big = urwid.BigText("12", font)
+        self.assertEqual((6, 3), big.pack(()))
+        layout = TableLayout([Column(), Column(align=urwid.RIGHT, width=8), Column(width=4)])
+        row = layout.row([big, urwid.BigText("7", font), urwid.BigText("12", font)])
+        self.assertEqual(6, layout.natural_width() - 8 - 4 - 2)
+        self.assertEqual(3, row.rows((20,)))
+        twelve, seven = render_text(big, ()), render_text(urwid.BigText("7", font), ())
+        # left in its PACK column, right-aligned in 8 columns, cut to 4 columns
+        expected = [f"{a} {b:>8} {a[:4]}" for a, b in zip(twelve, seven, strict=True)]
+        self.assertEqual(expected, render_text(row, (20,)))
+        span = layout.row([urwid.BigText("1", font)], span=True)
+        self.assertEqual(3, span.rows((20,)))
+        self.assertIs(big, row.cells[0])
+        # a cut cell shows the part its column's align keeps, under the column's attr
+        for align, part in ((urwid.LEFT, slice(0, 3)), (urwid.CENTER, slice(2, 5)), (urwid.RIGHT, slice(3, 6))):
+            with self.subTest(align=align):
+                cut = TableLayout([Column(align=align, width=3, attr="cell")]).row([urwid.BigText("12", font)])
+                self.assertEqual([line[part] for line in twelve], render_text(cut, (3,)))
+                self.assertEqual({"cell"}, {attr for runs in cut.render((3,)).content() for attr, _cs, _text in runs})
+        self.assertEqual(["x  "], render_text(TableLayout([]).row([urwid.Text("x")], span=True), (3,)))
 
     def test_row_length(self) -> None:
         """A short row is padded with empty text cells; a long row is rejected."""
