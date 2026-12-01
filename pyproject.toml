@@ -468,6 +468,8 @@ doctest_optionflags = [ "DONT_ACCEPT_TRUE_FOR_1", "ELLIPSIS", "IGNORE_EXCEPTION_
 # takes about 1 s on a workstation and about 10 s on CI with CPython, but about 95 s on CI with free-threaded 3.13,
 # where coverage traces in Python.
 timeout = 300
+# pytest-asyncio warns at startup while this is unset; the tests define no asyncio fixtures, so it changes nothing.
+asyncio_default_fixture_loop_scope = "function"
 
 [tool.coverage.run]
 source_pkgs = [ "urwid" ]
