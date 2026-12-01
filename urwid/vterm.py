@@ -33,14 +33,17 @@ import signal
 import struct
 import sys
 import termios
+import threading
 import time
 import traceback
 import types
 import typing
+import weakref
 from contextlib import suppress
 
 from urwid import event_loop
 from urwid.ansi_parser import MAX_OSC_LENGTH
+from urwid.canvas import SolidCanvas
 from urwid.canvas.term import (
     CHARSET_DEFAULT,
     CHARSET_UTF8,
@@ -407,7 +410,8 @@ class Terminal(Widget):
         A callable command exits with 0, also when it raises.
 
         It is ``None`` while the child runs, and stays ``None`` when the child was reaped elsewhere,
-        or did not exit within the time :meth:`terminate` waits for it.
+        or did not exit on the hangup alone within the time :meth:`terminate` waits for it.
+        For a child that SIGKILL did not end within that time, it is set when the child exits.
         """
         return self._exit_status
 
@@ -476,23 +480,53 @@ class Terminal(Widget):
         Signals escalate from SIGHUP to SIGKILL until the child exits.
         A child that may not be signalled, such as a setuid program, only gets the hangup from closing the master.
         It is then waited for at most one second, and left unreaped if it keeps running.
+        A child that SIGKILL did not end within that second is left to a daemon thread,
+        which waits for it and sets :attr:`exit_status` when it exits.
+
+        Removing the retry alarm, the watch, and resizing the pty to zero are best effort: an error from any is logged.
+        The master is closed, the child is reaped or left to that thread,
+        and the outer terminal's signal keys are restored also when an earlier step raises.
         """
         if self.terminated:
             return
 
         self.terminated = True
         atexit.unregister(self.terminate)
-        self._cancel_unsent_retry()
-        self._unsent.clear()
+        try:
+            self._unsent.clear()
+            try:
+                self._cancel_unsent_retry()
+            except Exception:
+                self.logger.exception("Removing the alarm that retries the unsent input failed")
 
-        if self.pid is not None and self.pid > 0:
-            self.remove_watch()
-            self.set_termsize(0, 0)
-            reaped = killed = False
+            if self.pid is not None and self.pid > 0:
+                try:
+                    self.remove_watch()
+                except Exception:
+                    self.logger.exception("Removing the watch of the pty failed")
+                try:
+                    self.set_termsize(0, 0)
+                except Exception:
+                    self.logger.exception("Resizing the pty before ending the child failed")
+                self._end_child()
+        finally:
+            # last, so a tty that is already gone cannot stop the cleanup above
+            if self.has_focus and self.old_tios:
+                RealTerminal().tty_signal_keys(*self.old_tios)
+
+    def _end_child(self) -> None:
+        """Signal the child until it exits, close the pty master, and reap the child.
+
+        A child still running after SIGKILL and the wait that follows it is reaped by a daemon thread instead.
+        The master is closed and the child is waited for also when sending a signal raises.
+        """
+        pid = typing.cast("int", self.pid)
+        reaped = killed = False
+        try:
             try:
                 for sig in (signal.SIGHUP, signal.SIGCONT, signal.SIGINT, signal.SIGTERM, signal.SIGKILL):
                     try:
-                        os.kill(self.pid, sig)
+                        os.kill(pid, sig)
                     except ProcessLookupError:
                         # reaped by someone else: a further signal could hit a process that reuses the pid
                         reaped = True
@@ -505,15 +539,18 @@ class Terminal(Widget):
                         break
             finally:
                 os.close(typing.cast("int", self.master))
-            if killed and not reaped:
-                with suppress(ChildProcessError):
-                    self._exit_status = os.waitstatus_to_exitcode(os.waitpid(self.pid, 0)[1])
-            elif not reaped:
-                self._reap_child(1.0)
+        finally:
+            if not reaped and not self._reap_child(1.0) and killed:
+                # Held weakly: the thread may wait as long as the child stays in an uninterruptible sleep.
+                terminal = weakref.ref(self)
 
-        # last, so a tty that is already gone cannot stop the cleanup above
-        if self.has_focus and self.old_tios:
-            RealTerminal().tty_signal_keys(*self.old_tios)
+                def reap() -> None:
+                    with suppress(ChildProcessError):  # reaped by someone else
+                        status = os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1])
+                        if (widget := terminal()) is not None:
+                            widget._exit_status = status  # pylint: disable=protected-access
+
+                threading.Thread(target=reap, name=f"urwid.Terminal reaper of {pid}", daemon=True).start()
 
     def _reap_child(self, timeout: float) -> bool:
         """Poll for the child's exit for up to *timeout* seconds, and return whether it is reaped.
@@ -610,40 +647,69 @@ class Terminal(Widget):
         fcntl.ioctl(typing.cast("int", self.master), termios.TIOCSWINSZ, winsize)
 
     def touch_term(self, width: int, height: int) -> None:
-        """Spawn the child process if needed, then resize the pty and terminal canvas to *width* by *height*."""
-        process_opened = False
+        """Spawn the child process if needed, then resize the pty and terminal canvas to *width* by *height*.
 
-        if self.pid is None:
-            self.spawn()
-            process_opened = True
+        A start that fails is undone before its exception is raised again:
 
-        if self.width == width and self.height == height:
-            return
+        - When no child exists yet, the widget stays not started, and the next render or key tries again.
+        - When the child exists, :meth:`terminate` ends it, and no ``"closed"`` signal is sent.
 
-        self.set_termsize(width, height)
+        Either way the outer terminal's signal keys are restored, and no watch is left.
+        """
+        process_opened = self.pid is None
+        try:
+            if process_opened:
+                self.spawn()
 
-        if not self.term:
-            self.term = TermCanvas(
-                width,
-                height,
-                self,
-                scroll_on_output=self._scroll_on_output,
-                term_type=self.term_type,
-            )
-        else:
-            self.term.resize(width, height)
-            if self.term.modes.in_band_resize:
-                # Sent after the size the child reads on SIGWINCH is set, as a terminal sends it.
-                # A dropped report loses nothing the child cannot read with TIOCGWINSZ.
-                self._write_report(window_size_report(width, height).encode("ascii"))
+            if self.width == width and self.height == height:
+                return
 
-        self.width = width
-        self.height = height
+            self.set_termsize(width, height)
 
-        if process_opened:
-            self.add_watch()
+            if not self.term:
+                self.term = TermCanvas(
+                    width,
+                    height,
+                    self,
+                    scroll_on_output=self._scroll_on_output,
+                    term_type=self.term_type,
+                )
+            else:
+                self.term.resize(width, height)
+                if self.term.modes.in_band_resize:
+                    # Sent after the size the child reads on SIGWINCH is set, as a terminal sends it.
+                    # A dropped report loses nothing the child cannot read with TIOCGWINSZ.
+                    self._write_report(window_size_report(width, height).encode("ascii"))
+
+            self.width = width
+            self.height = height
+
+            if process_opened:
+                self.add_watch()
+        except BaseException:
+            if process_opened:
+                self._roll_back_start()
+            raise
 
         self._emit("resize", (width, height))
+
+    def _roll_back_start(self) -> None:
+        """Undo what a failed start did.
+
+        :meth:`touch_term` describes what is undone.
+        An error of the cleanup itself is logged and not raised,
+        so the exception that made the start fail is the one the caller sees.
+        """
+        try:
+            if self.pid is not None:
+                self.terminate()
+            elif self.has_focus:
+                # The focused render that tried the start took the signal keys; the next one takes them again.
+                self.has_focus = False
+                if self.old_tios:
+                    RealTerminal().tty_signal_keys(*self.old_tios)
+        except Exception:
+            self.logger.exception("Cleaning up after a failed start of the terminal failed")
 
     def set_title(self, title: str) -> None:
         """Emit a "title" signal with the terminal's new *title*."""
@@ -670,8 +736,11 @@ class Terminal(Widget):
         elif self.old_tios:
             RealTerminal().tty_signal_keys(*self.old_tios)
 
-    def render(self, size: tuple[int, int], focus: bool = False) -> TermCanvas:  # type: ignore[override]
-        """Resize the terminal to *size*, read any pending child output, and return the terminal canvas."""
+    def render(self, size: tuple[int, int], focus: bool = False) -> TermCanvas | SolidCanvas:  # type: ignore[override]
+        """Resize the terminal to *size*, read any pending child output, and return the terminal canvas.
+
+        A widget terminated before it made its canvas, by :meth:`terminate` or by a failed start, renders blank.
+        """
         if not self.terminated:
             self.change_focus(focus)
 
@@ -692,7 +761,9 @@ class Terminal(Widget):
                     self.wait_and_feed(0)
             self._write_unsent()
 
-        return self.term  # type: ignore[return-value]
+        if self.term is None:
+            return SolidCanvas(" ", *size)
+        return self.term
 
     def add_watch(self) -> None:
         """Register the pty with a loop, so :meth:`feed` runs on new child output.
@@ -749,7 +820,18 @@ class Terminal(Widget):
             self.term.display_default_colors = getattr(screen_loop.screen, "terminal_default_colors", (None, None))
 
     def feed(self) -> None:
-        """Read pending output from the pty and feed it to the terminal, terminating the child on EOF."""
+        """Read pending output from the pty and feed it to the terminal, terminating the child on EOF.
+
+        A terminated widget reads nothing: its master is closed, and the descriptor number may belong to another file
+        when a watch outlived it because removing the watch failed.
+        It tries to remove such a watch again instead, so the loop does not keep calling it.
+        """
+        if self.terminated:
+            try:
+                self.remove_watch()
+            except Exception:
+                self.logger.exception("Removing the watch of the closed pty failed")
+            return
         data = EOF
 
         try:
