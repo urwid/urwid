@@ -380,7 +380,7 @@ class PileContentsTest(PileTestBase):
     def test_mouse_event_child_without_mouse_event(self) -> None:
         """A child widget missing mouse_event() triggers the same "not implementing Widget API" warning.
 
-        See :meth:`Frame._check_widget_subclass` for the same pattern elsewhere in the codebase.
+        :func:`urwid.widget.frame._check_widget_subclass` gives the same warning for a Frame part.
         """
         item = NotAWidget("n", b"*")
         with self.assertWarns(urwid.widget.PileWarning):

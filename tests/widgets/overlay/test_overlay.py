@@ -14,7 +14,7 @@ from urwid.widget import overlay as overlay_mod
 class NotAWidget:
     """A top widget deliberately missing the :class:`urwid.AbstractWidget` protocol methods.
 
-    See :meth:`Pile._check_widget_subclass` (`tests/util.py`) for the same pattern.
+    :func:`urwid.widget.overlay._check_widget_subclass` warns about it.
     """
 
 
@@ -223,7 +223,7 @@ class OverlayApiTest(OverlayTestBase):
         )
 
     def test_not_a_widget_warns_on_construction(self) -> None:
-        """A top widget missing the Widget API triggers the same warning as `Frame`/`Pile`/`Columns`."""
+        """A top widget missing the Widget API triggers the same warning as `Frame`."""
         with self.assertWarns(DeprecationWarning) as ctx:
             urwid.Overlay(
                 NotAWidget(),
