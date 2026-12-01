@@ -18,64 +18,47 @@
 #
 # Urwid web site: https://urwid.org/
 
-
 """Terminal emulator widget that runs a child process on a pty."""
 
 from __future__ import annotations
 
 import atexit
 import errno
-import fcntl
 import os
-import pty
 import selectors
-import signal
-import struct
-import sys
-import termios
-import threading
-import time
-import traceback
 import types
 import typing
 import weakref
-from contextlib import suppress
 
-from urwid import event_loop
-from urwid.ansi_parser import MAX_OSC_LENGTH
+from urwid import _deprecation, event_loop
 from urwid.canvas import SolidCanvas
 from urwid.canvas.term import (
-    CHARSET_DEFAULT,
-    CHARSET_UTF8,
-    CSI_COMMANDS,
     ESC,
-    ESC_B,
-    CSIAlias,
-    CSICommand,
     TermCanvas,
-    TermCharset,
     TermModes,
 )
 from urwid.canvas.term import _state as _term_state
 from urwid.display import RealTerminal
 from urwid.display.escape import (
-    _C1_CONTROLS,
-    _CSI_LETTER_KEYS,
-    _CSI_TILDE_KEYS,
-    _CSI_U_KEYS,
-    _KEY_MODIFIER_PREFIXES,
     _MOUSE_BYTE_OFFSET,
     _MOUSE_COORD_OFFSET,
     _MOUSE_MODIFIER_PREFIXES,
-    _TILDE_KEY_NUMBERS,
     CSI,
     MOUSE_X10_PAST_END,
-    KeyModifier,
-    KittyKeyboardFlag,
     MouseBit,
     PrivateMode,
     _mouse_button,
     window_size_report,
+)
+from urwid.vterm import _pty
+from urwid.vterm._keys import (
+    _C1_KEYS,
+    _KITTY_KEYBOARD_REPORTING_FLAGS,
+    _LEGACY_KEYS,
+    KEY_TRANSLATIONS,
+    KEY_TRANSLATIONS_DECCKM,
+    _kitty_key_report,
+    _xterm_key_sequence,
 )
 from urwid.widget import MouseButton, Sizing, Widget
 
@@ -95,81 +78,7 @@ if typing.TYPE_CHECKING:
             """Stop the watch :meth:`watch_file` returned *handle* for."""
 
 
-# Re-exports of the urwid.canvas.term names, and of MAX_OSC_LENGTH, for callers that import them from urwid.vterm.
-__all__ = (
-    "CHARSET_DEFAULT",
-    "CHARSET_UTF8",
-    "CSI_COMMANDS",
-    "EOF",
-    "ESC",
-    "ESC_B",
-    "KEY_TRANSLATIONS",
-    "KEY_TRANSLATIONS_DECCKM",
-    "MAX_OSC_LENGTH",
-    "CSIAlias",
-    "CSICommand",
-    "TermCanvas",
-    "TermCharset",
-    "TermModes",
-    "Terminal",
-)
-
 EOF = b""
-
-
-KEY_TRANSLATIONS = {
-    "enter": "\r",
-    "backspace": chr(127),
-    "tab": "\t",
-    "esc": ESC,
-    **{key: f"{CSI}{final:c}" for final, key in _CSI_LETTER_KEYS.items() if key in {"up", "down", "right", "left"}},
-    **{
-        key: f"{CSI}{_TILDE_KEY_NUMBERS[key]:d}~" for key in ("home", "insert", "delete", "end", "page up", "page down")
-    },
-    "begin paste": f"{CSI}200~",
-    "end paste": f"{CSI}201~",
-    # F1 to F5 as the linux terminal type the child is given sends them
-    **{f"f{number:d}": f"{CSI}[{letter}" for number, letter in enumerate("ABCDE", start=1)},
-    **{f"f{number:d}": f"{CSI}{_TILDE_KEY_NUMBERS[f'f{number:d}']:d}~" for number in range(6, 21)},
-    "shift tab": f"{ESC}\t",  # kcbt of the linux terminal type the child is given
-}
-
-#: the legacy key that a key name only the keyboard protocols report (see ``extended_keys`` of the raw display)
-#: collapses to in a legacy terminal, as the kitty keyboard protocol's legacy encoding sends it: Enter and Esc lose
-#: shift and ctrl, Tab and Backspace lose shift, ctrl Backspace is ctrl H, and ctrl maps Space, "/", "?" and "~" to
-#: NUL, US, DEL and RS. The digits are left out, because urwid names the keypad keys with them, and ctrl with the
-#: keypad's middle key is "ctrl 5" too.
-_LEGACY_KEYS: typing.Final = {
-    "shift enter": "enter",
-    "ctrl enter": "enter",
-    "shift ctrl enter": "enter",
-    "ctrl tab": "tab",
-    "shift ctrl tab": "shift tab",
-    "shift backspace": "backspace",
-    "ctrl backspace": "ctrl h",
-    "shift ctrl backspace": "ctrl h",
-    "shift esc": "esc",
-    "ctrl esc": "esc",
-    "shift ctrl esc": "esc",
-    "ctrl  ": "ctrl @",
-    "ctrl /": "ctrl _",
-    # without the shifted key in the report, as from a terminal that does not report alternate keys
-    "shift ctrl /": "ctrl _",
-    "ctrl ?": "backspace",
-    "ctrl ~": "ctrl ^",
-}
-
-KEY_TRANSLATIONS_DECCKM = {
-    "up": f"{ESC}OA",
-    "down": f"{ESC}OB",
-    "right": f"{ESC}OC",
-    "left": f"{ESC}OD",
-    "f1": f"{ESC}OP",
-    "f2": f"{ESC}OQ",
-    "f3": f"{ESC}OR",
-    "f4": f"{ESC}OS",
-    "f5": f"{CSI}{_TILDE_KEY_NUMBERS['f5']:d}~",
-}
 
 #: the most bytes of the child's input kept while the pty does not take them; more is dropped, so a child that sends
 #: queries and never reads its input cannot make the widget keep the replies without bound
@@ -197,47 +106,6 @@ _MOUSE_BUTTON_CODES: typing.Final = {
 }
 #: the wheel buttons, whose release xterm does not report
 _MOUSE_WHEEL_BUTTONS: typing.Final = frozenset(range(MouseButton.WHEEL_UP, MouseButton.BACK))
-
-#: the flags whose key reports differ from the legacy keys; event types and alternate keys alone change no key press
-_KITTY_KEYBOARD_REPORTING_FLAGS: typing.Final = KittyKeyboardFlag.DISAMBIGUATE | KittyKeyboardFlag.ALL_KEYS
-#: the keypad keys' codes in a CSI u report, from 0 to the middle key; urwid names these keys as the main keys
-_KITTY_KEYPAD_CODES: typing.Final = range(57399, 57428)
-#: the CSI u codes of Caps Lock, Scroll Lock, Num Lock and the modifier keys, which are reported only with all keys as
-#: escape codes
-_KITTY_MODIFIER_KEY_CODES: typing.Final = frozenset((*range(57358, 57361), *range(57441, 57455)))
-#: the C1 control character of each key name the input decoder gives it, which the child receives
-_C1_KEYS: typing.Final = {f"<{code:d}>": chr(code) for code in _C1_CONTROLS}
-#: the key of each CSI 1 ; modifiers letter report, by urwid name; "5" is left out, since it is also the digit key
-_KITTY_LETTER_KEYS: typing.Final = {name: chr(final) for final, name in _CSI_LETTER_KEYS.items() if name != "5"}
-#: the key of each CSI number ~ report, by urwid name: the editing keys, F3 and F5 to F12; F13 and above are CSI u keys
-_KITTY_TILDE_KEYS: typing.Final = {
-    name: number for number, name in _CSI_TILDE_KEYS.items() if number <= 24 and name not in _KITTY_LETTER_KEYS
-}
-#: the final byte of each key xterm sends as CSI or SS3 and a letter: the cursor keys, Home, End and F1 to F4; F3 is
-#: one too, where a report to urwid leaves it out
-_XTERM_LETTER_KEYS: typing.Final = types.MappingProxyType({**_KITTY_LETTER_KEYS, "f3": "R"})
-#: the keys xterm sends as SS3 and a letter without modifiers whatever cursor key mode (DECCKM) is: F1 to F4
-_XTERM_SS3_KEYS: typing.Final = frozenset(("f1", "f2", "f3", "f4"))
-#: the number of each key xterm sends as CSI number ~: the editing keys and F5 to F12
-_XTERM_TILDE_KEYS: typing.Final = types.MappingProxyType(
-    {
-        key: _TILDE_KEY_NUMBERS[key]
-        for key in ("insert", "delete", "page up", "page down", *(f"f{number:d}" for number in range(5, 13)))
-    }
-)
-#: F13 to F24, which xterm-256color describes as F1 to F12 with shift, by the key xterm sends them as
-_XTERM_SHIFTED_F_KEYS: typing.Final = types.MappingProxyType(
-    {f"f{number + 12:d}": f"f{number:d}" for number in range(1, 13)}
-)
-#: the modifiers xterm reports in a cursor, editing or function key
-_XTERM_KEY_MODIFIERS: typing.Final = KeyModifier.SHIFT | KeyModifier.ALT | KeyModifier.CTRL
-
-#: the code of each key a CSI u report names by a code that is not its text, by urwid name; Backspace is 127
-_KITTY_CSI_U_KEYS: typing.Final = {
-    name: code for code, name in _CSI_U_KEYS.items() if code != 8 and code not in _KITTY_KEYPAD_CODES
-}
-#: the keys the kitty keyboard protocol sends as legacy keys without modifiers, unless all keys are escape codes
-_KITTY_LEGACY_KEYS: typing.Final = frozenset(("enter", "tab", "backspace"))
 #: the keys that frame pasted text, which is sent as typed in a legacy terminal whatever the keyboard flags
 _PASTE_KEYS: typing.Final = frozenset(("begin paste", "end paste"))
 
@@ -286,6 +154,17 @@ class Terminal(Widget):
     # so a child that opens a synchronized-output block (CSI ?2026h) and never closes it --
     # deliberately or by being slow -- cannot stall feed() from ever returning.
     _SYNCHRONIZED_OUTPUT_DRAIN_LIMIT: typing.ClassVar[int] = 1 << 16
+
+    def __init_subclass__(cls, **kwargs: typing.Any) -> None:
+        """Warn about a subclass that overrides the deprecated :meth:`_reap_child`."""
+        super().__init_subclass__(**kwargs)
+        if "_reap_child" in cls.__dict__:
+            _deprecation.warn(
+                f"{cls.__module__}.{cls.__qualname__} overrides Terminal._reap_child(). "
+                "Terminal.terminate() reaps the child itself.",
+                since="5.3.0",
+                removed_in="6.0",
+            )
 
     def __init__(
         self,
@@ -447,31 +326,7 @@ class Terminal(Widget):
         env = self.env
         env["TERM"] = self.term_type
 
-        self.pid, self.master = pty.fork()
-
-        if self.pid == 0:
-            if callable(self.command):
-                try:
-                    # noinspection PyBroadException
-                    try:
-                        self.command()
-                    except BaseException:  # noqa: BLE001  # special case
-                        sys.stderr.write(traceback.format_exc())
-                    for stream in (sys.stderr, sys.stdout):
-                        with suppress(OSError, ValueError):
-                            stream.flush()
-                finally:
-                    os._exit(0)
-            try:
-                os.execvpe(self.command[0], self.command, env)  # noqa: S606
-            except (OSError, TypeError, ValueError) as exc:
-                reason = getattr(exc, "strerror", None) or exc
-                with suppress(OSError):
-                    os.write(2, f"{os.fsdecode(self.command[0])}: {reason}\r\n".encode(errors="replace"))
-            finally:
-                # 127 is the shell's "command not found" status
-                os._exit(127)
-
+        self.pid, self.master = _pty.fork_child(self.command, env)
         atexit.register(self.terminate)
 
     def terminate(self) -> None:
@@ -508,63 +363,54 @@ class Terminal(Widget):
                     self.set_termsize(0, 0)
                 except Exception:
                     self.logger.exception("Resizing the pty before ending the child failed")
-                self._end_child()
+                # Held weakly: a reaper thread may wait as long as the child stays in an uninterruptible sleep.
+                terminal = weakref.ref(self)
+
+                def store_status(status: int) -> None:
+                    if (widget := terminal()) is not None:
+                        widget._exit_status = status  # pylint: disable=protected-access
+
+                _pty.end_child(
+                    self.pid,
+                    typing.cast("int", self.master),
+                    store_status,
+                    # a subclass that overrides the deprecated _reap_child() keeps waiting through it
+                    poll=(
+                        None
+                        if type(self)._reap_child is Terminal._reap_child
+                        else lambda _pid, timeout, _store_status: self._reap_child(timeout)
+                    ),
+                )
         finally:
             # last, so a tty that is already gone cannot stop the cleanup above
             if self.has_focus and self.old_tios:
                 RealTerminal().tty_signal_keys(*self.old_tios)
 
-    def _end_child(self) -> None:
-        """Signal the child until it exits, close the pty master, and reap the child.
-
-        A child still running after SIGKILL and the wait that follows it is reaped by a daemon thread instead.
-        The master is closed and the child is waited for also when sending a signal raises.
-        """
-        pid = typing.cast("int", self.pid)
-        reaped = killed = False
-        try:
-            try:
-                for sig in (signal.SIGHUP, signal.SIGCONT, signal.SIGINT, signal.SIGTERM, signal.SIGKILL):
-                    try:
-                        os.kill(pid, sig)
-                    except ProcessLookupError:
-                        # reaped by someone else: a further signal could hit a process that reuses the pid
-                        reaped = True
-                        break
-                    except PermissionError:
-                        # e.g. a setuid child: only the hangup from closing the master below reaches it
-                        break
-                    killed = sig == signal.SIGKILL
-                    if reaped := self._reap_child(0.1):
-                        break
-            finally:
-                os.close(typing.cast("int", self.master))
-        finally:
-            if not reaped and not self._reap_child(1.0) and killed:
-                # Held weakly: the thread may wait as long as the child stays in an uninterruptible sleep.
-                terminal = weakref.ref(self)
-
-                def reap() -> None:
-                    with suppress(ChildProcessError):  # reaped by someone else
-                        status = os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1])
-                        if (widget := terminal()) is not None:
-                            widget._exit_status = status  # pylint: disable=protected-access
-
-                threading.Thread(target=reap, name=f"urwid.Terminal reaper of {pid}", daemon=True).start()
-
     def _reap_child(self, timeout: float) -> bool:
-        """Poll for the child's exit for up to *timeout* seconds, and return whether it is reaped.
+        """Poll for the child's exit for up to *timeout* seconds.
 
         The status of a child reaped here is kept in :attr:`exit_status`.
+
+        :returns: whether the child is reaped, here or elsewhere.
+
+        .. deprecated:: 5.3.0
+            :meth:`terminate` reaps the child itself.
+            It calls this method only when a subclass overrides it.
+            This API will be removed in version 6.0.
         """
-        deadline = time.monotonic() + timeout
-        with suppress(ChildProcessError):  # reaped by someone else
-            while (reaped := os.waitpid(typing.cast("int", self.pid), os.WNOHANG))[0] == 0:
-                if time.monotonic() >= deadline:
-                    return False
-                time.sleep(0.01)
-            self._exit_status = os.waitstatus_to_exitcode(reaped[1])
-        return True
+        # terminate() reaches it only through an override, which __init_subclass__ warned about already;
+        # a warning raised as an error there would stop the shutdown before the child is reaped.
+        if not self.terminated:
+            _deprecation.warn(
+                "Terminal._reap_child() is deprecated: terminate() reaps the child.",
+                since="5.3.0",
+                removed_in="6.0",
+            )
+
+        def store_status(status: int) -> None:
+            self._exit_status = status
+
+        return _pty.poll_exit(typing.cast("int", self.pid), timeout, store_status)
 
     def beep(self) -> None:
         """Emit a "beep" signal for anything listening on this widget."""
@@ -618,16 +464,7 @@ class Terminal(Widget):
         self._cancel_unsent_retry()
         if not self._unsent or self.terminated:
             return
-        master = typing.cast("int", self.master)
-        flags = fcntl.fcntl(master, fcntl.F_GETFL)
-        # non-blocking for this write only: the reads stay blocking, guarded by select()
-        fcntl.fcntl(master, fcntl.F_SETFL, flags | os.O_NONBLOCK)
-        try:
-            with suppress(BlockingIOError):
-                while self._unsent:
-                    del self._unsent[: os.write(master, self._unsent)]
-        finally:
-            fcntl.fcntl(master, fcntl.F_SETFL, flags)
+        _pty.write_available(typing.cast("int", self.master), self._unsent)
         if not self._unsent:
             return
         loop = self._watch_loop.event_loop if isinstance(self._watch_loop, event_loop.MainLoop) else self._watch_loop
@@ -643,8 +480,7 @@ class Terminal(Widget):
 
     def set_termsize(self, width: int, height: int) -> None:
         """Tell the pty the terminal window is now *width* by *height* characters."""
-        winsize = struct.pack("HHHH", height, width, 0, 0)
-        fcntl.ioctl(typing.cast("int", self.master), termios.TIOCSWINSZ, winsize)
+        _pty.set_size(typing.cast("int", self.master), width, height)
 
     def touch_term(self, width: int, height: int) -> None:
         """Spawn the child process if needed, then resize the pty and terminal canvas to *width* by *height*.
@@ -1134,104 +970,3 @@ class Terminal(Widget):
             sent = ESC + sent
 
         return sent
-
-
-def _split_key_modifiers(key: str) -> tuple[str, int]:
-    """Return the key name *key* without its modifier prefixes, and the modifier bits a terminal reports for them.
-
-    urwid's "meta" is the modifier a terminal sends Alt as, so it gives the ALT bit alone.
-    """
-    name = key
-    modifiers = 0
-    for prefix, bits in _KEY_MODIFIER_PREFIXES:
-        if name.startswith(prefix) and len(name) > len(prefix):
-            name = name.removeprefix(prefix)
-            modifiers |= bits & ~KeyModifier.META
-    return name, modifiers
-
-
-def _xterm_key_sequence(key: str, *, cursor_keys_application: bool) -> str | None:
-    """Return what xterm sends for the cursor, editing or function key *key*, or ``None`` for any other key.
-
-    Without modifiers, F1 to F4 are sent as SS3 and a letter, and so are the cursor keys, Home and End while
-    *cursor_keys_application* (DECCKM) is set; the other keys are sent as CSI and a letter or as CSI number ~.
-    With shift, meta or ctrl, the key is sent as ``CSI 1 ; m letter`` or ``CSI number ; m ~``, m being 1 plus the
-    modifier bits; Shift+Tab is sent as ``CSI Z``, and F13 to F24 as F1 to F12 with shift.
-    A key with any other modifier has no form.
-    """
-    name, modifiers = _split_key_modifiers(key)
-    if name == "tab" and modifiers == KeyModifier.SHIFT:
-        return f"{CSI}Z"
-    if name in _XTERM_SHIFTED_F_KEYS and not modifiers & KeyModifier.SHIFT:
-        name = _XTERM_SHIFTED_F_KEYS[name]
-        modifiers |= KeyModifier.SHIFT
-    if modifiers & ~_XTERM_KEY_MODIFIERS:
-        return None
-
-    if name in _XTERM_LETTER_KEYS:
-        final = _XTERM_LETTER_KEYS[name]
-        if modifiers:
-            return f"{CSI}1;{modifiers + 1:d}{final}"
-        if cursor_keys_application or name in _XTERM_SS3_KEYS:
-            return f"{ESC}O{final}"
-        return f"{CSI}{final}"
-    if name in _XTERM_TILDE_KEYS:
-        number = _XTERM_TILDE_KEYS[name]
-        return f"{CSI}{number:d};{modifiers + 1:d}~" if modifiers else f"{CSI}{number:d}~"
-    return None
-
-
-def _kitty_key_report(key: str, flags: int) -> str | None:
-    """Return what a terminal sends for *key* in the kitty keyboard protocol, or ``None`` when it sends nothing.
-
-    - Unless all keys are escape codes, a text key whose name has no modifiers is sent as its text.
-    - Unless all keys are escape codes, Enter, Tab and Backspace without modifiers are sent as the legacy keys.
-    - An upper case letter is reported as the lower case key with shift. With alternate keys, the report adds the
-      upper case letter as the shifted key.
-    - Another shifted symbol is reported as the symbol, since the key that types it depends on the keyboard layout.
-    - The keypad keys are sent as the main keys, since urwid names them alike.
-
-    :param key: the urwid key name.
-    :param flags: the keyboard flags in effect, with disambiguate or all keys set.
-    """
-    name, modifiers = _split_key_modifiers(key)
-    all_keys = flags & KittyKeyboardFlag.ALL_KEYS
-
-    if name in _KITTY_LETTER_KEYS:
-        final = _KITTY_LETTER_KEYS[name]
-        return f"{CSI}1;{modifiers + 1:d}{final}" if modifiers else f"{CSI}{final}"
-    if name in _KITTY_TILDE_KEYS:
-        number = _KITTY_TILDE_KEYS[name]
-        return f"{CSI}{number:d};{modifiers + 1:d}~" if modifiers else f"{CSI}{number:d}~"
-
-    text = ""
-    if name in _KITTY_CSI_U_KEYS:
-        code = _KITTY_CSI_U_KEYS[name]
-        if not (modifiers or all_keys) and name in _KITTY_LEGACY_KEYS:
-            return KEY_TRANSLATIONS[name]
-        if code in _KITTY_MODIFIER_KEY_CODES and not all_keys:
-            return None
-        key_field = f"{code:d}"
-    elif len(name) == 1 and name.isprintable():
-        if not (modifiers or all_keys):
-            return name
-        if not modifiers:
-            # the text the key types, which a name with a modifier does not give
-            text = name
-        if len(lower := name.lower()) == 1 and lower != name and lower.upper() == name:
-            # an upper case letter, typed with shift
-            modifiers |= KeyModifier.SHIFT
-            key_field = f"{ord(lower):d}"
-            if flags & KittyKeyboardFlag.ALTERNATE_KEYS:
-                key_field += f":{ord(name):d}"
-        else:
-            key_field = f"{ord(name):d}"
-    else:
-        return None
-
-    modifiers_field = f"{modifiers + 1:d}" if modifiers else ""
-    if text and flags & KittyKeyboardFlag.ASSOCIATED_TEXT:
-        return f"{CSI}{key_field};{modifiers_field};{ord(text):d}u"
-    if modifiers:
-        return f"{CSI}{key_field};{modifiers_field}u"
-    return f"{CSI}{key_field}u"

@@ -295,20 +295,20 @@ class TermTestBase(unittest.TestCase):
 
     def _install_patches(self) -> None:
         patches = [
-            mock.patch("urwid.vterm.pty.fork", return_value=(FAKE_PID, FAKE_MASTER_FD)),
-            mock.patch("urwid.vterm.os.read", side_effect=self.pty.read),
-            mock.patch("urwid.vterm.os.write", side_effect=self.pty.write),
-            mock.patch("urwid.vterm.os.close", side_effect=self.pty.close),
-            mock.patch("urwid.vterm.os.kill", side_effect=self.pty.kill),
-            mock.patch("urwid.vterm.os.waitpid", side_effect=self.pty.waitpid),
-            mock.patch("urwid.vterm.os.killpg", side_effect=forbidden("os.killpg")),
-            mock.patch("urwid.vterm.signal.pthread_kill", side_effect=forbidden("signal.pthread_kill")),
-            mock.patch("urwid.vterm.os.execvpe"),
-            mock.patch("urwid.vterm.fcntl.fcntl", side_effect=self.pty.fcntl),
-            mock.patch("urwid.vterm.fcntl.ioctl", return_value=0),
-            mock.patch("urwid.vterm.atexit", self.atexit),
-            mock.patch("urwid.vterm.RealTerminal", return_value=self.tty),
-            mock.patch("urwid.vterm.selectors.DefaultSelector", side_effect=lambda: FakeSelector(self.pty)),
+            mock.patch("urwid.vterm._pty.pty.fork", return_value=(FAKE_PID, FAKE_MASTER_FD)),
+            mock.patch("urwid.vterm._widget.os.read", side_effect=self.pty.read),
+            mock.patch("urwid.vterm._pty.os.write", side_effect=self.pty.write),
+            mock.patch("urwid.vterm._pty.os.close", side_effect=self.pty.close),
+            mock.patch("urwid.vterm._pty.os.kill", side_effect=self.pty.kill),
+            mock.patch("urwid.vterm._pty.os.waitpid", side_effect=self.pty.waitpid),
+            mock.patch("urwid.vterm._pty.os.killpg", side_effect=forbidden("os.killpg")),
+            mock.patch("urwid.vterm._pty.signal.pthread_kill", side_effect=forbidden("signal.pthread_kill")),
+            mock.patch("urwid.vterm._pty.os.execvpe"),
+            mock.patch("urwid.vterm._pty.fcntl.fcntl", side_effect=self.pty.fcntl),
+            mock.patch("urwid.vterm._pty.fcntl.ioctl", return_value=0),
+            mock.patch("urwid.vterm._widget.atexit", self.atexit),
+            mock.patch("urwid.vterm._widget.RealTerminal", return_value=self.tty),
+            mock.patch("urwid.vterm._widget.selectors.DefaultSelector", side_effect=lambda: FakeSelector(self.pty)),
         ]
         for patch in patches:
             patch.start()
