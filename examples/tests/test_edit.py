@@ -371,6 +371,27 @@ class TestSelection(unittest.TestCase):
         self.assertEqual(self.app.edit.edit_text, "heorld")
 
 
+class TestScrolling(unittest.TestCase):
+    """The text scrolls both ways and keeps its long lines whole."""
+
+    def test_long_line_scrolls_sideways(self) -> None:
+        """A line wider than the view is not wrapped: the horizontal bar appears, and the cursor stays in view."""
+        app = edit.EditorApp(screen=mock.Mock(spec=urwid.display.raw.Screen))
+        size = (20, 6)
+        app.edit.set_edit_text("short\n" + "x" * 30 + "END\n" + "\n".join(str(row) for row in range(10)))
+        app.edit.edit_pos = 0
+        rows = urwid.testing.render_text(app.frame, size, focus=True)
+        # the menu bar, two rows of text with the vertical bar, the horizontal bar row, then two status rows
+        self.assertEqual("short", rows[1][:5])
+        self.assertEqual("x" * 19, rows[2][:19])
+        self.assertNotEqual(" ", rows[1][19])
+        self.assertIn("\u2588", rows[3])
+        app.edit.edit_pos = len("short\n") + 33
+        rows = urwid.testing.render_text(app.frame, size, focus=True)
+        self.assertIn("END", rows[2])
+        self.assertNotIn("short", rows[1])
+
+
 class TestStatus(unittest.TestCase):
     """The status line."""
 

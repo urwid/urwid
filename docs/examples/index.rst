@@ -55,6 +55,22 @@ A mouse drag selects text and draws the selection; Cut and Copy put it on the te
 on terminals that accept OSC 52 clipboard writes.
 
 
+month_calendar.py
+-----------------
+
+Source: :doc:`code/month_calendar`
+
+.. image:: month_calendar1.png
+   :scale: 50%
+.. image:: month_calendar2.png
+   :scale: 50%
+
+The current month as a Table of BigText dates, with the week numbers in a frozen first column, today and the past
+days in their own colours, and a clock, a check box and an Exit button beside it.  On a terminal smaller than 78 by
+20 the table scrolls.  The first weekday, the week numbers and the names follow the locale when ``babel`` is
+installed.
+
+
 less.py
 -------
 
@@ -186,6 +202,7 @@ demonstrate the BigText widget
    code/tour
    code/graph
    code/edit
+   code/month_calendar
    code/less
    code/browse
    code/subproc

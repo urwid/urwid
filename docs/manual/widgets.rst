@@ -1215,9 +1215,13 @@ footer that stay in place while the rows scroll.  Each :class:`TableColumn` give
 
 A cell is a widget or text markup.  Markup becomes a text cell with the
 column's ``align`` and ``wrap``; a widget keeps its own, so pass an aligned
-widget where that matters.  A cell has to support ``'flow'`` sizing.  Only a
-cell that also supports ``'fixed'`` sizing is measured for a ``PACK`` column,
-so an :class:`Edit` column is best given a number or a weight.
+widget where that matters.  A cell has to support ``'flow'`` or ``'fixed'``
+sizing.  A cell that supports only ``'fixed'`` sizing, such as a
+:class:`BigText`, is drawn at its own size, aligned as the column's ``align``
+says, and cut to a narrower column; :attr:`TableRow.cells` and ``row[i]``
+still give the cell itself.  Only a cell that supports ``'fixed'``
+sizing is measured for a ``PACK`` column, so an :class:`Edit` column is best
+given a number or a weight.
 
 :attr:`Table.body` holds the rows.  A sequence of cells added to it becomes a
 :class:`TableRow`, which carries a ``data`` object for the caller, its own
