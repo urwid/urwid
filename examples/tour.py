@@ -224,56 +224,8 @@ def main() -> None:
             "scrollbar while they do not all fit, a footer row of totals, and keeps the focused row marked while the "
             "focus is elsewhere.  A narrow window hides the Size column first, since its priority is the lowest.  "
             "Click a column label, or press UP at the first row and ENTER on a label, to sort by that column; again "
-            "to reverse the order.  The check box below it shows or hides the Size column."
-        ),
-    ]
-    text_wide_table: list[str | tuple[str, str]] = [
-        "Columns that carry data the user needs can scroll sideways instead: this ",
-        ("important", "Table"),
-        " is built with ",
-        ("important", 'overflow="scroll"'),
-        " and ",
-        ("important", "overflow_scrollbar=None"),
-        ", so while its columns do not fit, a ",
-        ("important", "HorizontalScrollBar"),
-        (
-            " is drawn under them.  Drag its thumb, click its trough or its end markers, or scroll with LEFT / RIGHT "
-            "on a row, the horizontal mouse wheel, or SHIFT and the wheel."
-        ),
-    ]
-    # (host, state, rack, partition, CPUs, GPUs, memory, load, kernel, image, uptime, last job, note)
-    wide_table_rows = [
-        ("node01", "up", "r01-u07", "batch", "64", "0", "512G", "0.42", "6.12.0-55", "default", "12 days", "4182", "-"),
-        ("node02", "up", "r01-u09", "batch", "64", "0", "512G", "3.10", "6.12.0-55", "default", "12 days", "4190", "-"),
-        (
-            "node03",
-            "drain",
-            "r02-u03",
-            "gpu",
-            "128",
-            "8",
-            "1T",
-            "0.00",
-            "6.12.0-55",
-            "gpu-tuned",
-            "3 hours",
-            "4177",
-            "waiting for the firmware update of its network card",
-        ),
-        (
-            "node04",
-            "down",
-            "r02-u05",
-            "gpu",
-            "128",
-            "8",
-            "1T",
-            "-",
-            "6.8.0-41",
-            "gpu-tuned",
-            "-",
-            "4101",
-            "no response since Monday, power cycle requested",
+            "to reverse the order.  The check box below it shows or hides the Size column.  The month_calendar.py "
+            "example shows a table whose columns scroll sideways, with its first column kept in place."
         ),
     ]
     # (name, size, size in bytes for sorting, note)
@@ -416,35 +368,6 @@ def main() -> None:
 
     show_sizes_box = urwid.CheckBox("Show sizes", state=True)
     urwid.connect_signal(show_sizes_box, "change", show_sizes)
-
-    wide_table = urwid.Table(
-        [
-            urwid.TableColumn("Host"),
-            urwid.TableColumn("State"),
-            urwid.TableColumn("Rack"),
-            urwid.TableColumn("Partition"),
-            urwid.TableColumn("CPUs", align=urwid.RIGHT),
-            urwid.TableColumn("GPUs", align=urwid.RIGHT),
-            urwid.TableColumn("Memory", align=urwid.RIGHT),
-            urwid.TableColumn("Load", align=urwid.RIGHT),
-            urwid.TableColumn("Kernel"),
-            urwid.TableColumn("Image"),
-            urwid.TableColumn("Uptime"),
-            urwid.TableColumn("Last job", align=urwid.RIGHT),
-            urwid.TableColumn("Note"),
-        ],
-        [list(row) for row in wide_table_rows],
-        header_attr="important",
-        focus_attr="buttnf",
-        overflow="scroll",
-        overflow_scrollbar=None,
-        overflow_scrollbar_thumb_char=urwid.HorizontalScrollBar.Symbols.DARK_SHADE,
-        overflow_scrollbar_trough_char=urwid.HorizontalScrollBar.Symbols.LITE_SHADE,
-        overflow_scrollbar_end_markers=(
-            urwid.HorizontalScrollBar.Symbols.ARROW_TRIANGLE_LEFT,
-            urwid.HorizontalScrollBar.Symbols.ARROW_TRIANGLE_RIGHT,
-        ),
-    )
 
     check_box_grid = urwid.GridFlow([], 10, 3, 1, urwid.LEFT, select_navigation=True)
     check_box_grid.contents.extend(
@@ -715,10 +638,6 @@ def main() -> None:
             right=3,
             min_width=20,
         ),
-        blank,
-        urwid.Padding(urwid.Text(text_wide_table), left=2, right=2, min_width=20),
-        blank,
-        urwid.Padding(wide_table, left=4, right=3, min_width=20),
         blank,
         blank,
         urwid.Padding(urwid.Text(text_drop_down), left=2, right=2, min_width=20),
