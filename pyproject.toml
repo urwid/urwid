@@ -297,8 +297,8 @@ good-names = [
   "Run",
 ]
 [tool.pylint.format]
-# a module of 2000 lines or more is split into a package
-max-module-lines = 1999
+# a module of 1500 lines or more is split into a package
+max-module-lines = 1499
 ignore-long-lines = "^(\\s*(# )?<?https?://\\S+>?)|(.+# type: ignore\\[[\\w\\-\\,]+\\])$"
 [tool.pylint.classes]
 exclude-protected = [
