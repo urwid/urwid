@@ -28,3 +28,5 @@ class _Arrangement(typing.NamedTuple):
     screen: int
     #: the width of the header, the footer and the rows on screen: *content* unless the columns scroll
     visible: int
+    #: the columns at the left of *content* kept in place while the others scroll, 0 when none are
+    frozen: int

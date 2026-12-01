@@ -88,7 +88,7 @@ class _TableColumnsView(Widget):
         return self.table._cursor_coords(size, None)  # pylint: disable=protected-access
 
     def cols_max(self, size: tuple[int] | tuple[int, int], focus: bool = False) -> int:
-        """Return the columns of the table content."""
+        """Return the columns of the table content that scroll."""
         return self.table._cols_max(size)  # pylint: disable=protected-access
 
     def hscroll_viewport(self, size: tuple[int] | tuple[int, int], focus: bool = False) -> tuple[int, int]:
@@ -96,7 +96,7 @@ class _TableColumnsView(Widget):
         return self.table._hscroll_viewport(size)  # pylint: disable=protected-access
 
     def get_hscrollpos(self, size: tuple[int] | tuple[int, int], focus: bool = False) -> int:
-        """Return the first content column shown."""
+        """Return the first scrolling column shown, counted from the first column that scrolls."""
         return self.table._get_hscrollpos(size)  # pylint: disable=protected-access
 
     def set_hscrollpos(self, size: tuple[int] | tuple[int, int], position: int, focus: bool = False) -> None:

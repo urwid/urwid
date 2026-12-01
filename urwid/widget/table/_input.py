@@ -72,7 +72,7 @@ class _TableInput(_TableSort):
     ) -> Canvas:
         """Render the table with *markers* as the overflow markers, as :meth:`render` describes."""
         arrangement = self._arrange(size)
-        maxcol, content, hrows, frows, body_rows, bar, _screen, _visible = arrangement
+        maxcol, content, hrows, frows, body_rows, bar, _screen, _visible, _frozen = arrangement
         header_column = self._header_target(arrangement, markers) if self._header_focused else None
 
         def edge(row: TableRow, rows: int, row_focus: bool = False) -> CompositeCanvas:
@@ -122,13 +122,15 @@ class _TableInput(_TableSort):
     ) -> Canvas:
         """Cut the part of *view* out of *canvas*, rendered at the width the columns are laid out at.
 
-        The scrollbar keeps its place, and an overflow marker fills each edge with columns hidden past it.
+        The scrollbar and the frozen columns keep their place,
+        and an overflow marker fills each edge of the scrolling columns with columns hidden past it.
         """
         rows = canvas.rows()
         if not arrangement.screen:
             return SolidCanvas(" ", 0, rows)
         lead = self._scrollbar_lead(arrangement)
         trail = arrangement.maxcol - lead - arrangement.content
+        frozen = arrangement.frozen
         right = arrangement.visible - view.left - view.width
         left_marker, right_marker = markers or ("", "")
 
@@ -141,7 +143,8 @@ class _TableInput(_TableSort):
         # a part of no width is left out: a canvas cannot be cut to no columns, and a marker of no width is not drawn
         parts: list[tuple[Callable[[], Canvas], bool, int]] = [
             (lambda: part(0, lead), False, lead),
-            (lambda: _overflow.render_marker(left_marker, rows, None), False, view.left),
+            (lambda: part(lead, frozen), False, frozen),
+            (lambda: _overflow.render_marker(left_marker, rows, None), False, view.left - frozen),
             (lambda: part(lead + view.offset, view.width), True, view.width),
             (lambda: _overflow.render_marker(right_marker, rows, None), False, right),
             (lambda: part(lead + arrangement.content, trail), False, trail),
@@ -284,7 +287,7 @@ class _TableInput(_TableSort):
                 place = col - lead
                 if place >= arrangement.visible:
                     col += arrangement.content - arrangement.visible
-                elif place >= 0:
+                elif place >= arrangement.frozen:
                     if not view.left <= place < view.left + view.width:
                         if event == "mouse press" and button == 1:
                             self._scroll_by(arrangement, view, -1 if place < view.left else 1)

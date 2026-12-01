@@ -45,6 +45,7 @@ class _TableArrange(Widget, WidgetContainerMixin[int]):  # pylint: disable=abstr
     _max_rows: int | None
     _scrollbar: bool | None
     _select_navigation: bool
+    _frozen_columns: int
     _scroll_offset: int
     _scroll_target: Hashable
     _bar: ScrollBar[ListBox[int]] | None
@@ -124,6 +125,8 @@ class _TableArrange(Widget, WidgetContainerMixin[int]):  # pylint: disable=abstr
                 # the offset as _scroll_view shows it, also when the columns changed since the last render
                 marker = _overflow.marker_widths(markers, arrangement.visible)[0]
                 first = min(self._scroll_offset, arrangement.content - (arrangement.visible - marker))
+                # the frozen columns are always shown, the first of them leftmost
+                first = 0 if arrangement.frozen else first
             return next(index for index, (start, width) in spans.items() if start + width > first)
         if stored in visible:
             return stored
@@ -250,7 +253,23 @@ class _TableArrange(Widget, WidgetContainerMixin[int]):  # pylint: disable=abstr
             body_rows = min(self._body_rows(content, self._max_rows), self._max_rows)
         else:
             body_rows = None
-        return _Arrangement(maxcol, content, hrows, frows, body_rows, bar, screen, visible)
+        frozen = self._frozen_width(content, visible)
+        return _Arrangement(maxcol, content, hrows, frows, body_rows, bar, screen, visible, frozen)
+
+    def _frozen_width(self, content: int, visible: int) -> int:
+        """Return the columns kept in place at the left of *content* columns shown in *visible* columns.
+
+        They reach the start of the first column that scrolls, so the divider before it stays in place too.
+        It is 0 while the columns fit, while the frozen columns are every shown column,
+        and while they leave no screen column to the others.
+        """
+        if not self._frozen_columns or visible >= content:
+            return 0
+        starts = [start for start, _width in self._layout._column_spans(content).values()]
+        if len(starts) <= self._frozen_columns:
+            return 0
+        frozen = starts[self._frozen_columns]
+        return frozen if frozen < visible else 0
 
     def _body_widget_size(
         self,
@@ -292,26 +311,30 @@ class _TableArrange(Widget, WidgetContainerMixin[int]):  # pylint: disable=abstr
         A selectable focused cell, or the focused header label, is scrolled into view when it differs from the one
         stored, and no target is stored after the columns fitted.
         A label or cell wider than the view is shown from its first column.
+        The view counts in columns of the content, and starts after the frozen columns, which are always shown.
         """
-        total, maxcol = arrangement.content, arrangement.visible
+        total, maxcol, frozen = arrangement.content, arrangement.visible, arrangement.frozen
         if maxcol >= total:
             return None, None
-        widths = _overflow.marker_widths(markers, maxcol)
-        middle = maxcol - sum(widths)
+        widths = _overflow.marker_widths(markers, maxcol - frozen)
+        middle = maxcol - frozen - sum(widths)
 
         def view_at(offset: int) -> _overflow.View:
-            return _overflow.edge_view(
-                total,
-                maxcol,
+            # the columns right of the frozen ones are the strip that scrolls
+            strip = _overflow.edge_view(
+                total - frozen,
+                maxcol - frozen,
                 widths,
-                offset,
-                at_left=offset <= 0,
-                at_right=offset >= total - (maxcol - widths[0]),
+                offset - frozen,
+                at_left=offset <= frozen,
+                at_right=offset >= total - (maxcol - widths[0]) + frozen,
             )
+            return _overflow.View(strip.offset + frozen, strip.left + frozen, strip.width)
 
         view = view_at(self._scroll_offset)
         target, span = self._scroll_focus(arrangement, markers)
-        if target is not None and target != self._scroll_target:
+        # a frozen cell or label is always shown, so it scrolls nothing into view
+        if target is not None and target != self._scroll_target and span[0] >= frozen:
             start, width = span
             if start < view.offset or width > view.width:
                 view = view_at(start)
@@ -367,7 +390,7 @@ class _TableArrange(Widget, WidgetContainerMixin[int]):  # pylint: disable=abstr
                 return False
             offset = min(next((start for start in starts if start > view.offset), end), end)
         else:
-            if view.offset <= 0:
+            if view.offset <= arrangement.frozen:
                 return False
             offset = max(max((start for start in starts if start < view.offset), default=0), view.offset - view.width)
         self._scroll_offset = offset
@@ -377,6 +400,8 @@ class _TableArrange(Widget, WidgetContainerMixin[int]):  # pylint: disable=abstr
     def _screen_col(self, arrangement: _Arrangement, view: _overflow.View, col: int) -> int | None:
         """Return the screen column of the laid out column *col* of the columns, or ``None`` when *view* hides it."""
         lead = self._scrollbar_lead(arrangement)
+        if 0 <= col - lead < arrangement.frozen:
+            return col
         place = col - lead - view.offset
         return lead + view.left + place if 0 <= place < view.width else None
 
