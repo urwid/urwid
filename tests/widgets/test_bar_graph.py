@@ -11,6 +11,35 @@ from urwid.widget import bar_graph
 
 
 class SegmentAttributesTest(unittest.TestCase):
+    def test_segment_changes_are_visible_at_the_same_render_size(self) -> None:
+        for attlist in (
+            [("new-background", "."), ("new-foreground", "#")],
+            [("background", "-"), ("foreground", "+")],
+        ):
+            with self.subTest(attlist=attlist):
+                graph = urwid.BarGraph([("background", "."), ("foreground", "#")])
+                graph.set_data([[1]], 2)
+                before = graph.render((4, 2))
+                graph.set_segment_attributes(attlist)
+                after = graph.render((4, 2))
+                expected = urwid.BarGraph(attlist)
+                expected.set_data([[1]], 2)
+                expected_canvas = expected.render((4, 2))
+                self.assertNotEqual(list(before.content()), list(expected_canvas.content()))
+                self.assertEqual(list(after.content()), list(expected_canvas.content()))
+
+    def test_segment_changes_refresh_an_already_rendered_parent(self) -> None:
+        graph = urwid.BarGraph([("background", "."), ("foreground", "#")])
+        graph.set_data([[1]], 2)
+        parent = urwid.Padding(graph, left=1, right=1)
+        before = parent.render((6, 2))
+        self.assertEqual(before.text, [b" .... ", b" #### "])
+        graph.set_segment_attributes([("background", "-"), ("foreground", "+")])
+        self.assertEqual(parent.render((6, 2)).text, [b" ---- ", b" ++++ "])
+        # A second update must invalidate the parent dependency again.
+        graph.set_segment_attributes([("background", "."), ("foreground", "#")])
+        self.assertEqual(parent.render((6, 2)).text, before.text)
+
     def test_requires_at_least_two_entries(self) -> None:
         with self.assertRaises(bar_graph.BarGraphError):
             urwid.BarGraph(["only-bg"])
@@ -691,6 +720,37 @@ class RenderTest(unittest.TestCase):
 
 
 class GraphVScaleTest(unittest.TestCase):
+    def test_label_changes_are_visible_at_the_same_render_size(self) -> None:
+        scale = urwid.GraphVScale([(2, "OLD")], 4)
+        # Retain the old Text canvas so weak-cache collection cannot hide the stale scale.
+        old_label_canvas = scale.txt[0].render((3,))
+        before = scale.render((3, 4))
+        self.assertEqual(before.text, [b"   ", b"OLD", b"   ", b"   "])
+        scale.set_scale([(2, "NEW")], 4)
+        after = scale.render((3, 4))
+        expected = urwid.GraphVScale([(2, "NEW")], 4)
+        self.assertEqual(after.text, [b"   ", b"NEW", b"   ", b"   "])
+        self.assertEqual(list(after.content()), list(expected.render((3, 4)).content()))
+        self.assertEqual(old_label_canvas.text, [b"OLD"])
+
+    def test_scale_changes_refresh_an_already_rendered_parent(self) -> None:
+        for label, top, expected_text in (
+            ("NEW", 4, [b"     ", b" NEW ", b"     ", b"     "]),
+            ("OLD", 8, [b"     ", b"     ", b" OLD ", b"     "]),
+        ):
+            with self.subTest(label=label, top=top):
+                scale = urwid.GraphVScale([(2, "OLD")], 4)
+                old_label_canvas = scale.txt[0].render((3,))
+                parent = urwid.Padding(scale, left=1, right=1)
+                before = parent.render((5, 4))
+                self.assertEqual(before.text, [b"     ", b" OLD ", b"     ", b"     "])
+                scale.set_scale([(2, label)], top)
+                after = parent.render((5, 4))
+                expected = urwid.Padding(urwid.GraphVScale([(2, label)], top), left=1, right=1)
+                self.assertEqual(after.text, expected_text)
+                self.assertEqual(list(after.content()), list(expected.render((5, 4)).content()))
+                self.assertEqual(old_label_canvas.text, [b"OLD"])
+
     def test_set_scale_sorts_labels_descending(self) -> None:
         scale = urwid.GraphVScale([(1, "one"), (5, "five"), (3, "three")], 10)
         self.assertEqual(scale.pos, [5, 3, 1])

@@ -222,6 +222,7 @@ class BarGraph(Widget, metaclass=BarGraphMeta):
             if fg <= bg:
                 raise BarGraphError(f"fg ({fg}) not > bg ({bg})")
         self.satt = satt
+        self._invalidate()
 
     def set_data(
         self,
@@ -751,6 +752,7 @@ class GraphVScale(Widget):
             self.pos.append(y)
             self.txt.append(Text(markup))
         self.top = top
+        self._invalidate()
 
     def selectable(self) -> Literal[False]:
         """Return False."""
