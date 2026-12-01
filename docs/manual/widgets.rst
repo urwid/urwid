@@ -337,6 +337,19 @@ keyword for the terminal type the output was written for.  It draws the
 palette colors the output redefines as 24-bit colors, which the screen it is
 drawn on converts to the colors it draws.
 
+A :class:`Terminal` shows a program it does not start itself, such as a
+remote shell or a serial console, through a :class:`TerminalTransport` given
+as ``transport``.  A transport has a descriptor the event loop watches, and
+reads and writes without blocking; a child process on a pty is the transport
+of a :class:`Terminal` built without one.  A channel whose library only
+blocks, such as a websocket or a serial line library, is written on
+:class:`ThreadedTransport`: a subclass implements ``receive()`` and
+``send()``, and two threads keep the event loop from waiting on them.  With a
+transport, ``term`` selects only the keys sent and the control functions read;
+what the peer takes the terminal to be is the transport's business.  For
+output with no input to send back, :class:`TerminalOutput` is the simpler
+choice.
+
 The color of a widget's title in the figures shows the sizing modes it
 supports: blue for box, orange for flow and yellow for fixed.  A title in more
 than one color supports each of those modes.  A mode a widget supports only

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import typing
 import unittest
 from unittest import mock
 
@@ -619,7 +620,8 @@ class TermResponsesTest(TermTestBase):
         retry()
         self.assertEqual(bytes(self.pty.from_widget), replies + b"a")
         self.assertEqual(self.event_loop.alarm.call_count, 2)
-        self.assertFalse(self.pty.nonblocking)
+        # non-blocking for the whole session, so no write could wait
+        self.assertTrue(self.pty.nonblocking)
 
     def test_report_is_sent_once_the_unsent_input_is(self) -> None:
         """Send a report when the pty takes the input kept before it, and drop it while that input is still kept."""
@@ -676,12 +678,15 @@ class TermResponsesTest(TermTestBase):
                 ioctl = mock.Mock(side_effect=lambda *_args, order=order: order.append("size") or 0)
                 write = urwid.vterm._pty.os.write
 
+                def taken(*args: typing.Any, order: list[str] = order, write: typing.Any = write) -> int:
+                    # a write the pty refuses sends nothing, so only a taken one counts
+                    count = write(*args)
+                    order.append("report")
+                    return count
+
                 with (
                     mock.patch("urwid.vterm._pty.fcntl.ioctl", ioctl),
-                    mock.patch(
-                        "urwid.vterm._pty.os.write",
-                        side_effect=lambda *args, order=order, write=write: order.append("report") or write(*args),
-                    ),
+                    mock.patch("urwid.vterm._pty.os.write", side_effect=taken),
                 ):
                     self.resize(100, 30)
 

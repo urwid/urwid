@@ -18,13 +18,16 @@
 #
 # Urwid web site: https://urwid.org/
 
-"""The child process on a pty: starting it, sizing and writing to the pty, and ending it.
+"""The child process on a pty: starting it, sizing, reading and writing the pty, and ending it.
 
 Every function takes the pid or the pty master it acts on, and keeps nothing between calls.
+:class:`PtyTransport` holds the pid and the master of one child and calls them.
 """
 
 from __future__ import annotations
 
+import contextlib
+import errno
 import fcntl
 import os
 import pty
@@ -37,6 +40,8 @@ import time
 import traceback
 import typing
 from contextlib import suppress
+
+from urwid.vterm._transport import SessionClosedError, TerminalTransport, TransportClosedError
 
 if typing.TYPE_CHECKING:
     from collections.abc import Callable
@@ -93,20 +98,70 @@ def set_size(master: int, width: int, height: int) -> None:
     fcntl.ioctl(master, termios.TIOCSWINSZ, winsize)
 
 
-def write_available(master: int, data: bytearray) -> None:
-    """Write as much of *data* to *master* as the pty takes now, without blocking.
+def set_nonblocking(master: int) -> int:
+    """Make reads and writes on *master* return at once instead of waiting.
 
-    What was written is removed from the front of *data* after each write, so it is gone also when a later write raises.
-
-    :raises OSError: writing to *master* failed for a reason other than a full pty.
+    :returns: the file status flags before, for :func:`restore_flags`.
+    :raises OSError: *master* is not open.
     """
     flags = fcntl.fcntl(master, fcntl.F_GETFL)
-    # non-blocking for this write only: the reads stay blocking, guarded by select()
+    fcntl.fcntl(master, fcntl.F_SETFL, flags | os.O_NONBLOCK)
+    return flags
+
+
+def restore_flags(master: int, flags: int) -> None:
+    """Give *master* back the file status *flags* that :func:`set_nonblocking` returned.
+
+    :raises OSError: *master* is not open.
+    """
+    fcntl.fcntl(master, fcntl.F_SETFL, flags)
+
+
+def read(master: int) -> bytes | None:
+    """Read the output that arrived on the non-blocking *master*.
+
+    :returns: the output, ``b""`` when the child side is closed, or ``None`` when nothing arrived.
+    :raises OSError: reading failed for another reason.
+    """
+    try:
+        return os.read(master, 4096)
+    except BlockingIOError:
+        return None
+    except OSError as exc:
+        # Linux reports a pty whose child side is closed as EIO, not as end of file
+        if exc.errno == errno.EIO:
+            return b""
+        raise
+
+
+def write(master: int, data: bytes | bytearray) -> int:
+    """Write what the non-blocking *master* takes of *data* now.
+
+    :returns: the number of leading bytes of *data* written, 0 when the pty takes none now.
+    :raises SessionClosedError: the child side of the pty is closed.
+    :raises OSError: writing failed for another reason.
+    """
+    try:
+        return os.write(master, data)
+    except BlockingIOError:
+        return 0
+    except OSError as exc:
+        if exc.errno == errno.EIO:
+            raise SessionClosedError("the child side of the pty is closed") from exc
+        raise
+
+
+def write_to_blocking(master: int, data: bytes | bytearray) -> int:
+    """Write what a blocking *master* takes of *data* now, non-blocking for this write only.
+
+    :returns: as :func:`write`.
+    :raises SessionClosedError: as :func:`write`.
+    :raises OSError: as :func:`write`.
+    """
+    flags = fcntl.fcntl(master, fcntl.F_GETFL)
     fcntl.fcntl(master, fcntl.F_SETFL, flags | os.O_NONBLOCK)
     try:
-        with suppress(BlockingIOError):
-            while data:
-                del data[: os.write(master, data)]
+        return write(master, data)
     finally:
         fcntl.fcntl(master, fcntl.F_SETFL, flags)
 
@@ -178,3 +233,108 @@ def poll_exit(pid: int, timeout: float, store_status: Callable[[int], object]) -
             time.sleep(0.01)
         store_status(os.waitstatus_to_exitcode(reaped[1]))
     return True
+
+
+class PtyTransport(TerminalTransport):
+    """A child process on a pty, the transport of a :class:`~urwid.Terminal` built without one.
+
+    It owns the child's :attr:`pid` and the pty :attr:`master`, both ``None`` until :meth:`start`.
+    The master is non-blocking from the start on.
+
+    :param command: what :func:`fork_child` runs.
+    :param env: the child's environment, ``TERM`` included.
+    :param poll: what :func:`end_child` waits for the child with, see there.
+    """
+
+    __slots__ = ("_closed", "_eof", "_poll", "_size", "command", "env", "exit_status", "master", "pid")
+
+    def __init__(
+        self,
+        command: tuple[str | bytes | os.PathLike[str] | os.PathLike[bytes], ...]
+        | list[str | bytes | os.PathLike[str] | os.PathLike[bytes]]
+        | Callable[[], typing.Any],
+        env: dict[str, str],
+        *,
+        poll: Callable[[int, float, Callable[[int], object]], bool] | None = None,
+    ) -> None:
+        self.command = command
+        self.env = env
+        self._poll = poll
+        #: The child's pid, ``None`` before :meth:`start`.
+        self.pid: int | None = None
+        #: The pty master, ``None`` before :meth:`start`.
+        self.master: int | None = None
+        self._size: tuple[int, int] | None = None
+        self._eof = False
+        self._closed = False
+        self.exit_status: int | None = None
+
+    def start(self, width: int, height: int) -> None:
+        """Fork the child on a new pty of *width* by *height* characters.
+
+        :raises TransportClosedError: :meth:`close` was called before.
+        :raises RuntimeError: the transport was started before.
+        :raises OSError: the child could not be started, or the pty refused the size;
+            a child that was forked is ended before.
+        """
+        if self._closed:
+            raise TransportClosedError("the transport was closed before it was started")
+        if self.pid is not None:
+            raise RuntimeError("a transport is started once")
+        pid, master = fork_child(self.command, self.env)
+        with contextlib.ExitStack() as undo:
+            # the transport stays new when the start fails, so the status of this child is nobody's
+            undo.callback(end_child, pid, master, lambda _status: None)
+            set_nonblocking(master)
+            set_size(master, width, height)
+            undo.pop_all()
+        self.pid, self.master, self._size = pid, master, (width, height)
+
+    def fileno(self) -> int:
+        """Return the pty master."""
+        return typing.cast("int", self.master)
+
+    def read(self) -> bytes | None:
+        """Return the child's output, see :func:`read`; ``b""`` again on every call after the end.
+
+        :raises OSError: as :func:`read`.
+        """
+        if self._eof:
+            return b""
+        data = read(typing.cast("int", self.master))
+        self._eof = data == b""
+        return data
+
+    def write(self, data: bytes) -> int:
+        """Write what the pty takes of *data* now, see :func:`write`.
+
+        :raises SessionClosedError: the child side of the pty is closed.
+        :raises OSError: as :func:`write`.
+        """
+        return write(typing.cast("int", self.master), data)
+
+    def resize(self, width: int, height: int) -> None:
+        """Set the pty's size, unless it has that size already.
+
+        :raises OSError: as :func:`set_size`.
+        """
+        if self._size == (width, height):
+            return
+        set_size(typing.cast("int", self.master), width, height)
+        self._size = (width, height)
+
+    def close(self) -> None:
+        """End the child and close the master, see :func:`end_child`; :attr:`exit_status` keeps how it ended.
+
+        :raises OSError: as :func:`end_child`.
+        """
+        if self._closed:
+            return
+        self._closed = True
+        if self.pid is None or self.pid <= 0:
+            return
+
+        def store_status(status: int) -> None:
+            self.exit_status = status
+
+        end_child(self.pid, typing.cast("int", self.master), store_status, poll=self._poll)
