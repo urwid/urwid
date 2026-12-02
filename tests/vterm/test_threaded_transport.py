@@ -28,7 +28,8 @@ class Channel(urwid.ThreadedTransport):
     def __init__(self, **kwargs: float) -> None:
         super().__init__(**kwargs)  # type: ignore[arg-type]
         self.incoming: queue.Queue[bytes | BaseException] = queue.Queue()
-        self.sent: list[bytes] = []
+        # the input send() got, and the sizes send_size() got as (width, height)
+        self.sent: list[bytes | tuple[int, int]] = []
         # cleared to hold send() until the test sets it
         self.send_gate = threading.Event()
         self.send_gate.set()
@@ -63,6 +64,14 @@ class Channel(urwid.ThreadedTransport):
         if self.send_error is not None:
             raise self.send_error
         self.sent.append(data)
+
+    def send_size(self, width: int, height: int) -> None:
+        self.sending.set()
+        if not self.send_gate.wait(WAIT):
+            raise AssertionError("send_size() was not released")
+        if self.send_error is not None:
+            raise self.send_error
+        self.sent.append((width, height))
 
     def disconnect(self) -> None:
         self.disconnects += 1
@@ -171,6 +180,102 @@ class ThreadedTransportTest(unittest.TestCase):
         self.assertEqual(5, transport.write_report(b"focus"))
         wait_for(lambda: len(transport.sent) == 3, "the report")
         self.assertEqual([b"input", b"more", b"focus"], transport.sent)
+
+    def test_size_is_sent_in_its_place_among_the_input(self) -> None:
+        """Hand each size to send_size() on the writer thread, between the input before and after it."""
+        transport = self.started()
+        transport.write(b"before")
+        transport.resize(100, 30)
+        transport.write(b"after")
+        wait_for(lambda: len(transport.sent) == 3, "the input and the size")
+        self.assertEqual([b"before", (100, 30), b"after"], transport.sent)
+
+    def test_resize_does_not_wait_for_the_writer(self) -> None:
+        """Return from resize() at once while send_size() blocks."""
+        transport = self.started()
+        transport.send_gate.clear()
+        transport.resize(90, 20)
+        self.assertTrue(transport.sending.wait(WAIT))
+        started = time.monotonic()
+        transport.resize(91, 21)
+        self.assertLess(time.monotonic() - started, 1.0)
+        transport.send_gate.set()
+        wait_for(lambda: transport.sent[-1:] == [(91, 21)], "the last size")
+        self.assertEqual([(90, 20), (91, 21)], transport.sent)
+
+    def test_waiting_size_is_replaced_by_a_newer_one(self) -> None:
+        """Send only the last of the sizes waiting together, and every size that input separates."""
+        transport = self.started()
+        transport.send_gate.clear()
+        transport.write(b"typed")
+        self.assertTrue(transport.sending.wait(WAIT))
+        for width in (90, 91, 92):
+            transport.resize(width, 20)
+        transport.write(b"more")
+        transport.resize(93, 21)
+        transport.send_gate.set()
+        wait_for(lambda: transport.sent[-1:] == [(93, 21)], "the last size")
+        self.assertEqual([b"typed", (92, 20), b"more", (93, 21)], transport.sent)
+
+    def test_report_waits_for_a_size(self) -> None:
+        """Refuse a report while a size is queued or being sent, and take it once the writer is idle."""
+        transport = self.started()
+        transport.send_gate.clear()
+        transport.resize(100, 30)
+        self.assertTrue(transport.sending.wait(WAIT))
+        # send_size() blocks, and nothing is queued
+        self.assertEqual(0, transport.write_report(b"report"))
+        transport.resize(101, 31)
+        self.assertEqual(0, transport.write_report(b"report"))
+        transport.send_gate.set()
+        wait_for(lambda: transport.sent[-1:] == [(101, 31)], "the sizes")
+        wait_for(lambda: not transport._sending_size, "an idle writer")
+        self.assertEqual(6, transport.write_report(b"report"))
+        wait_for(lambda: transport.sent[-1:] == [b"report"], "the report")
+        self.assertEqual([(100, 30), (101, 31), b"report"], transport.sent)
+
+    def test_size_before_the_start_is_dropped(self) -> None:
+        """Drop a size given before the start: connect() gets the size then."""
+        transport = Channel()
+        self.addCleanup(transport.close)
+        transport.resize(100, 30)
+        transport.start(80, 24)
+        transport.write(b"x")
+        wait_for(lambda: b"x" in transport.sent, "the input")
+        self.assertEqual([b"x"], transport.sent)
+
+    def test_size_after_a_closure_is_dropped(self) -> None:
+        """Drop a size after send() reported the input closed, and after close()."""
+        transport = self.started()
+        transport.send_error = InputClosedError("no more input")
+        transport.write(b"lost")
+        wait_for(lambda: transport._input_closed is not None, "the closure")
+        transport.resize(101, 31)
+        self.assertFalse(transport._queue)
+        transport.close()
+        transport.resize(102, 32)
+        self.assertFalse(transport._queue)
+        self.assertEqual([], transport.sent)
+
+    def test_send_size_closure_ends_the_session(self) -> None:
+        """Handle a SessionClosedError of send_size() as one of send(): raise it from write(), then end of file."""
+        transport = self.started()
+        transport.send_error = SessionClosedError("gone")
+        transport.resize(100, 30)
+        wait_for(lambda: transport._input_closed is not None, "the closure")
+        with self.assertRaises(SessionClosedError):
+            transport.write(b"later")
+        self.assertEqual(b"", read_until_eof(transport))
+
+    def test_send_size_failure_is_raised_by_read(self) -> None:
+        """Handle another error of send_size() as one of send(): read() raises it."""
+        transport = self.started()
+        error = RuntimeError("the channel broke")
+        transport.send_error = error
+        transport.resize(100, 30)
+        with self.assertRaises(RuntimeError) as raised:
+            read_until_eof(transport)
+        self.assertIs(error, raised.exception)
 
     def test_closure_reported_by_send(self) -> None:
         """Raise the closure send() reported from the next write; a session closure also ends the output."""

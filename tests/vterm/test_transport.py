@@ -636,7 +636,7 @@ class LegacySendOverrideTest(unittest.TestCase):
 
 class ThreadedTransportWidgetTest(unittest.TestCase):
     def test_widget_over_a_threaded_transport(self) -> None:
-        """Show the output the reader passes on, send keys through the writer, and close it at termination."""
+        """Show the output the reader passes on, send the size and keys through the writer, and close at termination."""
         loop = mock.create_autospec(urwid.EventLoop, instance=True)
         transport = Channel()
         term = urwid.Terminal(transport=transport, main_loop=loop)
@@ -652,9 +652,10 @@ class ThreadedTransportWidgetTest(unittest.TestCase):
         self.assertEqual(b"remote", term.render((20, 3)).text[0].rstrip())
         term.keypress((20, 3), "k")
         deadline = time.monotonic() + WAIT
-        while not transport.sent and time.monotonic() < deadline:
+        while len(transport.sent) < 2 and time.monotonic() < deadline:
             time.sleep(0.005)
-        self.assertEqual([b"k"], transport.sent)
+        # the size of the first render, which the widget gives the started transport, comes before the key
+        self.assertEqual([(20, 3), b"k"], transport.sent)
         term.terminate()
         self.assertFalse(any(thread.is_alive() for thread in transport._threads))
 
