@@ -25,7 +25,13 @@ from __future__ import annotations
 
 import atexit
 import contextlib
+import os
+import platform
 import selectors
+import stat
+import struct
+import sys
+import threading
 import time
 import typing
 import weakref
@@ -38,8 +44,7 @@ from urwid.vterm._transport import InputClosedError, SessionClosedError, Termina
 from urwid.widget import Widget
 
 if typing.TYPE_CHECKING:
-    import os
-    from collections.abc import Callable
+    from collections.abc import Callable, Hashable
 
     from urwid.canvas.term import (
         TermCanvas,
@@ -121,51 +126,112 @@ class _MasterView(TerminalTransport):
         """Do nothing: :meth:`Terminal.terminate` ends the child and closes the master."""
 
 
-class _SignalKeys:
-    """The signal keys of the terminal the process runs in, taken from it while any Terminal widget has the focus.
+#: the Linux ioctl TIOCGDEV, _IOR('T', 0x32, unsigned int), which returns the device of the terminal a descriptor is
+#: open on; the machines whose ioctl numbers mark a read with 2 rather than 1 encode it differently
+_TIOCGDEV: typing.Final = (
+    0x40045432 if platform.machine().startswith(("ppc", "powerpc", "mips", "sparc", "alpha")) else 0x80045432
+)
 
-    There is one for the process, as there is one such terminal: the keys are saved when the first widget takes them,
+
+class _SignalKeys:
+    """The signal keys of each tty a screen reads, taken from it while a Terminal widget on it has the focus.
+
+    A widget takes them through a screen that is a :class:`RealTerminal`, or ``None`` for the tty :data:`sys.stdin`
+    is on. Screens and ``None`` that read one tty share its keys: they are saved when the first widget takes them,
     and given back when the last one does.
     """
 
-    __slots__ = ("_holders", "saved")
+    __slots__ = ("_holders", "_lock", "_saved")
 
     def __init__(self) -> None:
-        """Start with no widget holding the keys and none saved."""
-        # the widgets that have the keys taken; one collected while it has them gives nothing back,
-        # since giving the keys back from a finaliser would change the tty wherever garbage collection runs
-        self._holders: weakref.WeakSet[_TerminalSession] = weakref.WeakSet()
-        # the keys before the first widget took them, kept until the last one gives them back
-        self.saved: tuple[bytes, bytes, bytes, bytes, bytes] | None = None
+        """Start with no widget holding keys and none saved."""
+        # widgets on different threads change their focus; the lock is also held across the termios calls, which
+        # return at once unless the tty's output is stopped, so that a save and a change happen as one step
+        self._lock = threading.Lock()
+        # each widget that has the keys taken, with the tty and the screen it took them through (None for stdin);
+        # one collected while it has them gives nothing back, since giving the keys back from a finaliser would change
+        # the tty wherever garbage collection runs
+        self._holders: weakref.WeakKeyDictionary[
+            _TerminalSession,
+            tuple[Hashable, weakref.ref[RealTerminal] | None],
+        ] = weakref.WeakKeyDictionary()
+        # the keys of each tty before the first widget took them, kept until the last one gives them back
+        self._saved: dict[Hashable, tuple[bytes, bytes, bytes, bytes, bytes] | None] = {}
 
-    def take(self, widget: _TerminalSession) -> tuple[bytes, bytes, bytes, bytes, bytes] | None:
-        """Take the keys for *widget*.
+    @staticmethod
+    def _tty(terminal: RealTerminal) -> Hashable:
+        """Return what identifies the tty of *terminal*: its device, or ``None`` for one without a descriptor."""
+        if sys.platform == "win32":
+            return "console"  # the keys are a mode of the console the process is attached to
+        try:
+            # a protected member of the display package, which urwid.vterm is part of
+            fileno = terminal._tty_fileno()  # pylint: disable=protected-access
+            if fileno is None:
+                return None
+            status = os.fstat(fileno)
+            if not stat.S_ISCHR(status.st_mode):
+                return (status.st_dev, status.st_ino)
+        except (OSError, ValueError):  # no descriptor, or a closed one: there are no keys to change
+            return None
+        # /dev/tty (5, 0) names the controlling terminal of whichever process opens it
+        if sys.platform == "linux" and status.st_rdev == os.makedev(5, 0):
+            import fcntl  # pylint: disable=import-outside-toplevel  # no such module on Windows
 
-        The keys are taken from the terminal when no other widget has them.
+            # a kernel that refuses the call leaves /dev/tty and the terminal it stands for as two ttys, as elsewhere
+            with contextlib.suppress(OSError):
+                device: int = struct.unpack("I", fcntl.ioctl(fileno, _TIOCGDEV, bytes(4)))[0]
+                return device
+        return status.st_rdev
+
+    def take(
+        self,
+        widget: _TerminalSession,
+        terminal: RealTerminal | None,
+    ) -> tuple[bytes, bytes, bytes, bytes, bytes] | None:
+        """Take the keys of the tty of *terminal* for *widget*.
+
+        The keys are saved when no widget has taken them before, and turned off each time, since a screen that stopped
+        and started again since the last take has put them back.
         Keys saved earlier are kept, so a widget collected while it had them does not make the next one save
         the taken keys as the original ones.
 
         :returns: the keys from before the first widget took them, ``None`` when there is no tty.
         """
-        if not self._holders:
-            if self.saved is None:
-                self.saved = RealTerminal().tty_signal_keys()
-            RealTerminal().tty_signal_keys(*(["undefined"] * 5))  # type: ignore[arg-type]
-        self._holders.add(widget)
-        return self.saved
+        with self._lock:
+            real = terminal if terminal is not None else RealTerminal()
+            tty = self._tty(real)
+            if tty not in self._saved:
+                self._saved[tty] = real.tty_signal_keys()
+            try:
+                real.tty_signal_keys(*(["undefined"] * 5))  # type: ignore[arg-type]
+            except BaseException:
+                # a failed change left the keys as they were; with no holder, nothing would give back what was saved
+                if not any(held == tty for held, _ in self._holders.values()):
+                    del self._saved[tty]
+                raise
+            self._holders[widget] = (tty, weakref.ref(terminal) if terminal is not None else None)
+            return self._saved[tty]
 
     def give_back(self, widget: _TerminalSession) -> None:
         """Give the keys back for *widget*.
 
-        They go back to the terminal when no other widget has them, and nothing happens for a widget without them.
+        They go back to the tty when no other widget has them and they are still turned off, as the takes left them.
+        Keys a screen put back when it stopped, or set since, are left as they are.
+        Nothing happens for a widget without the keys.
         """
-        if widget not in self._holders:
-            return
-        self._holders.discard(widget)
-        if not self._holders:
-            saved, self.saved = self.saved, None
-            if saved:
-                RealTerminal().tty_signal_keys(*saved)
+        with self._lock:
+            if widget not in self._holders:
+                return
+            tty, screen = self._holders.pop(widget)
+            if any(held == tty for held, _ in self._holders.values()):
+                return
+            saved = self._saved.pop(tty, None)
+            real = RealTerminal() if screen is None else screen()
+            if not saved or real is None:  # no tty, or the screen is gone together with its input
+                return
+            current = real.tty_signal_keys()
+            if current and all(key in {b"\x00", 0} for key in current):
+                real.tty_signal_keys(*saved)
 
 
 SIGNAL_KEYS: typing.Final = _SignalKeys()

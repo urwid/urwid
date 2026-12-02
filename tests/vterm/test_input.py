@@ -1,6 +1,11 @@
 from __future__ import annotations
 
+import contextlib
+import errno
 import gc
+import os
+import stat
+import struct
 import sys
 import unittest
 import weakref
@@ -9,7 +14,8 @@ from unittest import mock
 import urwid
 import urwid.ansi_parser
 import urwid.vterm
-from tests.vterm.util import TermTestBase
+from tests.util import external_loop
+from tests.vterm.util import FakeTTY, TermTestBase
 
 
 class TermKeysTest(TermTestBase):
@@ -683,6 +689,140 @@ class TermMouseTest(TermTestBase):
         self.assertIsNone(holder())
         self.term.change_focus(True)
         self.term.change_focus(False)
+        self.assertEqual(original, self.tty.signal_keys)
+
+    def _screen_on(self, tty: FakeTTY) -> urwid.MainLoop:
+        """Return a loop over a started mock screen that reads *tty*."""
+        loop = external_loop()
+        loop.screen.tty_signal_keys.side_effect = tty.tty_signal_keys
+        loop.screen._tty_fileno.side_effect = tty._tty_fileno
+        return loop
+
+    def _terminal_under(self, main_loop: urwid.MainLoop | urwid.EventLoop) -> urwid.Terminal:
+        """Return a Terminal over a mock transport, drawn under *main_loop*."""
+        transport = mock.create_autospec(urwid.TerminalTransport, instance=True)
+        term = urwid.Terminal(transport=transport, main_loop=main_loop)
+        self.addCleanup(term.terminate)
+        return term
+
+    def test_tty_signal_keys_of_the_screen(self) -> None:
+        """Take the signal keys of the tty the loop's screen reads, apart from those of stdin's tty.
+
+        The widget that took the keys of stdin's tty gives them back there, also once a loop runs.
+        """
+        original = self.tty.signal_keys
+        screen_tty = self.fake_tty()
+        screen_tty.signal_keys = (1, 2, 3, 4, 5)
+        for how in ("main_loop", "running loop"):
+            with self.subTest(how):
+                loop = self._screen_on(screen_tty)
+                on_screen = self._terminal_under(loop if how == "main_loop" else self.event_loop)
+                self.term.change_focus(True)
+                with loop.start() if how == "running loop" else contextlib.nullcontext():
+                    on_screen.change_focus(True)
+                    self.assertEqual((0, 0, 0, 0, 0), screen_tty.signal_keys)
+                    self.assertEqual((0, 0, 0, 0, 0), self.tty.signal_keys)
+                    self.term.change_focus(False)
+                    self.assertEqual(original, self.tty.signal_keys)
+                    on_screen.change_focus(False)
+                    self.assertEqual((1, 2, 3, 4, 5), screen_tty.signal_keys)
+
+    def test_tty_signal_keys_of_stdin_and_a_screen_on_it_are_one(self) -> None:
+        """Share the keys of one tty between a widget that takes them from stdin and one that takes them on a screen."""
+        original = self.tty.signal_keys
+        on_screen = self._terminal_under(self._screen_on(self.tty))
+        self.term.change_focus(True)
+        on_screen.change_focus(True)
+        self.term.change_focus(False)
+        self.assertEqual((0, 0, 0, 0, 0), self.tty.signal_keys)
+        on_screen.change_focus(False)
+        self.assertEqual(original, self.tty.signal_keys)
+
+    def test_tty_signal_keys_after_the_screen_stopped(self) -> None:
+        """Leave the keys a stopped screen put back, and take none through a screen that has not started."""
+        loop = self._screen_on(self.tty)
+        on_screen = self._terminal_under(loop)
+        on_screen.change_focus(True)
+        self.assertEqual((0, 0, 0, 0, 0), self.tty.signal_keys)
+        # stop() put back the keys of its start, which an application may have changed: here ^C and ^Z are off
+        loop.screen.started = False
+        self.tty.signal_keys = (0, 28, 17, 19, 0)
+        on_screen.change_focus(False)
+        self.assertEqual((0, 28, 17, 19, 0), self.tty.signal_keys)
+        on_screen.change_focus(True)
+        self.assertEqual((0, 28, 17, 19, 0), self.tty.signal_keys)
+
+    def test_tty_signal_keys_given_back_on_the_running_screen(self) -> None:
+        """Give the keys back on a running screen when the last holder took them through a screen that stopped."""
+        original = self.tty.signal_keys
+        first_loop, second_loop = self._screen_on(self.tty), self._screen_on(self.tty)
+        first, second = self._terminal_under(first_loop), self._terminal_under(second_loop)
+        first.change_focus(True)
+        first_loop.screen.started = False
+        self.tty.signal_keys = original  # the first screen's stop()
+        second.change_focus(True)
+        self.assertEqual((0, 0, 0, 0, 0), self.tty.signal_keys)
+        second.change_focus(False)
+        first.change_focus(False)
+        self.assertEqual(original, self.tty.signal_keys)
+
+    def test_tty_signal_keys_taken_again_after_a_restart(self) -> None:
+        """Turn the keys off on each take, as a screen that stopped and started again has put them back."""
+        original = self.tty.signal_keys
+        loop = self._screen_on(self.tty)
+        first, second = self._terminal_under(loop), self._terminal_under(loop)
+        first.change_focus(True)
+        self.tty.signal_keys = original  # the screen's stop() and start() since
+        second.change_focus(True)
+        self.assertEqual((0, 0, 0, 0, 0), self.tty.signal_keys)
+        first.change_focus(False)
+        second.change_focus(False)
+        self.assertEqual(original, self.tty.signal_keys)
+
+    def test_tty_of_a_descriptor(self) -> None:
+        """Tell ttys apart by their device, with /dev/tty standing for the terminal it is open on, under Linux."""
+        terminal = mock.Mock(spec=urwid.display.RealTerminal)
+        terminal._tty_fileno.return_value = 5
+        pts, dev_tty = os.makedev(136, 3), os.makedev(5, 0)
+        refused = OSError(errno.ENOTTY, "refused")
+        for name, mode, rdev, platform, ioctl, expected in (
+            ("a pty", stat.S_IFCHR, pts, "linux", struct.pack("I", pts), pts),
+            ("/dev/tty under Linux", stat.S_IFCHR, dev_tty, "linux", struct.pack("I", pts), pts),
+            ("/dev/tty with the ioctl refused", stat.S_IFCHR, dev_tty, "linux", refused, dev_tty),
+            ("/dev/tty elsewhere", stat.S_IFCHR, dev_tty, "freebsd", struct.pack("I", pts), dev_tty),
+            ("a pipe", stat.S_IFIFO, 0, "linux", struct.pack("I", pts), (1, 9)),
+        ):
+            with self.subTest(name):
+                status = mock.Mock(st_mode=mode, st_dev=1, st_ino=9, st_rdev=rdev)
+                with (
+                    mock.patch("urwid.vterm._session.os.fstat", return_value=status),
+                    mock.patch("urwid.vterm._session.sys.platform", platform),
+                    mock.patch("fcntl.ioctl", side_effect=[ioctl]),
+                ):
+                    self.assertEqual(expected, urwid.vterm._session._SignalKeys._tty(terminal))
+
+    def test_tty_signal_keys_after_a_failed_take(self) -> None:
+        """Save the keys again after a take whose change failed, which left them as they were."""
+        loop = self._screen_on(self.tty)
+        on_screen = self._terminal_under(loop)
+        loop.screen.tty_signal_keys.side_effect = [(1, 2, 3, 4, 5), OSError(errno.EIO, "hung up")]
+        with self.assertRaises(OSError):
+            on_screen.change_focus(True)
+        loop.screen.tty_signal_keys.side_effect = self.tty.tty_signal_keys
+        original = self.tty.signal_keys
+        other = self._terminal_under(loop)
+        other.change_focus(True)
+        self.assertEqual(original, other.old_tios)
+
+    def test_tty_signal_keys_of_a_screen_that_is_no_terminal(self) -> None:
+        """Change no signal keys for a screen with no terminal, such as a display in a browser."""
+        original = self.tty.signal_keys
+        loop = external_loop()
+        loop.screen = mock.Mock(spec=urwid.BaseScreen)
+        on_screen = self._terminal_under(loop)
+        on_screen.change_focus(True)
+        self.assertEqual(original, self.tty.signal_keys)
+        on_screen.terminate()
         self.assertEqual(original, self.tty.signal_keys)
 
     def test_focus_leaves_tty_signal_keys_on_request(self) -> None:

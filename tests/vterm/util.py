@@ -209,10 +209,18 @@ class FakeSelector:
 
 
 class FakeTTY:
-    """Drop-in for ``urwid.display.RealTerminal`` keeping the tty signal keys in memory instead of on a real tty."""
+    """Drop-in for ``urwid.display.RealTerminal`` keeping the tty signal keys in memory instead of on a real tty.
 
-    def __init__(self) -> None:
+    *fileno* stands for the tty's descriptor, which tells one tty from another.
+    """
+
+    def __init__(self, fileno: int) -> None:
         self.signal_keys = (3, 28, 17, 19, 26)  # ^C, ^\, ^Q, ^S, ^Z
+        self.fileno = fileno
+
+    def _tty_fileno(self) -> int:
+        """Return the descriptor of the tty, like the real method."""
+        return self.fileno
 
     def tty_signal_keys(self, *keys: typing.Literal["undefined"] | int | None) -> tuple[int, ...]:
         """Return the current signal keys and set the given ones, like the real method."""
@@ -254,7 +262,7 @@ def forbidden(name: str) -> Callable[..., typing.NoReturn]:
 class TermTestBase(unittest.TestCase):
     def setUp(self) -> None:
         self.pty = FakePTY()
-        self.tty = FakeTTY()
+        self.tty = self.fake_tty()
         self.atexit = FakeAtexit()
         self._install_patches()
 
@@ -264,6 +272,13 @@ class TermTestBase(unittest.TestCase):
         # pty.fork is mocked to take the parent branch and os.execvpe is a no-op for safety.
         self.term = urwid.Terminal(["/bin/false"], main_loop=self.event_loop)
         self.resize(80, 24)
+
+    def fake_tty(self) -> FakeTTY:
+        """Return a fake tty with a descriptor of its own, closed at the end of the test."""
+        read_end, write_end = os.pipe()
+        os.close(write_end)
+        self.addCleanup(os.close, read_end)
+        return FakeTTY(read_end)
 
     def restart(
         self,

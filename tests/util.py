@@ -324,6 +324,9 @@ def external_loop(
     screen = unittest.mock.Mock(spec=urwid.display.raw.Screen)
     screen.started = True
     screen.get_cols_rows.return_value = (10, 5)
+    # it is on no terminal, so it has no signal keys, as a real screen with no tty reports
+    screen.tty_signal_keys.return_value = None
+    screen._tty_fileno.return_value = None
     return urwid.MainLoop(
         widget if widget is not None else urwid.SolidFill(),
         screen=screen,

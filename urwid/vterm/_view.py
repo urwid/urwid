@@ -29,6 +29,7 @@ import typing
 from urwid import event_loop
 from urwid.canvas import SolidCanvas
 from urwid.canvas.term import TermCanvas
+from urwid.display import RealTerminal
 from urwid.vterm import _session
 from urwid.vterm._session import _TerminalSession
 from urwid.vterm._transport import TransportClosedError
@@ -174,7 +175,14 @@ class _TerminalView(_TerminalSession):
         self._emit("title", title)
 
     def change_focus(self, has_focus: bool) -> None:
-        """Ignore SIGINT if this widget has focus, unless the widget was made to leave the signal keys alone."""
+        """Turn off the signal keys of the screen's terminal while this widget has the focus.
+
+        The screen is the one of :attr:`main_loop`, or of the running :class:`MainLoop`.
+        Without either, the keys are those of the terminal :data:`sys.stdin` is on.
+        A screen that is no terminal, such as the web display, has no keys to turn off,
+        and a screen that has not started has not saved its own keys yet, so none are taken before it starts.
+        Nothing changes for a widget made to leave the signal keys alone.
+        """
         if self.terminated:
             return
 
@@ -188,10 +196,17 @@ class _TerminalView(_TerminalSession):
         if not focus_changed or not self._pass_signal_keys:
             return
 
-        if has_focus:
-            self.old_tios = _session.SIGNAL_KEYS.take(self)
-        else:
+        if not has_focus:
             _session.SIGNAL_KEYS.give_back(self)
+            return
+        # the keys belong to the terminal the screen reads, found through the loop the widget is drawn under
+        loop = (
+            self.main_loop if isinstance(self.main_loop, event_loop.MainLoop) else event_loop.get_running_loop_or_none()
+        )
+        if loop is None:
+            self.old_tios = _session.SIGNAL_KEYS.take(self, None)
+        elif isinstance(loop.screen, RealTerminal) and loop.screen.started:
+            self.old_tios = _session.SIGNAL_KEYS.take(self, loop.screen)
 
     def render(self, size: tuple[int, int], focus: bool = False) -> TermCanvas | SolidCanvas:  # type: ignore[override]
         """Resize the terminal to *size*, read any pending child output, and return the terminal canvas.
