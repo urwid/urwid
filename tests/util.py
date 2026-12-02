@@ -378,6 +378,8 @@ def pipe_terminal() -> Iterator[tuple[urwid.Terminal, int]]:
             mock.patch("urwid.vterm._widget.atexit"),
             mock.patch("urwid.vterm._pty.fcntl.ioctl", return_value=0),
             mock.patch("urwid.vterm._widget.RealTerminal"),
+            # terminate() is patched out, so a widget left focused would hold the keys in the shared holder
+            mock.patch("urwid.vterm._widget._SIGNAL_KEYS", urwid.vterm._widget._SignalKeys()),
             mock.patch("urwid.vterm._pty.os.kill", side_effect=_forbidden_process_call),
             mock.patch("urwid.vterm._pty.os.killpg", side_effect=_forbidden_process_call),
             mock.patch("urwid.vterm._pty.signal.pthread_kill", side_effect=_forbidden_process_call),
