@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import errno
-import fcntl
 import os
 import selectors
 import signal
@@ -15,6 +14,11 @@ import urwid
 import urwid.ansi_parser
 import urwid.vterm
 from tests.util import external_loop
+
+try:
+    import fcntl
+except ImportError:  # Windows, where TermTestBase skips its tests
+    fcntl = None  # type: ignore[assignment]
 
 if typing.TYPE_CHECKING:
     from collections.abc import Callable

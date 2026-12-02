@@ -1,8 +1,6 @@
 from __future__ import annotations
 
-import fcntl
 import os
-import pty
 import selectors
 import socket
 import threading
@@ -13,7 +11,13 @@ from unittest import mock
 
 import urwid
 from tests.vterm.test_threaded_transport import WAIT, Channel
-from tests.vterm.util import forbidden
+from tests.vterm.util import IS_WINDOWS, forbidden
+
+try:
+    import fcntl
+    import pty
+except ImportError:  # Windows, where the tests that use them skip themselves
+    fcntl = pty = None  # type: ignore[assignment]
 from urwid.display.escape import window_size_report
 from urwid.vterm import InputClosedError, SessionClosedError, TransportClosedError
 
@@ -54,6 +58,11 @@ class SocketTransport(urwid.TerminalTransport):
         self.own, self.peer = socket.socketpair()
         self.own.setblocking(False)
         self.peer.setblocking(False)
+        if self.own.family in {socket.AF_INET, socket.AF_INET6}:
+            # Windows pairs over TCP loopback, where Nagle's algorithm holds a second small write until the first is
+            # acknowledged, so received() would return before it arrives
+            for end in (self.own, self.peer):
+                end.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
         self.started_at = (width, height)
 
     def fileno(self) -> int:
@@ -660,6 +669,7 @@ class ThreadedTransportWidgetTest(unittest.TestCase):
         self.assertFalse(any(thread.is_alive() for thread in transport._threads))
 
 
+@unittest.skipIf(IS_WINDOWS, "replaces the master of a pty, which Windows does not have")
 class MasterReplacementTest(unittest.TestCase):
     """Assigning :attr:`Terminal.master` of a watched pty moves the watch as one step."""
 
