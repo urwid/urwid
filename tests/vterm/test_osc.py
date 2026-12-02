@@ -308,7 +308,7 @@ class TermOscTest(TermTestBase):
         self.restart(term="xterm-256color")
         screen = mock.Mock(colors=256, terminal_default_colors=(None, None))
         loop = mock.Mock(screen=screen)
-        with mock.patch("urwid.vterm._widget.event_loop.get_running_loop_or_none", return_value=loop):
+        with mock.patch("urwid.event_loop.get_running_loop_or_none", return_value=loop):
             self.term.render(self.termsize, focus=False)
             screen.terminal_default_colors = (None, "rgb:ffff/ffff/ffff")
             self.write("\\e]11;?\x07")
@@ -324,7 +324,7 @@ class TermOscTest(TermTestBase):
             with self.subTest(colors=colors):
                 self.restart(term="xterm-256color")
                 loop = mock.Mock(screen=screen)
-                with mock.patch("urwid.vterm._widget.event_loop.get_running_loop_or_none", return_value=loop):
+                with mock.patch("urwid.event_loop.get_running_loop_or_none", return_value=loop):
                     self.term.render(self.termsize, focus=False)
                 self.assertEqual(self.term.term.display_default_colors, colors)
 
