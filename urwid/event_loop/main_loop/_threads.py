@@ -126,6 +126,33 @@ class _MainLoopThreads(_MainLoopAlarms):
             # The loop stopped before taking the call, so the call never runs.
             raise RuntimeError(_NOT_RUNNING)
 
+    def request_redraw(self) -> None:
+        """Ask the running loop to draw the screen once, soon.
+
+        The loop draws on its way back to idle only after its own callbacks.
+        Call this after changing widgets from code the loop does not call itself,
+        such as a callback given to asyncio directly or a coroutine that resumed after an ``await``.
+        The call is safe from any thread and from a signal handler.
+        The widgets themselves are still changed only on the thread running the event loop.
+        Requests made before the loop takes the first of them usually share one draw.
+        Before the loop starts and after it stopped, a request does nothing,
+        because :meth:`start` draws the whole screen.
+        With a screen that has no event loop support, such as the curses screen,
+        the draw waits like a :meth:`call_from_thread` call.
+
+        :raises RuntimeError: the loop runs on an event loop that cannot watch files,
+            such as :class:`AsyncioEventLoop` on asyncio's ``ProactorEventLoop``, the default on Windows.
+        """
+        if (state := self._thread_calls) is None:
+            return
+        if state is _NoThreadCalls.UNWATCHABLE:
+            raise RuntimeError(_CANNOT_WATCH)
+        if state.draw_requested:
+            return
+        state.draw_requested = True
+        with suppress(BlockingIOError):  # a full buffer means wake-ups are already pending
+            state.writer.send(b"\0")
+
     def _open_thread_calls(self) -> None:
         """Start accepting :meth:`call_from_thread` calls, unless a run of this loop already set them up."""
         if self._thread_calls is not None:
@@ -172,6 +199,9 @@ class _MainLoopThreads(_MainLoopAlarms):
         """
         with suppress(BlockingIOError):
             state.reader.recv(PIPE_BUFFER_READ_SIZE)
+        # After the read: a request made from here on sends a wake-up the read did not take, and so gets its own pass.
+        # A request made before it is drawn on the way back to idle from this pass.
+        state.draw_requested = False
         if not state.active:
             return  # dispatched after the run ended
         try:

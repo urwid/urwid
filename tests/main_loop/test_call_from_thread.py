@@ -18,8 +18,8 @@ from urwid import _selectors
 from urwid.event_loop import main_loop as main_loop_module
 
 
-class TestCallFromThread(unittest.TestCase):
-    """MainLoop.call_from_thread()."""
+class ThreadCallsTestCase(unittest.TestCase):
+    """Helpers to drive a select loop one iteration at a time, for the methods that wake it from other threads."""
 
     def _started(self, event_loop: urwid.EventLoop | None = None) -> tuple[urwid.MainLoop, urwid.SelectEventLoop]:
         """Return a started loop over a mock screen with its select loop, past the draw that start() schedules.
@@ -60,6 +60,10 @@ class TestCallFromThread(unittest.TestCase):
             "the iteration would wait for input",
         )
         event_loop._loop()
+
+
+class TestCallFromThread(ThreadCallsTestCase):
+    """MainLoop.call_from_thread()."""
 
     def test_calls_run_in_order_on_the_loop_thread(self) -> None:
         """Calls from a worker thread run in order, with their arguments, on the loop thread with the loop current."""
@@ -470,6 +474,8 @@ class TestCallFromThread(unittest.TestCase):
 
         with self.assertRaisesRegex(RuntimeError, "cannot watch files"):
             loop.call_from_thread(print)
+        with self.assertRaisesRegex(RuntimeError, "cannot watch files"):
+            loop.request_redraw()
         self.assertEqual([(-1, -1)], [(reader.fileno(), writer.fileno()) for reader, writer in pairs])
         loop.stop()
         event_loop.remove_watch_file.assert_not_called()
@@ -498,3 +504,65 @@ class TestCallFromThread(unittest.TestCase):
         screen.unhook_event_loop.assert_called()
         screen.stop.assert_called_once_with()
         self.assertIsNone(urwid.get_running_loop_or_none())
+
+
+class TestRequestRedraw(ThreadCallsTestCase):
+    """MainLoop.request_redraw()."""
+
+    def test_requests_from_a_thread_coalesce_into_one_draw(self) -> None:
+        """Many requests from a worker wake the loop once, and the pass that takes them draws once."""
+        loop, event_loop = self._started()
+        draw_screen = typing.cast("unittest.mock.Mock", loop.screen).draw_screen
+        draws = draw_screen.call_count
+        state = loop._thread_calls
+        assert state is not None
+        worker = threading.Thread(target=lambda: [loop.request_redraw() for _ in range(100)])
+        worker.start()
+        worker.join(5)
+
+        self.assertEqual(1, len(state.reader.recv(main_loop_module.PIPE_BUFFER_READ_SIZE, socket.MSG_PEEK)))
+        self._step(loop, event_loop)
+        self.assertFalse(self._wake_up_pending(loop))
+        self._settle(event_loop)  # the draw on the way back to idle
+        self.assertEqual(draws + 1, draw_screen.call_count)
+
+    def test_request_after_the_pass_took_the_last_one_wakes_the_loop_again(self) -> None:
+        """A request made once a pass took the earlier ones, here by a call that pass runs, gets a pass of its own."""
+        loop, event_loop = self._started()
+        loop.request_redraw()
+        loop.call_from_thread(loop.request_redraw)
+        self._step(loop, event_loop)
+
+        self.assertTrue(self._wake_up_pending(loop))
+        self._settle(event_loop)
+        self.assertFalse(self._wake_up_pending(loop))
+
+    def test_request_does_nothing_when_the_loop_is_not_running(self) -> None:
+        """Before the loop starts and after it stopped, a request neither raises nor wakes a later run."""
+        event_loop = urwid.SelectEventLoop()
+        loop = external_loop(event_loop=event_loop)
+        loop.request_redraw()
+
+        loop.set_alarm_in(0, stop_screen_cb)
+        loop.run()
+        loop.request_redraw()
+        loop.start()
+        self.addCleanup(loop.stop)
+        self._settle(event_loop)
+        self.assertFalse(self._wake_up_pending(loop))
+
+    def test_failed_wake_up_does_not_block_requests_after_the_next_draw(self) -> None:
+        """A request whose wake-up failed to send raises, and the next draw lets a request wake the loop again."""
+        loop, event_loop = self._started()
+        with (
+            unittest.mock.patch.object(socket.socket, "send", side_effect=OSError),
+            self.assertRaises(OSError),
+        ):
+            loop.request_redraw()
+        loop.request_redraw()
+        self.assertFalse(self._wake_up_pending(loop))
+
+        loop.draw_screen()
+        loop.request_redraw()
+        self.assertTrue(self._wake_up_pending(loop))
+        self._settle(event_loop)
