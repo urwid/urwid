@@ -5,10 +5,12 @@ import concurrent.futures
 import contextlib
 import gc
 import socket
+import sys
 import threading
 import time
 import typing
 import unittest.mock
+import weakref
 
 import urwid
 import urwid.testing
@@ -476,6 +478,8 @@ class TestCallFromThread(ThreadCallsTestCase):
             loop.call_from_thread(print)
         with self.assertRaisesRegex(RuntimeError, "cannot watch files"):
             loop.request_redraw()
+        with self.assertRaisesRegex(RuntimeError, "cannot watch files"):
+            loop.submit_from_thread(print)
         self.assertEqual([(-1, -1)], [(reader.fileno(), writer.fileno()) for reader, writer in pairs])
         loop.stop()
         event_loop.remove_watch_file.assert_not_called()
@@ -483,7 +487,7 @@ class TestCallFromThread(ThreadCallsTestCase):
             loop.call_from_thread(print)
 
     def test_failed_watch_removal_still_drops_the_calls_and_stops(self) -> None:
-        """A stop() whose event loop fails to remove the wake-up watch still drops the calls and stops the screen."""
+        """A stop() whose event loop fails to remove the wake-up watch still drops the calls, cancels, and stops."""
         event_loop = unittest.mock.Mock(spec=urwid.SelectEventLoop)
         event_loop.remove_watch_file.side_effect = OSError
         loop = external_loop(event_loop=event_loop)
@@ -491,7 +495,7 @@ class TestCallFromThread(ThreadCallsTestCase):
         loop.start()
         state = loop._thread_calls
         assert state is not None
-        state.calls.append(print)
+        future = loop.submit_from_thread(print)
 
         with self.assertRaises(OSError):
             loop.stop()
@@ -500,6 +504,7 @@ class TestCallFromThread(ThreadCallsTestCase):
         with self.assertRaises(RuntimeError):
             loop.call_from_thread(print)
         self.assertEqual(0, len(state.calls))
+        self.assertTrue(future.cancelled())
         event_loop.remove_enter_idle.assert_called_once()
         screen.unhook_event_loop.assert_called()
         screen.stop.assert_called_once_with()
@@ -566,3 +571,167 @@ class TestRequestRedraw(ThreadCallsTestCase):
         loop.request_redraw()
         self.assertTrue(self._wake_up_pending(loop))
         self._settle(event_loop)
+
+
+class TestSubmitFromThread(ThreadCallsTestCase):
+    """MainLoop.submit_from_thread()."""
+
+    def test_results_reach_a_worker_in_order(self) -> None:
+        """A worker gets the result of each call, which ran in order on the loop thread with the loop current."""
+        results: list[tuple[int, int, bool]] = []
+
+        def record(number: int, *, offset: int) -> tuple[int, int, bool]:
+            return number + offset, threading.get_ident(), urwid.get_running_loop_or_none() is loop
+
+        def work() -> None:
+            futures = [loop.submit_from_thread(record, number, offset=1) for number in range(200)]
+            results.extend(future.result(5) for future in futures)
+            loop.call_from_thread(stop_screen_cb)
+
+        loop = external_loop()
+        with concurrent.futures.ThreadPoolExecutor(max_workers=1) as executor:
+            loop.set_alarm_in(0, lambda *_args: executor.submit(work))
+            loop.set_alarm_in(10, stop_screen_cb)  # guard: the worker's last call never arrives
+            loop.run()
+
+        loop_thread = threading.get_ident()
+        self.assertEqual([(number + 1, loop_thread, True) for number in range(200)], results)
+
+    def test_exception_resolves_the_future_and_is_not_logged(self) -> None:
+        """A call that raises puts the exception into its future instead of the log, and the next call runs."""
+        error = ValueError("from the callback")
+
+        def fail() -> typing.NoReturn:
+            raise error
+
+        loop, event_loop = self._started()
+        failed = loop.submit_from_thread(fail)
+        following = loop.submit_from_thread(len, "next")
+        with self.assertNoLogs(loop.logger):
+            self._step(loop, event_loop)
+
+        self.assertIs(error, failed.exception(0))
+        self.assertEqual(4, following.result(0))
+
+    @unittest.skipUnless(sys.implementation.name == "cpython", "relies on reference counting freeing objects at once")
+    def test_failed_call_keeps_nothing_alive_through_a_cycle(self) -> None:
+        """A future resolved with an exception holds no cycle that keeps it or the call's arguments alive."""
+
+        class Argument:
+            """An argument object that a weak reference can watch."""
+
+        def fail(_argument: Argument) -> typing.NoReturn:
+            raise ValueError
+
+        loop, event_loop = self._started()
+        argument = Argument()
+        watched = weakref.ref(argument)
+        future = loop.submit_from_thread(fail, argument)
+        del argument
+        gc.disable()
+        try:
+            self._step(loop, event_loop)
+            self.assertIsInstance(future.exception(0), ValueError)
+            del future
+            self.assertIsNone(watched())
+        finally:
+            gc.enable()
+
+    def test_base_exception_resolves_the_future_and_propagates(self) -> None:
+        """A BaseException that is not an Exception resolves the future and still leaves the pass."""
+
+        class Abort(BaseException):
+            """A BaseException the test raises from the call."""
+
+        def abort() -> typing.NoReturn:
+            raise Abort
+
+        loop, event_loop = self._started()
+        future = loop.submit_from_thread(abort)
+        with self.assertRaises(Abort):
+            self._step(loop, event_loop)
+
+        self.assertIsInstance(future.exception(0), Abort)
+
+    def test_raising_done_callback_does_not_leave_other_futures_pending(self) -> None:
+        """A done callback that raises during stop() still lets every other queued future be cancelled."""
+
+        class Abort(BaseException):
+            """A BaseException that concurrent.futures does not catch around a done callback."""
+
+        def raise_abort(_future: concurrent.futures.Future[typing.Any]) -> typing.NoReturn:
+            raise Abort
+
+        loop, _event_loop = self._started()
+        futures = [loop.submit_from_thread(print) for _ in range(3)]
+        futures[0].add_done_callback(raise_abort)
+        futures[1].add_done_callback(raise_abort)
+        with self.assertLogs(loop.logger, "ERROR"), self.assertRaises(Abort):
+            loop.stop()
+
+        self.assertEqual([True, True, True], [future.cancelled() for future in futures])
+
+    def test_exit_main_loop_resolves_the_future_and_stops(self) -> None:
+        """ExitMainLoop raised by the call resolves its future and still reaches the event loop."""
+        loop, event_loop = self._started()
+        future = loop.submit_from_thread(stop_screen_cb)
+        with self.assertRaises(urwid.ExitMainLoop):
+            self._step(loop, event_loop)
+
+        self.assertIsInstance(future.exception(0), urwid.ExitMainLoop)
+
+    def test_stop_cancels_the_calls_that_did_not_run(self) -> None:
+        """A call that stops the loop gets its result, and the futures of the calls queued after it are cancelled."""
+        loop, event_loop = self._started()
+        stopping = loop.submit_from_thread(loop.stop)
+        dropped = [loop.submit_from_thread(print) for _ in range(3)]
+        self._step(loop, event_loop)
+
+        self.assertIsNone(stopping.result(0))
+        self.assertTrue(all(future.cancelled() for future in dropped))
+
+    def test_waiting_worker_is_released_by_stop(self) -> None:
+        """A worker waiting for a call that the loop never runs is released by stop() with a cancellation."""
+        outcome: list[BaseException] = []
+        waiting = threading.Event()
+
+        def work() -> None:
+            future = loop.submit_from_thread(print)
+            waiting.set()
+            try:
+                future.result(5)
+            except BaseException as exc:  # noqa: BLE001  # recorded for the assertion
+                outcome.append(exc)
+
+        loop, _event_loop = self._started()
+        worker = threading.Thread(target=work)
+        worker.start()
+        self.assertTrue(waiting.wait(5))
+        loop.stop()
+        worker.join(5)
+
+        self.assertFalse(worker.is_alive())
+        self.assertEqual([concurrent.futures.CancelledError], [type(exc) for exc in outcome])
+
+    def test_cancelled_future_skips_the_call(self) -> None:
+        """A future cancelled before the loop takes its call skips the call."""
+        seen: list[str] = []
+        loop, event_loop = self._started()
+        future = loop.submit_from_thread(seen.append, "skipped")
+        self.assertTrue(future.cancel())
+        self._step(loop, event_loop)
+
+        self.assertEqual([], seen)
+
+    def test_refused_like_call_from_thread(self) -> None:
+        """An ``async def`` callback, and a loop that is not running, are refused as call_from_thread() refuses them."""
+
+        async def callback() -> None:
+            pass
+
+        loop, _event_loop = self._started()
+        with self.assertRaisesRegex(TypeError, "submit_from_thread"):
+            loop.submit_from_thread(callback)
+        loop.stop()
+        with self.assertRaisesRegex(RuntimeError, "not running"):
+            loop.submit_from_thread(print)

@@ -669,8 +669,12 @@ class MainLoopTestMixin:
         self.assertIsNone(urwid.get_running_loop_or_none())
 
     def test_main_loop_call_from_thread(self) -> None:
-        """A call from another thread runs on the loop thread with the loop current, and can stop the loop."""
+        """A call from another thread runs on the loop thread with the loop current, and can stop the loop.
+
+        A submitted call hands its result back to the thread.
+        """
         seen: list[tuple[str, int, bool]] = []
+        submitted: list[int] = []
 
         def record(name: str) -> None:
             seen.append((name, threading.get_ident(), urwid.get_running_loop_or_none() is loop))
@@ -681,6 +685,7 @@ class MainLoopTestMixin:
 
         def work() -> None:
             loop.call_from_thread(record, "first")
+            submitted.append(loop.submit_from_thread(threading.get_ident).result(5))
             loop.call_from_thread(finish)
 
         def give_up() -> typing.NoReturn:
@@ -705,6 +710,7 @@ class MainLoopTestMixin:
 
         loop_thread = threading.get_ident()
         self.assertEqual([("first", loop_thread, True), ("finish", loop_thread, True)], seen)
+        self.assertEqual([loop_thread], submitted)
 
     def test_main_loop_request_redraw_from_thread(self) -> None:
         """A redraw requested from another thread is drawn while nothing else wakes the loop."""

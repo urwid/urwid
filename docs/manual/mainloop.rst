@@ -175,6 +175,21 @@ waits for the next input or alarm unless the loop polls: see
 :ref:`screens-without-event-loop-support`.
 It is safe to call from a signal handler as well.
 
+A worker that needs what the call returns, or has to wait until the call has run,
+uses :meth:`MainLoop.submit_from_thread` instead.
+It returns a :class:`concurrent.futures.Future`::
+
+    def work(loop: urwid.MainLoop) -> None:
+        name = loop.submit_from_thread(name_edit.get_edit_text).result(timeout=10)
+        upload(name)
+
+The future resolves with the callback's result, or with the exception it raised,
+which is then not logged.
+It is cancelled when the loop stops before the call ran, so a waiting worker
+gets :exc:`concurrent.futures.CancelledError` instead of waiting forever.
+Never wait for the future on the loop's thread: the call runs on that thread, so
+the wait does not end.
+
 A worker that produces a stream of small updates, such as the lines of a log,
 does not make one call per line: each call costs a pass of the event loop.
 It collects the lines and asks for one drain while none is pending::

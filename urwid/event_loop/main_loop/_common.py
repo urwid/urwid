@@ -37,6 +37,7 @@ from contextlib import suppress
 from ..abstract_loop import ExitMainLoop
 
 if typing.TYPE_CHECKING:
+    import concurrent.futures
     import socket
     from collections.abc import Callable
 
@@ -71,12 +72,18 @@ class _Activation:
 
 
 class _ThreadCall:
-    """One call queued by :meth:`MainLoop.call_from_thread`."""
+    """One call queued by :meth:`MainLoop.call_from_thread` or :meth:`MainLoop.submit_from_thread`."""
 
-    __slots__ = ("__weakref__", "call", "taken")
+    __slots__ = ("__weakref__", "call", "future", "taken")
 
-    def __init__(self, call: Callable[[], object]) -> None:
+    def __init__(
+        self,
+        call: Callable[[], object],
+        *,
+        future: concurrent.futures.Future[typing.Any] | None = None,
+    ) -> None:
         self.call: typing.Final = call
+        self.future: typing.Final = future  # the future submit_from_thread() returned, cancelled if the call is dropped
         # Set by the loop thread before it runs the call, so the sender can tell a call that ran from a dropped one.
         self.taken = False
 
