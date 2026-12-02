@@ -246,7 +246,7 @@ class TestScreenInput(unittest.TestCase):
         On a console without VT processing, neither the start nor its undo writes escape sequences.
         A console that had VT processing before gets the usual restore sequences.
         """
-        vt = _win32.ENABLE_VIRTUAL_TERMINAL_PROCESSING
+        vt = _win32.ConsoleOutputMode.ENABLE_VIRTUAL_TERMINAL_PROCESSING
         for failure, original_mode, mode_results, restored, writes, kwargs, error in (
             ("output mode", 0, [0], [], False, {}, RuntimeError),
             (

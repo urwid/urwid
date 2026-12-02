@@ -193,7 +193,7 @@ class Screen(_raw_display_base.Screen):
         # undoing a failed start must not write escape sequences that such a console prints as text.
         output_is_console = bool(_win32.GetConsoleMode(handle_out, byref(original_out_mode)))
         self._console_without_vt = output_is_console and not (
-            original_out_mode.value & _win32.ENABLE_VIRTUAL_TERMINAL_PROCESSING
+            original_out_mode.value & _win32.ConsoleOutputMode.ENABLE_VIRTUAL_TERMINAL_PROCESSING
         )
 
         if args or kwargs:
@@ -204,10 +204,14 @@ class Screen(_raw_display_base.Screen):
         # In that case there is no console mode to negotiate, same as a POSIX terminal which is not a tty.
         if output_is_console and _win32.GetConsoleMode(handle_in, byref(original_in_mode)):
             dword_out_mode = DWORD(
-                original_out_mode.value | _win32.ENABLE_VIRTUAL_TERMINAL_PROCESSING | _win32.DISABLE_NEWLINE_AUTO_RETURN
+                original_out_mode.value
+                | _win32.ConsoleOutputMode.ENABLE_VIRTUAL_TERMINAL_PROCESSING
+                | _win32.ConsoleOutputMode.DISABLE_NEWLINE_AUTO_RETURN
             )
             dword_in_mode = DWORD(
-                original_in_mode.value | _win32.ENABLE_WINDOW_INPUT | _win32.ENABLE_VIRTUAL_TERMINAL_INPUT
+                original_in_mode.value
+                | _win32.ConsoleInputMode.ENABLE_WINDOW_INPUT
+                | _win32.ConsoleInputMode.ENABLE_VIRTUAL_TERMINAL_INPUT
             )
 
             if not (ok := _win32.SetConsoleMode(handle_out, dword_out_mode)):

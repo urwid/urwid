@@ -126,7 +126,8 @@ class RealTerminal:
             mode = ctypes.wintypes.DWORD(0)
             if not _win32.GetConsoleMode(handle, ctypes.byref(mode)):
                 return None
-            processed = bool(mode.value & _win32.ENABLE_PROCESSED_INPUT)
+            flag = _win32.ConsoleInputMode.ENABLE_PROCESSED_INPUT
+            processed = bool(mode.value & flag)
             skeys = (b"\x03" if processed else b"\x00", b"\x00", b"\x00", b"\x00", b"\x00")
 
             if intr is None:
@@ -138,11 +139,7 @@ class RealTerminal:
                 or (isinstance(intr, bytes) and intr == b"\x00")
             )
             if as_key != processed:
-                new_mode = (
-                    mode.value | _win32.ENABLE_PROCESSED_INPUT
-                    if as_key
-                    else mode.value & ~_win32.ENABLE_PROCESSED_INPUT
-                )
+                new_mode = mode.value | flag if as_key else mode.value & ~int(flag)
                 if not _win32.SetConsoleMode(handle, new_mode):
                     raise ctypes.WinError()
                 self._signal_keys_set = True
