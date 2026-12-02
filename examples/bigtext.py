@@ -1,4 +1,4 @@
-#!/usr/bin/env python
+#!/usr/bin/env python3
 #
 # Urwid BigText example program
 #    Copyright (C) 2004-2009  Ian Ward
@@ -18,17 +18,42 @@
 #    Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 #
 # Urwid web site: https://urwid.org/
+#
+# /// script
+# requires-python = ">=3.11"
+# dependencies = [
+#     "urwid>=5.0.0",
+# ]
+# ///
+"""Show a text in a BigText font chosen from a list, to compare the fonts and check how a terminal draws them.
 
-"""Urwid example demonstrating use of the BigText widget."""
+The window shows the text in the chosen font, the characters the font has, and the list of fonts.
+Fonts that need UTF-8 are listed as unavailable when the terminal's encoding is not UTF-8.
+The text is edited in place, and the font is chosen from the list;
+:kbd:`Tab` and :kbd:`Shift+Tab` move the focus.
+:kbd:`F8` asks whether to quit, :kbd:`Y` confirms, and :kbd:`N` goes back.
+
+``--font`` and ``--text`` choose what is shown first,
+so a font or a text can be checked without moving through the list.
+
+The script reads and writes no files.
+It exits with status 0, and with status 2 when an option is invalid.
+"""
 
 from __future__ import annotations
 
+import argparse
+import sys
 import typing
 
 import urwid
 
 if typing.TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Sequence
+
+# the font and the text shown when no option chooses them
+DEFAULT_FONT: typing.Final = "Thin 6x6"
+DEFAULT_TEXT: typing.Final = "Urwid BigText example"
 
 
 class SwitchingPadding(urwid.Padding[urwid.BigText]):
@@ -68,6 +93,19 @@ class BigTextDisplay:
         ("chars", "light gray", "black"),
         ("exit", "white", "dark cyan"),
     ]
+
+    def __init__(self, *, font: str = DEFAULT_FONT, text: str = DEFAULT_TEXT) -> None:
+        """Build the application, showing *text* in the font named *font* when it starts.
+
+        :raises ValueError: no available font is named *font*.
+        """
+        self.font_name = font
+        self.text = text
+        self.font_buttons: list[urwid.AttrMap[urwid.RadioButton] | urwid.AttrMap[urwid.Text]] = []
+        self.bigtext = urwid.BigText("", None)  # type: ignore[arg-type]  # font assigned before render
+        self.chars_avail = urwid.Text("", wrap=urwid.ANY)
+        self.view, self.exit_view = self.setup_view()
+        self.loop = urwid.MainLoop(self.view, self.palette, unhandled_input=self.unhandled_input)
 
     def create_radio_button(
         self,
@@ -141,11 +179,12 @@ class BigTextDisplay:
         """Build the main view and the exit-confirmation overlay.
 
         :returns: the main frame, and an overlay of the exit prompt on top of that frame
+        :raises ValueError: no available font has the name the application was built with.
         """
         fonts = urwid.get_all_fonts()
         # setup mode radio buttons
-        self.font_buttons: list[urwid.AttrMap[urwid.RadioButton] | urwid.AttrMap[urwid.Text]] = []
         group: list[urwid.RadioButton] = []
+        chosen_font_rb: urwid.AttrMap[urwid.RadioButton] | None = None
         utf8 = urwid.get_encoding_mode() == "utf8"
         for name, fontcls in fonts:
             font = fontcls()
@@ -155,13 +194,12 @@ class BigTextDisplay:
             else:
                 radio = self.create_radio_button(group, name, font, self.set_font_event)
                 rb = radio
-                if fontcls == urwid.Thin6x6Font:
+                if name == self.font_name:
                     chosen_font_rb = radio
-                    exit_font = font
             self.font_buttons.append(rb)
+        if chosen_font_rb is None:
+            raise ValueError(f"No available font is named {self.font_name!r}")
 
-        # Create BigText
-        self.bigtext = urwid.BigText("", None)  # type: ignore[arg-type]  # font assigned before render
         bt = urwid.BoxAdapter(
             urwid.Filler(
                 urwid.AttrMap(
@@ -177,13 +215,12 @@ class BigTextDisplay:
 
         # Create chars_avail
         cah = urwid.Text("Characters Available:")
-        self.chars_avail = urwid.Text("", wrap=urwid.ANY)
         ca = urwid.AttrMap(self.chars_avail, "chars")
 
         chosen_font_rb.original_widget.set_state(True)  # causes set_font_event call
 
         # Create Edit widget
-        edit = self.create_edit("", "Urwid BigText example", self.edit_change_event)
+        edit = self.create_edit("", self.text, self.edit_change_event)
 
         # ListBox
         chars = urwid.Pile([cah, ca])
@@ -208,7 +245,8 @@ class BigTextDisplay:
 
         # Exit message
         exit_w = urwid.Overlay(
-            urwid.BigText(("exit", " Quit? "), exit_font),
+            # the one font that needs no UTF-8, so it is there on every terminal
+            urwid.BigText(("exit", " Quit? "), urwid.Thin6x6Font()),
             w,
             urwid.CENTER,
             None,
@@ -218,9 +256,7 @@ class BigTextDisplay:
         return w, exit_w
 
     def main(self) -> None:
-        """Build the view and run the main loop until the user exits."""
-        self.view, self.exit_view = self.setup_view()
-        self.loop = urwid.MainLoop(self.view, self.palette, unhandled_input=self.unhandled_input)
+        """Run the main loop until the user exits."""
         self.loop.run()
 
     def unhandled_input(self, key: str | tuple[str, int, int, int]) -> bool | None:
@@ -243,10 +279,33 @@ class BigTextDisplay:
         return None
 
 
-def main() -> None:
-    """Run the BigText example program."""
-    BigTextDisplay().main()
+def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
+    """Parse the command line, exiting with status 2 when it is invalid."""
+    parser = argparse.ArgumentParser(description=__doc__.partition("\n")[0])
+    parser.add_argument(
+        "--font",
+        choices=[name for name, _font in urwid.get_all_fonts()],
+        default=DEFAULT_FONT,
+        help="font shown first (default: %(default)s)",
+    )
+    parser.add_argument(
+        "--text",
+        default=DEFAULT_TEXT,
+        help="text shown first (default: %(default)s)",
+    )
+    args = parser.parse_args(argv)
+    font = dict(urwid.get_all_fonts())[args.font]()
+    if font.utf8_required and urwid.get_encoding_mode() != "utf8":
+        parser.error(f"the font {args.font!r} needs a UTF-8 terminal")
+    return args
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    """Run the BigText example program and return the process exit status."""
+    args = parse_args(argv)
+    BigTextDisplay(font=args.font, text=args.text).main()
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
