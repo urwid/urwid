@@ -26,10 +26,13 @@ from __future__ import annotations
 
 import contextvars
 import enum
+import inspect
 import sys
 import threading
 import typing
+import weakref
 from collections import deque
+from contextlib import suppress
 
 from ..abstract_loop import ExitMainLoop
 
@@ -149,6 +152,18 @@ def get_running_loop() -> MainLoop:
     if (loop := get_running_loop_or_none()) is None:
         raise RuntimeError("no urwid MainLoop is running in this thread or task")
     return loop
+
+
+def _hold_callback(callback: Callable[..., object]) -> Callable[[], Callable[..., object] | None]:
+    """Return a getter of *callback* that holds a bound method through a weak reference.
+
+    A bound method of an object that cannot be weakly referenced, and any other callable, is held strongly.
+    The getter returns None once the method's object is gone.
+    """
+    if inspect.ismethod(callback):
+        with suppress(TypeError):  # the object takes no weak reference
+            return weakref.WeakMethod(callback)
+    return lambda: callback
 
 
 class CantUseExternalLoop(Exception):

@@ -34,13 +34,16 @@ from urwid.display.common import INPUT_DESCRIPTORS_CHANGED
 from urwid.util import StoppingContext
 
 from ..abstract_loop import ExitMainLoop
-from ._common import IS_WINDOWS, CantUseExternalLoop
+from ._common import IS_WINDOWS, CantUseExternalLoop, _hold_callback
 from ._input import _MainLoopInput
 
 if typing.TYPE_CHECKING:
     from collections.abc import Callable, Generator
 
     from ._input import _ExternalLoopScreen
+
+    # a subscribe_stop() callback, or a weak reference to its method, and its arguments
+    _StopSubscription = tuple[Callable[[], Callable[..., object] | None], tuple[typing.Any, ...]]
 
     class _EventLoopWithAlarmsStore(typing.Protocol):
         """Event loop that stores its alarms and watched files (like :class:`SelectEventLoop`).
@@ -59,6 +62,7 @@ class _MainLoopRun(_MainLoopInput):
 
     handle_mouse: bool
     idle_handle: typing.Any
+    _stop_subscriptions: dict[object, _StopSubscription]
 
     def run(self) -> None:
         """Start the main loop handling input events and updating the screen.
@@ -171,6 +175,7 @@ class _MainLoopRun(_MainLoopInput):
 
         An unfinished mouse drag ends first: each :meth:`subscribe_mouse_release` callback is called with ``None``.
         The loop stops being the running loop everywhere :meth:`start` made it one, also when a step raises.
+        The :meth:`subscribe_stop` callbacks are called last.
         """
         try:
             self._end_mouse_drag()
@@ -178,7 +183,57 @@ class _MainLoopRun(_MainLoopInput):
             try:
                 self._stop_hooks()
             finally:
-                self._deactivate()
+                try:
+                    self._deactivate()
+                finally:
+                    self._notify_stop()
+
+    def subscribe_stop(self, callback: Callable[..., object], *args: typing.Any) -> object:
+        """Call *callback* with *args* once, when the loop next stops.
+
+        The loop stops by :meth:`stop` and at the end of :meth:`run`; :meth:`paused` does not stop it.
+        The callbacks are called in the order they were subscribed,
+        once the loop removed its own hooks, stopped the screen and stopped being the running loop.
+        That is where code that registered alarms or watches through the loop removes them,
+        when the event loop goes on running after the loop stopped.
+        A bound method is held through a weak reference, so an object that subscribed is not kept alive.
+        A bound method of an object that cannot be weakly referenced, and any other callable, is held strongly
+        until the loop stops.
+        Subscribe in the thread that runs the loop.
+
+        :returns: a handle for :meth:`unsubscribe_stop`.
+        """
+        handle = object()
+        self._stop_subscriptions[handle] = (_hold_callback(callback), args)
+        return handle
+
+    def unsubscribe_stop(self, handle: object) -> bool:
+        """Remove the callback :meth:`subscribe_stop` returned *handle* for.
+
+        :returns: ``True`` if the callback was still subscribed,
+            ``False`` if the loop stopped since then or it was removed already.
+        """
+        return self._stop_subscriptions.pop(handle, None) is not None
+
+    def _notify_stop(self) -> None:
+        """Call each :meth:`subscribe_stop` callback, also when one before it raises.
+
+        The first exception a callback raised is raised once all are called, and each later one is logged.
+        """
+        pending = self._stop_subscriptions
+        self._stop_subscriptions = {}
+        first_error: BaseException | None = None
+        for get_callback, args in pending.values():
+            try:
+                if (callback := get_callback()) is not None:
+                    callback(*args)
+            except BaseException as exc:  # every subscriber has to learn that the loop stopped
+                if first_error is None:
+                    first_error = exc
+                else:
+                    self.logger.exception("A stop callback raised after an earlier one")
+        if first_error is not None:
+            raise first_error
 
     def _stop_hooks(self) -> None:
         """Remove the hooks :meth:`start` added to the event loop and stop the screen."""
@@ -277,7 +332,10 @@ class _MainLoopRun(_MainLoopInput):
                     finally:
                         self._remove_resize_alarm()
                         self._deactivate()
-                        self.screen.stop()
+                        try:
+                            self.screen.stop()
+                        finally:
+                            self._notify_stop()
         except BaseException:
             # start() may have failed after starting the screen or hooking the event loop.
             # It raised before making the loop the running one, so an enclosing run stays the running one.

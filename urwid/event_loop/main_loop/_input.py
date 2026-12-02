@@ -24,16 +24,15 @@
 
 from __future__ import annotations
 
-import inspect
 import threading
 import typing
-import weakref
-from contextlib import contextmanager, suppress
+from contextlib import contextmanager
 
 from urwid.command_map import Command, command_map
 from urwid.util import is_mouse_event
 from urwid.widget import MouseButton
 
+from ._common import _hold_callback
 from ._threads import _MainLoopThreads
 
 if typing.TYPE_CHECKING:
@@ -124,11 +123,7 @@ class _MainLoopInput(_MainLoopThreads):
         thread, button = self._dispatched_press
         if thread is not threading.current_thread():
             return False
-        weak_callback: weakref.WeakMethod[Callable[..., object]] | None = None
-        if inspect.ismethod(callback):
-            with suppress(TypeError):  # the object takes no weak reference
-                weak_callback = weakref.WeakMethod(callback)
-        self._mouse_release_subscriptions.append((weak_callback or (lambda: callback), args, button))
+        self._mouse_release_subscriptions.append((_hold_callback(callback), args, button))
         return True
 
     def _end_mouse_drag(self) -> None:
