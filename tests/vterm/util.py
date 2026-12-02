@@ -304,7 +304,7 @@ class TermTestBase(unittest.TestCase):
     def _install_patches(self) -> None:
         patches = [
             mock.patch("urwid.vterm._pty.pty.fork", return_value=(FAKE_PID, FAKE_MASTER_FD)),
-            mock.patch("urwid.vterm._widget.os.read", side_effect=self.pty.read),
+            mock.patch("urwid.vterm._pty.os.read", side_effect=self.pty.read),
             mock.patch("urwid.vterm._pty.os.write", side_effect=self.pty.write),
             mock.patch("urwid.vterm._pty.os.close", side_effect=self.pty.close),
             mock.patch("urwid.vterm._pty.os.kill", side_effect=self.pty.kill),
@@ -314,11 +314,11 @@ class TermTestBase(unittest.TestCase):
             mock.patch("urwid.vterm._pty.os.execvpe"),
             mock.patch("urwid.vterm._pty.fcntl.fcntl", side_effect=self.pty.fcntl),
             mock.patch("urwid.vterm._pty.fcntl.ioctl", return_value=0),
-            mock.patch("urwid.vterm._widget.atexit", self.atexit),
-            mock.patch("urwid.vterm._widget.RealTerminal", return_value=self.tty),
+            mock.patch("urwid.vterm._session.atexit", self.atexit),
+            mock.patch("urwid.vterm._session.RealTerminal", return_value=self.tty),
             # one for each test, so a widget an earlier test left focused holds nothing here
-            mock.patch("urwid.vterm._widget._SIGNAL_KEYS", urwid.vterm._widget._SignalKeys()),
-            mock.patch("urwid.vterm._widget.selectors.DefaultSelector", side_effect=lambda: FakeSelector(self.pty)),
+            mock.patch("urwid.vterm._session.SIGNAL_KEYS", urwid.vterm._session._SignalKeys()),
+            mock.patch("urwid.vterm._session.selectors.DefaultSelector", side_effect=lambda: FakeSelector(self.pty)),
         ]
         for patch in patches:
             patch.start()

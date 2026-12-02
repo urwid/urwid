@@ -132,7 +132,7 @@ class TransportTestBase(unittest.TestCase):
     def retry(self) -> None:
         """Run the alarm that retries the input not sent yet, as the event loop does."""
         delay, callback = self.loop.alarm.call_args.args
-        self.assertEqual(urwid.vterm._widget._UNSENT_RETRY_DELAY, delay)
+        self.assertEqual(urwid.vterm._session._UNSENT_RETRY_DELAY, delay)
         callback()
 
 
@@ -373,7 +373,7 @@ class TransportReportTest(TransportTestBase):
         self.transport.accept_report = 0
         self.transport.accept = 0
         self.term.render((41, 10))
-        with mock.patch("urwid.vterm._widget._UNSENT_INPUT_LIMIT", 0):
+        with mock.patch("urwid.vterm._session._UNSENT_INPUT_LIMIT", 0):
             self.output(b"\x1b[?2048l\x1b[?2048h")
         self.assertEqual(b"", self.transport.received())
         self.transport.accept_report = self.transport.accept = None
@@ -428,14 +428,14 @@ class TransportResizeOrderTest(TransportTestBase):
     def test_size_held_too_long_is_given_anyway(self) -> None:
         """Give the latest held size once the oldest waited the limit for input the peer does not take."""
         clock = [0.0]
-        with mock.patch("urwid.vterm._widget.time.monotonic", side_effect=lambda: clock[0]):
+        with mock.patch("urwid.vterm._session.time.monotonic", side_effect=lambda: clock[0]):
             self.term.render((41, 10))
             self.term.keypress((41, 10), "b")
             self.term.render((42, 11))
-            clock[0] = urwid.vterm._widget._HELD_SIZE_LIMIT / 2
+            clock[0] = urwid.vterm._session._HELD_SIZE_LIMIT / 2
             self.retry()
             self.assertEqual([], self.transport.events)
-            clock[0] = urwid.vterm._widget._HELD_SIZE_LIMIT
+            clock[0] = urwid.vterm._session._HELD_SIZE_LIMIT
             self.retry()
             self.assertEqual([(42, 11)], self.transport.events)
             self.transport.accept = None
@@ -445,11 +445,11 @@ class TransportResizeOrderTest(TransportTestBase):
     def test_replacing_size_keeps_the_time_of_the_first(self) -> None:
         """Count the limit from the first of the sizes that replaced each other, not from the last."""
         clock = [0.0]
-        with mock.patch("urwid.vterm._widget.time.monotonic", side_effect=lambda: clock[0]):
+        with mock.patch("urwid.vterm._session.time.monotonic", side_effect=lambda: clock[0]):
             self.term.render((41, 10))
-            clock[0] = urwid.vterm._widget._HELD_SIZE_LIMIT / 2
+            clock[0] = urwid.vterm._session._HELD_SIZE_LIMIT / 2
             self.term.render((42, 11))
-            clock[0] = urwid.vterm._widget._HELD_SIZE_LIMIT
+            clock[0] = urwid.vterm._session._HELD_SIZE_LIMIT
             self.retry()
         self.assertEqual([(42, 11)], self.transport.events)
 

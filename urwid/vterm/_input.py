@@ -1,0 +1,366 @@
+# Urwid terminal emulation widget
+#    Copyright (C) 2010  aszlig
+#    Copyright (C) 2011  Ian Ward
+#
+#    This library is free software; you can redistribute it and/or
+#    modify it under the terms of the GNU Lesser General Public
+#    License as published by the Free Software Foundation; either
+#    version 2.1 of the License, or (at your option) any later version.
+#
+#    This library is distributed in the hope that it will be useful,
+#    but WITHOUT ANY WARRANTY; without even the implied warranty of
+#    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+#    Lesser General Public License for more details.
+#
+#    You should have received a copy of the GNU Lesser General Public
+#    License along with this library; if not, write to the Free Software
+#    Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
+#
+# Urwid web site: https://urwid.org/
+
+
+"""The keys and mouse events :class:`Terminal` translates for its child."""
+
+from __future__ import annotations
+
+import types
+import typing
+
+from urwid.canvas.term import ESC
+from urwid.display.escape import (
+    _MOUSE_BYTE_OFFSET,
+    _MOUSE_COORD_OFFSET,
+    _MOUSE_MODIFIER_PREFIXES,
+    CSI,
+    MOUSE_X10_PAST_END,
+    MouseBit,
+    PrivateMode,
+    _mouse_button,
+)
+from urwid.vterm._keys import (
+    _C1_KEYS,
+    _KITTY_KEYBOARD_REPORTING_FLAGS,
+    _LEGACY_KEYS,
+    KEY_TRANSLATIONS,
+    KEY_TRANSLATIONS_DECCKM,
+    _kitty_key_report,
+    _xterm_key_sequence,
+)
+from urwid.vterm._view import _TerminalView
+from urwid.widget import MouseButton
+
+#: the tracking modes a Terminal recognises and sends no reports for
+_MOUSE_UNREPORTED_TRACKING_MODES: typing.Final = frozenset((None, PrivateMode.MOUSE_HIGHLIGHT_TRACKING))
+#: the buttons X10 compatibility mode reports, those of the mice it was made for
+_MOUSE_X10_BUTTONS: typing.Final = frozenset((MouseButton.LEFT, MouseButton.MIDDLE, MouseButton.RIGHT))
+#: the 0-based coordinate past what the X10 and the UTF-8 encoding can carry, which xterm sends as a NUL byte
+_MOUSE_COORDINATE_LIMITS: typing.Final = {
+    None: MOUSE_X10_PAST_END,
+    PrivateMode.MOUSE_UTF8_MODE: 2047 - _MOUSE_BYTE_OFFSET,
+}
+#: the button bits of a mouse report for each urwid button number, the inverse of the decoding in urwid.display.escape
+_MOUSE_BUTTON_CODES: typing.Final = {
+    _mouse_button(bits): bits
+    for bits in (
+        *range(3),
+        *(MouseBit.HIGH_BUTTON + n for n in range(4)),
+        *(MouseBit.EXTRA_BUTTON + n for n in range(4)),
+    )
+}
+#: the wheel buttons, whose release xterm does not report
+_MOUSE_WHEEL_BUTTONS: typing.Final = frozenset(range(MouseButton.WHEEL_UP, MouseButton.BACK))
+#: the keys that frame pasted text, which is sent as typed in a legacy terminal whatever the keyboard flags
+_PASTE_KEYS: typing.Final = frozenset(("begin paste", "end paste"))
+
+#: the cursor keys xterm sends for the mouse wheel in alternate scroll mode (1007), by wheel button, and how many it
+#: sends for one step of the wheel, as its default translations scroll-back(5,line) and scroll-forw(5,line) give
+_ALTERNATE_SCROLL_KEYS: typing.Final[types.MappingProxyType[int, str]] = types.MappingProxyType(
+    {MouseButton.WHEEL_UP: "up", MouseButton.WHEEL_DOWN: "down"}
+)
+_ALTERNATE_SCROLL_LINES: typing.Final = 5
+
+#: the focus event reports xterm sends in focus reporting mode (1004), by the urwid key the display reports them as
+_FOCUS_REPORTS: typing.Final = types.MappingProxyType({"focus in": b"\x1b[I", "focus out": b"\x1b[O"})
+
+
+def _mouse_report(code: int, col: int, row: int, release: bool, encoding: PrivateMode | None) -> bytes:
+    """Return the bytes xterm sends for a mouse event with button byte *code* at 0-based *col* and *row*.
+
+    :param release: the event is a release, which only the SGR encoding marks apart from the button byte.
+    :param encoding: the mode of the encoding, or None for the X10 encoding.
+    """
+    if encoding == PrivateMode.MOUSE_SGR_MODE:
+        return f"{CSI}<{code};{col + 1};{row + 1}{'m' if release else 'M'}".encode("ascii")
+
+    limit = _MOUSE_COORDINATE_LIMITS[encoding]
+    # a coordinate past the limit is sent as the limit, and the limit as a NUL byte
+    coordinates = (min(value, limit) for value in (col, row))
+    values = [
+        code + _MOUSE_BYTE_OFFSET,
+        *(0 if value == limit else value + _MOUSE_COORD_OFFSET for value in coordinates),
+    ]
+    if encoding == PrivateMode.MOUSE_UTF8_MODE:
+        # UTF-8 encoding: each value is a character, so one above 127 takes two bytes
+        return f"{CSI}M".encode("ascii") + "".join(map(chr, values)).encode("utf-8")
+    return f"{CSI}M".encode("ascii") + bytes(values)
+
+
+class _TerminalInput(_TerminalView):
+    """The keys and mouse events :class:`Terminal` translates for its child."""
+
+    escape_sequence: str | None
+    encoding: str
+    keygrab: bool
+    last_key: str | None
+    _pasting: bool
+    _pressed_button: int
+
+    def keypress(self, size: tuple[int, int], key: str) -> str | None:  # type: ignore[override]
+        """Translate *key* into the byte sequence the child process expects and write it to the pty.
+
+        :returns: ``None`` when the widget used *key*, or *key* when it did not: the child has exited, the key is
+            handed down to the parent outside a key grab, or the terminal type the child is given has no byte form for
+            it, as the ``linux`` one has none for a cursor or function key with shift, meta or ctrl.
+        """
+        if self._consume_terminate_request():
+            return key
+
+        grabbed = self.keygrab
+
+        if key in _FOCUS_REPORTS and self.term_modes.focus_reporting:
+            # a focus change is no key: it starts no key grab and does not scroll a view scrolled back
+            self._write_report(_FOCUS_REPORTS[key])
+            return None
+
+        if key in _PASTE_KEYS:
+            self._pasting = key == "begin paste"
+            if self.term_modes.bracketed_paste:
+                pass  # passthrough bracketed paste sequences
+            else:  # swallow bracketed paste sequences
+                self.last_key = key
+                return None
+
+        if key == "window resize":
+            width, height = size
+            self.touch_term(width, height)
+            return None
+
+        if self.last_key == key == self.escape_sequence:
+            # escape sequence pressed twice...
+            self.last_key = key
+            self.keygrab = True
+            # ... so pass it to the terminal
+        elif self.keygrab:
+            if self.escape_sequence == key:
+                # stop grabbing the terminal
+                self.keygrab = False
+                self.last_key = key
+                return None
+        else:
+            if key == "page up":
+                if self.term is not None:  # there is no scrollback before the first render
+                    self.term.scroll_buffer()
+                self.last_key = key
+                self._invalidate()
+                return None
+
+            if key == "page down":
+                if self.term is not None:  # there is no scrollback before the first render
+                    self.term.scroll_buffer(up=False)
+                self.last_key = key
+                self._invalidate()
+                return None
+
+            if self.escape_sequence is not None and self.last_key == self.escape_sequence != key:
+                # hand down keypress directly after ungrab.
+                self.last_key = key
+                return key
+
+            if self.escape_sequence == key:
+                # start grabbing the terminal
+                self.keygrab = True
+                self.last_key = key
+                return None
+
+            if self._command_map[key] is None or key == "enter":
+                # printable character or escape sequence means:
+                # lock in terminal...
+                self.keygrab = True
+                # ... and do key processing
+            else:
+                # hand down keypress
+                self.last_key = key
+                return key
+
+        self.last_key = key
+
+        sent = self._key_sequence(key)
+        if sent is None:
+            # the key is returned to the parent, so a key grab it started is not kept
+            self.keygrab = grabbed
+            return key
+
+        if self.term is None:
+            # Only touch_term() starts the child and creates the canvas, and render() normally calls it first.
+            width, height = size
+            self.touch_term(width, height)
+            if self.terminated:
+                return key
+
+        self.term.scroll_buffer(reset=True)  # type: ignore[union-attr]
+
+        self._send(sent.encode(self.encoding, "ignore"))
+
+        return None
+
+    def mouse_event(  # pyrefly: ignore[bad-override]  # a box widget, sized by two dimensions
+        self,
+        size: tuple[int, int],  # type: ignore[override]
+        event: str,
+        button: int,
+        col: int,
+        row: int,
+        focus: bool,
+    ) -> bool | None:
+        """Report a mouse event to the child in the tracking mode and the encoding the child turned on.
+
+        The report bytes are the ones xterm sends for the same event.
+
+        In alternate scroll mode (1007), while the child is on the alternate screen and does not track the mouse,
+        a wheel press without modifiers is sent as cursor up or down keys instead, as xterm sends them.
+
+        :returns: ``True`` when the child tracks the mouse, also for an event its tracking mode does not report,
+            and for a wheel press sent as cursor keys.
+            Such events are a drag under mode 1000, the release of a wheel button, and under X10 compatibility mode (9)
+            anything but a press of buttons 1 to 3.
+            ``False`` when the event is left to the parent, in these cases:
+
+            - the child has exited;
+            - the child does not track the mouse, or tracks it in highlight mode (1001), which is not implemented;
+            - the view is scrolled back from the screen the child sees;
+            - the event is not a press, a release or a drag.
+        """
+        if self.terminated or self.term is None or self.term.scrolling_up:
+            return False
+
+        modes = self.term_modes
+        if (
+            modes.mouse_tracking is None
+            and modes.alternate_scroll
+            and modes.alternate_screen
+            and event == "mouse press"
+            and button in _ALTERNATE_SCROLL_KEYS
+        ):
+            sent = self._key_sequence(_ALTERNATE_SCROLL_KEYS[button])
+            if sent is not None:
+                self._write_report((sent * _ALTERNATE_SCROLL_LINES).encode(self.encoding))
+            return True
+
+        if modes.mouse_tracking in _MOUSE_UNREPORTED_TRACKING_MODES:
+            return False
+
+        code = 0
+        action = event
+        for prefix, flag in _MOUSE_MODIFIER_PREFIXES:
+            if action.startswith(prefix):
+                code |= flag
+                action = action.removeprefix(prefix)
+
+        release = action == "mouse release"
+        x10 = modes.mouse_tracking == PrivateMode.MOUSE_X10
+        if action == "mouse press":
+            if x10:
+                # X10 compatibility reports no modifiers
+                if button not in _MOUSE_X10_BUTTONS:
+                    return True
+                code = 0
+            elif button not in _MOUSE_WHEEL_BUTTONS:
+                self._pressed_button = button
+        elif action == "mouse drag":
+            if x10 or modes.mouse_tracking == PrivateMode.MOUSE_REPORTING:
+                return True
+            button = button or self._pressed_button
+            code |= MouseBit.DRAG
+        elif release:
+            # an X10 report from the parent's terminal does not say which button was released
+            button = button or self._pressed_button
+            self._pressed_button = 0
+            if x10 or button in _MOUSE_WHEEL_BUTTONS:
+                return True
+        else:
+            return False
+
+        if release and modes.mouse_encoding != PrivateMode.MOUSE_SGR_MODE:
+            # without SGR, a release names no button, so it is sent also when its button is unknown
+            code |= MouseBit.BUTTON
+        elif button in _MOUSE_BUTTON_CODES:
+            code |= _MOUSE_BUTTON_CODES[button]
+        else:
+            return True
+
+        self._send(_mouse_report(code, col, row, release, modes.mouse_encoding))
+        return True
+
+    def _key_sequence(self, key: str) -> str | None:
+        """Return the characters the child receives for *key*, or ``None`` when its terminal type has none.
+
+        While the flags the child set with the kitty keyboard protocol change key reports, the keys are sent in that
+        protocol, except for pasted text, which is sent as a legacy terminal sends it.
+        """
+        name = key.removeprefix("meta ")
+        if name in _C1_KEYS:
+            key = key[: len(key) - len(name)] + _C1_KEYS[name]
+
+        flags = self.term_modes.keyboard_flags[-1] if self.term_modes.keyboard_flags else 0
+        if flags & _KITTY_KEYBOARD_REPORTING_FLAGS and not self._pasting and key not in _PASTE_KEYS:
+            sent = _kitty_key_report(key, flags)
+        else:
+            sent = self._legacy_key_sequence(key)
+
+        # ENTER transmits both a carriage return and linefeed in LF/NL mode.
+        if self.term_modes.lfnl and sent is not None and sent.endswith("\r"):
+            sent += "\n"
+
+        return sent
+
+    def _legacy_key_sequence(self, key: str) -> str | None:
+        """Return the characters the child's terminal type sends for *key*, or ``None`` when it has none.
+
+        ``xterm-256color`` sends the cursor, editing and function keys as xterm does, and any other key as ``linux``.
+        """
+        if self.term_type != "linux" and (
+            sent := _xterm_key_sequence(_LEGACY_KEYS.get(key, key), cursor_keys_application=self.term_modes.keys_decckm)
+        ):
+            return sent
+        meta = key.startswith("meta ")
+        sent = key.removeprefix("meta ")
+        sent = _LEGACY_KEYS.get(sent, sent)
+
+        if sent.startswith("ctrl "):
+            # C0 control characters only exist for "@", "A"-"Z" and "[\]^_"
+            char = sent.removeprefix("ctrl ")
+            # upper() of a non-ASCII letter can be an ASCII one: U+017F LATIN SMALL LETTER LONG S gives "S"
+            char = char.upper() if char.isascii() else char
+            if len(char) != 1 or not "@" <= char <= "_":
+                return None
+            sent = chr(ord(char) - ord("@"))
+        elif self.term_modes.keys_decckm and sent in KEY_TRANSLATIONS_DECCKM:
+            sent = KEY_TRANSLATIONS_DECCKM[sent]
+        elif sent == "backspace" and self.term_modes.backarrow_sends_backspace:
+            sent = "\b"
+        elif sent in KEY_TRANSLATIONS:
+            sent = KEY_TRANSLATIONS[sent]
+        elif len(sent) > 1 and (sent.isascii() or " " in sent):
+            # a key name such as "shift up", "focus in" or "super \u0436" has no form under TERM=linux, and is not
+            # written as text
+            return None
+
+        # Meta (Alt) sends ESC before the key's single character, as xterm does with metaSendsEscape.
+        # A key that is sent as an escape sequence has no such form.
+        if meta and len(sent) != 1:
+            return None
+
+        if meta:
+            sent = ESC + sent
+
+        return sent

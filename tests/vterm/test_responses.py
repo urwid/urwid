@@ -596,7 +596,7 @@ class TermResponsesTest(TermTestBase):
         ):
             with self.subTest(defaults=defaults):
                 loop = mock.Mock(screen=screen)
-                with mock.patch("urwid.vterm._widget.event_loop.get_running_loop_or_none", return_value=loop):
+                with mock.patch("urwid.event_loop.get_running_loop_or_none", return_value=loop):
                     self.term.render(self.termsize, focus=False)
                 self.assertEqual(self.term.term.display_default_colors, defaults)
 
@@ -615,7 +615,7 @@ class TermResponsesTest(TermTestBase):
         self.assertEqual(bytes(self.pty.from_widget), replies[:10])
 
         delay, retry = self.event_loop.alarm.call_args.args
-        self.assertEqual(delay, urwid.vterm._widget._UNSENT_RETRY_DELAY)
+        self.assertEqual(delay, urwid.vterm._session._UNSENT_RETRY_DELAY)
         self.pty.room = None
         retry()
         self.assertEqual(bytes(self.pty.from_widget), replies + b"a")
@@ -650,7 +650,7 @@ class TermResponsesTest(TermTestBase):
     def test_unsent_input_is_limited(self) -> None:
         """Drop input that would make the kept input longer than its limit, and send what was kept."""
         self.pty.room = 0
-        with mock.patch("urwid.vterm._widget._UNSENT_INPUT_LIMIT", 20):
+        with mock.patch("urwid.vterm._session._UNSENT_INPUT_LIMIT", 20):
             self.write("\\e[6n" * 3)
             self.term.wait_and_feed()
             self.term.keygrab = True

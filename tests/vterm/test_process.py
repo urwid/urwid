@@ -162,7 +162,7 @@ class TermProcessTest(TermTestBase):
         for label, patches, child_started, logged in (
             ("fork", lambda: [mock.patch("urwid.vterm._pty.pty.fork", side_effect=failure)], False, False),
             ("first resize", lambda: [mock.patch("urwid.vterm._pty.fcntl.ioctl", side_effect=failure)], False, False),
-            ("canvas", lambda: [mock.patch("urwid.vterm._widget.TermCanvas", side_effect=failure)], True, False),
+            ("canvas", lambda: [mock.patch("urwid.vterm._view.TermCanvas", side_effect=failure)], True, False),
             ("watch", lambda: [watch_failing()], True, False),
             (
                 "watch, then the resize of the rollback",
@@ -281,7 +281,7 @@ class TermProcessTest(TermTestBase):
                 self.assertTrue(self.pty.reaped)
                 self.assertEqual([signal.SIGHUP], self.pty.signals_sent)
                 loop.remove_watch_file.side_effect = None
-                with mock.patch("urwid.vterm._widget.os.read", side_effect=forbidden("os.read")):
+                with mock.patch("urwid.vterm._pty.os.read", side_effect=forbidden("os.read")):
                     term.feed()
                     term.feed()
                 closed.assert_not_called()

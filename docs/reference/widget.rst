@@ -371,6 +371,7 @@ Terminal
 ~~~~~~~~
 
 .. autoclass:: Terminal
+   :inherited-members: Widget
 
 .. autoclass:: TerminalOutput
 
