@@ -42,6 +42,8 @@ if typing.TYPE_CHECKING:
 #: the terminal types a TermCanvas emulates, the Linux console or xterm, which the child is given as TERM
 TermType: typing.TypeAlias = typing.Literal["linux", "xterm-256color"]
 TERM_TYPES: typing.Final = frozenset(typing.get_args(TermType))
+#: the number of lines that scrolled off the top of the main screen a TermCanvas keeps unless given another
+SCROLLBACK: typing.Final = 10000
 
 
 #: the final byte each TermCharset name is reported with, the inverse of _DESIGNATED_CHARSETS, ASCII for the default

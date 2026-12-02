@@ -296,6 +296,7 @@ class Terminal(Widget):
         pass_signal_keys: bool = True,
         term: TermType | None = None,
         transport: TerminalTransport | None = None,
+        scrollback: int = _term_state.SCROLLBACK,
     ) -> None:
         """Initialize a terminal emulator widget.
 
@@ -343,8 +344,10 @@ class Terminal(Widget):
         instead of a child process on a pty; *command* and *env* are then left out.
         On Windows, which has no pty, it is required.
 
-        :raises ValueError: *term* is not one of those terminal types, or *command* or *env* is given with
-            *transport*.
+        ``scrollback`` is the most lines that scrolled off the top of the main screen kept for :kbd:`Page Up`.
+
+        :raises ValueError: *term* is not one of those terminal types, *command* or *env* is given with
+            *transport*, or *scrollback* is negative.
         :raises NotImplementedError: no *transport* is given on Windows.
 
         .. note::
@@ -359,6 +362,8 @@ class Terminal(Widget):
             raise ValueError(f"term must be one of {sorted(_term_state.TERM_TYPES)}, not {term!r}")
         if transport is not None and (command is not None or env is not None):
             raise ValueError("command and env are for a child on a pty, which a transport replaces")
+        if scrollback < 0:
+            raise ValueError(f"scrollback must not be negative, not {scrollback!r}")
         if transport is None and sys.platform == "win32":
             raise NotImplementedError("a Terminal on Windows needs a transport: Windows has no pty for a child")
         super().__init__()
@@ -368,6 +373,7 @@ class Terminal(Widget):
         self.escape_sequence: str = escape_sequence or "ctrl a"
         self._scroll_on_output = scroll_on_output
         self._pass_signal_keys = pass_signal_keys
+        self._scrollback = scrollback
 
         self.env = dict(env or os.environ)
 
@@ -1028,6 +1034,7 @@ class Terminal(Widget):
                     self,
                     scroll_on_output=self._scroll_on_output,
                     term_type=self.term_type,
+                    scrollback=self._scrollback,
                 )
             else:
                 self.term.resize(width, height)

@@ -518,6 +518,7 @@ class TermCharsetsAndCellsTest(TermTestBase):
         self.term.term.scroll_buffer(up=True)
         self.term.term.scroll_buffer(reset=True)
         self.expect("3\n4\n5")
+
         # lines pushed into the scrollback at the old width are shown at the current one
         for width in (6, 14):
             with self.subTest(width=width):
@@ -533,6 +534,18 @@ class TermCharsetsAndCellsTest(TermTestBase):
         self.term.term.scroll_buffer(reset=True)
         self.resize(14, 5)
         self.assertEqual({cell for line in self.term.term.term[:2] for cell in line[10:]}, {(None, None, b" ")})
+
+    def test_scrollback_size(self) -> None:
+        """Keep at most the given number of lines that scrolled off, the newest ones, and refuse a negative number."""
+        for scrollback, view in ((2, "2\n3\n4"), (0, "4\n5\n6")):
+            with self.subTest(scrollback=scrollback):
+                self.restart(10, 3, scrollback=scrollback)
+                self.write("1\n2\n3\n4\n5\n6")
+                self.expect("4\n5\n6")
+                self.term.term.scroll_buffer(up=True, lines=1000)
+                self.expect(view)
+        with self.assertRaises(ValueError):
+            urwid.Terminal(["/bin/false"], main_loop=self.event_loop, scrollback=-1)
 
 
 if __name__ == "__main__":

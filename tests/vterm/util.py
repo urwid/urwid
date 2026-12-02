@@ -274,6 +274,7 @@ class TermTestBase(unittest.TestCase):
         scroll_on_output: bool = True,
         pass_signal_keys: bool = True,
         term: typing.Literal["linux", "xterm-256color"] = "linux",
+        scrollback: int = urwid.canvas.term._state.SCROLLBACK,
     ) -> None:
         """Replace the terminal under test with a fresh one on a fresh fake PTY, for one case of a table test."""
         self.term.terminate()
@@ -284,6 +285,7 @@ class TermTestBase(unittest.TestCase):
             scroll_on_output=scroll_on_output,
             pass_signal_keys=pass_signal_keys,
             term=term,
+            scrollback=scrollback,
         )
         self.resize(width, height, soft)
 

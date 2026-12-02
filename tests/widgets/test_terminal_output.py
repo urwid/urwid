@@ -413,6 +413,19 @@ class TerminalOutputTest(unittest.TestCase):
         self.assertFalse(output.mouse_event((4, 2), "mouse press", urwid.MouseButton.LEFT, 0, 0, focus=True))
         self.assertFalse(output.mouse_event((4, 2), "mouse release", urwid.MouseButton.WHEEL_UP, 0, 0, focus=True))
 
+    def test_scrollback_size(self) -> None:
+        """Keep at most the given number of lines that scrolled off, the newest ones, and refuse a negative number."""
+        for scrollback, view in ((2, [b"3", b"4"]), (0, [b"5", b"6"])):
+            with self.subTest(scrollback=scrollback):
+                output = urwid.TerminalOutput(size=(4, 2), scrollback=scrollback)
+                output.write("\n".join("123456"))
+                for _ in range(10):
+                    output.keypress((4, 2), "page up")
+
+                self.assertEqual(view, _text(output, (4, 2)))
+        with self.assertRaises(ValueError):
+            urwid.TerminalOutput(scrollback=-1)
+
     def test_write_while_scrolled_back(self) -> None:
         """Return the view to the bottom on a write, or keep it on the lines shown with scroll_on_output off."""
         for scroll_on_output, view in ((True, [b"6", b"7", b"8"]), (False, [b"1", b"2", b"3"])):
