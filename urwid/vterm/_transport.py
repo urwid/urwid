@@ -45,6 +45,13 @@ _LOGGER = logging.getLogger(__package__)
 _READ_SIZE: typing.Final = 1 << 16
 
 
+class _Size(typing.NamedTuple):
+    """A terminal size waiting in the queue of a :class:`ThreadedTransport` for :meth:`~ThreadedTransport.send_size`."""
+
+    width: int
+    height: int
+
+
 class TransportClosedError(Exception):
     """The transport was closed before it was started, so it cannot start."""
 
@@ -143,6 +150,8 @@ class ThreadedTransport(TerminalTransport):
     - A writer thread calls :meth:`send` with the input the widget gave :meth:`write`.
       The input waits in a queue of at most *max_queued* bytes, so a peer that stops reading
       does not block the widget: :meth:`write` then takes nothing.
+    - The same thread calls :meth:`send_size` with the sizes the widget gave :meth:`resize`,
+      in their place among the input the transport has taken.
 
     :param max_queued: the most bytes of input queued or being sent at once.
     :param close_timeout: how long :meth:`close` waits for the threads to end, in seconds.
@@ -160,6 +169,7 @@ class ThreadedTransport(TerminalTransport):
         "_queue",
         "_queued",
         "_read_end",
+        "_sending_size",
         "_state",
         "_threads",
         "_write_end",
@@ -173,10 +183,13 @@ class ThreadedTransport(TerminalTransport):
         self._lock = threading.Condition()
         # the state, changed under _lock: "new", "started" or "closed"
         self._state = "new"
-        self._queue: collections.deque[bytes] = collections.deque()
+        # input chunks and sizes, in the order the widget gave them; _queued counts the bytes of the chunks only
+        self._queue: collections.deque[bytes | _Size] = collections.deque()
         self._queued = 0
         # bytes of the chunk send() is called with, 0 while none is being sent
         self._in_flight = 0
+        # send_size() is running
+        self._sending_size = False
         # the closure send() reported, raised by the next write()
         self._input_closed: InputClosedError | SessionClosedError | None = None
         # the first error of receive() or send(), raised once by read() after the buffered output
@@ -211,6 +224,16 @@ class ThreadedTransport(TerminalTransport):
             Output that :meth:`receive` returned and the reader has not passed on yet is dropped,
             since the session ends also when :meth:`receive` never returns.
         :raises Exception: the channel failed; :meth:`read` raises it after the output that came before it.
+        """
+
+    def send_size(self, width: int, height: int) -> None:
+        """Tell the peer the terminal is now *width* by *height* characters, blocking, on the writer thread.
+
+        The default does nothing.
+
+        :raises InputClosedError: as :meth:`send`.
+        :raises SessionClosedError: as :meth:`send`.
+        :raises Exception: as :meth:`send`.
         """
 
     def disconnect(self) -> None:
@@ -302,7 +325,7 @@ class ThreadedTransport(TerminalTransport):
         return self._enqueue(data, report=False)
 
     def write_report(self, data: bytes) -> int:
-        """Queue *data* only while the queue is empty and :meth:`send` is not running.
+        """Queue *data* only while nothing is queued and neither :meth:`send` nor :meth:`send_size` is running.
 
         A report that waited behind input the peer does not read would describe a state that is over when it arrives.
 
@@ -318,7 +341,7 @@ class ThreadedTransport(TerminalTransport):
             if self._input_closed is not None:
                 # raised again on every call: without a reset its traceback would grow by each raise
                 raise self._input_closed.with_traceback(None)
-            if self._state != "started" or (report and (self._queue or self._in_flight)):
+            if self._state != "started" or (report and (self._queue or self._in_flight or self._sending_size)):
                 return 0
             taken = min(len(data), self._max_queued - self._queued - self._in_flight)
             if taken <= 0:
@@ -327,6 +350,22 @@ class ThreadedTransport(TerminalTransport):
             self._queued += taken
             self._lock.notify()
         return taken
+
+    def resize(self, width: int, height: int) -> None:
+        """Queue the size for :meth:`send_size` on the writer thread, without blocking.
+
+        A size still waiting is replaced, not followed, when no input was queued after it.
+        Before the start the size goes to :meth:`connect` instead, and after :meth:`close` or a closure that
+        :meth:`send` reported it is dropped.
+        """
+        with self._lock:
+            if self._state != "started" or self._input_closed is not None:
+                return
+            if self._queue and isinstance(self._queue[-1], _Size):
+                self._queue[-1] = _Size(width, height)
+            else:
+                self._queue.append(_Size(width, height))
+            self._lock.notify()
 
     def close(self) -> None:
         """Refuse further input, wake both threads, call :meth:`disconnect`, and wait for the threads.
@@ -405,22 +444,29 @@ class ThreadedTransport(TerminalTransport):
                 return
 
     def _write_loop(self) -> None:
-        """Call :meth:`send` with the queued input, one chunk at a time, until :meth:`close` is called."""
+        """Call :meth:`send` or :meth:`send_size` with each queued entry in turn, until :meth:`close` is called."""
         while True:
             with self._lock:
                 while not self._queue and self._state != "closed":
                     self._lock.wait()
                 if self._state == "closed":
                     return
-                chunk = self._queue.popleft()
-                self._queued -= len(chunk)
-                self._in_flight = len(chunk)
+                entry = self._queue.popleft()
+                if isinstance(entry, _Size):
+                    self._sending_size = True
+                else:
+                    self._queued -= len(entry)
+                    self._in_flight = len(entry)
             try:
-                self.send(chunk)
+                if isinstance(entry, _Size):
+                    self.send_size(entry.width, entry.height)
+                else:
+                    self.send(entry)
             except (InputClosedError, SessionClosedError) as exc:
                 with self._lock:
                     self._input_closed = exc
                     self._in_flight = 0
+                    self._sending_size = False
                     self._queue.clear()
                     self._queued = 0
                 if isinstance(exc, SessionClosedError):
@@ -429,7 +475,9 @@ class ThreadedTransport(TerminalTransport):
             except BaseException as exc:  # noqa: BLE001  # given to the widget by read()
                 with self._lock:
                     self._in_flight = 0
+                    self._sending_size = False
                 self._fail(exc)
                 return
             with self._lock:
                 self._in_flight = 0
+                self._sending_size = False

@@ -344,7 +344,8 @@ reads and writes without blocking; a child process on a pty is the transport
 of a :class:`Terminal` built without one.  A channel whose library only
 blocks, such as a websocket or a serial line library, is written on
 :class:`ThreadedTransport`: a subclass implements ``receive()`` and
-``send()``, and two threads keep the event loop from waiting on them.  With a
+``send()``, and ``send_size()`` for a peer that takes the terminal size, and
+two threads keep the event loop from waiting on them.  With a
 transport, ``term`` selects only the keys sent and the control functions read;
 what the peer takes the terminal to be is the transport's business.  For
 output with no input to send back, :class:`TerminalOutput` is the simpler
