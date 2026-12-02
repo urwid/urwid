@@ -162,7 +162,8 @@ terminal_tcp.py
 
 Source: :doc:`code/terminal_tcp`
 
-A Terminal widget connected to a local TCP echo server instead of a program on a pseudo-terminal
+A Terminal widget connected to a local TCP echo server instead of a program on a pseudo-terminal; it runs on
+Windows too
 
 
 terminal_ssh.py
@@ -171,7 +172,7 @@ terminal_ssh.py
 Source: :doc:`code/terminal_ssh`
 
 A shell on a remote host in a Terminal widget, over SSH with Paramiko; the example is a client and needs a host that
-runs an SSH server
+runs an SSH server, and it runs on Windows too
 
 
 external_editor.py

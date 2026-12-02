@@ -26,6 +26,7 @@ import atexit
 import contextlib
 import os
 import selectors
+import sys
 import time
 import types
 import typing
@@ -199,8 +200,58 @@ class _MasterView(TerminalTransport):
         """Do nothing: :meth:`Terminal.terminate` ends the child and closes the master."""
 
 
+class _SignalKeys:
+    """The signal keys of the terminal the process runs in, taken from it while any Terminal widget has the focus.
+
+    There is one for the process, as there is one such terminal: the keys are saved when the first widget takes them,
+    and given back when the last one does.
+    """
+
+    __slots__ = ("_holders", "saved")
+
+    def __init__(self) -> None:
+        """Start with no widget holding the keys and none saved."""
+        # the widgets that have the keys taken; one collected while it has them gives nothing back,
+        # since giving the keys back from a finaliser would change the tty wherever garbage collection runs
+        self._holders: weakref.WeakSet[Terminal] = weakref.WeakSet()
+        # the keys before the first widget took them, kept until the last one gives them back
+        self.saved: tuple[bytes, bytes, bytes, bytes, bytes] | None = None
+
+    def take(self, widget: Terminal) -> tuple[bytes, bytes, bytes, bytes, bytes] | None:
+        """Take the keys for *widget*.
+
+        The keys are taken from the terminal when no other widget has them.
+        Keys saved earlier are kept, so a widget collected while it had them does not make the next one save
+        the taken keys as the original ones.
+
+        :returns: the keys from before the first widget took them, ``None`` when there is no tty.
+        """
+        if not self._holders:
+            if self.saved is None:
+                self.saved = RealTerminal().tty_signal_keys()
+            RealTerminal().tty_signal_keys(*(["undefined"] * 5))  # type: ignore[arg-type]
+        self._holders.add(widget)
+        return self.saved
+
+    def give_back(self, widget: Terminal) -> None:
+        """Give the keys back for *widget*.
+
+        They go back to the terminal when no other widget has them, and nothing happens for a widget without them.
+        """
+        if widget not in self._holders:
+            return
+        self._holders.discard(widget)
+        if not self._holders:
+            saved, self.saved = self.saved, None
+            if saved:
+                RealTerminal().tty_signal_keys(*saved)
+
+
+_SIGNAL_KEYS: typing.Final = _SignalKeys()
+
+
 class Terminal(Widget):
-    """Widget that runs a child process (or callable) and renders its terminal output."""
+    """Widget that renders the terminal output of a child process (or callable) on a pty, or of a transport's peer."""
 
     _selectable = True
     _sizing = frozenset([Sizing.BOX])
@@ -279,6 +330,7 @@ class Terminal(Widget):
         while the widget has the focus, so they reach the child as keys.
         Set it to ``False`` when that terminal is not the one the user types into, as for a widget shown in a browser,
         to keep the application's own terminal as it is.
+        On a Windows console only :kbd:`Ctrl+C` is such a key; :kbd:`Ctrl+Break` stays a signal.
 
         ``term`` is the terminal type: ``"linux"`` follows the Linux console where it differs from xterm,
         and ``"xterm-256color"`` follows xterm, in the keys sent and in the control functions read,
@@ -289,9 +341,11 @@ class Terminal(Widget):
 
         ``transport`` is the channel to the program shown, a :class:`TerminalTransport`,
         instead of a child process on a pty; *command* and *env* are then left out.
+        On Windows, which has no pty, it is required.
 
         :raises ValueError: *term* is not one of those terminal types, or *command* or *env* is given with
             *transport*.
+        :raises NotImplementedError: no *transport* is given on Windows.
 
         .. note::
 
@@ -305,6 +359,8 @@ class Terminal(Widget):
             raise ValueError(f"term must be one of {sorted(_term_state.TERM_TYPES)}, not {term!r}")
         if transport is not None and (command is not None or env is not None):
             raise ValueError("command and env are for a child on a pty, which a transport replaces")
+        if transport is None and sys.platform == "win32":
+            raise NotImplementedError("a Terminal on Windows needs a transport: Windows has no pty for a child")
         super().__init__()
 
         #: The terminal type the child is given, see :meth:`__init__`.
@@ -369,6 +425,7 @@ class Terminal(Widget):
         self.height: int | None = None
         self.term: TermCanvas | None = None
         self.has_focus = False
+        # the signal keys from before the first focused Terminal took them, see _SignalKeys
         self.old_tios: tuple[bytes, bytes, bytes, bytes, bytes] | None = None
         self.terminated = False
 
@@ -649,8 +706,7 @@ class Terminal(Widget):
                 )
         finally:
             # last, so a tty that is already gone cannot stop the cleanup above
-            if self.has_focus and self.old_tios:
-                RealTerminal().tty_signal_keys(*self.old_tios)
+            _SIGNAL_KEYS.give_back(self)
 
     def _reap_child(self, timeout: float) -> bool:
         """Poll for the child's exit for up to *timeout* seconds.
@@ -1009,8 +1065,7 @@ class Terminal(Widget):
             elif self.has_focus:
                 # The focused render that tried the start took the signal keys; the next one takes them again.
                 self.has_focus = False
-                if self.old_tios:
-                    RealTerminal().tty_signal_keys(*self.old_tios)
+                _SIGNAL_KEYS.give_back(self)
         except Exception:
             self.logger.exception("Cleaning up after a failed start of the terminal failed")
 
@@ -1034,10 +1089,9 @@ class Terminal(Widget):
             return
 
         if has_focus:
-            self.old_tios = RealTerminal().tty_signal_keys()
-            RealTerminal().tty_signal_keys(*(["undefined"] * 5))  # type: ignore[arg-type]
-        elif self.old_tios:
-            RealTerminal().tty_signal_keys(*self.old_tios)
+            self.old_tios = _SIGNAL_KEYS.take(self)
+        else:
+            _SIGNAL_KEYS.give_back(self)
 
     def render(self, size: tuple[int, int], focus: bool = False) -> TermCanvas | SolidCanvas:  # type: ignore[override]
         """Resize the terminal to *size*, read any pending child output, and return the terminal canvas.

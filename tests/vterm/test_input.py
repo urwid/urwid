@@ -1,6 +1,10 @@
 from __future__ import annotations
 
+import gc
+import sys
 import unittest
+import weakref
+from unittest import mock
 
 import urwid
 import urwid.ansi_parser
@@ -626,6 +630,40 @@ class TermMouseTest(TermTestBase):
         self.read(focus=True)
         self.term.terminate()
         self.assertEqual(self.tty.signal_keys, original)
+
+    def test_tty_signal_keys_are_shared_by_the_terminals(self) -> None:
+        """Take the signal keys once for all focused Terminals, and give them back when the last one has none."""
+        original = self.tty.signal_keys
+        transport = mock.create_autospec(urwid.TerminalTransport, instance=True)
+        other = urwid.Terminal(transport=transport, main_loop=self.event_loop)
+        self.addCleanup(other.terminate)
+        for label, leave in (
+            ("focus moved on", lambda: other.change_focus(False)),
+            ("terminated while the other has the focus", other.terminate),
+        ):
+            with self.subTest(label):
+                other.change_focus(True)
+                # the newly focused one renders before the one losing the focus, as in Columns
+                self.term.change_focus(True)
+                leave()
+                self.assertEqual((0, 0, 0, 0, 0), self.tty.signal_keys)
+                self.term.change_focus(False)
+                self.assertEqual(original, self.tty.signal_keys)
+
+    @unittest.skipUnless(sys.implementation.name == "cpython", "needs reference counting to collect the widget")
+    def test_tty_signal_keys_outlive_a_collected_holder(self) -> None:
+        """Keep the original keys when a widget that had them taken is collected, for the next one to give back."""
+        original = self.tty.signal_keys
+        transport = mock.create_autospec(urwid.TerminalTransport, instance=True)
+        other = urwid.Terminal(transport=transport, main_loop=self.event_loop)
+        other.change_focus(True)
+        holder = weakref.ref(other)
+        del other
+        gc.collect()
+        self.assertIsNone(holder())
+        self.term.change_focus(True)
+        self.term.change_focus(False)
+        self.assertEqual(original, self.tty.signal_keys)
 
     def test_focus_leaves_tty_signal_keys_on_request(self) -> None:
         """Leave the tty signal keys alone with pass_signal_keys=False, focused or not."""

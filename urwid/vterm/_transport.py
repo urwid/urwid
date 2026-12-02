@@ -98,6 +98,7 @@ class TerminalTransport(abc.ABC):
         """Return the descriptor that is readable when :meth:`read` has data or end of file.
 
         It is the same descriptor from the end of :meth:`start` until :meth:`close`.
+        On Windows the event loop watches sockets only, so it is a socket there, as for :class:`ThreadedTransport`.
         """
 
     @abc.abstractmethod

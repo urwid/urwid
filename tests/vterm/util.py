@@ -310,6 +310,8 @@ class TermTestBase(unittest.TestCase):
             mock.patch("urwid.vterm._pty.fcntl.ioctl", return_value=0),
             mock.patch("urwid.vterm._widget.atexit", self.atexit),
             mock.patch("urwid.vterm._widget.RealTerminal", return_value=self.tty),
+            # one for each test, so a widget an earlier test left focused holds nothing here
+            mock.patch("urwid.vterm._widget._SIGNAL_KEYS", urwid.vterm._widget._SignalKeys()),
             mock.patch("urwid.vterm._widget.selectors.DefaultSelector", side_effect=lambda: FakeSelector(self.pty)),
         ]
         for patch in patches:

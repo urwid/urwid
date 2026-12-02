@@ -53,12 +53,12 @@ Windows support is limited to the Windows 10+ due to ANSI support requirement.
 
 * Not supported:
 
-1. Terminal widget (it runs a child process on a pty)
+1. ``Terminal`` without a transport (a child process needs a pty, which Windows does not have)
 2. Any file descriptors except sockets (Windows OS limitation)
 3. ZMQEventLoop.
 
-* Supported, although they belong to the terminal emulation: ``TerminalOutput``, ``TermCanvas``, ``TermCharset`` and
-  ``TermModes``.
+* Supported from the terminal emulation: ``Terminal`` over a ``TerminalTransport``, such as a ``ThreadedTransport``
+  over a socket or an SSH channel, and ``TerminalOutput``, ``TermCanvas``, ``TermCharset`` and ``TermModes``.
 
 * Special requirements:
 

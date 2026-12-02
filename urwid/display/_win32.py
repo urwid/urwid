@@ -11,11 +11,56 @@ from ctypes.wintypes import BOOL, CHAR, DWORD, HANDLE, LPCWSTR, LPDWORD, LPWSTR,
 STD_INPUT_HANDLE = -10
 STD_OUTPUT_HANDLE = -11
 
-# https://docs.microsoft.com/de-de/windows/console/setconsolemode
-ENABLE_VIRTUAL_TERMINAL_PROCESSING = 0x0004
-DISABLE_NEWLINE_AUTO_RETURN = 0x0008
-ENABLE_VIRTUAL_TERMINAL_INPUT = 0x0200
-ENABLE_WINDOW_INPUT = 0x0008
+
+class ConsoleInputMode(enum.IntFlag):
+    """The modes of a console input handle, for GetConsoleMode and SetConsoleMode.
+
+    The names and values are the Windows SDK's; see
+    https://learn.microsoft.com/en-us/windows/console/setconsolemode.
+    A new console has all of them on except ENABLE_WINDOW_INPUT and ENABLE_VIRTUAL_TERMINAL_INPUT.
+    Clear one with ``mode & ~int(flag)``: ``~flag`` keeps only the flags listed here, and drops any other bit.
+    """
+
+    #: Ctrl+C is a signal, not a key in the input buffer
+    ENABLE_PROCESSED_INPUT = 0x0001
+    #: ReadFile and ReadConsole return only at a carriage return
+    ENABLE_LINE_INPUT = 0x0002
+    #: ReadFile and ReadConsole echo what they read to the screen buffer
+    ENABLE_ECHO_INPUT = 0x0004
+    #: screen buffer size changes are reported in the input buffer
+    ENABLE_WINDOW_INPUT = 0x0008
+    #: mouse movement and buttons are reported in the input buffer
+    ENABLE_MOUSE_INPUT = 0x0010
+    #: typed text is inserted at the cursor instead of overwriting
+    ENABLE_INSERT_MODE = 0x0020
+    #: the mouse selects and edits text; set and cleared only together with ENABLE_EXTENDED_FLAGS
+    ENABLE_QUICK_EDIT_MODE = 0x0040
+    #: marks a SetConsoleMode call that sets or clears ENABLE_QUICK_EDIT_MODE or ENABLE_INSERT_MODE
+    ENABLE_EXTENDED_FLAGS = 0x0080
+    #: not documented by Microsoft; defined only in the SDK headers
+    ENABLE_AUTO_POSITION = 0x0100
+    #: user input arrives as virtual terminal sequences
+    ENABLE_VIRTUAL_TERMINAL_INPUT = 0x0200
+
+
+class ConsoleOutputMode(enum.IntFlag):
+    """The modes of a console screen buffer handle, for GetConsoleMode and SetConsoleMode.
+
+    The names and values are the Windows SDK's; see
+    https://learn.microsoft.com/en-us/windows/console/setconsolemode.
+    A new screen buffer has ENABLE_PROCESSED_OUTPUT and ENABLE_WRAP_AT_EOL_OUTPUT on.
+    """
+
+    #: control characters written are acted on
+    ENABLE_PROCESSED_OUTPUT = 0x0001
+    #: the cursor moves to the next row at the end of a row
+    ENABLE_WRAP_AT_EOL_OUTPUT = 0x0002
+    #: virtual terminal sequences written are acted on
+    ENABLE_VIRTUAL_TERMINAL_PROCESSING = 0x0004
+    #: a write at the last column waits for the next character before it wraps, as a terminal does
+    DISABLE_NEWLINE_AUTO_RETURN = 0x0008
+    #: the grid and reverse video character attributes work in every code page, not only the DBCS ones
+    ENABLE_LVB_GRID_WORLDWIDE = 0x0010
 
 
 class COORD(Structure):

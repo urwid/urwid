@@ -18,7 +18,7 @@
 #
 # Urwid web site: https://urwid.org/
 
-"""Terminal emulator widget that runs a child process on a pty."""
+"""Terminal emulator widget for a child process on a pty, or a program behind a transport."""
 
 from __future__ import annotations
 
