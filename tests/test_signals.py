@@ -160,9 +160,15 @@ class _GetHook(dict):
 class WeakCallbackRaceTest(unittest.TestCase):
     """A handler removed by its weak argument's callback stays removed when the callback interrupts an update."""
 
+    @classmethod
+    def setUpClass(cls) -> None:
+        """Register an emitter class of this test's own, so the test runs without the other classes of the module."""
+        cls.EmClass = type("EmClass", (object,), {})
+        register_signal(cls.EmClass, ["test"])
+
     def setUp(self) -> None:
         """Connect a handler whose weak argument is held only by ``self.holder``."""
-        self.emitter = SiglnalsTest.EmClass()
+        self.emitter = self.EmClass()
         self.signals = _GetHook()
         setattr(self.emitter, Signals._signal_attr, self.signals)
         self.holder = [Mock(name="weak")]
