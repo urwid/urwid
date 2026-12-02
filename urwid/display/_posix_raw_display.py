@@ -486,6 +486,13 @@ class Screen(_raw_display_base.Screen):
         # A suspend requested while the screen ran must not stop the process after a later restart.
         self._suspend_requested = False
 
+    def _tty_fileno(self) -> int | None:
+        """Return the descriptor of the screen's input, ``None`` when it has none or is closed."""
+        try:
+            return self._input_fileno()
+        except ValueError:  # the file object was closed
+            return None
+
     def get_input_descriptors(self) -> list[_raw_display_base.SupportsFileno | int]:
         """Return a list of integer file descriptors that should be polled in external event loops.
 
