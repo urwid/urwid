@@ -20,7 +20,7 @@ from unittest import mock
 import urwid
 import urwid.ansi_parser
 import urwid.vterm
-from tests.util import NonExternalLoopScreen, pipe_terminal
+from tests.util import NonExternalLoopScreen, external_loop, pipe_terminal
 from tests.vterm.util import FAKE_MASTER_FD, FAKE_PID, IS_WINDOWS, TermTestBase, forbidden
 
 if typing.TYPE_CHECKING:
@@ -339,7 +339,7 @@ class TermProcessTest(TermTestBase):
         self.assertEqual(1, len(self._pty_watches(event_loop_a)))
 
     def test_default_watches_again_on_each_start_of_one_loop(self) -> None:
-        """A loop started a second time gets a new watch, and the one of its first start is removed."""
+        """A loop started a second time gets a new watch, and each stop removes the watch of its start."""
         term = self._default_terminal()
         loop, event_loop = self._loop_on()
         for _ in range(2):
@@ -348,7 +348,40 @@ class TermProcessTest(TermTestBase):
                 term.render(self.termsize)
 
         self.assertEqual(2, len(self._pty_watches(event_loop)))
-        self.assertEqual(1, len(self._pty_removals(event_loop)))
+        self.assertEqual(2, len(self._pty_removals(event_loop)))
+
+    def test_explicit_main_loop_keeps_the_watch_across_its_stops(self) -> None:
+        """With a :class:`MainLoop` as ``main_loop=``, the watch set at the spawn stays across stops and restarts.
+
+        A terminal that is not rendered after a restart, such as one on a tab not shown, is still read.
+        """
+        loop, event_loop = self._loop_on()
+        term = urwid.Terminal(["/bin/false"], main_loop=loop)
+        self.addCleanup(term.terminate)
+
+        for _ in range(2):
+            with loop.start():
+                term.render(self.termsize)
+
+        self.assertEqual(1, len(self._pty_watches(event_loop)))
+        self.assertEqual([], self._pty_removals(event_loop))
+        self.assertIs(loop, term._watch_loop)
+
+    def test_default_watch_ends_with_the_loop_on_an_event_loop_that_goes_on(self) -> None:
+        """Without ``main_loop=``, the stop removes the watch, so the event loop reads the pty no more.
+
+        The event loop outlives the stopped loop, as an application-owned one does,
+        and its watch would keep the stopped loop reachable.
+        """
+        term = self._default_terminal()
+        event_loop = urwid.SelectEventLoop()
+        loop = external_loop(event_loop=event_loop)
+        with loop.start():
+            term.render(self.termsize)
+            self.assertIn(FAKE_MASTER_FD, event_loop._watch_files)
+
+        self.assertNotIn(FAKE_MASTER_FD, event_loop._watch_files)
+        self.assertIsNone(term._watch_loop)
 
     def test_explicit_main_loop_never_moves_the_watch(self) -> None:
         """With ``main_loop=``, the watch set at the spawn stays there, whichever loop the terminal is rendered under."""

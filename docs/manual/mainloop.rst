@@ -138,7 +138,8 @@ Callbacks the loop registered on an event loop it does not own, such as its watc
 files on an asyncio loop that goes on running, still refer to it until they are removed.
 :meth:`MainLoop.stop` removes only its own hooks: alarms and watches the application set
 through the loop stay.
-Code that sets them can remove them in a :meth:`MainLoop.subscribe_stop` callback.
+Code that sets them can remove them in a :meth:`MainLoop.subscribe_stop` callback, as the
+:class:`Terminal` widget does with its watch.
 A callback the stopped loop left on an event loop it does not own sees no running
 loop either.
 
