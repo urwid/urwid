@@ -252,7 +252,7 @@ class ThreadedTransport(TerminalTransport):
 
         :raises TransportClosedError: :meth:`close` was called before, or while :meth:`connect` ran.
         :raises RuntimeError: the transport has started or another caller is starting it.
-        :raises Exception: what :meth:`connect` raised, after the bridge was closed again.
+        :raises BaseException: a bridge setup or :meth:`connect` failure, after releasing the start claim.
         """
         with self._lock:
             if self._state == "closed":
