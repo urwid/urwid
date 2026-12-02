@@ -366,7 +366,7 @@ class TerminalOnPseudoConsoleTest(unittest.TestCase):
     """A Terminal whose child runs on a pseudoconsole, with Windows simulated off Windows."""
 
     def test_terminal_type(self) -> None:
-        """Default to the conpty type on a pseudoconsole, and refuse the linux one there."""
+        """Default to the conpty type on a pseudoconsole, and refuse the linux type and a non-UTF-8 encoding there."""
         fake = FakeConsoleApi()
         with mock.patch.object(_conpty, "_api", return_value=fake):
             transport = urwid.ConPtyTransport()
@@ -374,12 +374,19 @@ class TerminalOnPseudoConsoleTest(unittest.TestCase):
         self.assertEqual("xterm-256color", urwid.Terminal(transport=transport, term="xterm-256color").term_type)
         with self.assertRaises(ValueError):
             urwid.Terminal(transport=transport, term="linux")
+        self.assertEqual("UTF8", urwid.Terminal(transport=transport, encoding="UTF8").encoding)
+        # utf-8-sig would put a byte order mark before every key
+        for encoding in ("cp1252", "utf-8-sig"):
+            with self.subTest(encoding=encoding), self.assertRaises(ValueError):
+                urwid.Terminal(transport=transport, encoding=encoding)
         with mock.patch("urwid.vterm._widget.sys.platform", "win32"):
             self.assertEqual("conpty", urwid.Terminal().term_type)
             with self.assertRaises(ValueError):
                 urwid.Terminal(term="linux")
             with self.assertRaises(ValueError):
                 urwid.Terminal(lambda: None)
+            with self.assertRaises(ValueError):
+                urwid.Terminal(encoding="cp1252")
 
     def test_child_starts_on_a_pseudo_console(self) -> None:
         """Start the command on a pseudoconsole, COMSPEC by default, and show its output."""
