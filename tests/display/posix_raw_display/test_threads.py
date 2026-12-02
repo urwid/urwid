@@ -163,3 +163,25 @@ class TestOffMainThread(unittest.TestCase):
         run.finish()
 
         self.assertEqual(["x", "y"], run.keys)
+
+    def test_start_off_the_main_thread_fails_before_writing(self) -> None:
+        """Without the keyword, a start in another thread raises ValueError and leaves the terminal as it was."""
+        terminal = _Pty(self, 20, 5)
+        screen = Screen(input=terminal.input, output=terminal.output)
+        settings = termios.tcgetattr(terminal.input.fileno())
+        errors: list[BaseException] = []
+
+        def start() -> None:
+            try:
+                screen.start()
+            except BaseException as exc:  # noqa: BLE001  # checked in the test's thread
+                errors.append(exc)
+
+        thread = threading.Thread(target=start)
+        thread.start()
+        thread.join(_TIMEOUT)
+
+        self.assertEqual([ValueError], [type(error) for error in errors])
+        self.assertFalse(screen.started)
+        self.assertEqual(settings, termios.tcgetattr(terminal.input.fileno()))
+        self.assertEqual(b"", terminal.written())
