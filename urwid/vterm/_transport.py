@@ -182,7 +182,7 @@ class ThreadedTransport(TerminalTransport):
         self._max_queued = max_queued
         self._close_timeout = close_timeout
         self._lock = threading.Condition()
-        # the state, changed under _lock: "new", "started" or "closed"
+        # the state, changed under _lock: "new", "starting", "started" or "closed"
         self._state = "new"
         # input chunks and sizes, in the order the widget gave them; _queued counts the bytes of the chunks only
         self._queue: collections.deque[bytes | _Size] = collections.deque()
@@ -251,7 +251,7 @@ class ThreadedTransport(TerminalTransport):
         """Make the bridge, call :meth:`connect`, and start the reader and the writer thread.
 
         :raises TransportClosedError: :meth:`close` was called before, or while :meth:`connect` ran.
-        :raises RuntimeError: the transport was started before.
+        :raises RuntimeError: the transport has started or another caller is starting it.
         :raises Exception: what :meth:`connect` raised, after the bridge was closed again.
         """
         with self._lock:
@@ -259,13 +259,20 @@ class ThreadedTransport(TerminalTransport):
                 raise TransportClosedError("the transport was closed before it was started")
             if self._state != "new":
                 raise RuntimeError("a transport is started once")
-        read_end, write_end = socket.socketpair()
-        with contextlib.ExitStack() as undo:
-            undo.callback(write_end.close)
-            undo.callback(read_end.close)
-            read_end.setblocking(False)
-            self.connect(width, height)
-            undo.pop_all()
+            self._state = "starting"
+        try:
+            read_end, write_end = socket.socketpair()
+            with contextlib.ExitStack() as undo:
+                undo.callback(write_end.close)
+                undo.callback(read_end.close)
+                read_end.setblocking(False)
+                self.connect(width, height)
+                undo.pop_all()
+        except BaseException:
+            with self._lock:
+                if self._state == "starting":
+                    self._state = "new"
+            raise
         self._read_end, self._write_end = read_end, write_end
         self._threads = (
             threading.Thread(target=self._read_loop, name=f"{type(self).__name__} reader", daemon=True),
