@@ -26,7 +26,9 @@ import contextlib
 import ctypes
 import functools
 import logging
+import os
 import selectors
+import signal
 import socket
 import sys
 import threading
@@ -104,9 +106,15 @@ class Screen(_raw_display_base.Screen):
         :param install_signal_handlers: accepted with no effect, so code that passes it to the POSIX screen also runs
             here. This screen installs no signal handler, starts in any thread,
             and learns about a resize from the console reader thread.
+            It installs a console control handler instead, while it runs on a console, unless this is False:
+            when Ctrl+Break, or Ctrl+C the application left to Windows, ends the process, the handler first restores
+            the console, which no stop does then.
+            The handler is Python code, so while it is installed these keys wait for the GIL:
+            C code that holds it for long, such as a runaway regular expression, delays them until it returns.
         """
         del in_band_resize  # the console implements no mode 2048 to turn on
-        del install_signal_handlers  # Windows has no SIGWINCH and no SIGTSTP
+        # Windows has no SIGWINCH and no SIGTSTP; the flag decides the console control handler
+        self._install_control_handler = install_signal_handlers
         if input is None:
             input, self._send_input = socket.socketpair()  # noqa: A001
 
@@ -127,6 +135,8 @@ class Screen(_raw_display_base.Screen):
         self.modes.in_band_resize = False
         # A start failed before writing to a console without VT processing, so _stop() must not write escape sequences.
         self._console_without_vt = False
+        # the console control handler registered while the console modes are changed, kept alive here for the console
+        self._control_handler: typing.Any = None
 
     _dwOriginalOutMode: DWORD | None = None
     _dwOriginalInMode: DWORD | None = None
@@ -230,6 +240,13 @@ class Screen(_raw_display_base.Screen):
             if not (ok := _win32.SetConsoleMode(handle_in, dword_in_mode)):
                 raise RuntimeError(f"ConsoleMode set failed for input. Err: {ok!r}")
 
+            if self._install_control_handler:
+                handler = _win32.PHANDLER_ROUTINE(self._on_console_control)
+                if _win32.SetConsoleCtrlHandler(handler, True):
+                    self._control_handler = handler
+                else:
+                    self.logger.debug("The console control handler could not be registered")
+
         # from the first escape sequence written on, a stop writes the ones that undo it
         self._console_without_vt = False
 
@@ -271,6 +288,8 @@ class Screen(_raw_display_base.Screen):
         super()._start()  # type: ignore[safe-super]
 
     def __del__(self) -> None:
+        # the console keeps only a pointer to the handler, which must not outlive this object
+        self._remove_control_handler()
         if self._send_input is not None:  # the socket pair was created here, so it is closed here
             self._send_input.close()
             self._term_input_file.close()
@@ -310,9 +329,73 @@ class Screen(_raw_display_base.Screen):
             self._console_without_vt = False
             # the reader is stopped and the console modes are set back also when a step above failed
             self._stop_input_thread()
+            self._remove_control_handler()
             self._restore_console_modes()
 
         super()._stop()  # type: ignore[safe-super]
+
+    def _remove_control_handler(self) -> None:
+        """Unregister the console control handler the start registered."""
+        if self._control_handler is not None:
+            _win32.SetConsoleCtrlHandler(self._control_handler, False)
+            self._control_handler = None
+
+    def _on_console_control(self, event: int) -> int:
+        """Restore the console before Ctrl+Break, or Ctrl+C, ends the process.
+
+        Windows calls it on a thread of its own, at once, while the screen may be writing on another thread.
+        Python ends the process on Ctrl+Break unless the application handles ``SIGBREAK``, and on Ctrl+C when it set
+        ``SIGINT`` back to ``SIG_DFL``. No stop runs then, so the console would keep the modes of the screen:
+        the mouse and keys would arrive as escape sequences.
+        It writes the sequences that undo them straight to the output and sets the console modes back.
+        It does nothing for another event, or while Python handles the signal and the screen keeps running.
+
+        Known limits, as the process ends right after:
+
+        - A frame the screen writes between the reset and the end can show up on the restored console.
+        - A handler that keeps the process running but that Python does not know of, such as one an extension
+          registered, leaves the screen running on a restored console.
+
+        :returns: 0 on every path, so that the next handler, the one that ends the process, runs.
+        """
+        try:
+            self._restore_before_exit(event)
+        except Exception:  # an exception here would leave the value Windows reads undefined
+            self.logger.debug("The console could not be restored before the process ends", exc_info=True)
+        return 0
+
+    def _restore_before_exit(self, event: int) -> None:
+        """Restore the console for :meth:`_on_console_control` when Python leaves *event* to end the process."""
+        if sys.platform == "win32":  # SIGBREAK exists only there
+            signal_number = {
+                _win32.ConsoleControlEvent.CTRL_C_EVENT: signal.SIGINT,
+                _win32.ConsoleControlEvent.CTRL_BREAK_EVENT: signal.SIGBREAK,
+            }.get(event)
+        else:
+            signal_number = None
+        if signal_number is None or signal.getsignal(signal_number) != signal.SIG_DFL:
+            return
+        reset = [
+            "\x18",  # CAN: ends a sequence the screen was writing when the event came
+            escape.HYPERLINK_CLOSE if self._terminal_properties.hyperlinks else "",
+            escape.SI,  # a frame drawn in a legacy encoding can stop after its shift out
+            f"{escape.CSI}0m",  # the default attributes
+            escape.MOUSE_TRACKING_OFF,
+            escape.PrivateMode.BRACKETED_PASTE.disable_seq if self.modes.bracketed_paste else "",
+            escape.PrivateMode.FOCUS_REPORTING.disable_seq if self.modes.focus_reporting else "",
+            escape.KITTY_KEYBOARD_POP if self._keyboard_protocol_enabled == "kitty" else "",
+            (
+                escape.set_modify_other_keys(self._modify_other_keys_reported)
+                if self._keyboard_protocol_enabled == "modify other keys"
+                else ""
+            ),
+            escape.PrivateMode.ALTERNATE_SCREEN_BUFFER.disable_seq if self._alternate_buffer else "",
+            escape.SHOW_CURSOR,
+        ]
+        # an output without a descriptor gets no sequences, and the console modes are still set back
+        if isinstance(output := self._term_output_file, _raw_display_base.SupportsFileno):
+            os.write(output.fileno(), "".join(reset).encode("ascii"))
+        self._restore_console_modes()
 
     def _restore_console_modes(self) -> None:
         """Set back the console modes saved by the start.
