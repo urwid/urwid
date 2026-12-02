@@ -13,7 +13,8 @@ from tests.vterm.test_threaded_transport import WAIT, Channel, wait_for
 class WindowsTest(unittest.TestCase):
     """Test a Terminal without a pty, as on Windows.
 
-    Off Windows the platform is simulated. The module imports nothing POSIX-only, so it runs on Windows as well.
+    Off Windows the platform is simulated. The module imports nothing POSIX-only,
+    so it can run on Windows once tests/vterm is collected there.
     """
 
     def test_pty_module_loads_without_the_posix_modules(self) -> None:
