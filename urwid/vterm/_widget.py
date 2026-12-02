@@ -416,9 +416,8 @@ class Terminal(Widget):
         self._watch_loop: _WatchLoop | None = None
         # what _watch_loop.watch_file() returned for the pty; not always the descriptor, as tornado and trio show
         self._watch_handle: typing.Any = None
-        # for a MainLoop found running, the start it was found in: the watch lasts for that one start
+        # for a MainLoop found running: the start the watch lasts for, and the subscribe_stop() handle that ends it
         self._watch_activation: object = None
-        # what MainLoop.subscribe_stop() returned for a MainLoop found running, which removes the watch as it stops
         self._watch_stop_handle: object = None
         # how the child ended, see exit_status
         self._exit_status: int | None = None
@@ -1151,21 +1150,10 @@ class Terminal(Widget):
         self._consume_terminate_request()
 
     def _set_watch(self, loop: _WatchLoop, activation: object) -> None:
-        """Record the watch just registered on *loop*.
-
-        A watch on a running :class:`MainLoop`, which *activation* is the start of, is removed as that loop stops.
-        """
+        """Record the watch just registered on *loop*, during the start *activation* of a running loop if any."""
         self._watch_loop, self._watch_activation = loop, activation
         if activation is not None:
-            self._watch_stop_handle = typing.cast("event_loop.MainLoop", loop).subscribe_stop(
-                self._remove_watch_at_stop,
-                loop,
-            )
-
-    def _remove_watch_at_stop(self, loop: event_loop.MainLoop) -> None:
-        """Remove the watch on *loop*, which stopped; the next render under a running loop watches again."""
-        if self._watch_loop is loop:
-            self.remove_watch()
+            self._watch_stop_handle = typing.cast("event_loop.MainLoop", loop).subscribe_stop(self.remove_watch)
 
     def remove_watch(self) -> None:
         """Unregister the pty from the loop :meth:`add_watch` registered it on, when it did.
