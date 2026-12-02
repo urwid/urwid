@@ -157,6 +157,23 @@ A chart drawn with 256-color and true-color escape sequences, drawn again for ea
 charts in the scrollback
 
 
+terminal_tcp.py
+---------------
+
+Source: :doc:`code/terminal_tcp`
+
+A Terminal widget connected to a local TCP echo server instead of a program on a pseudo-terminal
+
+
+terminal_ssh.py
+---------------
+
+Source: :doc:`code/terminal_ssh`
+
+A shell on a remote host in a Terminal widget, over SSH with Paramiko; the example is a client and needs a host that
+runs an SSH server
+
+
 external_editor.py
 ------------------
 
@@ -210,6 +227,8 @@ demonstrate the BigText widget
    code/notifications
    code/spinner
    code/terminal_output
+   code/terminal_tcp
+   code/terminal_ssh
    code/external_editor
    code/thread_worker
    code/palette_test

@@ -72,6 +72,7 @@ lint = [
 mypy = [
   "babel",
   "mypy[faster-cache,reports]",
+  "types-paramiko",
   "types-pygments",
   "types-pyserial",
 ]
@@ -84,12 +85,14 @@ pylint = [
 pyrefly = [
   "babel",
   "pyrefly",
+  "types-paramiko",
   "types-pygments",
   "types-pyserial",
 ]
 pyright = [
   "babel",
   "pyright[nodejs]",
+  "types-paramiko",
   "types-pygments",
   "types-pyserial",
 ]

@@ -1,4 +1,4 @@
-#!/usr/bin/env python
+#!/usr/bin/env python3
 #
 # Urwid Palette Test.  Showing off highcolor support
 #    Copyright (C) 2004-2009  Ian Ward
@@ -18,16 +18,33 @@
 #    Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 #
 # Urwid web site: https://urwid.org/
+#
+# /// script
+# requires-python = ">=3.11"
+# dependencies = [
+#     "urwid>=5.0.0",
+# ]
+# ///
+"""Show the foreground and background colours the raw display can set, to check how a terminal draws them.
 
-"""Palette test.
+The chart is drawn for one colour mode at a time: monochrome, 16, 88 and 256 colours, and 24-bit (true) colour.
+The mode and the chart, foreground or background colours, are chosen with the radio buttons;
+:kbd:`Tab` and :kbd:`Shift+Tab` move the focus.
+:kbd:`Q`, :kbd:`Esc` or :guilabel:`Exit` ends the application.
 
-Shows the available foreground and background settings
-in monochrome, 16 color, 88 color, 256 color, and 24-bit (true) color modes.
+``--colors`` and ``--chart`` choose what is shown first,
+so a mode can be checked in a terminal without moving through the buttons.
+A mode the terminal does not have is drawn anyway, with the escape sequences of that mode.
+
+The script reads and writes no files.
+It exits with status 0, and with status 2 when an option is invalid.
 """
 
 from __future__ import annotations
 
+import argparse
 import re
+import sys
 import typing
 
 import urwid
@@ -35,8 +52,12 @@ import urwid
 _Widget = typing.TypeVar("_Widget", bound=urwid.AbstractWidget)
 
 if typing.TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Sequence
     from typing import Literal
+
+# the colour modes, by the number of colours the option names
+COLOR_MODES: typing.Final = (1, 16, 88, 256, 2**24)
+CHARTS: typing.Final = ("foreground", "background")
 
 CHART_TRUE = """
 #e50000#e51000#e52000#e53000#e54000#e55000#e56000#e57000#e58000#e59000\
@@ -200,7 +221,6 @@ CHART_TRUE = """
 #050019#070019#080019#0a0019#0c0019#0e0019#100019#110019#130019#150019\
 #170019#180019#190018#190016#190014#190012#190011#19000f
 """
-# raise Exception(CHART_TRUE)
 
 CHART_256 = """
 brown__   dark_red_   dark_magenta_   dark_blue_   dark_cyan_   dark_green_
@@ -354,8 +374,30 @@ def background_chart(
     return parse_chart(chart, convert_background)
 
 
-def main() -> None:
-    """Run the palette test example program."""
+def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
+    """Parse the command line, exiting with status 2 when it is invalid."""
+    parser = argparse.ArgumentParser(description=__doc__.partition("\n")[0])
+    parser.add_argument(
+        "--colors",
+        type=int,
+        choices=COLOR_MODES,
+        default=16,
+        help="colour mode shown first, as a number of colours (default: %(default)s)",
+    )
+    parser.add_argument(
+        "--chart",
+        choices=CHARTS,
+        default="foreground",
+        help="chart shown first (default: %(default)s)",
+    )
+    return parser.parse_args(argv)
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    """Run the palette test example program and return the process exit status."""
+    args = parse_args(argv)
+    first_colors: Literal[1, 16, 88, 256, 16777216] = args.colors
+    first_foreground = args.chart == "foreground"
     palette = [
         ("header", "black,underline", "light gray", "standout,underline", "black,underline", "#88a"),
         ("panel", "light gray", "dark blue", "", "#ffd", "#00a"),
@@ -416,18 +458,25 @@ def main() -> None:
                     [
                         urwid.Pile(
                             [
-                                mode_rb("Monochrome", 1),
-                                mode_rb("16-Color", 16, True),
-                                mode_rb("88-Color", 88),
-                                mode_rb("256-Color", 256),
-                                mode_rb("24-bit Color", 2**24),
+                                mode_rb("Monochrome", 1, first_colors == 1),
+                                mode_rb("16-Color", 16, first_colors == 16),
+                                mode_rb("88-Color", 88, first_colors == 88),
+                                mode_rb("256-Color", 256, first_colors == 256),
+                                mode_rb("24-bit Color", 2**24, first_colors == 2**24),
                             ],
                             select_navigation=True,
                         ),
                         urwid.Pile(
                             [
-                                fcs(urwid.RadioButton(chart_radio_buttons, "Foreground Colors", True, on_chart_change)),
-                                fcs(urwid.RadioButton(chart_radio_buttons, "Background Colors")),
+                                fcs(
+                                    urwid.RadioButton(
+                                        chart_radio_buttons,
+                                        "Foreground Colors",
+                                        first_foreground,
+                                        on_chart_change,
+                                    )
+                                ),
+                                fcs(urwid.RadioButton(chart_radio_buttons, "Background Colors", not first_foreground)),
                                 urwid.Divider(),
                                 fcs(urwid.Button("Exit", click_exit)),
                             ],
@@ -444,14 +493,15 @@ def main() -> None:
     chart_offset = len(lb)
     lb.extend([urwid.Divider()])  # placeholder for the chart
 
-    set_mode(16, True)  # displays the chart
+    set_mode(first_colors, first_foreground)  # displays the chart
 
     def unhandled_input(key: str | tuple[str, int, int, int]) -> None:
         if key in {"Q", "q", "esc"}:
             raise urwid.ExitMainLoop
 
     urwid.MainLoop(urwid.ListBox(lb, select_navigation=True), screen=screen, unhandled_input=unhandled_input).run()
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
