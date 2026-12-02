@@ -66,6 +66,7 @@ from __future__ import annotations
 import argparse
 import contextlib
 import getpass
+import logging
 import pathlib
 import queue
 import socket
@@ -81,6 +82,8 @@ import urwid.vterm
 
 if typing.TYPE_CHECKING:
     from collections.abc import Callable, Generator, Iterator, Sequence
+
+LOG: typing.Final = logging.getLogger("terminal_ssh")
 
 TITLE: typing.Final = "SSH"
 # the terminal type the remote programs see, and the one the widget emulates
@@ -375,8 +378,10 @@ class DialogAuthStrategy(paramiko.auth_strategy.AuthStrategy):
             try:
                 agent = paramiko.Agent()
                 agent_keys = agent.get_keys()
-            except paramiko.SSHException:
-                # a stale agent socket: ssh goes on without the agent as well
+            except (OSError, paramiko.SSHException):
+                # a stale agent socket, or on Windows an agent pipe that cannot be listed:
+                # ssh goes on without the agent as well
+                LOG.debug("The SSH agent cannot be used", exc_info=True)
                 agent_keys = ()
             for agent_key in agent_keys:
                 yield paramiko.auth_strategy.InMemoryPrivateKey(self.username, agent_key)
@@ -692,6 +697,9 @@ def open_shell(client: paramiko.SSHClient) -> paramiko.Channel:
 def main(argv: Sequence[str] | None = None) -> int:
     """Run the application, and return the exit status of the remote shell."""
     args = parse_args(argv)
+    # Paramiko logs from its own thread, and without a handler Python prints its records over the screen;
+    # on Windows it logs an error for the socket disconnect() shut down. Its failures reach the user as exceptions.
+    logging.getLogger("paramiko").addHandler(logging.NullHandler())
     session = Session(args.destination)
     worker = threading.Thread(target=session.connect, args=(args.port,), name="SSH connection", daemon=True)
     # started once the loop runs, since call_from_thread() takes no calls before
