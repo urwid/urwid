@@ -68,6 +68,7 @@ import contextlib
 import getpass
 import pathlib
 import queue
+import socket
 import sys
 import threading
 import typing
@@ -584,13 +585,17 @@ class SshTransport(urwid.ThreadedTransport):
             self.channel.resize_pty(width=width, height=height)
 
     def disconnect(self) -> None:
-        """Close the channel, which wakes both threads.
+        """Shut the connection's socket down, which wakes both threads and Paramiko's own.
 
-        The connection is the caller's to close.
+        Closing the channel instead would wait for Paramiko's send lock, which a writer blocked in a send holds,
+        and this runs on the event loop thread.
+        The session is over, so the connection ends with it; the caller still closes the client.
         """
-        # a connection that already failed has nothing left to close
-        with contextlib.suppress(EOFError, OSError, paramiko.SSHException):
-            self.channel.close()
+        # open_client() connects without a proxy, so the connection runs on a socket
+        sock = typing.cast("socket.socket", self.channel.get_transport().sock)
+        # a connection that already failed has nothing left to shut down
+        with contextlib.suppress(OSError):
+            sock.shutdown(socket.SHUT_RDWR)
 
 
 def port_number(text: str) -> int:
