@@ -374,7 +374,7 @@ class CheckBox(WidgetWrap[Columns]):
             self.states = {**self.states, **custom}  # type: ignore[misc]
         # The old way of listening for a change was to pass the callback
         # in to the constructor.  Just convert it to the new way:
-        if on_state_change:
+        if on_state_change is not None:
             connect_signal(self, "change", on_state_change, user_data)
 
         # Initial create expect no callbacks call, create explicit
@@ -923,7 +923,7 @@ class Button(WidgetWrap[Columns]):
 
         # The old way of listening for a change was to pass the callback
         # in to the constructor.  Just convert it to the new way:
-        if on_press:
+        if on_press is not None:
             connect_signal(self, "click", on_press, user_data)
 
     def pack(  # type: ignore[override]

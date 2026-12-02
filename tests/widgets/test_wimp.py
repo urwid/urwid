@@ -6,6 +6,19 @@ import urwid
 import urwid.testing
 
 
+class FalsyCallback:
+    """Record its calls and test false in a boolean context, as an empty collection of handlers does."""
+
+    def __init__(self) -> None:
+        self.calls: list[tuple[object, ...]] = []
+
+    def __bool__(self) -> bool:
+        return False
+
+    def __call__(self, *args: object) -> None:
+        self.calls.append(args)
+
+
 class SelectableIconTest(unittest.TestCase):
     def test_cursor_and_render(self) -> None:
         icon = urwid.SelectableIcon("[!]", cursor_position=1)
@@ -70,6 +83,13 @@ class ButtonTest(unittest.TestCase):
         self.assertTrue(button.mouse_event((10,), "mouse press", 1, 1, 0, True))
         self.assertFalse(button.mouse_event((10,), "mouse press", 2, 1, 0, True))
         self.assertEqual([("Go", "payload"), ("Go", "payload"), ("Go", "payload")], received)
+
+    def test_falsy_on_press_is_connected(self) -> None:
+        callback = FalsyCallback()
+        button = urwid.Button("Go", on_press=callback)
+
+        button.keypress((10,), "enter")
+        self.assertEqual([(button,)], callback.calls)
 
     def test_connect_click_signal(self) -> None:
         clicks: list[str] = []
@@ -176,6 +196,18 @@ class CheckBoxTest(unittest.TestCase):
 
         self.assertIs(False, checkbox.state)
         self.assertEqual([("change", True, "ud"), ("postchange", False, True)], changes)
+
+    def test_falsy_on_state_change_is_connected(self) -> None:
+        for name, make in (
+            ("CheckBox", lambda cb: urwid.CheckBox("box", on_state_change=cb)),
+            ("RadioButton", lambda cb: urwid.RadioButton([], "radio", state=False, on_state_change=cb)),
+        ):
+            with self.subTest(name):
+                callback = FalsyCallback()
+                widget = make(callback)
+
+                widget.keypress((12,), " ")
+                self.assertEqual([(widget, True)], callback.calls)
 
     def test_checked_symbol_is_per_instance(self) -> None:
         marked = urwid.CheckBox("ok", state=True, checked_symbol="*")
