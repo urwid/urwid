@@ -405,6 +405,14 @@ class ThreadedTransportTest(unittest.TestCase):
         self.assertEqual(1, transport.disconnects)
         self.assertEqual(0, transport.write(b"after close"))
 
+    def test_large_output_is_preserved_after_bridge_backpressure(self) -> None:
+        """Deliver every byte in order even when a chunk takes multiple bridge writes."""
+        transport = self.started()
+        data = bytes(range(256)) * 8192
+        transport.incoming.put(data)
+        transport.incoming.put(b"")
+        self.assertEqual(data, read_until_eof(transport))
+
     def test_close_wakes_a_reader_blocked_on_the_unread_bridge(self) -> None:
         """End the reader that waits to pass output the widget never reads."""
         transport = self.started(close_timeout=WAIT)

@@ -45,6 +45,8 @@ _LOGGER = logging.getLogger(__package__)
 
 #: the most bytes one read() of a ThreadedTransport returns
 _READ_SIZE: typing.Final = 1 << 16
+#: seconds to wait for a full bridge before checking whether the transport closed
+_BRIDGE_SEND_TIMEOUT: typing.Final = 0.05
 
 
 class _Size(typing.NamedTuple):
@@ -268,6 +270,7 @@ class ThreadedTransport(TerminalTransport):
                 undo.callback(write_end.close)
                 undo.callback(read_end.close)
                 read_end.setblocking(False)
+                write_end.settimeout(_BRIDGE_SEND_TIMEOUT)
                 self.connect(width, height)
                 undo.pop_all()
         except BaseException:
@@ -394,7 +397,7 @@ class ThreadedTransport(TerminalTransport):
             return
         deadline = time.monotonic() + self._close_timeout
         bridge = (typing.cast("socket.socket", self._read_end), typing.cast("socket.socket", self._write_end))
-        # Shutting the bridge down wakes a reader blocked on writing into it, which closing it alone does not.
+        # Stop passing output now, even if the widget never drains the bridge.
         for end in bridge:
             with contextlib.suppress(OSError):
                 end.shutdown(socket.SHUT_RDWR)
@@ -447,11 +450,19 @@ class ThreadedTransport(TerminalTransport):
             if not data:
                 self._end_output()
                 return
-            try:
-                write_end.sendall(data)
-            except OSError:
-                # the bridge was shut down by close()
-                return
+            remaining = memoryview(data)
+            while remaining and not self._closing():
+                try:
+                    sent = write_end.send(remaining)
+                except TimeoutError:
+                    # On macOS, shutdown need not wake a blocked bridge write.
+                    continue
+                except OSError:
+                    # the bridge was shut down by close()
+                    return
+                if not sent:
+                    return
+                remaining = remaining[sent:]
 
     def _write_loop(self) -> None:
         """Call :meth:`send` or :meth:`send_size` with each queued entry in turn, until :meth:`close` is called."""
