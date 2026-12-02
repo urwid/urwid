@@ -35,6 +35,7 @@ from urwid.canvas.term import (
     TermCharset,
     TermModes,
 )
+from urwid.vterm._conpty import ConPtyTransport
 from urwid.vterm._input import _ALTERNATE_SCROLL_KEYS as _ALTERNATE_SCROLL_KEYS
 from urwid.vterm._input import _ALTERNATE_SCROLL_LINES as _ALTERNATE_SCROLL_LINES
 from urwid.vterm._input import _FOCUS_REPORTS as _FOCUS_REPORTS
@@ -88,6 +89,7 @@ __all__ = (
     "MAX_OSC_LENGTH",
     "CSIAlias",
     "CSICommand",
+    "ConPtyTransport",
     "InputClosedError",
     "SessionClosedError",
     "TermCanvas",

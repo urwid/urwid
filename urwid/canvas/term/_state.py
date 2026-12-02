@@ -39,8 +39,9 @@ from urwid.display.escape import (
 if typing.TYPE_CHECKING:
     from typing import Literal
 
-#: the terminal types a TermCanvas emulates, the Linux console or xterm, which the child is given as TERM
-TermType: typing.TypeAlias = typing.Literal["linux", "xterm-256color"]
+#: the terminal types a TermCanvas emulates: the Linux console or xterm, which a child on a pty is given as TERM,
+#: or a Windows pseudoconsole, which follows xterm
+TermType: typing.TypeAlias = typing.Literal["linux", "xterm-256color", "conpty"]
 TERM_TYPES: typing.Final = frozenset(typing.get_args(TermType))
 #: the number of lines that scrolled off the top of the main screen a TermCanvas keeps unless given another
 SCROLLBACK: typing.Final = 10000

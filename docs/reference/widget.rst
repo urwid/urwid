@@ -379,6 +379,8 @@ Terminal
 
 .. autoclass:: ThreadedTransport
 
+.. autoclass:: ConPtyTransport
+
 .. autoexception:: urwid.vterm.TransportClosedError
 
 .. autoexception:: urwid.vterm.InputClosedError

@@ -39,7 +39,7 @@ import weakref
 from urwid import _deprecation, event_loop
 from urwid.display import RealTerminal
 from urwid.display.escape import window_size_report
-from urwid.vterm import _pty
+from urwid.vterm import _conpty, _pty
 from urwid.vterm._transport import InputClosedError, SessionClosedError, TerminalTransport
 from urwid.widget import Widget
 
@@ -424,19 +424,26 @@ class _TerminalSession(Widget):  # pylint: disable=abstract-method  # _TerminalV
         self._emit("closed")
 
     def spawn(self) -> None:
-        """Start the session: start the transport, or fork the child running :attr:`command` on a new pty.
+        """Start the session: start the transport, or the child running :attr:`command` on a new pty.
+
+        On Windows the child runs on a pseudoconsole, through a :class:`ConPtyTransport`.
 
         It starts at the size the render or key that needs the session is about to apply, or at 80 by 24 when it is
         called before any.
         A started widget is not started again.
 
         :raises TransportClosedError: the given transport was closed before.
+        :raises NotImplementedError: Windows before 10 1809, which has no pseudoconsole for the child.
         :raises Exception: what the transport's :meth:`~TerminalTransport.start` raised.
         """
         if self._started:
             return
         width, height = self._start_size or (80, 24)
-        if self._transport is None:
+        if self._transport is None and sys.platform == "win32":
+            transport = _conpty.ConPtyTransport(typing.cast("list[str]", self.command), self.env)
+            transport.start(width, height)
+            self._transport = transport
+        elif self._transport is None:
             env = self.env
             env["TERM"] = self.term_type
             transport = _pty.PtyTransport(
