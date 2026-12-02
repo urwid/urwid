@@ -33,6 +33,8 @@ class SocketTransport(urwid.TerminalTransport):
         self.peer: socket.socket | None = None
         self.started_at: tuple[int, int] | None = None
         self.sizes: list[tuple[int, int]] = []
+        # the input taken and the sizes given, in the order the widget gave them
+        self.events: list[bytes | tuple[int, int]] = []
         self.closes = 0
         self.accept: int | None = None
         self.accept_report: int | None = None
@@ -69,6 +71,8 @@ class SocketTransport(urwid.TerminalTransport):
             raise self.write_error
         taken = len(data) if limit is None else min(limit, len(data))
         typing.cast("socket.socket", self.own).sendall(bytes(data[:taken]))
+        if taken:
+            self.events.append(bytes(data[:taken]))
         return taken
 
     def write(self, data: bytes) -> int:
@@ -79,6 +83,7 @@ class SocketTransport(urwid.TerminalTransport):
 
     def resize(self, width: int, height: int) -> None:
         self.sizes.append((width, height))
+        self.events.append((width, height))
 
     def close(self) -> None:
         self.closes += 1
@@ -385,6 +390,108 @@ class TransportReportTest(TransportTestBase):
         self.transport.accept_report = self.transport.accept = None
         self.output(b"\x1b[?2048l\x1b[?2048h")
         self.assertEqual(b"a" + window_size_report(41, 10).encode(), self.transport.received())
+
+
+class TransportResizeOrderTest(TransportTestBase):
+    """The peer is told a new size after the input typed at the size before, which the transport has not taken yet."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.term.render(self.size)
+        self.transport.events.clear()
+        self.transport.accept = 0
+        self.term.keypress(self.size, "a")
+
+    def test_size_follows_the_input_kept_before_it(self) -> None:
+        """Hold the size while the input before it is kept, and give the latest one after that input."""
+        self.term.render((41, 10))
+        self.term.render((42, 11))
+        self.assertEqual([], self.transport.events)
+        self.transport.accept = None
+        self.retry()
+        self.assertEqual([b"a", (42, 11)], self.transport.events)
+
+    def test_each_size_goes_between_the_input_typed_before_and_after_it(self) -> None:
+        """Give each held size after the input before it and ahead of the input after it."""
+        # a transport that takes a byte at a time, and one that would take all of the input at once
+        for accept in (1, None):
+            with self.subTest(accept=accept):
+                self.setUp()
+                self.term.render((41, 10))
+                self.term.keypress((41, 10), "b")
+                self.term.render((42, 11))
+                self.term.keypress((42, 11), "c")
+                self.transport.accept = accept
+                self.retry()
+                self.assertEqual([b"a", (41, 10), b"b", (42, 11), b"c"], self.transport.events)
+
+    def test_size_held_too_long_is_given_anyway(self) -> None:
+        """Give the latest held size once the oldest waited the limit for input the peer does not take."""
+        clock = [0.0]
+        with mock.patch("urwid.vterm._widget.time.monotonic", side_effect=lambda: clock[0]):
+            self.term.render((41, 10))
+            self.term.keypress((41, 10), "b")
+            self.term.render((42, 11))
+            clock[0] = urwid.vterm._widget._HELD_SIZE_LIMIT / 2
+            self.retry()
+            self.assertEqual([], self.transport.events)
+            clock[0] = urwid.vterm._widget._HELD_SIZE_LIMIT
+            self.retry()
+            self.assertEqual([(42, 11)], self.transport.events)
+            self.transport.accept = None
+            self.retry()
+        self.assertEqual([(42, 11), b"ab"], self.transport.events)
+
+    def test_replacing_size_keeps_the_time_of_the_first(self) -> None:
+        """Count the limit from the first of the sizes that replaced each other, not from the last."""
+        clock = [0.0]
+        with mock.patch("urwid.vterm._widget.time.monotonic", side_effect=lambda: clock[0]):
+            self.term.render((41, 10))
+            clock[0] = urwid.vterm._widget._HELD_SIZE_LIMIT / 2
+            self.term.render((42, 11))
+            clock[0] = urwid.vterm._widget._HELD_SIZE_LIMIT
+            self.retry()
+        self.assertEqual([(42, 11)], self.transport.events)
+
+    def test_failed_held_size_is_logged(self) -> None:
+        """Log an error of the transport's resize() for a held size, and still write the input after it."""
+        self.term.render((41, 10))
+        self.term.keypress((41, 10), "b")
+        self.transport.accept = None
+        with (
+            mock.patch.object(self.transport, "resize", side_effect=OSError("no size")),
+            self.assertLogs(self.term.logger, "ERROR"),
+        ):
+            self.retry()
+        self.assertEqual([b"a", b"b"], self.transport.events)
+
+    def test_terminate_drops_the_held_size(self) -> None:
+        """Give no held size once the session is ended."""
+        self.term.render((41, 10))
+        self.term.terminate()
+        self.assertEqual([], self.transport.events)
+
+    def test_size_report_follows_the_size(self) -> None:
+        """Send an in-band size report after the input before it and after the size it reports."""
+        self.transport.accept = None
+        self.retry()
+        self.output(b"\x1b[?2048h")
+        self.transport.received()
+        self.transport.events.clear()
+        self.transport.accept = 0
+        self.term.keypress(self.size, "b")
+        self.term.render((41, 10))
+        self.transport.accept = None
+        self.retry()
+        self.assertEqual([b"b", (41, 10), window_size_report(41, 10).encode()], self.transport.events)
+
+    def test_size_is_given_when_the_input_closes(self) -> None:
+        """Give the held size once the peer takes no more input, since its output is still shown."""
+        self.term.render((41, 10))
+        self.transport.write_error = InputClosedError("no more input")
+        self.transport.accept = None
+        self.retry()
+        self.assertEqual([(41, 10)], self.transport.events)
 
 
 class TerminateRequestTest(TransportTestBase):
