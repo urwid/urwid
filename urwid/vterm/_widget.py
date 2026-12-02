@@ -117,10 +117,9 @@ class Terminal(_TerminalInput):
         as xterm does by default. Set it to ``False`` to keep the view on the lines it shows while new output scrolls
         into the scrollback below them.
 
-        ``pass_signal_keys`` turns off the signal keys of the terminal the application runs in, such as :kbd:`Ctrl+C`,
-        while the widget has the focus, so they reach the child as keys.
-        Set it to ``False`` when that terminal is not the one the user types into, as for a widget shown in a browser,
-        to keep the application's own terminal as it is.
+        ``pass_signal_keys`` turns off the signal keys of the terminal the screen reads, such as :kbd:`Ctrl+C`,
+        while the widget has the focus, so they reach the child as keys; see :meth:`change_focus`.
+        Set it to ``False`` to leave that terminal's keys as they are.
         On a Windows console only :kbd:`Ctrl+C` is such a key; :kbd:`Ctrl+Break` stays a signal.
 
         ``term`` is the terminal type: ``"linux"`` follows the Linux console where it differs from xterm,

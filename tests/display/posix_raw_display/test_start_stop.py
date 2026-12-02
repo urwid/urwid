@@ -198,6 +198,30 @@ class TestStartStop(unittest.TestCase):
                 s.stop()
                 self.assertEqual(expected, termios.tcgetattr(slave))
 
+    def test_signal_keys_of_the_screen_input(self) -> None:
+        """Without a file descriptor, read and set the signal keys of the terminal the screen reads, not of stdin."""
+        try:
+            master, slave = pty.openpty()
+        except OSError as exc:
+            raise unittest.SkipTest(f"no pseudo-terminal available: {exc}") from exc
+        self.addCleanup(os.close, master)
+        tty_in = os.fdopen(slave, "rb", buffering=0)
+        self.addCleanup(tty_in.close)
+        tty_out = open(os.devnull, "w")  # noqa: SIM115
+        self.addCleanup(tty_out.close)
+        intr = termios.tcgetattr(slave)[tty.CC][termios.VINTR]
+
+        s = Screen(input=tty_in, output=tty_out)
+        with mock.patch("sys.stdin.fileno", side_effect=AssertionError("stdin used")):
+            old = s.tty_signal_keys(intr="undefined")
+            self.assertEqual(intr, old[0])
+            self.assertEqual(b"\x00", termios.tcgetattr(slave)[tty.CC][termios.VINTR])
+            s.tty_signal_keys(*old)
+        self.assertEqual(intr, termios.tcgetattr(slave)[tty.CC][termios.VINTR])
+
+        no_fd = Screen(input=mock.Mock(spec=["read"]), output=tty_out)
+        self.assertIsNone(no_fd.tty_signal_keys(intr="undefined"))
+
     @mock.patch("termios.tcsetattr")
     @mock.patch("termios.tcgetattr")
     @mock.patch("tty.setcbreak")

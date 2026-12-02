@@ -29,6 +29,7 @@ import typing
 from urwid import event_loop
 from urwid.canvas import SolidCanvas
 from urwid.canvas.term import TermCanvas
+from urwid.display import RealTerminal
 from urwid.vterm import _session
 from urwid.vterm._session import _TerminalSession
 from urwid.vterm._transport import TransportClosedError
@@ -45,6 +46,20 @@ class _TerminalView(_TerminalSession):
     _scrollback: int
     has_focus: bool
     old_tios: tuple[bytes, bytes, bytes, bytes, bytes] | None
+
+    @property
+    def scroll_on_output(self) -> bool:
+        """Whether output from the child moves a view scrolled back with :kbd:`Page Up` back to the bottom.
+
+        Turning it on leaves a view scrolled back where it is until the child writes again.
+        """
+        return self._scroll_on_output
+
+    @scroll_on_output.setter
+    def scroll_on_output(self, value: bool) -> None:
+        self._scroll_on_output = value
+        if self.term is not None:
+            self.term.scroll_on_output = value
 
     def get_cursor_coords(self, size: tuple[int, int]) -> tuple[int, int] | None:
         """Return where the cursor is drawn at *size* when the widget has focus.
@@ -174,7 +189,14 @@ class _TerminalView(_TerminalSession):
         self._emit("title", title)
 
     def change_focus(self, has_focus: bool) -> None:
-        """Ignore SIGINT if this widget has focus, unless the widget was made to leave the signal keys alone."""
+        """Turn off the signal keys of the screen's terminal while this widget has the focus.
+
+        The screen is the one of :attr:`main_loop`, or of the running :class:`MainLoop`.
+        Without either, the keys are those of the terminal :data:`sys.stdin` is on.
+        A screen that is no terminal, such as the web display, has no keys to turn off,
+        and a screen that has not started has not saved its own keys yet, so none are taken before it starts.
+        Nothing changes for a widget made to leave the signal keys alone.
+        """
         if self.terminated:
             return
 
@@ -188,10 +210,17 @@ class _TerminalView(_TerminalSession):
         if not focus_changed or not self._pass_signal_keys:
             return
 
-        if has_focus:
-            self.old_tios = _session.SIGNAL_KEYS.take(self)
-        else:
+        if not has_focus:
             _session.SIGNAL_KEYS.give_back(self)
+            return
+        # the keys belong to the terminal the screen reads, found through the loop the widget is drawn under
+        loop = (
+            self.main_loop if isinstance(self.main_loop, event_loop.MainLoop) else event_loop.get_running_loop_or_none()
+        )
+        if loop is None:
+            self.old_tios = _session.SIGNAL_KEYS.take(self, None)
+        elif isinstance(loop.screen, RealTerminal) and loop.screen.started:
+            self.old_tios = _session.SIGNAL_KEYS.take(self, loop.screen)
 
     def render(self, size: tuple[int, int], focus: bool = False) -> TermCanvas | SolidCanvas:  # type: ignore[override]
         """Resize the terminal to *size*, read any pending child output, and return the terminal canvas.
