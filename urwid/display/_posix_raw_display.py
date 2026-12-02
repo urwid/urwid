@@ -114,6 +114,7 @@ class Screen(_raw_display_base.Screen):
         in_band_resize: bool | None = None,
         alternate_scroll: bool | None = None,
         underline_styles: bool | None = None,
+        install_signal_handlers: bool = True,
     ) -> None:
         """Initialize a screen that directly prints escape codes to an output terminal.
 
@@ -144,6 +145,11 @@ class Screen(_raw_display_base.Screen):
             None (default) detects them by the terminfo entry of ``TERM``,
             and turns them on when the terminal's reply to a capability or version query shows them;
             pass True/False to force it.
+        :param install_signal_handlers: whether the screen installs its ``SIGWINCH`` and ``SIGTSTP`` handlers.
+            False leaves both signals to the application, and the screen then starts in any thread,
+            since only the main thread can install a signal handler.
+            The application's own ``SIGWINCH`` handler then calls :meth:`notify_resize`;
+            see :ref:`loop-off-main-thread`.
 
         .. note::
             on terminal-generated signals: putting the terminal into cbreak mode (see `start()`)
@@ -184,12 +190,15 @@ class Screen(_raw_display_base.Screen):
         self.gpm_mev: Popen[str] | None = None
         self.gpm_event_pending: bool = False
         self._old_termios_settings: list[typing.Any] | None = None
+        self._install_signal_handlers = install_signal_handlers
 
         # These store the previous signal handlers after setting ours
         self._prev_sigtstp_handler: SignalHandler = None
         self._prev_sigwinch_handler: SignalHandler = None
         # signal_init() completed in the current start, so _stop() has handlers to restore
         self._signal_handlers_set = False
+        # the current start got past signal_init(), before which it changes nothing, so _stop() restores the terminal
+        self._terminal_changed = False
         # Set by the SIGTSTP handler, carried out by get_available_raw_input().
         self._suspend_requested = False
 
@@ -226,11 +235,15 @@ class Screen(_raw_display_base.Screen):
         self._wake_input_loop()
 
     def signal_init(self) -> None:
-        """Set the SIGWINCH and SIGTSTP signal handlers, called in the startup of run wrapper.
+        """Set the SIGWINCH and SIGTSTP signal handlers.
 
+        The screen calls it as it starts, before it writes anything.
+        Nothing is set when the screen was made with ``install_signal_handlers=False``.
         Override this function to call from main thread in threaded
         applications.
         """
+        if not self._install_signal_handlers:
+            return
         self._prev_sigwinch_handler = self.signal_handler_setter(signal.SIGWINCH, self._sigwinch_handler)
         try:
             self._prev_sigtstp_handler = self.signal_handler_setter(signal.SIGTSTP, self._sigtstp_handler)
@@ -240,11 +253,15 @@ class Screen(_raw_display_base.Screen):
             raise
 
     def signal_restore(self) -> None:
-        """Restore the SIGTSTP and SIGWINCH signal handlers, called in the finally block of run wrapper.
+        """Restore the SIGTSTP and SIGWINCH signal handlers.
 
+        The screen calls it as it stops.
+        Nothing is restored when the screen was made with ``install_signal_handlers=False``.
         Override this function to call from main thread in threaded
         applications.
         """
+        if not self._install_signal_handlers:
+            return
         self.signal_handler_setter(signal.SIGTSTP, self._prev_sigtstp_handler or signal.SIG_DFL)
         self.signal_handler_setter(signal.SIGWINCH, self._prev_sigwinch_handler or signal.SIG_DFL)
 
@@ -341,6 +358,10 @@ class Screen(_raw_display_base.Screen):
         if args or kwargs:
             raise TypeError(f"start() got unexpected arguments: {args=!r}, {kwargs=!r}")
 
+        # First: it raises ValueError outside the main thread, and the terminal is then left as it was.
+        self.signal_init()
+        self._signal_handlers_set = self._terminal_changed = True
+
         if alternate_buffer:
             # A terminal that reported no alternate screen on an earlier start ignores the switch, and the frames are
             # drawn the same either way.
@@ -382,9 +403,6 @@ class Screen(_raw_display_base.Screen):
         self._enable_keyboard_protocol()
         self._show_title()
 
-        self.signal_init()
-        self._signal_handlers_set = True
-
         if not self._signal_keys_set:
             self._old_signal_keys = self.tty_signal_keys(fileno=fd)
 
@@ -401,7 +419,17 @@ class Screen(_raw_display_base.Screen):
         super()._start(*args, **kwargs)  # type: ignore[safe-super]
 
     def _stop(self) -> None:
-        """Restore the screen."""
+        """Restore the screen.
+
+        After a start that failed in :meth:`signal_init` or before it, nothing is written and nothing restored,
+        since that start changed nothing.
+        """
+        if self._terminal_changed:
+            self._restore_terminal()
+        super()._stop()  # type: ignore[safe-super]
+
+    def _restore_terminal(self) -> None:
+        """Undo what the start changed: the signal handlers, the terminal modes and the terminal settings."""
         self.clear()
         if self._signal_handlers_set:
             self._signal_handlers_set = False
@@ -453,11 +481,10 @@ class Screen(_raw_display_base.Screen):
                 # One that still is, such as a terminal an orphaned process group may not change, reports its error.
                 if fd is None or os.isatty(fd):
                     raise
+        self._terminal_changed = False
 
         # A suspend requested while the screen ran must not stop the process after a later restart.
         self._suspend_requested = False
-
-        super()._stop()  # type: ignore[safe-super]
 
     def get_input_descriptors(self) -> list[_raw_display_base.SupportsFileno | int]:
         """Return a list of integer file descriptors that should be polled in external event loops.

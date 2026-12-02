@@ -416,8 +416,9 @@ class Terminal(Widget):
         self._watch_loop: _WatchLoop | None = None
         # what _watch_loop.watch_file() returned for the pty; not always the descriptor, as tornado and trio show
         self._watch_handle: typing.Any = None
-        # for a MainLoop found running, the start it was found in: the watch lasts for that one start
+        # for a MainLoop found running: the start the watch lasts for, and the subscribe_stop() handle that ends it
         self._watch_activation: object = None
+        self._watch_stop_handle: object = None
         # how the child ended, see exit_status
         self._exit_status: int | None = None
 
@@ -536,10 +537,10 @@ class Terminal(Widget):
                 self.logger.exception("Watching the pty master again failed")
                 self.terminate()
                 raise first from None
-            self._watch_loop, self._watch_activation = loop, activation
+            self._set_watch(loop, activation)
             self._write_unsent()
             raise
-        self._watch_loop, self._watch_activation = loop, activation
+        self._set_watch(loop, activation)
         self._write_unsent()
 
     def request_terminate(self) -> None:
@@ -1130,21 +1131,29 @@ class Terminal(Widget):
 
         The loop is :attr:`main_loop`, or without one the started :class:`MainLoop` running in the caller's context.
         Nothing is registered while a watch is set, or when there is no such loop.
+        A watch on a running :class:`MainLoop` found that way is removed when that loop stops.
         """
         if self._watch_loop is not None or self._consume_terminate_request():
             return
         loop = self.main_loop
+        activation: object = None
         if loop is None:
             running = event_loop.get_running_loop_or_none()
             # A loop that is not started, found through a render by hand, runs no event loop to call the watch.
             if running is None or running._activation is None:  # pylint: disable=protected-access
                 return
-            self._watch_activation = running._activation  # pylint: disable=protected-access
+            activation = running._activation  # pylint: disable=protected-access
             loop = running
         self._watch_handle = loop.watch_file(self._io().fileno(), self.feed)
-        self._watch_loop = loop
+        self._set_watch(loop, activation)
         # A request from another thread during watch_file() found no loop to wake; it is acted on here instead.
         self._consume_terminate_request()
+
+    def _set_watch(self, loop: _WatchLoop, activation: object) -> None:
+        """Record the watch just registered on *loop*, during the start *activation* of a running loop if any."""
+        self._watch_loop, self._watch_activation = loop, activation
+        if activation is not None:
+            self._watch_stop_handle = typing.cast("event_loop.MainLoop", loop).subscribe_stop(self.remove_watch)
 
     def remove_watch(self) -> None:
         """Unregister the pty from the loop :meth:`add_watch` registered it on, when it did.
@@ -1155,7 +1164,9 @@ class Terminal(Widget):
         if self._watch_loop is None:
             return
         self._watch_loop.remove_watch_file(self._watch_handle)
-        self._watch_loop = self._watch_handle = self._watch_activation = None
+        if self._watch_stop_handle is not None:
+            typing.cast("event_loop.MainLoop", self._watch_loop).unsubscribe_stop(self._watch_stop_handle)
+        self._watch_loop = self._watch_handle = self._watch_activation = self._watch_stop_handle = None
 
     def wait_and_feed(self, timeout: float = 1.0) -> None:
         """Block up to *timeout* seconds for pty output, then read and process whatever has arrived."""

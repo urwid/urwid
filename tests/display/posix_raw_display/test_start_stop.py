@@ -247,7 +247,7 @@ class TestStartStop(unittest.TestCase):
         written: list[str] = []
         s.write = written.append
         s.flush = lambda: None
-        s.signal_init = mock.Mock(side_effect=RuntimeError("boom"))
+        s.tty_signal_keys = mock.Mock(side_effect=RuntimeError("boom"))
 
         with self.assertRaises(RuntimeError):
             s.start()
@@ -434,7 +434,7 @@ class TestStartStop(unittest.TestCase):
 
         A restart that fails before changing anything restores no signal handler, no terminal settings saved by the
         earlier start, and no screen.
-        A failed signal_init() still restores the terminal settings and leaves the alternate screen.
+        A failed signal_init() runs before anything else, so nothing is written and the terminal settings stay.
         """
         disable_alternate = escape.PrivateMode.ALTERNATE_SCREEN_BUFFER.disable_seq
         with self.subTest("restart fails before any change"):
@@ -494,10 +494,38 @@ class TestStartStop(unittest.TestCase):
 
             self.assertFalse(s.started)
             setter.assert_called_once()
-            self.assertIn(disable_alternate, "".join(written))
-            self.assertIn(
-                mock.call(s._input_fileno(), termios.TCSAFLUSH, mock_tcgetattr.return_value), mock_tcsetattr.mock_calls
-            )
+            self.assertEqual([], written)
+            mock_tcsetattr.assert_not_called()
+
+    @mock.patch("termios.tcsetattr")
+    @mock.patch("termios.tcgetattr", return_value=[0, 0, 0, 0, 0, 0, [b"\0"] * 32])
+    @mock.patch("tty.setcbreak")
+    @mock.patch("os.isatty", return_value=True)
+    def test_stop_after_a_failed_signal_restore_restores_the_terminal(
+        self,
+        mock_isatty: mock.Mock,
+        mock_setcbreak: mock.Mock,
+        mock_tcgetattr: mock.Mock,
+        mock_tcsetattr: mock.Mock,
+    ) -> None:
+        """A stop whose signal_restore() raised, as off the main thread, leaves the terminal to the next stop."""
+        s = make_screen()
+        written: list[str] = []
+        s.write = written.append
+        s.flush = lambda: None
+        s.signal_handler_setter = setter = mock.Mock(return_value=None)
+        s.start()
+        setter.side_effect = ValueError("not the main thread")
+
+        with self.assertRaisesRegex(ValueError, "not the main thread"):
+            s.stop()
+        written.clear()
+        mock_tcsetattr.reset_mock()
+        s.stop()
+
+        self.assertFalse(s.started)
+        self.assertIn(escape.PrivateMode.ALTERNATE_SCREEN_BUFFER.disable_seq, "".join(written))
+        mock_tcsetattr.assert_any_call(s._input_fileno(), termios.TCSAFLUSH, mock_tcgetattr.return_value)
 
     @mock.patch.dict(os.environ, {"TERM": "xterm"})  # fbterm has no palette reset to flush
     @mock.patch("os.kill")  # guard: the gpm helper must be stopped through its Popen object only

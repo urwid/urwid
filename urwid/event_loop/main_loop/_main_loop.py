@@ -45,6 +45,7 @@ if typing.TYPE_CHECKING:
     from ..abstract_loop import EventLoop
     from ._common import _Activation, _NoThreadCalls, _ThreadCalls
     from ._input import _ExternalLoopScreen, _MouseReleaseSubscription
+    from ._run import _StopSubscription
 
 
 class MainLoop(_MainLoopRun):
@@ -182,6 +183,8 @@ class MainLoop(_MainLoopRun):
         self._dispatched_press: tuple[threading.Thread, int] | None = None
         # how many times _end_mouse_drag() ran: a dispatch that saw it run does not reopen subscribing
         self._drag_ends = 0
+        # subscribe_stop() callbacks, called at the next stop, by the handle each returned
+        self._stop_subscriptions: dict[object, _StopSubscription] = {}
 
     @property
     def widget(self) -> AbstractWidget:
