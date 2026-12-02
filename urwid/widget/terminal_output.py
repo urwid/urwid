@@ -67,6 +67,7 @@ class TerminalOutput(Widget):
         lf_to_crlf: bool = True,
         scroll_on_output: bool = True,
         term: TermType = "linux",
+        scrollback: int = _term_state.SCROLLBACK,
     ) -> None:
         """Create the widget with an empty screen.
 
@@ -78,7 +79,10 @@ class TerminalOutput(Widget):
             When off, the view stays on the lines it shows while new lines scroll into the scrollback below them.
         :param term: the terminal type the data is written for: ``"linux"`` follows the Linux console where it differs
             from xterm, and ``"xterm-256color"`` follows xterm, as for :class:`Terminal`.
-        :raises ValueError: a dimension of *size* is not positive, or *term* is not one of those terminal types.
+        :param scrollback: the most lines that scrolled off the top of the main screen kept for :kbd:`Page Up`.
+            ``0`` keeps none.
+        :raises ValueError: a dimension of *size* is not positive, *term* is not one of those terminal types,
+            or *scrollback* is negative.
         """
         columns, rows = size
         if columns <= 0 or rows <= 0:
@@ -92,7 +96,14 @@ class TerminalOutput(Widget):
         self.lf_to_crlf = lf_to_crlf
         #: The modes the data set; the screen resets them, so they are this widget's own.
         self.term_modes = TermModes()
-        self._term = TermCanvas(columns, rows, self, scroll_on_output=scroll_on_output, term_type=term)
+        self._term = TermCanvas(
+            columns,
+            rows,
+            self,
+            scroll_on_output=scroll_on_output,
+            term_type=term,
+            scrollback=scrollback,
+        )
         # the "resize" signal is being emitted, so a render from its handlers does not resize the terminal again
         self._emitting_resize = False
 

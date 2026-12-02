@@ -296,6 +296,8 @@ class Terminal(Widget):
         pass_signal_keys: bool = True,
         term: TermType | None = None,
         transport: TerminalTransport | None = None,
+        scrollback: int = _term_state.SCROLLBACK,
+        grab_keys: bool = False,
     ) -> None:
         """Initialize a terminal emulator widget.
 
@@ -314,7 +316,7 @@ class Terminal(Widget):
         The watch moves at the first render under another loop, or under no loop, and is removed by :meth:`terminate`.
 
         ``escape_sequence`` is the urwid key symbol which should be used to break
-        out of the terminal widget. If it's not specified, ``ctrl a`` is used.
+        out of the terminal widget. If it's not specified, ``ctrl a`` is used, unless *grab_keys* is set.
 
         ``encoding`` specifies the encoding that is being used when local
         keypresses in Unicode are encoded into raw bytes. UTF-8 is used by default.
@@ -343,8 +345,13 @@ class Terminal(Widget):
         instead of a child process on a pty; *command* and *env* are then left out.
         On Windows, which has no pty, it is required.
 
-        :raises ValueError: *term* is not one of those terminal types, or *command* or *env* is given with
-            *transport*.
+        ``scrollback`` is the most lines that scrolled off the top of the main screen kept for :kbd:`Page Up`.
+
+        ``grab_keys`` starts a key grab at once, so every key the child has a byte form for goes to it from the start,
+        :kbd:`Page Up` and :kbd:`Page Down` included. With no *escape_sequence*, no key ends the grab.
+
+        :raises ValueError: *term* is not one of those terminal types, *command* or *env* is given with
+            *transport*, or *scrollback* is negative.
         :raises NotImplementedError: no *transport* is given on Windows.
 
         .. note::
@@ -359,15 +366,18 @@ class Terminal(Widget):
             raise ValueError(f"term must be one of {sorted(_term_state.TERM_TYPES)}, not {term!r}")
         if transport is not None and (command is not None or env is not None):
             raise ValueError("command and env are for a child on a pty, which a transport replaces")
+        if scrollback < 0:
+            raise ValueError(f"scrollback must not be negative, not {scrollback!r}")
         if transport is None and sys.platform == "win32":
             raise NotImplementedError("a Terminal on Windows needs a transport: Windows has no pty for a child")
         super().__init__()
 
         #: The terminal type the child is given, see :meth:`__init__`.
         self.term_type: TermType = term
-        self.escape_sequence: str = escape_sequence or "ctrl a"
+        self.escape_sequence: str | None = escape_sequence or (None if grab_keys else "ctrl a")
         self._scroll_on_output = scroll_on_output
         self._pass_signal_keys = pass_signal_keys
+        self._scrollback = scrollback
 
         self.env = dict(env or os.environ)
 
@@ -375,7 +385,7 @@ class Terminal(Widget):
 
         self.encoding = encoding
 
-        self.keygrab = False
+        self.keygrab = grab_keys
         self.last_key: str | None = None
         # the keys between "begin paste" and "end paste" are being handled
         self._pasting = False
@@ -1029,6 +1039,7 @@ class Terminal(Widget):
                     self,
                     scroll_on_output=self._scroll_on_output,
                     term_type=self.term_type,
+                    scrollback=self._scrollback,
                 )
             else:
                 self.term.resize(width, height)
@@ -1304,7 +1315,7 @@ class Terminal(Widget):
                 self._invalidate()
                 return None
 
-            if self.last_key == self.escape_sequence and key != self.escape_sequence:
+            if self.escape_sequence is not None and self.last_key == self.escape_sequence != key:
                 # hand down keypress directly after ungrab.
                 self.last_key = key
                 return key

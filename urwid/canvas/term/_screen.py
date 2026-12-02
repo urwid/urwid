@@ -54,7 +54,7 @@ from urwid.canvas.term._palette import (
     _underline_palette_entry,
     _x11_rgb,
 )
-from urwid.canvas.term._state import TermCharset, TermModes
+from urwid.canvas.term._state import SCROLLBACK, TermCharset, TermModes
 from urwid.display import _sgr
 from urwid.display._sgr import sgi_params_to_attrspec, split_sgr_parameters
 from urwid.display.common import AttrSpec, _depth
@@ -190,6 +190,7 @@ class _ScreenCanvas(Canvas):
         *,
         scroll_on_output: bool = True,
         term_type: TermType = "linux",
+        scrollback: int = SCROLLBACK,
     ) -> None:
         """Initialize an empty `width` by `height` canvas backing `widget`.
 
@@ -197,6 +198,9 @@ class _ScreenCanvas(Canvas):
             When off, the view stays on the lines it shows while new lines scroll into the scrollback below them.
         :param term_type: the terminal type the output is written for: ``"linux"`` follows the Linux console where it
             differs from xterm, ``"xterm-256color"`` follows xterm.
+        :param scrollback: the most lines that scrolled off the top of the main screen kept to scroll back to.
+            The oldest line is dropped when a new one would exceed it, and ``0`` keeps none.
+        :raises ValueError: *scrollback* is negative.
         """
         super().__init__()
 
@@ -210,7 +214,7 @@ class _ScreenCanvas(Canvas):
         self.scroll_on_output = scroll_on_output
 
         self.scrollback_buffer: deque[list[tuple[AttrSpec | None, Literal["0", "U"] | None, bytes]]] = deque(
-            maxlen=10000
+            maxlen=scrollback
         )
         self.scrolling_up = 0
 

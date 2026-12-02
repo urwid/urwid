@@ -227,6 +227,26 @@ class TermKeysTest(TermTestBase):
                     self.assertEqual(self.term.keypress(self.termsize, key), key)
                     self.assertEqual(self.term.keygrab, grabbed)
 
+    def test_grab_keys(self) -> None:
+        """Give every key to the child from the start with grab_keys, until the escape key when there is one."""
+        cases = (
+            # (grab_keys, escape_sequence, [(key, returned to the parent, bytes the child got)])
+            (False, None, [("up", "up", b""), ("page up", None, b""), ("ctrl a", None, b"")]),
+            (True, None, [("up", None, b"\x1b[A"), ("page up", None, b"\x1b[5~"), ("ctrl a", None, b"\x01")]),
+            (
+                True,
+                "ctrl b",
+                [("up", None, b"\x1b[A"), ("ctrl b", None, b""), ("up", "up", b""), ("page up", None, b"")],
+            ),
+        )
+        for grab_keys, escape_sequence, keys in cases:
+            with self.subTest(grab_keys=grab_keys, escape_sequence=escape_sequence):
+                self.restart(grab_keys=grab_keys, escape_sequence=escape_sequence)
+                for key, returned, sent in keys:
+                    self.pty.from_widget.clear()
+                    self.assertEqual(self.term.keypress(self.termsize, key), returned, key)
+                    self.assertEqual(bytes(self.pty.from_widget), sent, key)
+
     def test_unhandled_key_keeps_the_scrollback_view(self) -> None:
         """A key the child has no byte form for leaves the view where it was scrolled to."""
         self.resize(10, 3)
