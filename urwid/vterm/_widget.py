@@ -280,6 +280,7 @@ class Terminal(Widget):
         while the widget has the focus, so they reach the child as keys.
         Set it to ``False`` when that terminal is not the one the user types into, as for a widget shown in a browser,
         to keep the application's own terminal as it is.
+        On a Windows console only :kbd:`Ctrl+C` is such a key; :kbd:`Ctrl+Break` stays a signal.
 
         ``term`` is the terminal type: ``"linux"`` follows the Linux console where it differs from xterm,
         and ``"xterm-256color"`` follows xterm, in the keys sent and in the control functions read,

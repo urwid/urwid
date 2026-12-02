@@ -12,6 +12,8 @@ STD_INPUT_HANDLE = -10
 STD_OUTPUT_HANDLE = -11
 
 # https://docs.microsoft.com/de-de/windows/console/setconsolemode
+# on an input handle: the console turns Ctrl+C into a signal instead of a key
+ENABLE_PROCESSED_INPUT = 0x0001
 ENABLE_VIRTUAL_TERMINAL_PROCESSING = 0x0004
 DISABLE_NEWLINE_AUTO_RETURN = 0x0008
 ENABLE_VIRTUAL_TERMINAL_INPUT = 0x0200

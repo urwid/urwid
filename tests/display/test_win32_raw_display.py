@@ -11,9 +11,10 @@ import typing
 import unittest
 from unittest import mock
 
+import urwid
 from urwid import TextCanvas, signals
 from urwid.display import escape
-from urwid.display.common import INPUT_DESCRIPTORS_CHANGED, AttrSpec, InputClosedError
+from urwid.display.common import INPUT_DESCRIPTORS_CHANGED, AttrSpec, InputClosedError, RealTerminal
 
 if typing.TYPE_CHECKING:
     import collections.abc
@@ -612,3 +613,97 @@ class TestColorProbe(unittest.TestCase):
             s.parse_input(None, None, list(b"\x1bP1$r0;48:5:110m\x1b\\\x1b[?62;22c"))
 
         self.assertEqual(256, s.colors)
+
+
+class _Console:
+    """A Windows console input whose mode the tests read and set through patched console API calls."""
+
+    def __init__(self, mode: int | None) -> None:
+        """Start with *mode*; ``None`` stands for input that is no console."""
+        self.mode = mode
+        self.refuse = False
+        self.set_modes: list[int] = []
+
+    def get_mode(self, _handle: str, mode: typing.Any) -> int:
+        if self.mode is None:
+            return 0
+        mode._obj.value = self.mode
+        return 1
+
+    def set_mode(self, _handle: str, mode: int) -> int:
+        self.set_modes.append(mode)
+        if self.refuse:
+            return 0
+        self.mode = mode
+        return 1
+
+    @contextlib.contextmanager
+    def patched(self) -> collections.abc.Iterator[None]:
+        """Patch the console API calls with this console."""
+        with (
+            mock.patch.object(_win32, "GetStdHandle", return_value="in"),
+            mock.patch.object(_win32, "GetConsoleMode", side_effect=self.get_mode),
+            mock.patch.object(_win32, "SetConsoleMode", side_effect=self.set_mode),
+        ):
+            yield
+
+
+@unittest.skipUnless(IS_WINDOWS, "the signal keys of a Windows console need the Windows console API")
+class TestSignalKeys(unittest.TestCase):
+    """Ctrl+C on a Windows console: a signal in its processed input mode, a key without it."""
+
+    # a console's default input modes, with the processed input mode among them
+    DEFAULT_MODE = 0x01F7
+    PROCESSED = 0x0001
+    SIGNAL = (b"\x03", b"\x00", b"\x00", b"\x00", b"\x00")
+    KEY = (b"\x00", b"\x00", b"\x00", b"\x00", b"\x00")
+
+    def test_ctrl_c_is_turned_into_a_key_and_back(self) -> None:
+        """Turn the processed input mode off for "undefined", and on again with the settings it returned."""
+        console = _Console(self.DEFAULT_MODE)
+        terminal = RealTerminal()
+        with console.patched():
+            old = terminal.tty_signal_keys()
+            self.assertEqual(self.SIGNAL, old)
+            self.assertEqual(old, terminal.tty_signal_keys(*(["undefined"] * 5)))
+            self.assertEqual(self.DEFAULT_MODE & ~self.PROCESSED, console.mode)
+            self.assertEqual(self.KEY, terminal.tty_signal_keys())
+            terminal.tty_signal_keys(*old)
+        self.assertEqual(self.DEFAULT_MODE, console.mode)
+        self.assertEqual(2, len(console.set_modes))
+
+    def test_console_in_the_mode_already_is_left_alone(self) -> None:
+        """Set no mode for a key that is already what the console does with Ctrl+C."""
+        for mode, intr in ((self.DEFAULT_MODE, b"\x03"), (self.DEFAULT_MODE & ~self.PROCESSED, "undefined")):
+            with self.subTest(intr=intr):
+                console = _Console(mode)
+                with console.patched():
+                    RealTerminal().tty_signal_keys(intr)
+                self.assertEqual([], console.set_modes)
+
+    def test_input_that_is_no_console(self) -> None:
+        """Return None and set nothing for input that is no console."""
+        console = _Console(None)
+        with console.patched():
+            self.assertIsNone(RealTerminal().tty_signal_keys("undefined"))
+        self.assertEqual([], console.set_modes)
+
+    def test_refused_mode_raises(self) -> None:
+        """Raise the console's error when it refuses the mode."""
+        console = _Console(self.DEFAULT_MODE)
+        console.refuse = True
+        with console.patched(), self.assertRaises(OSError):
+            RealTerminal().tty_signal_keys("undefined")
+
+    def test_focused_terminal_gets_ctrl_c_as_a_key(self) -> None:
+        """Let Ctrl+C reach a Terminal while it has the focus, and make it a signal again when the focus leaves."""
+        console = _Console(self.DEFAULT_MODE)
+        # entered first, so the terminate() cleanup below still runs against the patched console
+        self.enterContext(console.patched())
+        transport = mock.create_autospec(urwid.TerminalTransport, instance=True)
+        term = urwid.Terminal(transport=transport, main_loop=mock.create_autospec(urwid.EventLoop, instance=True))
+        self.addCleanup(term.terminate)
+        term.change_focus(True)
+        self.assertEqual(self.DEFAULT_MODE & ~self.PROCESSED, console.mode)
+        term.change_focus(False)
+        self.assertEqual(self.DEFAULT_MODE, console.mode)

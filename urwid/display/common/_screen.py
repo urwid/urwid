@@ -89,7 +89,7 @@ class RealTerminal:
         self._signal_keys_set = False
         self._old_signal_keys: tuple[bytes, bytes, bytes, bytes, bytes] | None = None
 
-    if IS_WINDOWS:
+    if sys.platform == "win32":
 
         def tty_signal_keys(
             self,
@@ -100,21 +100,53 @@ class RealTerminal:
             susp: Literal["undefined"] | int | bytes | None = None,
             fileno: int | None = None,
         ) -> tuple[bytes, bytes, bytes, bytes, bytes] | None:
-            r"""Read and/or set the tty's signal character settings.
+            r"""Read and/or set the console's signal key, Ctrl+C.
 
-            This function returns the current settings as a tuple of one-byte strings,
-            as termios reports them, which may be passed back to restore them.
+            A Windows console has no signal keys to map: its processed input mode turns Ctrl+C into a signal,
+            and Ctrl+Break is a signal always. So only *intr* has an effect:
 
-            Use the string 'undefined' to unmap keys from their signals.
-            The value None is used when no change is being made.
-            Setting signal keys is done using the integer ascii
-            code for the key, eg.  3 for CTRL+C, or its one-byte string, eg. b"\x03".
+            - ``'undefined'``, 0 or ``b"\x00"`` turns the processed input mode off, so Ctrl+C arrives as a key.
+            - Any other key turns it on again.
 
-            If this function is called after start() has been called
-            then the original settings will be restored when stop()
-            is called.
+            *quit*, *start*, *stop* and *susp* have no counterpart and are left alone.
+            *fileno* is not used: the console input is the one of standard input.
+
+            :returns: the current settings, in the shape termios reports them so they may be passed back:
+                *intr* is ``b"\x03"`` while Ctrl+C is a signal and ``b"\x00"`` while it is a key,
+                and the other four are ``b"\x00"``; ``None`` when the input is no console.
+            :raises OSError: the console refused the new mode.
             """
-            return None
+            # imported here: this module is imported on every platform, and _win32 binds windll when imported
+            import ctypes
+            import ctypes.wintypes
+
+            from urwid.display import _win32
+
+            handle = _win32.GetStdHandle(_win32.STD_INPUT_HANDLE)
+            mode = ctypes.wintypes.DWORD(0)
+            if not _win32.GetConsoleMode(handle, ctypes.byref(mode)):
+                return None
+            processed = bool(mode.value & _win32.ENABLE_PROCESSED_INPUT)
+            skeys = (b"\x03" if processed else b"\x00", b"\x00", b"\x00", b"\x00", b"\x00")
+
+            if intr is None:
+                return skeys
+            # compared by type first: comparing bytes with str raises BytesWarning under `python -bb`
+            as_key = not (
+                (isinstance(intr, str) and intr == "undefined")
+                or (isinstance(intr, int) and intr == 0)
+                or (isinstance(intr, bytes) and intr == b"\x00")
+            )
+            if as_key != processed:
+                new_mode = (
+                    mode.value | _win32.ENABLE_PROCESSED_INPUT
+                    if as_key
+                    else mode.value & ~_win32.ENABLE_PROCESSED_INPUT
+                )
+                if not _win32.SetConsoleMode(handle, new_mode):
+                    raise ctypes.WinError()
+                self._signal_keys_set = True
+            return skeys
 
     else:
 
