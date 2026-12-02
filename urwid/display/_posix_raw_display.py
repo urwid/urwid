@@ -114,6 +114,7 @@ class Screen(_raw_display_base.Screen):
         in_band_resize: bool | None = None,
         alternate_scroll: bool | None = None,
         underline_styles: bool | None = None,
+        install_signal_handlers: bool = True,
     ) -> None:
         """Initialize a screen that directly prints escape codes to an output terminal.
 
@@ -144,6 +145,11 @@ class Screen(_raw_display_base.Screen):
             None (default) detects them by the terminfo entry of ``TERM``,
             and turns them on when the terminal's reply to a capability or version query shows them;
             pass True/False to force it.
+        :param install_signal_handlers: whether the screen installs its ``SIGWINCH`` and ``SIGTSTP`` handlers.
+            False leaves both signals to the application, and the screen then starts in any thread,
+            since only the main thread can install a signal handler.
+            The application's own ``SIGWINCH`` handler then calls :meth:`notify_resize`;
+            see :ref:`loop-off-main-thread`.
 
         .. note::
             on terminal-generated signals: putting the terminal into cbreak mode (see `start()`)
@@ -184,6 +190,7 @@ class Screen(_raw_display_base.Screen):
         self.gpm_mev: Popen[str] | None = None
         self.gpm_event_pending: bool = False
         self._old_termios_settings: list[typing.Any] | None = None
+        self._install_signal_handlers = install_signal_handlers
 
         # These store the previous signal handlers after setting ours
         self._prev_sigtstp_handler: SignalHandler = None
@@ -231,9 +238,12 @@ class Screen(_raw_display_base.Screen):
         """Set the SIGWINCH and SIGTSTP signal handlers.
 
         The screen calls it as it starts, before it writes anything.
+        Nothing is set when the screen was made with ``install_signal_handlers=False``.
         Override this function to call from main thread in threaded
         applications.
         """
+        if not self._install_signal_handlers:
+            return
         self._prev_sigwinch_handler = self.signal_handler_setter(signal.SIGWINCH, self._sigwinch_handler)
         try:
             self._prev_sigtstp_handler = self.signal_handler_setter(signal.SIGTSTP, self._sigtstp_handler)
@@ -246,9 +256,12 @@ class Screen(_raw_display_base.Screen):
         """Restore the SIGTSTP and SIGWINCH signal handlers.
 
         The screen calls it as it stops.
+        Nothing is restored when the screen was made with ``install_signal_handlers=False``.
         Override this function to call from main thread in threaded
         applications.
         """
+        if not self._install_signal_handlers:
+            return
         self.signal_handler_setter(signal.SIGTSTP, self._prev_sigtstp_handler or signal.SIG_DFL)
         self.signal_handler_setter(signal.SIGWINCH, self._prev_sigwinch_handler or signal.SIG_DFL)
 

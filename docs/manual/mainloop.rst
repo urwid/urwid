@@ -192,6 +192,37 @@ It collects the lines and asks for one drain while none is pending::
 ``examples/thread_worker.py`` shows a worker reporting its progress and its result.
 
 
+.. _loop-off-main-thread:
+
+A Loop Off the Main Thread
+--------------------------
+
+Only the main thread can install a signal handler.
+The raw screen installs two as it starts: for ``SIGWINCH``, which reports a resize, and for ``SIGTSTP``,
+which restores the terminal before the process is suspended.
+In any other thread its :meth:`~urwid.display.raw.Screen.start` therefore raises :exc:`ValueError`,
+before it writes anything to the terminal.
+
+An application that keeps the main thread for its own work makes the screen with
+``install_signal_handlers=False`` and handles both signals itself.
+The screen then starts in any thread.
+The application's ``SIGWINCH`` handler, installed in the main thread, tells the screen that the size may have
+changed with :meth:`~urwid.display.raw.Screen.notify_resize`, which is safe to call from a signal handler::
+
+    screen = urwid.display.raw.Screen(install_signal_handlers=False)
+    signal.signal(signal.SIGWINCH, lambda _signum, _frame: screen.notify_resize())
+    loop = urwid.MainLoop(widget, screen=screen)
+    threading.Thread(target=loop.run).start()
+
+Without the screen's ``SIGTSTP`` handler, a suspend stops the process with the terminal still in the screen's
+modes.
+Such an application installs its own ``SIGTSTP`` handler, or turns the terminal's suspend key off
+(:meth:`~urwid.display.raw.Screen.tty_signal_keys`), so that Ctrl+Z arrives as a key.
+
+Overriding :meth:`~urwid.display.raw.Screen.signal_init` and
+:meth:`~urwid.display.raw.Screen.signal_restore` to do nothing has the same effect.
+
+
 Log Records From Any Thread
 ---------------------------
 

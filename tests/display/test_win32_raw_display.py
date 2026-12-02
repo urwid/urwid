@@ -490,6 +490,16 @@ class TestScreenInput(unittest.TestCase):
                 with mock.patch.object(s, "_started", True):
                     self.assertEqual(["a", "window resize", "b"], s.get_input())
 
+    def test_notify_resize_reports_a_resize_with_or_without_signal_handlers(self) -> None:
+        """Accept install_signal_handlers as on POSIX, and report a resize notify_resize() was told about."""
+        for install_signal_handlers in (True, False):
+            with self.subTest(install_signal_handlers=install_signal_handlers):
+                s = _win32_raw_display.Screen(install_signal_handlers=install_signal_handlers)
+                s.notify_resize()
+
+                with mock.patch.object(s, "_started", True):
+                    self.assertEqual(["window resize"], s.get_input())
+
     def test_closed_input_socket_raises(self):
         """Input from a caller's socket whose other end closed raises instead of spinning."""
         input_socket, peer = socket.socketpair()

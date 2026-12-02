@@ -72,6 +72,7 @@ class Screen(_raw_display_base.Screen):
         in_band_resize: bool | None = None,
         alternate_scroll: bool | None = None,
         underline_styles: bool | None = None,
+        install_signal_handlers: bool = True,
     ) -> None:
         """Initialize a screen that directly prints escape codes to an output terminal.
 
@@ -100,8 +101,12 @@ class Screen(_raw_display_base.Screen):
             None (default) detects them by the terminfo entry of ``TERM``,
             and turns them on when the terminal's reply to a capability or version query shows them;
             pass True/False to force it.
+        :param install_signal_handlers: accepted with no effect, so code that passes it to the POSIX screen also runs
+            here. This screen installs no signal handler, starts in any thread,
+            and learns about a resize from the console reader thread.
         """
         del in_band_resize  # the console implements no mode 2048 to turn on
+        del install_signal_handlers  # Windows has no SIGWINCH and no SIGTSTP
         if input is None:
             input, self._send_input = socket.socketpair()  # noqa: A001
 

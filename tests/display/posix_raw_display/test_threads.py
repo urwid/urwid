@@ -185,3 +185,17 @@ class TestOffMainThread(unittest.TestCase):
         self.assertFalse(screen.started)
         self.assertEqual(settings, termios.tcgetattr(terminal.input.fileno()))
         self.assertEqual(b"", terminal.written())
+
+    def test_screen_without_signal_handlers_runs_off_the_main_thread_and_follows_resizes(self) -> None:
+        """With install_signal_handlers=False the loop runs in another thread, and notify_resize() reports a resize."""
+        terminal = _Pty(self, 20, 5)
+        screen = Screen(input=terminal.input, output=terminal.output, install_signal_handlers=False)
+        run = _ThreadedRun(self, screen)
+
+        run.start()
+        terminal.type_keys(b"x")
+        run.wait_for(lambda: run.keys == ["x"])
+        terminal.set_size(30, 7)
+        screen.notify_resize()
+        run.wait_for(lambda: run.sizes == [(30, 7)])
+        run.finish()

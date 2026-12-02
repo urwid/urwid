@@ -432,6 +432,18 @@ class _ScreenBase(BaseScreen, RealTerminal):
         :param signum: the signal number; it is not used.
         :param frame: will always be None when the GLib event loop is being used.
         """
+        self.notify_resize()
+
+    def notify_resize(self) -> None:
+        """Tell the screen that the terminal size may have changed.
+
+        The screen reads the size again and reports a ``"window resize"`` with the next input it reads.
+        Call it from any thread or from a signal handler.
+        It only records the resize and wakes the input loop.
+        The thread that draws the screen does the rest.
+        An application that made the screen with ``install_signal_handlers=False`` calls it from its own ``SIGWINCH``
+        handler.
+        """
         self._resized = True
         self._wake_input_loop()
 
