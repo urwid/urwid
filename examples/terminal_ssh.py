@@ -50,7 +50,7 @@ It connects to ``[user@]host`` the way the ``ssh`` command would, on a worker th
 The worker thread hands each question to the event loop with :meth:`urwid.MainLoop.call_from_thread`,
 and waits for the answer.
 The shell is started before the terminal is shown, so a server that refuses it gives an error dialog.
-The remote pseudo-terminal follows the widget's size.
+The remote pseudo-terminal follows the widget's size, in order with the input.
 The end of the shell ends the application.
 :kbd:`Q` ends it as well before the first question, and in the error dialog.
 
@@ -84,7 +84,7 @@ if typing.TYPE_CHECKING:
 TITLE: typing.Final = "SSH"
 # the terminal type the remote programs see, and the one the widget emulates
 TERM_TYPE: typing.Final = "xterm-256color"
-# the size the shell starts with; the terminal sends its own size when it starts
+# the size the shell starts with; the terminal sends its own size right after it starts
 START_COLUMNS: typing.Final = 80
 START_ROWS: typing.Final = 24
 SSH_PORT: typing.Final = 22
@@ -538,7 +538,11 @@ def try_keys(transport: paramiko.Transport, keys: Iterator[paramiko.auth_strateg
 
 
 class SshTransport(urwid.ThreadedTransport):
-    """Show a shell that already runs on a channel of an authenticated SSH connection."""
+    """Show a shell that already runs on a channel of an authenticated SSH connection.
+
+    The terminal's size reaches the remote pseudo-terminal through :meth:`send_size` on the writer thread,
+    in order with the input, so a size request that waits for a key exchange does not hold up the event loop.
+    """
 
     __slots__ = ("channel", "exit_status")
 
@@ -547,10 +551,6 @@ class SshTransport(urwid.ThreadedTransport):
         super().__init__()
         self.channel = channel
         self.exit_status: int | None = None
-
-    def connect(self, width: int, height: int) -> None:
-        """Give the remote pseudo-terminal the terminal's size of *width* by *height* characters."""
-        self.resize(width, height)
 
     def receive(self) -> bytes:
         """Return the next output of the shell, or ``b""`` when it ended."""
@@ -564,19 +564,23 @@ class SshTransport(urwid.ThreadedTransport):
     def send(self, data: bytes) -> None:
         """Send all of *data* to the shell.
 
-        :raises SessionClosedError: the channel or the connection is closed.
+        :raises InputClosedError: the channel or the connection is closed;
+            the output that arrived before it is still read to the end.
+        :raises SessionClosedError: the connection failed with the channel still open, as on a key-exchange timeout.
         """
         try:
             self.channel.sendall(data)
         # Paramiko raises EOFError for a socket error its own thread has not seen yet
-        except (EOFError, OSError, paramiko.SSHException) as exc:
+        except (EOFError, OSError) as exc:
+            raise urwid.vterm.InputClosedError from exc
+        except paramiko.SSHException as exc:
             raise urwid.vterm.SessionClosedError from exc
 
-    def resize(self, width: int, height: int) -> None:
+    def send_size(self, width: int, height: int) -> None:
         """Change the size of the remote pseudo-terminal."""
-        # after the shell's end of file or a lost connection the channel takes no resize;
-        # the widget reads that end of file next
-        with contextlib.suppress(EOFError, paramiko.SSHException):
+        # Paramiko refuses a size once the shell's end of file arrived, before the reader passed on the output
+        # ahead of it, and after a key-exchange timeout; the reader or the next input then ends the session
+        with contextlib.suppress(EOFError, OSError, paramiko.SSHException):
             self.channel.resize_pty(width=width, height=height)
 
     def disconnect(self) -> None:
