@@ -978,9 +978,23 @@ class Button(WidgetWrap[Columns]):
 
     label = property(get_label)
 
+    def press(self) -> None:
+        """Send the ``click`` signal.
+
+        A subclass overrides this method to change what pressing the button does.
+
+        >>> b = Button("Ok")
+        >>> clicked_buttons = []
+        >>> key = connect_signal(b, "click", lambda button: clicked_buttons.append(button.label))
+        >>> b.press()
+        >>> clicked_buttons
+        ['Ok']
+        """
+        self._emit("click")
+
     def keypress(self, size: tuple[int], key: str) -> str | None:  # type: ignore[override]
         """
-        Send 'click' signal on 'activate' command.
+        Call :meth:`press` on 'activate' command.
 
         >>> assert Button._command_map[" "] == "activate"
         >>> assert Button._command_map["enter"] == "activate"
@@ -998,7 +1012,7 @@ class Button(WidgetWrap[Columns]):
         if self._command_map[key] != Command.ACTIVATE:
             return key
 
-        self._emit("click")
+        self.press()
         return None
 
     def mouse_event(
@@ -1011,7 +1025,7 @@ class Button(WidgetWrap[Columns]):
         focus: bool,
     ) -> bool:
         """
-        Send 'click' signal on button 1 press.
+        Call :meth:`press` on button 1 press.
 
         >>> size = (15,)
         >>> b = Button("Ok")
@@ -1029,7 +1043,7 @@ class Button(WidgetWrap[Columns]):
         if button != MouseButton.LEFT or not is_mouse_press(event):
             return False
 
-        self._emit("click")
+        self.press()
         return True
 
 

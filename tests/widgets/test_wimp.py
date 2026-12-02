@@ -82,7 +82,27 @@ class ButtonTest(unittest.TestCase):
         self.assertEqual("left", button.keypress((10,), "left"))
         self.assertTrue(button.mouse_event((10,), "mouse press", 1, 1, 0, True))
         self.assertFalse(button.mouse_event((10,), "mouse press", 2, 1, 0, True))
-        self.assertEqual([("Go", "payload"), ("Go", "payload"), ("Go", "payload")], received)
+        button.press()
+        self.assertEqual([("Go", "payload")] * 4, received)
+
+    def test_key_and_mouse_press_through_press(self) -> None:
+        class CountingButton(urwid.Button):
+            def __init__(self, label: str) -> None:
+                super().__init__(label)
+                self.presses = 0
+
+            def press(self) -> None:
+                self.presses += 1
+
+        clicks: list[urwid.Button] = []
+        button = CountingButton("Ok")
+        urwid.connect_signal(button, "click", clicks.append)
+
+        button.keypress((8,), "enter")
+        button.keypress((8,), " ")
+        button.mouse_event((8,), "mouse press", 1, 1, 0, True)
+        self.assertEqual(3, button.presses)
+        self.assertEqual([], clicks)
 
     def test_falsy_on_press_is_connected(self) -> None:
         callback = FalsyCallback()
