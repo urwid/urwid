@@ -141,6 +141,7 @@ from .event_loop import (
     get_running_loop,
     get_running_loop_or_none,
 )
+from .vterm import Terminal, TerminalTransport, ThreadedTransport
 from .widget import (
     ANY,
     BOTTOM,
@@ -437,7 +438,9 @@ __all__: tuple[str, ...] = (
     "TermCanvas",
     "TermCharset",
     "TermModes",
+    "Terminal",
     "TerminalOutput",
+    "TerminalTransport",
     "Text",
     "TextCanvas",
     "TextError",
@@ -446,6 +449,7 @@ __all__: tuple[str, ...] = (
     "Thin4x3Font",
     "Thin5x4Font",
     "Thin6x6Font",
+    "ThreadedTransport",
     "TreeListBox",
     "TreeNode",
     "TreeWalker",
@@ -535,10 +539,6 @@ else:
 
 # OS Specific
 if sys.platform != "win32":
-    from .vterm import Terminal, TerminalTransport, ThreadedTransport
-
-    __all__ += ("Terminal", "TerminalTransport", "ThreadedTransport")
-
     # ZMQEventLoop cause interpreter crash on Windows
     try:
         from .event_loop import ZMQEventLoop

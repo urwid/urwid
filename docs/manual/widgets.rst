@@ -341,7 +341,9 @@ A :class:`Terminal` shows a program it does not start itself, such as a
 remote shell or a serial console, through a :class:`TerminalTransport` given
 as ``transport``.  A transport has a descriptor the event loop watches, and
 reads and writes without blocking; a child process on a pty is the transport
-of a :class:`Terminal` built without one.  A channel whose library only
+of a :class:`Terminal` built without one.  Windows has no pty, so a
+:class:`Terminal` there needs a transport, and its descriptor has to be a
+socket, the only kind the event loop watches there.  A channel whose library only
 blocks, such as a websocket or a serial line library, is written on
 :class:`ThreadedTransport`: a subclass implements ``receive()`` and
 ``send()``, and ``send_size()`` for a peer that takes the terminal size, and

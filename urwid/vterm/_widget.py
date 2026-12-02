@@ -26,6 +26,7 @@ import atexit
 import contextlib
 import os
 import selectors
+import sys
 import time
 import types
 import typing
@@ -200,7 +201,7 @@ class _MasterView(TerminalTransport):
 
 
 class Terminal(Widget):
-    """Widget that runs a child process (or callable) and renders its terminal output."""
+    """Widget that renders the terminal output of a child process (or callable) on a pty, or of a transport's peer."""
 
     _selectable = True
     _sizing = frozenset([Sizing.BOX])
@@ -289,9 +290,11 @@ class Terminal(Widget):
 
         ``transport`` is the channel to the program shown, a :class:`TerminalTransport`,
         instead of a child process on a pty; *command* and *env* are then left out.
+        On Windows, which has no pty, it is required.
 
         :raises ValueError: *term* is not one of those terminal types, or *command* or *env* is given with
             *transport*.
+        :raises NotImplementedError: no *transport* is given on Windows.
 
         .. note::
 
@@ -305,6 +308,8 @@ class Terminal(Widget):
             raise ValueError(f"term must be one of {sorted(_term_state.TERM_TYPES)}, not {term!r}")
         if transport is not None and (command is not None or env is not None):
             raise ValueError("command and env are for a child on a pty, which a transport replaces")
+        if transport is None and sys.platform == "win32":
+            raise NotImplementedError("a Terminal on Windows needs a transport: Windows has no pty for a child")
         super().__init__()
 
         #: The terminal type the child is given, see :meth:`__init__`.

@@ -28,13 +28,10 @@ from __future__ import annotations
 
 import contextlib
 import errno
-import fcntl
 import os
-import pty
 import signal
 import struct
 import sys
-import termios
 import threading
 import time
 import traceback
@@ -42,6 +39,12 @@ import typing
 from contextlib import suppress
 
 from urwid.vterm._transport import SessionClosedError, TerminalTransport, TransportClosedError
+
+# Windows has no pty: this module is imported there all the same, and only a Terminal without a transport uses it
+if sys.platform != "win32":
+    import fcntl
+    import pty
+    import termios
 
 if typing.TYPE_CHECKING:
     from collections.abc import Callable
@@ -61,7 +64,8 @@ def fork_child(
     :returns: in the parent, the child's pid and the pty master. The child never returns.
     :raises OSError: no pty or no process could be created.
     """
-    pid, master = pty.fork()
+    # imported on every platform this runs on: nothing calls it on Windows
+    pid, master = pty.fork()  # pylint: disable=possibly-used-before-assignment
 
     if pid == 0:
         if callable(command):
@@ -95,7 +99,8 @@ def set_size(master: int, width: int, height: int) -> None:
     :raises OSError: the pty refuses the size, or *master* is not open.
     """
     winsize = struct.pack("HHHH", height, width, 0, 0)
-    fcntl.ioctl(master, termios.TIOCSWINSZ, winsize)
+    # imported on every platform this runs on: nothing calls it on Windows
+    fcntl.ioctl(master, termios.TIOCSWINSZ, winsize)  # pylint: disable=possibly-used-before-assignment
 
 
 def set_nonblocking(master: int) -> int:
