@@ -26,6 +26,7 @@ import atexit
 import contextlib
 import os
 import selectors
+import time
 import types
 import typing
 import weakref
@@ -86,6 +87,8 @@ EOF = b""
 _UNSENT_INPUT_LIMIT: typing.Final = 1 << 20
 #: seconds between tries to write the rest of the child's input while the pty does not take it
 _UNSENT_RETRY_DELAY: typing.Final = 0.05
+#: seconds a size waits for the input typed before it, which a peer that stopped reading never takes
+_HELD_SIZE_LIMIT: typing.Final = 1.0
 
 #: the tracking modes a Terminal recognises and sends no reports for
 _MOUSE_UNREPORTED_TRACKING_MODES: typing.Final = frozenset((None, PrivateMode.MOUSE_HIGHLIGHT_TRACKING))
@@ -343,6 +346,9 @@ class Terminal(Widget):
         self._start_size: tuple[int, int] | None = None
         # the latest size whose in-band report the transport took none of, sent when it has room
         self._pending_size: tuple[int, int] | None = None
+        # sizes the peer is told once the input before them is written: how many bytes of _unsent come first,
+        # the size, and the time.monotonic() it was first held at; in order, with no two at the same place
+        self._held_termsizes: list[tuple[int, tuple[int, int], float]] = []
         # the peer takes no more input, while its output may still come
         self._input_closed = False
         # request_terminate() was called; the widget ends the session where it is in control
@@ -595,6 +601,7 @@ class Terminal(Widget):
         try:
             self._unsent.clear()
             self._pending_size = None
+            self._held_termsizes.clear()
             try:
                 self._cancel_unsent_retry()
             except Exception:
@@ -791,7 +798,11 @@ class Terminal(Widget):
         return True
 
     def _write_unsent(self) -> None:
-        """Write as much of the kept input as the transport takes now, then a pending size report, and retry later.
+        """Write as much of the kept input as the transport takes now, each held size in its place, then a report.
+
+        A held size is given once the input before it is written, and the pending size report after all of it.
+        A size held for ``_HELD_SIZE_LIMIT`` seconds is given anyway, the latest of those held.
+        What is still kept is retried later.
 
         :raises Exception: the transport failed; the session is over.
         """
@@ -801,12 +812,25 @@ class Terminal(Widget):
         if self._unsent:
             io = self._io()
             try:
-                while self._unsent and (taken := io.write(bytes(self._unsent))):
+                while self._unsent:
+                    # up to the next held size, which goes out before the input after it
+                    end = self._held_termsizes[0][0] if self._held_termsizes else len(self._unsent)
+                    taken = io.write(bytes(self._unsent[:end]))
+                    if not taken:
+                        break
                     del self._unsent[:taken]
+                    self._held_termsizes = [(offset - taken, size, at) for offset, size, at in self._held_termsizes]
+                    while self._held_termsizes and self._held_termsizes[0][0] == 0:
+                        self._give_termsize(*self._held_termsizes.pop(0)[1])
             except BaseException as exc:
                 if not self._write_failed(exc):
                     raise
                 return
+        if self._held_termsizes and time.monotonic() - self._held_termsizes[0][2] >= _HELD_SIZE_LIMIT:
+            # the peer has stopped reading: a view drawn at the old size is worse than a size out of order
+            latest = self._held_termsizes[-1][1]
+            self._held_termsizes.clear()
+            self._give_termsize(*latest)
         if not self._unsent and self._pending_size is not None:
             # taken out before it is sent, so the write below does not send it a second time
             size, self._pending_size = self._pending_size, None
@@ -814,6 +838,17 @@ class Terminal(Widget):
                 self._report_size(*size)
         if self._unsent or self._pending_size is not None:
             self._retry_unsent_later()
+
+    def _give_termsize(self, width: int, height: int) -> None:
+        """Call :meth:`set_termsize` for a size held behind input, logging an error instead of raising it.
+
+        It runs after the render that changed the size, from a key, a reply or the retry alarm,
+        none of which can do anything about a failed resize.
+        """
+        try:
+            self.set_termsize(width, height)
+        except Exception:
+            self.logger.exception("Telling the peer the size %dx%d failed", width, height)
 
     def _retry_unsent_later(self) -> None:
         """Set the alarm that calls :meth:`_write_unsent` again, on the urwid event loop the widget is watched on."""
@@ -833,12 +868,20 @@ class Terminal(Widget):
           The session ends when that reaches end of file, here or at a later read.
           A read that fails here ends it too, and its error is logged.
         - anything else: the session ends, and it is not handled.
+
+        The latest size held behind the dropped input is given to the transport after an :exc:`InputClosedError`,
+        and the held sizes are dropped otherwise.
         """
         self._unsent.clear()
         self._pending_size = None
+        held = self._held_termsizes
+        self._held_termsizes = []
         self._cancel_unsent_retry()
         if isinstance(error, InputClosedError):
             self._input_closed = True
+            if held:
+                # nothing is sent ahead of it any more, and the peer still shows its output
+                self._give_termsize(*held[-1][1])
             return True
         if isinstance(error, SessionClosedError):
             self._input_closed = True
@@ -876,7 +919,11 @@ class Terminal(Widget):
             loop.remove_alarm(handle)
 
     def set_termsize(self, width: int, height: int) -> None:
-        """Tell the transport the terminal window is now *width* by *height* characters."""
+        """Tell the transport the terminal window is now *width* by *height* characters.
+
+        The widget calls it once the input typed before the change is written, and ahead of the input after it,
+        or after ``_HELD_SIZE_LIMIT`` seconds when the peer does not take that input.
+        """
         self._io().resize(width, height)
 
     def touch_term(self, width: int, height: int) -> None:
@@ -907,7 +954,16 @@ class Terminal(Widget):
             if self.width == width and self.height == height:
                 return
 
-            self.set_termsize(width, height)
+            if self._unsent:
+                # given by _write_unsent() between the input typed before and after it;
+                # a size with no input after it yet is replaced
+                place = len(self._unsent)
+                if self._held_termsizes and self._held_termsizes[-1][0] == place:
+                    self._held_termsizes[-1] = (place, (width, height), self._held_termsizes[-1][2])
+                else:
+                    self._held_termsizes.append((place, (width, height), time.monotonic()))
+            else:
+                self.set_termsize(width, height)
 
             if not self.term:
                 self.term = TermCanvas(
