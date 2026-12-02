@@ -47,6 +47,20 @@ class _TerminalView(_TerminalSession):
     has_focus: bool
     old_tios: tuple[bytes, bytes, bytes, bytes, bytes] | None
 
+    @property
+    def scroll_on_output(self) -> bool:
+        """Whether output from the child moves a view scrolled back with :kbd:`Page Up` back to the bottom.
+
+        Turning it on leaves a view scrolled back where it is until the child writes again.
+        """
+        return self._scroll_on_output
+
+    @scroll_on_output.setter
+    def scroll_on_output(self, value: bool) -> None:
+        self._scroll_on_output = value
+        if self.term is not None:
+            self.term.scroll_on_output = value
+
     def get_cursor_coords(self, size: tuple[int, int]) -> tuple[int, int] | None:
         """Return where the cursor is drawn at *size* when the widget has focus.
 

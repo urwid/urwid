@@ -274,6 +274,24 @@ class TermKeysTest(TermTestBase):
                 self.write("\n6\n7\n8")
                 self.expect(view)
 
+    def test_scroll_on_output_set_later(self) -> None:
+        """Follow scroll_on_output when it is set after the terminal is made, before or after its first render."""
+        for before_render in (True, False):
+            with self.subTest(before_render=before_render):
+                self.restart(10, 3, soft=before_render)
+                self.term.scroll_on_output = False
+                if before_render:
+                    self.resize(10, 3)
+                self.assertFalse(self.term.scroll_on_output)
+                self.write("1\n2\n3\n4\n5")
+                self.drain()
+                self.term.term.scroll_buffer(up=True, lines=2)
+                self.write("\n6\n7\n8")
+                self.expect("1\n2\n3")
+                self.term.scroll_on_output = True
+                self.write("\n9")
+                self.expect("7\n8\n9")
+
     def test_xterm_keys(self) -> None:
         """Send the cursor, editing and function keys as xterm does under the xterm-256color terminal type.
 
