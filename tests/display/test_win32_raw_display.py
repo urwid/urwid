@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import contextlib
 import dataclasses
+import os
+import signal
 import socket
 import sys
 import time
@@ -316,6 +318,117 @@ class TestScreenInput(unittest.TestCase):
 
         self.assertFalse(s.started)
         self.assertRegex(str(raised.exception.__context__), "for input")
+
+    def test_console_control_handler_lives_while_the_console_modes_are_changed(self) -> None:
+        """Register the console control handler when the start changes the console modes, and remove it at the stop.
+
+        None is registered with ``install_signal_handlers=False``, or when the input is no console.
+        """
+
+        def get_mode(_handle: str, mode: typing.Any) -> int:
+            mode._obj.value = 0
+            return 1
+
+        for name, kwargs, console in (
+            ("default", {}, True),
+            ("install_signal_handlers=False", {"install_signal_handlers": False}, True),
+            ("redirected input", {}, False),
+        ):
+            with self.subTest(name):
+                s = _win32_raw_display.Screen(**kwargs)
+                s.write = lambda _data: None
+                s.flush = lambda: None
+                with contextlib.ExitStack() as stack:
+                    if console:
+                        stack.enter_context(mock.patch.object(_win32, "GetStdHandle", side_effect=lambda h: h))
+                        stack.enter_context(mock.patch.object(_win32, "GetConsoleMode", side_effect=get_mode))
+                        stack.enter_context(mock.patch.object(_win32, "SetConsoleMode", return_value=1))
+                        stack.enter_context(mock.patch.object(_win32_raw_display, "ReadInputThread"))
+                        stack.enter_context(mock.patch.object(s, "_console_window_size", return_value=(80, 24)))
+                    else:
+                        stack.enter_context(_console_with_redirected_input(s, (80, 24)))
+                    set_handler = stack.enter_context(
+                        mock.patch.object(_win32, "SetConsoleCtrlHandler", return_value=1),
+                    )
+                    s.start()
+                    handler = s._control_handler
+                    s.stop()
+
+                if name == "default":
+                    self.assertEqual(
+                        [mock.call(handler, True), mock.call(handler, False)],
+                        set_handler.call_args_list,
+                    )
+                    self.assertIsNone(s._control_handler)
+                else:
+                    set_handler.assert_not_called()
+
+    def test_console_control_handler_removed_with_a_screen_never_stopped(self) -> None:
+        """Unregister the handler when a started screen goes away unstopped, as the console keeps only its pointer."""
+        s = _win32_raw_display.Screen()
+        handler = s._control_handler = _win32.PHANDLER_ROUTINE(s._on_console_control)
+        with mock.patch.object(_win32, "SetConsoleCtrlHandler", return_value=1) as set_handler:
+            s.__del__()
+        set_handler.assert_called_once_with(handler, False)
+
+    def test_console_control_restores_the_console_before_the_process_ends(self) -> None:
+        """Undo the screen's modes on Ctrl+Break, or Ctrl+C, that Python leaves to end the process.
+
+        Nothing changes while Python handles the signal, and a failing restore still lets the process end.
+        """
+        events = _win32.ConsoleControlEvent
+
+        def app_handler(*_args: typing.Any) -> None:
+            """Stand in for an application's own handler."""
+
+        for name, event, signal_number, handler, failure, restored in (
+            ("Ctrl+Break", events.CTRL_BREAK_EVENT, signal.SIGBREAK, signal.SIG_DFL, None, True),
+            ("Ctrl+Break the application handles", events.CTRL_BREAK_EVENT, signal.SIGBREAK, app_handler, None, False),
+            (
+                "Ctrl+C as Python handles it",
+                events.CTRL_C_EVENT,
+                signal.SIGINT,
+                signal.default_int_handler,
+                None,
+                False,
+            ),
+            ("Ctrl+C left to Windows", events.CTRL_C_EVENT, signal.SIGINT, signal.SIG_DFL, None, True),
+            ("a close of the window", events.CTRL_CLOSE_EVENT, signal.SIGBREAK, signal.SIG_DFL, None, False),
+            ("a failing restore", events.CTRL_BREAK_EVENT, signal.SIGBREAK, signal.SIG_DFL, TypeError("gone"), True),
+        ):
+            with self.subTest(name):
+                read_end, write_end = os.pipe()
+                self.addCleanup(os.close, read_end)
+                output = open(write_end, "w")  # noqa: SIM115
+                self.addCleanup(output.close)
+                s = _win32_raw_display.Screen(output=output)
+                s.modes.bracketed_paste = True
+                s._alternate_buffer = True
+                s._dwOriginalOutMode, s._dwOriginalInMode = 1, 2
+                self.addCleanup(signal.signal, signal_number, signal.signal(signal_number, handler))
+
+                with (
+                    mock.patch.object(_win32, "GetStdHandle", side_effect=lambda handle: handle),
+                    mock.patch.object(_win32, "SetConsoleMode", side_effect=failure, return_value=1) as set_mode,
+                ):
+                    # through the callback Windows calls, which has to return 0 on every path
+                    self.assertEqual(0, _win32.PHANDLER_ROUTINE(s._on_console_control)(event))
+
+                output.close()
+                written = os.read(read_end, 4096).decode("ascii")
+                if restored:
+                    for sequence in (
+                        escape.SI,
+                        escape.MOUSE_TRACKING_OFF,
+                        escape.PrivateMode.BRACKETED_PASTE.disable_seq,
+                        escape.PrivateMode.ALTERNATE_SCREEN_BUFFER.disable_seq,
+                        escape.SHOW_CURSOR,
+                    ):
+                        self.assertIn(sequence, written)
+                    set_mode.assert_any_call(_win32.STD_OUTPUT_HANDLE, 1)
+                else:
+                    self.assertEqual("", written)
+                    set_mode.assert_not_called()
 
     def test_stop_after_a_start_with_redirected_input_restores_the_screen(self) -> None:
         """A start that wrote to a console without VT processing, its input redirected, is fully undone by stop()."""

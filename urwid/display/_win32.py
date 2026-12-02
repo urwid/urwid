@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import enum
 import typing
-from ctypes import POINTER, Structure, Union, windll
+from ctypes import POINTER, WINFUNCTYPE, Structure, Union, windll
 from ctypes.wintypes import BOOL, CHAR, DWORD, HANDLE, LPCWSTR, LPDWORD, LPWSTR, SHORT, UINT, WCHAR, WORD
 
 # https://docs.microsoft.com/de-de/windows/console/getstdhandle
@@ -238,6 +238,28 @@ WaitForSingleObject.restype = DWORD
 GetConsoleScreenBufferInfo = windll.kernel32.GetConsoleScreenBufferInfo
 GetConsoleScreenBufferInfo.argtypes = [HANDLE, POINTER(CONSOLE_SCREEN_BUFFER_INFO)]
 GetConsoleScreenBufferInfo.restype = BOOL
+
+
+class ConsoleControlEvent(enum.IntEnum):
+    """The events a console control handler is called with.
+
+    See https://learn.microsoft.com/en-us/windows/console/handlerroutine.
+    """
+
+    CTRL_C_EVENT = 0
+    CTRL_BREAK_EVENT = 1
+    CTRL_CLOSE_EVENT = 2
+    CTRL_LOGOFF_EVENT = 5
+    CTRL_SHUTDOWN_EVENT = 6
+
+
+# https://learn.microsoft.com/en-us/windows/console/handlerroutine
+PHANDLER_ROUTINE = WINFUNCTYPE(BOOL, DWORD)
+
+# https://learn.microsoft.com/en-us/windows/console/setconsolectrlhandler
+SetConsoleCtrlHandler = windll.kernel32.SetConsoleCtrlHandler
+SetConsoleCtrlHandler.argtypes = [PHANDLER_ROUTINE, BOOL]
+SetConsoleCtrlHandler.restype = BOOL
 
 # https://learn.microsoft.com/en-us/windows/console/getconsoletitle
 GetConsoleTitleW = windll.kernel32.GetConsoleTitleW
