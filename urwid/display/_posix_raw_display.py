@@ -23,6 +23,8 @@
 from __future__ import annotations
 
 import contextlib
+import dataclasses
+import enum
 import errno
 import fcntl
 import functools
@@ -33,6 +35,7 @@ import struct
 import subprocess
 import sys
 import termios
+import threading
 import tty
 import typing
 from subprocess import PIPE, Popen
@@ -41,6 +44,7 @@ from urwid import signals
 from urwid._selectors import read_selector
 
 from . import _raw_display_base, escape
+from ._posix_suspend import SuspendReply, SuspendRequest
 from .common import INPUT_DESCRIPTORS_CHANGED, InputClosedError
 
 if typing.TYPE_CHECKING:
@@ -98,6 +102,38 @@ _TTY_ALIAS_MAJOR = 5
 # TIOCGDEV, _IOR('T', 0x32, unsigned int): the device behind an alias, in the kernel's 32-bit dev_t encoding.
 # These architectures encode the read direction of an ioctl request in bit 30 instead of bit 31.
 _TIOCGDEV = 0x40045432 if os.uname().machine.startswith(("alpha", "mips", "parisc", "ppc", "sparc")) else 0x80045432
+
+
+_SUSPEND_DROPPED: typing.Final = "Suspend request dropped: it is carried out only by an input read in the main thread."
+
+
+class _State(enum.Enum):
+    """Where the screen is in its lifecycle, as :meth:`Screen.request_suspend` sees it."""
+
+    INACTIVE = enum.auto()  # not started
+    PREPARING = enum.auto()  # _start() up to the return of signal_init()
+    STARTING = enum.auto()  # the rest of _start()
+    ACTIVE = enum.auto()  # started, up to the entry of _restore_terminal()
+    STOPPING = enum.auto()  # _restore_terminal()
+    PAUSED = enum.auto()  # stopped for a suspend request, until the screen starts again
+
+
+class _Run:
+    """The record of one run of the screen, from STARTING to STOPPING, which a suspend request is recorded on."""
+
+    __slots__ = ("__weakref__", "suspend_requested")
+
+    def __init__(self) -> None:
+        self.suspend_requested = False
+
+
+@dataclasses.dataclass(frozen=True, slots=True, weakref_slot=True)
+class _Lifecycle:
+    """The state and the run record, replaced together by one assignment so a signal handler never sees a mix."""
+
+    state: _State
+    # set exactly in STARTING and ACTIVE
+    run: _Run | None
 
 
 class Screen(_raw_display_base.Screen):
@@ -164,6 +200,9 @@ class Screen(_raw_display_base.Screen):
             so a stray Ctrl+Z does not leave a stale, unresponsive frame painted on screen.
             The suspend therefore waits until the application next reads input,
             through `get_input()` or the callback `hook_event_loop()` registers.
+            Without this handler, as with ``install_signal_handlers=False``, a suspend asked for through
+            :meth:`request_suspend` is carried out by an input read in the main thread;
+            see :ref:`suspend-off-main-thread`.
             Applications that install their own ``SIGTSTP`` handler on top of this one
             should chain to the previous handler (as this class does) rather than replacing it outright,
             and multithreaded applications must call `signal_init()` and `signal_restore()` from the main thread,
@@ -201,8 +240,11 @@ class Screen(_raw_display_base.Screen):
         self._terminal_changed = False
         # the alternate_buffer of the last start, which the restart after a suspend starts with again
         self._started_alternate_buffer = True
-        # Set by the SIGTSTP handler, carried out by get_available_raw_input().
-        self._suspend_requested = False
+        # the base signal_init() installed this screen's SIGTSTP handler, and no signal_restore() removed it since
+        self._sigtstp_handler_set = False
+        self._lifecycle = _Lifecycle(_State.INACTIVE, None)
+        # the state the next _stop() publishes: PAUSED for a stop for a suspend
+        self._stopped_state = _State.INACTIVE
 
     def __repr__(self) -> str:
         return (
@@ -231,10 +273,40 @@ class Screen(_raw_display_base.Screen):
 
         Restoring the terminal writes to it, changes the termios settings and re-hooks the event loop.
         None of that is safe at the arbitrary point of the program a signal interrupts,
-        so the handler only sets a flag and wakes the input loop.
+        so the handler only records the request and wakes the input loop.
         """
-        self._suspend_requested = True
-        self._wake_input_loop()
+        self.request_suspend()
+
+    def request_suspend(self) -> SuspendReply:
+        """Ask the screen to suspend the process, as ``SIGTSTP`` does.
+
+        Call it from any thread or from a signal handler: it only records the request and wakes the input loop.
+        The next input read stops the screen, suspends the process and starts the screen again;
+        see :ref:`suspend-off-main-thread`.
+
+        :returns: what was done, and what the caller may do; see :class:`SuspendReply`.
+        """
+        # one read: the state and the run record belong to the same moment
+        lifecycle = self._lifecycle
+        match lifecycle.state:
+            case _State.INACTIVE:
+                return SuspendReply.NOT_RUNNING
+            case _State.PREPARING | _State.STOPPING:
+                return SuspendReply.CHANGING_TERMINAL
+            case _State.PAUSED:
+                return SuspendReply.ALREADY_SUSPENDING
+            case _State.STARTING | _State.ACTIVE:
+                run = lifecycle.run
+                if run is None:
+                    raise RuntimeError("A starting or active screen has a run record.")
+                if run.suspend_requested:
+                    return SuspendReply.ALREADY_SUSPENDING
+                # a request on the record of a run that has ended is never read
+                run.suspend_requested = True
+                self._wake_input_loop()
+                return SuspendReply.RECORDED
+            case _:
+                typing.assert_never(lifecycle.state)
 
     def signal_init(self) -> None:
         """Set the SIGWINCH and SIGTSTP signal handlers.
@@ -249,6 +321,7 @@ class Screen(_raw_display_base.Screen):
         self._prev_sigwinch_handler = self.signal_handler_setter(signal.SIGWINCH, self._sigwinch_handler)
         try:
             self._prev_sigtstp_handler = self.signal_handler_setter(signal.SIGTSTP, self._sigtstp_handler)
+            self._sigtstp_handler_set = True
         except BaseException:
             # the start fails, and its undo restores only handlers that signal_init() set completely
             self.signal_handler_setter(signal.SIGWINCH, self._prev_sigwinch_handler or signal.SIG_DFL)
@@ -265,6 +338,7 @@ class Screen(_raw_display_base.Screen):
         if not self._install_signal_handlers:
             return
         self.signal_handler_setter(signal.SIGTSTP, self._prev_sigtstp_handler or signal.SIG_DFL)
+        self._sigtstp_handler_set = False
         self.signal_handler_setter(signal.SIGWINCH, self._prev_sigwinch_handler or signal.SIG_DFL)
 
     def _mouse_tracking(self, enable: bool) -> None:
@@ -356,12 +430,16 @@ class Screen(_raw_display_base.Screen):
         :raises TypeError: unexpected positional or keyword arguments were given.
         """
         self._start_complete = False
+        self._lifecycle = _Lifecycle(_State.PREPARING, None)
 
         if args or kwargs:
             raise TypeError(f"start() got unexpected arguments: {args=!r}, {kwargs=!r}")
 
+        run = _Run()
         # First: it raises ValueError outside the main thread, and the terminal is then left as it was.
         self.signal_init()
+        # at once: a request the screen's handler makes from here on is recorded
+        self._lifecycle = _Lifecycle(_State.STARTING, run)
         self._signal_handlers_set = self._terminal_changed = True
 
         if alternate_buffer:
@@ -429,6 +507,7 @@ class Screen(_raw_display_base.Screen):
         self._start_complete = True
 
         super()._start(*args, **kwargs)  # type: ignore[safe-super]
+        self._lifecycle = _Lifecycle(_State.ACTIVE, run)
 
     def _stop(self) -> None:
         """Restore the screen.
@@ -436,12 +515,23 @@ class Screen(_raw_display_base.Screen):
         After a start that failed in :meth:`signal_init` or before it, nothing is written and nothing restored,
         since that start changed nothing.
         """
-        if self._terminal_changed:
-            self._restore_terminal()
-        super()._stop()  # type: ignore[safe-super]
+        stopped_state, self._stopped_state = self._stopped_state, _State.INACTIVE
+        # the undo of a start that failed, which leaves the screen marked stopped whatever happens here
+        undoing_start = self._lifecycle.state in {_State.PREPARING, _State.STARTING}
+        try:
+            if self._terminal_changed:
+                self._restore_terminal()
+            super()._stop()  # type: ignore[safe-super]
+        except BaseException:
+            # A failed stop leaves the screen started, so that stop() can be called again to finish it.
+            self._lifecycle = _Lifecycle(_State.INACTIVE if undoing_start else _State.STOPPING, None)
+            raise
+        self._lifecycle = _Lifecycle(stopped_state, None)
 
     def _restore_terminal(self) -> None:
         """Undo what the start changed: the signal handlers, the terminal modes and the terminal settings."""
+        # published before anything changes, so a request now is not told the screen has let the terminal go
+        self._lifecycle = _Lifecycle(_State.STOPPING, None)
         self.clear()
         if self._signal_handlers_set:
             self._signal_handlers_set = False
@@ -494,9 +584,6 @@ class Screen(_raw_display_base.Screen):
                 if fd is None or os.isatty(fd):
                     raise
         self._terminal_changed = False
-
-        # A suspend requested while the screen ran must not stop the process after a later restart.
-        self._suspend_requested = False
 
     def _tty_fileno(self) -> int | None:
         """Return the descriptor of the screen's input, ``None`` when it has none or is closed."""
@@ -559,24 +646,86 @@ class Screen(_raw_display_base.Screen):
         self._current_event_loop_handles = handles
 
     def get_available_raw_input(self) -> list[int]:
-        """Return any currently available input, then carry out a suspend requested by ``SIGTSTP``.
+        """Return any currently available input, then carry out a suspend requested by :meth:`request_suspend`.
 
-        The screen is stopped before the process suspends itself, and restarted and fully redrawn on resume.
-        The flag is checked after the wake-up socket is drained, so a later request keeps its wake-up pending.
+        The screen is stopped before the process suspends, and restarted and fully redrawn on resume.
+        The request is checked after the wake-up socket is drained, so a later request keeps its wake-up pending.
+
+        :raises ~urwid.InputClosedError: the input reached end of file.
+        :raises RuntimeError: a suspend carried out in this read could not stop the process,
+            as ``SIGTSTP`` is blocked in the main thread or its handler cannot be put back; the screen stays stopped.
+        :raises OSError: a suspend carried out in this read could not send the stop signal; the screen stays stopped.
+        :raises BaseException: what putting the ``SIGTSTP`` handler back raised, with the screen stopped;
+            or what restarting the screen raised.
         """
         codes = super().get_available_raw_input()
-        if self._suspend_requested and self._started:
-            self._suspend_requested = False
-            self.stop()  # restores the previous SIGTSTP disposition, which the kill below runs
-            os.kill(os.getpid(), signal.SIGTSTP)
-            self.start(self._started_alternate_buffer)
-            # This resize is the redraw after the resume and is set after this pass's read,
-            # so no input typed before it can still be waiting, and it is not held back.
-            # It goes after this pass's keys, also when the terminal was resized during the suspend.
-            self._resized = True
-            self._resize_before_input = False
-            self._hold_resize = False
+        lifecycle = self._lifecycle
+        if lifecycle.state is _State.ACTIVE:
+            if lifecycle.run is None:
+                raise RuntimeError("An active screen has a run record.")
+            if lifecycle.run.suspend_requested:
+                lifecycle.run.suspend_requested = False
+                self._carry_out_suspend()
         return codes
+
+    def _carry_out_suspend(self) -> None:
+        """Stop the screen for a recorded request, suspend the process and start the screen again.
+
+        Paths, decided by whether this screen's ``SIGTSTP`` handler is installed before and after :meth:`stop`::
+
+            handler set, then cleared by stop()  -> legacy: stop, SIGTSTP to the process, start
+            otherwise, read in the main thread  -> inline: stop, stop_process() of a claimed request, start
+            otherwise                           -> dropped with a warning; the screen keeps or regains the terminal
+
+        :raises BaseException: what :meth:`stop`, the stop signal or the restart raised;
+            when the process was not stopped and continued, the screen stays stopped.
+        """
+        # only the main thread may change the SIGTSTP disposition and stop the process
+        in_main_thread = threading.current_thread() is threading.main_thread()
+        if self._sigtstp_handler_set:
+            # whether stop() removes this screen's handler is known only after it;
+            # PAUSED meanwhile, so a request during the stop is not told the screen let the terminal go
+            self._stopped_state = _State.PAUSED
+            self.stop()
+            if not self._sigtstp_handler_set:
+                # the stop restored the previous SIGTSTP disposition, which this kill runs
+                try:
+                    os.kill(os.getpid(), signal.SIGTSTP)
+                except BaseException:
+                    # a Python handler of that disposition raised: the screen stays stopped
+                    self._lifecycle = _Lifecycle(_State.INACTIVE, None)
+                    raise
+                self._restart_after_suspend()
+                return
+            if not in_main_thread:
+                self.logger.warning(_SUSPEND_DROPPED)
+                self._restart_after_suspend()
+                return
+        else:
+            if not in_main_thread:
+                self.logger.warning(_SUSPEND_DROPPED)
+                return
+            self._stopped_state = _State.PAUSED
+            self.stop()
+        request = SuspendRequest()
+        try:
+            # a fresh request: the claim succeeds, and stop_process() raises if it did not
+            with request:
+                request.stop_process()
+        except BaseException:
+            self._lifecycle = _Lifecycle(_State.INACTIVE, None)
+            raise
+        self._restart_after_suspend()
+
+    def _restart_after_suspend(self) -> None:
+        """Start the screen again in the read that stopped it, with a full redraw after this read's keys."""
+        self.start(self._started_alternate_buffer)
+        # This resize is the redraw after the resume and is set after this pass's read,
+        # so no input typed before it can still be waiting, and it is not held back.
+        # It goes after this pass's keys, also when the terminal was resized during the suspend.
+        self._resized = True
+        self._resize_before_input = False
+        self._hold_resize = False
 
     def _get_input_codes(self) -> list[int]:
         return super()._get_input_codes() + self._get_gpm_codes()

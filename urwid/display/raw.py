@@ -24,10 +24,15 @@ from __future__ import annotations
 
 import sys
 
-__all__ = ("Screen",)
+__all__ = ["Screen"]
 
 if sys.platform == "win32":
     from ._win32_raw_display import Screen
 
 else:
     from ._posix_raw_display import Screen
+
+    # pylint: disable-next=unused-import  # re-exported through the __all__ extended below, which pylint does not follow
+    from ._posix_suspend import SuspendReply
+
+    __all__ += ["SuspendReply"]

@@ -14,6 +14,12 @@ RAW display
 
 .. autoclass:: Screen
 
+On POSIX systems, the reply of :meth:`Screen.request_suspend` (see :ref:`suspend-off-main-thread`):
+
+.. autoclass:: SuspendReply
+   :members:
+   :undoc-members:
+
 Curses display
 --------------
 

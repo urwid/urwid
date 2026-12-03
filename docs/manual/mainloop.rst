@@ -243,6 +243,33 @@ Overriding :meth:`~urwid.display.raw.Screen.signal_init` and
 :meth:`~urwid.display.raw.Screen.signal_restore` to do nothing has the same effect.
 
 
+.. _suspend-off-main-thread:
+
+Suspend Off the Main Thread
+---------------------------
+
+Only the main thread can stop the process with ``SIGTSTP`` safely, since only it can change the signal's
+disposition.
+:meth:`~urwid.display.raw.Screen.request_suspend` asks the screen for a suspend.
+It is safe to call from any thread and from a signal handler, and it only records the request.
+Its :class:`~urwid.display.raw.SuspendReply` says what the caller may do:
+``CHANGING_TERMINAL`` means that the screen is setting the terminal up or restoring it,
+so the caller must not stop the process now,
+and ``NOT_RUNNING`` means that the screen does not hold the terminal.
+
+The next input read carries the request out:
+
+- With the screen's own ``SIGTSTP`` handler installed, the screen stops, sends ``SIGTSTP`` to the process with
+  the disposition from before its start, and starts again.
+- Without it, an input read in the main thread stops the screen, stops the process and starts the screen again
+  when the process continues.
+  When the stop fails, the screen stays stopped and the error leaves the read.
+- Without it, a read in another thread drops the request with a warning.
+
+A key binding can ask for the suspend too: with the suspend key turned off, Ctrl+Z arrives as ``'ctrl z'``,
+and the application's ``unhandled_input`` calls :meth:`~urwid.display.raw.Screen.request_suspend` for it.
+
+
 Log Records From Any Thread
 ---------------------------
 
