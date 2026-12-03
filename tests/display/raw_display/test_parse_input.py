@@ -87,6 +87,25 @@ class TestParseInput(unittest.TestCase):
                 s.parse_input(event_loop, callback, [ord("A")])
                 event_loop.remove_alarm.assert_called_once_with(pending)
 
+    def test_alarm_handle_false_in_a_boolean_context(self) -> None:
+        """Remove a pending escape-completion alarm whose handle is false in a boolean context, such as 0."""
+        s = urwid.display.raw.Screen()
+        event_loop = mock.Mock()
+        event_loop.alarm.return_value = 0
+        callback = mock.Mock()
+
+        # new input before the alarm removes it
+        s.parse_input(event_loop, callback, [27, ord("[")])
+        s.parse_input(event_loop, callback, [ord("A")])
+        event_loop.remove_alarm.assert_called_once_with(0)
+
+        # so does unhooking the event loop
+        s.parse_input(event_loop, callback, [27, ord("[")])
+        event_loop.remove_alarm.reset_mock()
+        s.unhook_event_loop(event_loop)
+        event_loop.remove_alarm.assert_called_once_with(0)
+        self.assertIsNone(s._input_timeout)
+
     def test_resize_throttle_waits_no_longer_than_the_caller_allows(self) -> None:
         """Wait for more input after repeated resizes only within max_wait, so an alarm due sooner is not held up."""
         # clock: time.monotonic() at the start and before each of the two waits for more input

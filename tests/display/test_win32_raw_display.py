@@ -197,6 +197,15 @@ class TestReadInputThread(unittest.TestCase):
 class TestScreenInput(unittest.TestCase):
     """The Windows screen's handling of its input thread and input socket."""
 
+    def test_unhook_removes_an_alarm_whose_handle_is_false(self):
+        """Remove the pending escape-completion alarm on unhook, also when its handle is false, such as 0."""
+        s = _win32_raw_display.Screen()
+        event_loop = mock.Mock()
+        s._input_timeout = 0
+        s.unhook_event_loop(event_loop)
+        event_loop.remove_alarm.assert_called_once_with(0)
+        self.assertIsNone(s._input_timeout)
+
     def test_stop_ends_the_console_reader_and_unhook_keeps_it(self):
         """The reader ends with the screen, not with each re-hook of the event loop."""
         s = _win32_raw_display.Screen()
