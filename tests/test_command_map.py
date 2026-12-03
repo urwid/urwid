@@ -1,4 +1,4 @@
-"""Tests of the key check of CommandMap.bind."""
+"""Tests of CommandMap: binding keys and looking up the keys of a command."""
 
 from __future__ import annotations
 
@@ -68,3 +68,66 @@ class CommandMapBindReadlineTest(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, f"'{taken}' is already bound to 'quit'"):
                     cm.bind_readline()
                 self.assertEqual(dict(cm), before)
+
+
+class CommandMapKeysForTest(unittest.TestCase):
+    """Looking up the keys of a command through CommandMap.keys_for."""
+
+    def test_keys_for_default_commands(self) -> None:
+        """Return every default key of a command, in binding order, for a string or a Command."""
+        cm = CommandMap()
+        for command in ("next selectable", Command.SELECT_NEXT):
+            with self.subTest(command=command):
+                self.assertEqual(("tab", "ctrl n"), cm.keys_for(command))
+
+    def test_keys_for_unbound_command(self) -> None:
+        """Return an empty tuple for a command no key is bound to."""
+        cm = CommandMap()
+        self.assertEqual((), cm.keys_for(Command.UNDO))
+        self.assertEqual((), cm.keys_for("no such command"))
+
+    def test_keys_for_follows_binding_order(self) -> None:
+        """Return the keys in the map's iteration order as keys are rebound, removed and bound again.
+
+        A rebound key keeps its place, a key bound again after removal moves to the end, and an unbound key is gone.
+        """
+        cm = CommandMap()
+        cm.bind("quit", "q", "ctrl c", "f10")
+        self.assertEqual(("q", "ctrl c", "f10"), cm.keys_for("quit"))
+
+        cm["ctrl c"] = "copy"
+        self.assertEqual(("q", "f10"), cm.keys_for("quit"))
+        self.assertEqual(("ctrl c",), cm.keys_for("copy"))
+
+        cm["ctrl c"] = "quit"
+        self.assertEqual(("q", "ctrl c", "f10"), cm.keys_for("quit"))
+
+        del cm["q"]
+        cm["q"] = "quit"
+        self.assertEqual(("ctrl c", "f10", "q"), cm.keys_for("quit"))
+
+        cm["f10"] = None
+        cm.clear_command("copy")
+        self.assertEqual(("ctrl c", "q"), cm.keys_for("quit"))
+
+        cm.clear_command("quit")
+        self.assertEqual((), cm.keys_for("quit"))
+
+    def test_keys_for_copied_map(self) -> None:
+        """Look up the copy's own bindings, independent of the map it was copied from."""
+        cm = CommandMap()
+        cm.bind("quit", "q")
+        copied = cm.copy()
+        copied.bind("quit", "ctrl c")
+        cm["q"] = None
+        self.assertEqual(("q", "ctrl c"), copied.keys_for("quit"))
+        self.assertEqual((), cm.keys_for("quit"))
+
+    def test_keys_for_after_restore_defaults(self) -> None:
+        """Drop the keys of a custom command once the defaults are restored."""
+        cm = CommandMap()
+        cm.bind("quit", "q")
+        cm["enter"] = "quit"
+        cm.restore_defaults()
+        self.assertEqual((), cm.keys_for("quit"))
+        self.assertEqual((" ", "enter"), cm.keys_for(Command.ACTIVATE))

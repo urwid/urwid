@@ -261,6 +261,28 @@ class CommandMap(MutableMapping[str, str | Command | None]):
         staged.bind(Command.YANK, "ctrl y")
         self._command = staged._command  # pylint: disable=protected-access
 
+    def keys_for(self, command: str | Command) -> tuple[str, ...]:
+        """Return the keys bound to ``command``.
+
+        The keys come in the order the map iterates them, which is the order they were first bound.
+        A key rebound with item assignment keeps its place.
+        A key removed and bound again moves to the end.
+        A help screen or a footer can show these keys instead of restating the bindings by hand.
+
+        >>> cm = CommandMap()
+        >>> cm.keys_for("activate")
+        (' ', 'enter')
+        >>> cm.bind("quit", "q", "ctrl c")
+        >>> cm.keys_for("quit")
+        ('q', 'ctrl c')
+        >>> cm.keys_for("undo")
+        ()
+
+        :param command: the command to look up, as a string or as a :class:`Command`.
+        :returns: the keys bound to ``command``, or an empty tuple when no key is bound to it.
+        """
+        return tuple(key for key, bound in self._command.items() if bound == command)
+
     def clear_command(self, command: str | Command) -> None:
         """Remove every keystroke currently mapped to ``command``."""
         dk = [k for k, v in self._command.items() if v == command]
