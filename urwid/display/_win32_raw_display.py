@@ -27,16 +27,16 @@ import ctypes
 import functools
 import logging
 import os
+import select
 import selectors
 import signal
-import socket
 import sys
 import threading
 import typing
 from ctypes import byref
 from ctypes.wintypes import DWORD
 
-from urwid import signals
+from urwid import _socketpair, signals
 
 from . import _raw_display_base, _win32, escape
 from .common import INPUT_DESCRIPTORS_CHANGED, InputClosedError
@@ -47,6 +47,7 @@ _INPUT_POLL_MS = 100
 _TITLE_BUFFER_SIZE = 32768
 
 if typing.TYPE_CHECKING:
+    import socket
     from collections.abc import Callable
 
     from urwid.event_loop import EventLoop
@@ -115,8 +116,14 @@ class Screen(_raw_display_base.Screen):
         del in_band_resize  # the console implements no mode 2048 to turn on
         # Windows has no SIGWINCH and no SIGTSTP; the flag decides the console control handler
         self._install_control_handler = install_signal_handlers
+        # the console input the last reader took and could not send before it stopped, sent first by the next one,
+        # and the first half of a UTF-16 pair it read last, which the next one joins with the second half
+        self._unsent_input = b""
+        self._held_surrogate = ""
         if input is None:
-            input, self._send_input = socket.socketpair()  # noqa: A001
+            input, self._send_input = _socketpair.socketpair()  # noqa: A001
+            # a reader never waits on a full pair, so a stop is not held up by input the application does not read
+            self._send_input.setblocking(False)
 
         super().__init__(
             input,
@@ -424,7 +431,7 @@ class Screen(_raw_display_base.Screen):
         for handle in self._current_event_loop_handles:
             event_loop.remove_watch_file(handle)
 
-        if self._input_timeout:
+        if self._input_timeout is not None:
             event_loop.remove_alarm(self._input_timeout)
             self._input_timeout = None
 
@@ -476,7 +483,11 @@ class Screen(_raw_display_base.Screen):
             self._sigwinch_handler,
             window_size=self._console_window_size,
             start_window_size=window,
+            unsent=self._unsent_input,
+            high_surrogate=self._held_surrogate,
         )
+        self._unsent_input = b""
+        self._held_surrogate = ""
         self._input_thread.start()
 
     def _stop_input_thread(self) -> None:
@@ -486,6 +497,12 @@ class Screen(_raw_display_base.Screen):
         self._input_thread.should_exit = True
         with contextlib.suppress(RuntimeError):
             self._input_thread.join(5)
+        if self._input_thread.is_alive():
+            # it never waits longer than one poll, so this is a reader stuck in a console call
+            self.logger.warning("The console input reader did not stop, and the input it holds is lost")
+        else:
+            self._unsent_input = bytes(self._input_thread.unsent)
+            self._held_surrogate = self._input_thread.high_surrogate
         self._input_thread = None
 
     def _read_raw_input(self, timeout: float) -> bytearray:
@@ -570,6 +587,8 @@ class ReadInputThread(threading.Thread):
         *,
         window_size: Callable[[], tuple[int, int] | None] = lambda: None,
         start_window_size: tuple[int, int] | None = None,
+        unsent: bytes = b"",
+        high_surrogate: str = "",
     ) -> None:
         """Forward console input to *input_socket*, with a resize of the console window in its place among the keys.
 
@@ -582,7 +601,15 @@ class ReadInputThread(threading.Thread):
             the console reports a change of its buffer size, which a change of the window alone does not cause.
         :param start_window_size: the window size read before the thread started, to compare later sizes with;
             when it is None, the thread reads it when it starts.
+        :param unsent: input an earlier reader could not send, sent before any new one.
+        :param high_surrogate: the first half of a UTF-16 pair an earlier reader read last, joined with the next key.
         """
+        #: The input taken from the console and not sent yet: what is left when the thread ends,
+        #: for the next reader to send first.
+        self.unsent = bytearray(unsent)
+        #: The first half of a UTF-16 pair waiting for its second half, which can come in a later read,
+        #: and what is left when the thread ends, for the next reader.
+        self.high_surrogate = high_surrogate
         self._input = input_socket
         self._resize = resize
         self._window_size = window_size
@@ -597,16 +624,30 @@ class ReadInputThread(threading.Thread):
         read = DWORD(0)
         arrtype = _win32.INPUT_RECORD * MAX
         input_records = arrtype()
-        send_input = self._input.sendall
         resize = self._resize
         window_size = self._window_size
         key_event = _win32.EventType.KEY_EVENT
         resize_event = _win32.EventType.WINDOW_BUFFER_SIZE_EVENT
 
-        # A character outside the Basic Multilingual Plane arrives as two UTF-16 halves in two key events,
-        # possibly in two reads: the first half waits here for the second one.
-        high_surrogate = ""
         window = self._start_window_size or window_size()
+
+        def flush() -> None:
+            """Send the input not sent yet, waiting for room in the socket only while should_exit is not set."""
+            while self.unsent and not self.should_exit:
+                try:
+                    try:
+                        del self.unsent[: self._input.send(self.unsent)]
+                    except BlockingIOError:
+                        select.select((), (self._input,), (), _INPUT_POLL_MS / 1000)
+                except (OSError, ValueError):
+                    # the screen closed the socket: OSError from the send or the wait, ValueError from select()
+                    self.logger.debug("The input socket is closed, no further input is sent", exc_info=True)
+                    self.should_exit = True
+
+        def send_input(data: bytes) -> None:
+            """Send *data* after the input not sent yet; what is left at should_exit stays in `unsent`."""
+            self.unsent += data
+            flush()
 
         def send_resize(size: tuple[int, int] | None) -> None:
             """Write the resize to the input, after the keys already sent, or report it out of band without a size."""
@@ -617,15 +658,15 @@ class ReadInputThread(threading.Thread):
 
         def send_text(chars: list[str]) -> None:
             """Send the characters of *chars*, keeping a first half of a UTF-16 pair at their end for the next ones."""
-            nonlocal high_surrogate
             # On Windows atomic press/release of modifier keys produce phantom input with code NULL.
-            text = (high_surrogate + "".join(chars)).replace("\x00", "")
-            high_surrogate = text[-1:] if "\ud800" <= text[-1:] <= "\udbff" else ""
-            if high_surrogate:
+            text = (self.high_surrogate + "".join(chars)).replace("\x00", "")
+            self.high_surrogate = text[-1:] if "\ud800" <= text[-1:] <= "\udbff" else ""
+            if self.high_surrogate:
                 text = text[:-1]
             if text:
                 send_input(text.encode("utf-16-le", "surrogatepass").decode("utf-16-le", "replace").encode("utf-8"))
 
+        flush()
         while not self.should_exit:
             # The timeout keeps should_exit and the window size checked while no input arrives.
             wait_result = _win32.WaitForSingleObject(hIn, _INPUT_POLL_MS)

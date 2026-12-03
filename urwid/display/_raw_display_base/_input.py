@@ -229,7 +229,7 @@ class _InputScreen(_ModesScreen):
 
         @functools.wraps(callback)
         def wrapper() -> None:
-            if self._input_timeout:
+            if self._input_timeout is not None:
                 event_loop.remove_alarm(self._input_timeout)
                 self._input_timeout = None
 
@@ -312,7 +312,7 @@ class _InputScreen(_ModesScreen):
 
         # Note: event_loop may be None for 100% synchronous support, only used
         # by get_input.  Not documented because you shouldn't be doing it.
-        if self._input_timeout and event_loop is not None:
+        if self._input_timeout is not None and event_loop is not None:
             event_loop.remove_alarm(self._input_timeout)
             self._input_timeout = None
 

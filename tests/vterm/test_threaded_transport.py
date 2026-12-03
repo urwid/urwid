@@ -3,6 +3,7 @@ from __future__ import annotations
 import os
 import queue
 import selectors
+import socket
 import sys
 import threading
 import time
@@ -367,6 +368,16 @@ class ThreadedTransportTest(unittest.TestCase):
         with self.assertRaises(RuntimeError) as raised:
             transport.read()
         self.assertIs(error, raised.exception)
+
+    def test_bridge_passes_small_writes_on_at_once(self) -> None:
+        """Turn Nagle's algorithm off on a bridge that is a TCP pair, as on Windows, so output is not held back."""
+        transport = self.started()
+        bridge = (transport._read_end, transport._write_end)  # noqa: SLF001  # the bridge is private
+        for end in bridge:
+            end = typing.cast("socket.socket", end)
+            if end.family not in {socket.AF_INET, socket.AF_INET6}:
+                self.skipTest("the bridge is a Unix domain pair here")
+            self.assertTrue(end.getsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY))
 
     @unittest.skipUnless(IS_LINUX, "counts descriptors in /proc/self/fd")
     def test_close_ends_both_threads_and_leaks_no_descriptor(self) -> None:

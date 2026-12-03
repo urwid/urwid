@@ -29,16 +29,18 @@ import contextlib
 import functools
 import inspect
 import logging
-import socket
 import typing
 import weakref
 
 import trio
 
+from urwid import _socketpair
+
 from .abstract_loop import EventLoop, ExitMainLoop, SupportsFileno
 
 if typing.TYPE_CHECKING:
     import asyncio
+    import socket
     from collections.abc import Awaitable, Callable
     from concurrent.futures import Executor, Future
     from typing import ParamSpec
@@ -417,7 +419,7 @@ class TrioEventLoop(EventLoop):
     async def _main_task(self) -> None:
         """Open a nursery and sleep until the user exits the app by raising ExitMainLoop."""
         self._did_something = True
-        wake_rd, self._wake_wr = socket.socketpair()
+        wake_rd, self._wake_wr = _socketpair.socketpair()
         try:
             wake_rd.setblocking(False)
             self._wake_wr.setblocking(False)
