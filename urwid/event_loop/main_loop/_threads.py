@@ -188,18 +188,12 @@ class _MainLoopThreads(_MainLoopAlarms):
             raise RuntimeError(_NOT_RUNNING)
 
     def request_redraw(self) -> None:
-        """Ask the running loop to draw the screen once, soon.
+        """Draw the screen once, at the loop's next idle pass.
 
-        The loop draws on its way back to idle only after its own callbacks.
-        Call this after changing widgets from code the loop does not call itself,
-        such as a callback given to asyncio directly or a coroutine that resumed after an ``await``.
-        The call is safe from any thread and from a signal handler.
-        The widgets themselves are still changed only on the thread running the event loop.
-        Requests made before the loop takes the first of them usually share one draw.
-        Before the loop starts and after it stopped, a request does nothing,
-        because :meth:`start` draws the whole screen.
-        With a screen that has no event loop support, such as the curses screen,
-        the draw waits like a :meth:`call_from_thread` call.
+        Call it after changing widgets from code the loop does not run itself,
+        such as a callback given to asyncio directly or a coroutine resumed after an ``await``.
+        Safe from any thread and from a signal handler; requests made close together share one draw.
+        Does nothing while the loop is not running.
 
         :raises RuntimeError: the loop runs on an event loop that cannot watch files,
             such as :class:`AsyncioEventLoop` on asyncio's ``ProactorEventLoop``, the default on Windows.
