@@ -29,11 +29,9 @@ class WindowsTest(unittest.TestCase):
             typing.cast("typing.Any", spec).loader.exec_module(module)
         self.assertTrue(issubclass(module.PtyTransport, urwid.TerminalTransport))
 
-    def test_terminal_needs_a_transport_and_runs_over_one(self) -> None:
-        """Refuse a Terminal without a transport, and run one over a threaded transport."""
+    def test_terminal_runs_over_a_transport(self) -> None:
+        """Run a Terminal over a threaded transport."""
         with mock.patch("urwid.vterm._widget.sys.platform", "win32"):
-            with self.assertRaises(NotImplementedError):
-                urwid.Terminal()
             transport = Channel()
             term = urwid.Terminal(transport=transport, main_loop=mock.create_autospec(urwid.EventLoop, instance=True))
             self.addCleanup(term.terminate)

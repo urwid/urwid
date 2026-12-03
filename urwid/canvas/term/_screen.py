@@ -197,7 +197,8 @@ class _ScreenCanvas(Canvas):
         :param scroll_on_output: move a view scrolled back from the bottom to the bottom when output arrives.
             When off, the view stays on the lines it shows while new lines scroll into the scrollback below them.
         :param term_type: the terminal type the output is written for: ``"linux"`` follows the Linux console where it
-            differs from xterm, ``"xterm-256color"`` follows xterm.
+            differs from xterm, ``"xterm-256color"`` follows xterm, and ``"conpty"``, the output of a Windows
+            pseudoconsole, follows xterm too.
         :param scrollback: the most lines that scrolled off the top of the main screen kept to scroll back to.
             The oldest line is dropped when a new one would exceed it, and ``0`` keeps none.
         :raises ValueError: *scrollback* is negative.

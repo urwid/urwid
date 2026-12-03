@@ -141,7 +141,7 @@ from .event_loop import (
     get_running_loop,
     get_running_loop_or_none,
 )
-from .vterm import Terminal, TerminalTransport, ThreadedTransport
+from .vterm import ConPtyTransport, Terminal, TerminalTransport, ThreadedTransport
 from .widget import (
     ANY,
     BOTTOM,
@@ -348,6 +348,7 @@ __all__: tuple[str, ...] = (
     "ColumnsError",
     "CommandMap",
     "CompositeCanvas",
+    "ConPtyTransport",
     "Divider",
     "DropDown",
     "Edit",

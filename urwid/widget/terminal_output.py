@@ -78,7 +78,7 @@ class TerminalOutput(Widget):
         :param scroll_on_output: move a view scrolled back to the bottom when :meth:`write` is given data.
             When off, the view stays on the lines it shows while new lines scroll into the scrollback below them.
         :param term: the terminal type the data is written for: ``"linux"`` follows the Linux console where it differs
-            from xterm, and ``"xterm-256color"`` follows xterm, as for :class:`Terminal`.
+            from xterm, and ``"xterm-256color"`` and ``"conpty"`` follow xterm, as for :class:`Terminal`.
         :param scrollback: the most lines that scrolled off the top of the main screen kept for :kbd:`Page Up`.
             ``0`` keeps none.
         :raises ValueError: a dimension of *size* is not positive, *term* is not one of those terminal types,

@@ -2,15 +2,12 @@ from __future__ import annotations
 
 import contextlib
 import errno
-import fcntl
 import gc
 import itertools
 import os
-import pty
 import signal
 import struct
 import sys
-import termios
 import threading
 import typing
 import unittest
@@ -22,6 +19,13 @@ import urwid.ansi_parser
 import urwid.vterm
 from tests.util import NonExternalLoopScreen, external_loop, pipe_terminal
 from tests.vterm.util import FAKE_MASTER_FD, FAKE_PID, IS_WINDOWS, TermTestBase, forbidden
+
+try:
+    import fcntl
+    import pty
+    import termios
+except ImportError:  # Windows, where the tests that use them skip themselves
+    fcntl = pty = termios = None  # type: ignore[assignment]
 
 if typing.TYPE_CHECKING:
     from collections.abc import Callable

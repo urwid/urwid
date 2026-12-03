@@ -358,7 +358,7 @@ disable_error_code = [
 ]
 
 [[tool.mypy.overrides]]
-module = "urwid.display._win32"
+module = [ "urwid.display._win32", "urwid.vterm._conpty_api" ]
 disable_error_code = [
   # `ctypes.windll` and friends exist only on Windows in typeshed, while this module is Windows-only by design:
   # checking it from a non-Windows host produces platform-specific noise instead of real issues.
@@ -432,6 +432,11 @@ matches = "urwid/display/_win32*.py"
 [tool.pyrefly.sub-config.errors]
 # ctypes.windll exists on Windows only, and so does this module.
 missing-module-attribute = "ignore"
+[[tool.pyrefly.sub-config]]
+matches = "urwid/vterm/_conpty_api.py"
+[tool.pyrefly.sub-config.errors]
+# ctypes.WinDLL, WinError and get_last_error exist on Windows only, and so does this module.
+missing-attribute = "ignore"
 
 [tool.pyright]
 # Without it pyright checks for the version of the interpreter it runs on.
@@ -461,6 +466,12 @@ reportOptionalMemberAccess = false
 [[tool.pyright.executionEnvironments]]
 # ctypes.windll exists on Windows only, and so does this module. pythonPlatform = "Windows" here does not resolve it.
 root = "urwid/display/_win32.py"
+extraPaths = [ "." ]
+reportAttributeAccessIssue = false
+
+[[tool.pyright.executionEnvironments]]
+# ctypes.WinDLL, WinError and get_last_error exist on Windows only, and so does this module.
+root = "urwid/vterm/_conpty_api.py"
 extraPaths = [ "." ]
 reportAttributeAccessIssue = false
 

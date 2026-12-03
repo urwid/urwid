@@ -20,6 +20,7 @@ _PLATFORM_ONLY: typing.Final[dict[str, bool]] = {
     "_posix_raw_display.py": not IS_WINDOWS,
     "_win32.py": IS_WINDOWS,
     "_win32_raw_display.py": IS_WINDOWS,
+    "_conpty_api.py": IS_WINDOWS,
     # ZMQEventLoop crashes the interpreter on Windows, so urwid never imports it there.
     "zmq_loop.py": not IS_WINDOWS,
 }
@@ -68,11 +69,6 @@ def pytest_ignore_collect(collection_path: Path) -> bool | None:
     name = collection_path.name
 
     if not _PLATFORM_ONLY.get(name, True):
-        return True
-
-    # most of tests/vterm drives children on a pty, which Windows does not have, and its Windows run is not ready;
-    # the urwid/vterm package itself imports on Windows
-    if IS_WINDOWS and name == "vterm" and collection_path.parent.name == "tests":
         return True
 
     backend = _OPTIONAL_BACKEND.get(name)
