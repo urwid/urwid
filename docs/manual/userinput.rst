@@ -119,7 +119,8 @@ arrives without the short wait an escape sequence needs.
    With either protocol on, the terminal sends CTRL+C, CTRL+Z and CTRL+\\ as
    ``'ctrl c'``, ``'ctrl z'`` and ``'ctrl \'`` keys, so they no longer raise
    ``SIGINT``, suspend the program or raise ``SIGQUIT``. An application that
-   turns on extended keys handles these keys itself.
+   turns on extended keys handles these keys itself; for ``'ctrl z'`` it calls
+   the raw screen's ``request_suspend()``, see :ref:`suspend-off-main-thread`.
 
 A :class:`Terminal` widget implements the kitty keyboard protocol for its child.
 The child can query, push, pop and set the protocol's flags, and the main and
