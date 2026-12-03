@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import functools
 import math
 import typing
 
@@ -10,7 +11,7 @@ from urwid.util import get_encoding_mode, rle_subseg
 
 from .constants import BAR_SYMBOLS, Align, Sizing, WrapMode
 from .text import Text
-from .widget import Widget, nocache_widget_render_instance
+from .widget import Widget
 
 if typing.TYPE_CHECKING:
     from collections.abc import Callable, Hashable
@@ -88,9 +89,22 @@ class ProgressBar(Widget):
         self._render_label: Callable[..., TextCanvas] | None = None
 
     def set_completion(self, current: float) -> None:
-        """:param current: current progress"""
+        """Set the current progress.
+
+        A :class:`ProgressBar` is invalidated only when the value or its type changes.
+        The type counts because equal values of different numeric types can round to different bar widths.
+        An instance of a subclass is invalidated on every call, since the subclass may draw from other state.
+
+        :param current: current progress
+        """
+        unchanged = (
+            type(self) is ProgressBar  # pylint: disable=unidiomatic-typecheck  # subclasses are excluded on purpose
+            and type(current) is type(self._current)
+            and current == self._current
+        )
         self._current = current
-        self._invalidate()
+        if not unchanged:
+            self._invalidate()
 
     current = property(lambda self: self._current, set_completion)
 
@@ -101,9 +115,20 @@ class ProgressBar(Widget):
 
     @done.setter
     def done(self, done: int) -> None:
-        """:param done: progress amount at 100%"""
+        """Set the progress amount that represents 100%.
+
+        The bar is invalidated under the same rule as for :meth:`set_completion`.
+
+        :param done: progress amount at 100%
+        """
+        unchanged = (
+            type(self) is ProgressBar  # pylint: disable=unidiomatic-typecheck  # subclasses are excluded on purpose
+            and type(done) is type(self._done)
+            and done == self._done
+        )
         self._done = done
-        self._invalidate()
+        if not unchanged:
+            self._invalidate()
 
     def rows(self, size: tuple[int], focus: bool = False) -> int:
         """Return the number of rows the progress bar occupies, always 1."""
@@ -149,11 +174,12 @@ class ProgressBar(Widget):
         label, render_label = self._label, self._render_label
         if label is None or render_label is None:
             label = self._label = Text("", self.text_align, WrapMode.CLIP)
-            # The label canvas is thrown away once its attributes are rewritten below, so it is
-            # rendered outside `CanvasCache`: caching it only costs a weakref, a store and a cleanup.
-            render_label = self._render_label = typing.cast(
-                "Callable[..., TextCanvas]",
-                nocache_widget_render_instance(label),
+            # The label is rendered by `Text.render` without its cache wrapper, so the canvas is not finalized.
+            # A canvas finalized for the label would make the bar's canvas depend on the label,
+            # which is never cached, and `CanvasCache` would then store neither the bar nor any container holding it.
+            render_label = self._render_label = functools.partial(
+                Text.render.original_fn,  # type: ignore[attr-defined]  # pylint: disable=no-member
+                label,
             )
         label.set_text(self.get_text())
         if label.align != self.text_align:
