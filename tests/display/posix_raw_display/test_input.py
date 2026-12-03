@@ -671,6 +671,68 @@ class TestGetColsRows(unittest.TestCase):
         self.assertEqual((80, 24), s._last_cols_rows)
 
     @mock.patch("fcntl.ioctl")
+    def test_start_reports_a_terminal_resized_while_stopped(self, mock_ioctl):
+        """Report a resize made while the screen was stopped before the first input after the start.
+
+        The resize counts when the size differs from the one the application read.
+        No SIGWINCH handler of the screen runs while it is stopped, as while an external editor runs.
+        A key read with the report was typed after the resize, since the stop discards what a terminal holds.
+        Input that can be from before the stop keeps the resize after it.
+        That is the rest of a cut-short sequence, and anything waiting in input that is not a terminal.
+        """
+
+        class StatusLine(Screen):
+            """A screen that keeps its last row for itself, sizing the rest from this screen's size."""
+
+            def get_cols_rows(self) -> tuple[int, int]:
+                cols, rows = super().get_cols_rows()
+                return cols, rows - 1
+
+        x = ord("x")
+        for label, screen_class, terminal, read_size, (cols, rows), pending, codes, expected in (
+            ("resized while stopped", Screen, True, True, (100, 30), [], [x], ["window resize", "x"]),
+            ("unchanged", Screen, True, True, (80, 24), [], [x], ["x"]),
+            ("size never read", Screen, True, False, (100, 30), [], [x], ["x"]),
+            ("subclass sizing from this screen", StatusLine, True, True, (100, 30), [], [x], ["window resize", "x"]),
+            ("input not a terminal", Screen, False, True, (100, 30), [], [x], ["x", "window resize"]),
+            (
+                "rest of a sequence from before",
+                Screen,
+                True,
+                True,
+                (100, 30),
+                [27],
+                [27, x],
+                ["meta x", "window resize"],
+            ),
+        ):
+            with self.subTest(label):
+                mock_ioctl.return_value = struct.pack("HHHH", 24, 80, 0, 0)
+                input_fd = None
+                if terminal:
+                    master, input_fd = pty.openpty()
+                    self.addCleanup(os.close, master)
+                s = make_screen(input_fd, screen_class=screen_class)
+                s.write = lambda _data: None
+                s.flush = lambda: None
+                if read_size:
+                    s.get_cols_rows()
+                s.start()
+                self.addCleanup(s.stop)
+                s.stop()
+                s._partial_codes = pending
+                mock_ioctl.return_value = struct.pack("HHHH", rows, cols, 0, 0)
+
+                s.start()
+                keys, _raw = s.parse_input(None, None, codes)
+                s.stop()
+
+                self.assertEqual(expected, keys)
+                if read_size:
+                    s.get_cols_rows()
+                    self.assertEqual((cols, rows), s._last_cols_rows)
+
+    @mock.patch("fcntl.ioctl")
     def test_run_that_never_read_the_size_moves_no_cursor(self, mock_ioctl):
         """A run that only reads keys has no bottom row, so its stop leaves the cursor where it is."""
         mock_ioctl.return_value = struct.pack("HHHH", 24, 80, 0, 0)

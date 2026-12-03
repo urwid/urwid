@@ -37,6 +37,13 @@ class _ChildExit(BaseException):
     """Raised by the patched ``os._exit``, so the forked-child branch ends without ending the test process."""
 
 
+class _HandlerError(BaseException):
+    """Stand for an exception from a Python signal handler the child inherited.
+
+    It is none of the exceptions fork_child() reports as a failed start.
+    """
+
+
 class TermProcessTest(TermTestBase):
     def test_terminate_reaps_the_child(self) -> None:
         """Send the next signal only while the child runs, never wait for it without a timeout, and keep its status.
@@ -457,6 +464,8 @@ class TermProcessTest(TermTestBase):
         term = urwid.Terminal(["/nonexistent"])
         with (
             mock.patch("urwid.vterm._pty.pty.fork", return_value=(0, FAKE_MASTER_FD)),
+            # fork_child() resets the child's signals, which here would be this process's
+            mock.patch("urwid.vterm._pty.signal.signal"),
             mock.patch("urwid.vterm._pty.os.execvpe", side_effect=FileNotFoundError(errno.ENOENT, "No such file")),
             mock.patch("urwid.vterm._pty.os._exit", side_effect=_ChildExit) as exit_,
             mock.patch("urwid.vterm._pty.os.write") as write,
@@ -465,6 +474,42 @@ class TermProcessTest(TermTestBase):
             term.spawn()
         exit_.assert_called_once_with(127)
         write.assert_called_once_with(2, b"/nonexistent: No such file\r\n")
+
+    def test_command_starts_with_the_signals_python_ignores_at_their_defaults(self) -> None:
+        """Set SIGPIPE and SIGXFSZ back to their default actions before the command runs.
+
+        Python ignores both, and a command inherits what Python ignores.
+        ``yes | head -n 1`` then reports a broken pipe.
+        A callable keeps Python's settings.
+        A command still runs when the reset fails.
+        Any other exception, such as one from a signal handler, still ends the child with 127.
+        """
+        reset = [
+            mock.call.signal(signal.SIGPIPE, signal.SIG_DFL),
+            mock.call.signal(signal.SIGXFSZ, signal.SIG_DFL),
+        ]
+        run = mock.call.execvpe("/bin/true", ["/bin/true"], mock.ANY)
+        for label, command, signal_effect, expected_calls in (
+            ("command", ["/bin/true"], None, [*reset, run]),
+            ("callable", lambda: None, None, []),
+            ("reset refused", ["/bin/true"], ValueError("refused"), [reset[0], run]),
+            ("exception from a signal handler", ["/bin/true"], _HandlerError, [reset[0]]),
+        ):
+            with self.subTest(label):
+                order = mock.Mock()
+                order.signal.side_effect = signal_effect
+                term = urwid.Terminal(command)
+                with (
+                    mock.patch("urwid.vterm._pty.pty.fork", return_value=(0, FAKE_MASTER_FD)),
+                    mock.patch("urwid.vterm._pty.signal.signal", order.signal),
+                    mock.patch("urwid.vterm._pty.os.execvpe", order.execvpe),
+                    mock.patch("urwid.vterm._pty.os._exit", side_effect=_ChildExit) as exit_,
+                    self.assertRaises(_ChildExit),
+                ):
+                    term.spawn()
+
+                self.assertEqual(expected_calls, order.mock_calls)
+                exit_.assert_called_once_with(0 if callable(command) else 127)
 
 
 @unittest.skipIf(IS_WINDOWS, "Terminal is not supported under windows")

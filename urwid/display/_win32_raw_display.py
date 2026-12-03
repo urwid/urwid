@@ -474,6 +474,14 @@ class Screen(_raw_display_base.Screen):
         # A window resized while the screen was stopped sent no event: report it before the next draw.
         window = self._console_window_size()
         if window is not None and self._last_cols_rows not in {None, window}:
+            # It goes before the input read with it, unless input from before the stop is still waiting.
+            fd = self._input_fileno()
+            self._resize_before_input = not (
+                self._unsent_input
+                or self._held_surrogate
+                or self._partial_codes
+                or (fd is not None and select.select((fd,), (), (), 0)[0])
+            )
             self._sigwinch_handler()
         # Console events are only translated for the input socket owned by this screen. signum is
         # left at its default (_raw_display_base._SIGWINCH): this class runs on Windows only,

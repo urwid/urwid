@@ -216,6 +216,7 @@ class _ScreenBase(BaseScreen, RealTerminal):
         "_properties_set",
         "_rendition",
         "_reported_cols_rows",
+        "_resize_before_input",
         "_resize_held_passes",
         "_resize_pipe_rd",
         "_resize_pipe_wr",
@@ -383,6 +384,9 @@ class _ScreenBase(BaseScreen, RealTerminal):
         self._drawn_rows: list[list[tuple[str, Literal["0", "U"] | None, bytes]]] = []
         self._screen_buf_canvas: Canvas | None = None
         self._resized = False
+        # the pending resize was made while the screen was stopped, with no input from before the stop still waiting,
+        # so it comes before all input read with it
+        self._resize_before_input = False
         # set by the last read of terminal input: a resize may have input typed before it still waiting
         self._hold_resize = False
         # the input carries window size reports in order with the keys:

@@ -615,15 +615,33 @@ class TestScreenInput(unittest.TestCase):
         self.assertTrue(all(reader.should_exit for reader in readers))
 
     def test_start_reports_a_window_resized_while_stopped(self) -> None:
-        """Starting the reader reports a window whose size differs from the last drawn size, before the next draw."""
-        for label, last_size, window, resized in (
-            ("resized while stopped", (80, 24), (100, 30), True),
-            ("unchanged", (100, 30), (100, 30), False),
-            ("never drawn", None, (100, 30), False),
-            ("no console window", (80, 24), None, False),
+        """Starting the reader reports a window whose size differs from the last drawn size, before the next draw.
+
+        The report goes before the input read with it, unless input from before the stop still waits.
+        """
+        for label, last_size, window, waiting, resized, first in (
+            ("resized while stopped", (80, 24), (100, 30), None, True, True),
+            ("unsent bytes from before the stop", (80, 24), (100, 30), "unsent", True, False),
+            ("half of a UTF-16 pair from before the stop", (80, 24), (100, 30), "surrogate", True, False),
+            ("rest of a sequence from before the stop", (80, 24), (100, 30), "partial", True, False),
+            ("bytes in the input socket", (80, 24), (100, 30), "socket", True, False),
+            ("unchanged", (100, 30), (100, 30), None, False, False),
+            ("never drawn", None, (100, 30), None, False, False),
+            ("no console window", (80, 24), None, None, False, False),
         ):
             with self.subTest(label):
                 s = _win32_raw_display.Screen()
+                match waiting:
+                    case "unsent":
+                        s._unsent_input = b"a"
+                    case "surrogate":
+                        s._held_surrogate = "\ud83d"
+                    case "partial":
+                        s._partial_codes = [27]
+                    case "socket":
+                        s._send_input.send(b"a")
+                    case None:
+                        pass
                 with (
                     mock.patch.object(_win32_raw_display, "ReadInputThread") as reader_class,
                     mock.patch.object(s, "_console_window_size", return_value=window) as window_size,
@@ -633,6 +651,7 @@ class TestScreenInput(unittest.TestCase):
                     s._start_input_thread()
 
                 self.assertEqual(resized, s._resized)
+                self.assertEqual(first, s._resize_before_input)
                 self.assertEqual(window_size, reader_class.call_args.kwargs["window_size"])
                 self.assertEqual(window, reader_class.call_args.kwargs["start_window_size"])
 

@@ -60,6 +60,8 @@ def fork_child(
 
     A callable command is called in the child, which then exits with 0, also when it raises.
     A command that cannot be started exits with 127, as in a shell.
+    A command starts with SIGPIPE and SIGXFSZ at their default actions, as with :mod:`subprocess`.
+    Python itself ignores both.
 
     :returns: in the parent, the child's pid and the pty master. The child never returns.
     :raises OSError: no pty or no process could be created.
@@ -81,6 +83,10 @@ def fork_child(
             finally:
                 os._exit(0)
         try:
+            # a command is still run when its signals cannot be reset to their default actions
+            with suppress(OSError, ValueError):
+                for signum in (signal.SIGPIPE, signal.SIGXFSZ):
+                    signal.signal(signum, signal.SIG_DFL)
             os.execvpe(command[0], command, env)  # noqa: S606
         except (OSError, TypeError, ValueError) as exc:
             reason = getattr(exc, "strerror", None) or exc

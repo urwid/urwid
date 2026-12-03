@@ -72,6 +72,7 @@ class _MainLoopAlarms:
         "_resize_delay",
         "_resized",
         "_size_read_after_resize",
+        "_size_reported",
         "_stop_subscriptions",
         "_thread_calls",
         "_topmost_widget",
