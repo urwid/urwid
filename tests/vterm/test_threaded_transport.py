@@ -36,6 +36,9 @@ class Channel(urwid.ThreadedTransport):
         self.send_gate.set()
         self.sending = threading.Event()
         self.send_error: BaseException | None = None
+        self.connect_gate = threading.Event()
+        self.connect_gate.set()
+        self.connecting = threading.Event()
         self.connected: tuple[int, int] | None = None
         self.connect_error: BaseException | None = None
         self.disconnects = 0
@@ -44,6 +47,9 @@ class Channel(urwid.ThreadedTransport):
         self.uninterruptible = False
 
     def connect(self, width: int, height: int) -> None:
+        self.connecting.set()
+        if not self.connect_gate.wait(WAIT):
+            raise AssertionError("connect() was not released")
         if self.connect_error is not None:
             raise self.connect_error
         self.connected = (width, height)
@@ -450,29 +456,18 @@ class ThreadedTransportTest(unittest.TestCase):
     def test_start_rejects_a_second_caller_during_connect(self) -> None:
         """Claim the transport before connecting, so only one caller can open a channel."""
         transport = Channel(close_timeout=WAIT)
-        entered = threading.Event()
-        release = threading.Event()
-        attempts: list[tuple[int, int]] = []
-
-        def connect(width: int, height: int) -> None:
-            attempts.append((width, height))
-            if (width, height) == (80, 24):
-                entered.set()
-                if not release.wait(WAIT):
-                    raise TimeoutError("first connect was not released")
-
+        transport.connect_gate.clear()
         self.addCleanup(transport.close)
-        transport.connect = connect  # type: ignore[method-assign]
         with ThreadPoolExecutor(max_workers=1) as executor:
             first_start = executor.submit(transport.start, 80, 24)
             try:
-                self.assertTrue(entered.wait(WAIT))
+                self.assertTrue(transport.connecting.wait(WAIT))
                 with self.assertRaisesRegex(RuntimeError, "started once"):
                     transport.start(100, 40)
             finally:
-                release.set()
+                transport.connect_gate.set()
             first_start.result(timeout=WAIT)
-        self.assertEqual([(80, 24)], attempts)
+        self.assertEqual((80, 24), transport.connected)
 
     def test_start_can_retry_after_failed_connect(self) -> None:
         """A failed connection releases the start claim without marking the transport closed."""
