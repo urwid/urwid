@@ -198,6 +198,30 @@ class TestStartStop(unittest.TestCase):
                 s.stop()
                 self.assertEqual(expected, termios.tcgetattr(slave))
 
+    def test_signal_keys_of_the_screen_input(self) -> None:
+        """Without a file descriptor, read and set the signal keys of the terminal the screen reads, not of stdin."""
+        try:
+            master, slave = pty.openpty()
+        except OSError as exc:
+            raise unittest.SkipTest(f"no pseudo-terminal available: {exc}") from exc
+        self.addCleanup(os.close, master)
+        tty_in = os.fdopen(slave, "rb", buffering=0)
+        self.addCleanup(tty_in.close)
+        tty_out = open(os.devnull, "w")  # noqa: SIM115
+        self.addCleanup(tty_out.close)
+        intr = termios.tcgetattr(slave)[tty.CC][termios.VINTR]
+
+        s = Screen(input=tty_in, output=tty_out)
+        with mock.patch("sys.stdin.fileno", side_effect=AssertionError("stdin used")):
+            old = s.tty_signal_keys(intr="undefined")
+            self.assertEqual(intr, old[0])
+            self.assertEqual(b"\x00", termios.tcgetattr(slave)[tty.CC][termios.VINTR])
+            s.tty_signal_keys(*old)
+        self.assertEqual(intr, termios.tcgetattr(slave)[tty.CC][termios.VINTR])
+
+        no_fd = Screen(input=mock.Mock(spec=["read"]), output=tty_out)
+        self.assertIsNone(no_fd.tty_signal_keys(intr="undefined"))
+
     @mock.patch("termios.tcsetattr")
     @mock.patch("termios.tcgetattr")
     @mock.patch("tty.setcbreak")
@@ -709,14 +733,18 @@ class TestSignalHandlers(unittest.TestCase):
         self.assertTrue(s._resized)
         self.assertEqual([(signal.SIGWINCH, None)], calls)
 
-    def _started_screen(self) -> Screen:
-        """Start a screen over a pipe whose write end stays open, so reading input finds nothing rather than EOF."""
+    def _started_screen(self, *, alternate_buffer: bool = True, written: list[str] | None = None) -> Screen:
+        """Start a screen over a pipe whose write end stays open, so reading input finds nothing rather than EOF.
+
+        :param alternate_buffer: passed to :meth:`Screen.start`.
+        :param written: collects what the screen writes; it is dropped when None.
+        """
         read_fd, write_fd = os.pipe()
         self.addCleanup(os.close, write_fd)
         s = make_screen(read_fd)
-        s.write = lambda *_a: None
+        s.write = (lambda *_a: None) if written is None else written.append
         s.flush = lambda: None
-        s.start()
+        s.start(alternate_buffer=alternate_buffer)
         self.addCleanup(s.stop)
         return s
 
@@ -749,6 +777,35 @@ class TestSignalHandlers(unittest.TestCase):
         self.assertTrue(s.started)
         self.assertEqual(handler, signal.getsignal(signal.SIGTSTP))
         self.assertEqual(["window resize"], keys)
+
+    @mock.patch("os.kill")
+    def test_suspend_restarts_with_the_alternate_buffer_of_the_start(self, mock_kill):
+        """A screen started on the normal buffer comes back on it after a suspend."""
+        written: list[str] = []
+        s = self._started_screen(alternate_buffer=False, written=written)
+
+        signal.getsignal(signal.SIGTSTP)(signal.SIGTSTP, None)
+        s.get_available_raw_input()
+
+        mock_kill.assert_called_once_with(os.getpid(), signal.SIGTSTP)
+        self.assertTrue(s.started)
+        self.assertFalse(s._alternate_buffer)
+        self.assertNotIn(escape.PrivateMode.ALTERNATE_SCREEN_BUFFER.enable_seq, "".join(written))
+
+    def test_resize_during_a_suspend_follows_the_keys_read_before_it(self):
+        """Report a resize made while the process was suspended after the keys read in the pass that suspended it."""
+        s = self._started_screen()
+        sizes = [(80, 24)]
+        with mock.patch.object(s, "_read_cols_rows", side_effect=lambda: sizes[-1]):
+            s.get_cols_rows()
+            signal.getsignal(signal.SIGTSTP)(signal.SIGTSTP, None)
+            with (
+                mock.patch("os.kill", side_effect=lambda _pid, _signum: sizes.append((100, 30))),
+                mock.patch.object(s, "_get_input_codes", return_value=[ord("a")]),
+            ):
+                keys, _raw = s.parse_input(None, None, s.get_available_raw_input())
+
+        self.assertEqual(["a", "window resize"], keys)
 
     @mock.patch("os.kill")
     def test_suspend_requested_while_reading_input_is_not_lost(self, mock_kill):

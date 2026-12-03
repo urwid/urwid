@@ -170,10 +170,26 @@ afterwards, :exc:`ExitMainLoop` raised by it stops the loop, and any other
 exception is logged.
 Calls run in the order they were made, and a call made after the loop stopped
 raises :exc:`RuntimeError`.
-With a screen that has no event loop support, such as the curses screen, a call
-waits for the next input or alarm unless the loop polls: see
+With a screen that has no event loop support, such as the curses screen, a call,
+like a :meth:`MainLoop.request_redraw` draw, waits for the next input or alarm
+unless the loop polls: see
 :ref:`screens-without-event-loop-support`.
 It is safe to call from a signal handler as well.
+
+A worker that needs what the call returns, or has to wait until the call has run,
+uses :meth:`MainLoop.submit_from_thread` instead.
+It returns a :class:`concurrent.futures.Future`::
+
+    def work(loop: urwid.MainLoop) -> None:
+        name = loop.submit_from_thread(name_edit.get_edit_text).result(timeout=10)
+        upload(name)
+
+The future resolves with the callback's result, or with the exception it raised,
+which is then not logged.
+It is cancelled when the loop stops before the call ran, so a waiting worker
+gets :exc:`concurrent.futures.CancelledError` instead of waiting forever.
+Never wait for the future on the loop's thread: the call runs on that thread, so
+the wait does not end.
 
 A worker that produces a stream of small updates, such as the lines of a log,
 does not make one call per line: each call costs a pass of the event loop.
@@ -218,13 +234,98 @@ changed with :meth:`~urwid.display.raw.Screen.notify_resize`, which is safe to c
     loop = urwid.MainLoop(widget, screen=screen)
     threading.Thread(target=loop.run).start()
 
-Without the screen's ``SIGTSTP`` handler, a suspend stops the process with the terminal still in the screen's
-modes.
-Such an application installs its own ``SIGTSTP`` handler, or turns the terminal's suspend key off
-(:meth:`~urwid.display.raw.Screen.tty_signal_keys`), so that Ctrl+Z arrives as a key.
+Without the screen's ``SIGTSTP`` handler, an outside ``SIGTSTP`` stops the process with the terminal still in the
+screen's modes.
+Such an application installs its own ``SIGTSTP`` handler, which asks the screen for the suspend,
+as described in :ref:`suspend-off-main-thread`,
+or turns the terminal's suspend key off (:meth:`~urwid.display.raw.Screen.tty_signal_keys`),
+so that Ctrl+Z arrives as a key.
 
 Overriding :meth:`~urwid.display.raw.Screen.signal_init` and
 :meth:`~urwid.display.raw.Screen.signal_restore` to do nothing has the same effect.
+
+
+.. _suspend-off-main-thread:
+
+Suspend Off the Main Thread
+---------------------------
+
+Only the main thread can stop the process with ``SIGTSTP`` safely,
+since only it can change the signal's disposition, and only it knows whether its own work is at a point where
+the process may stop.
+A screen without its own ``SIGTSTP`` handler therefore hands the suspend to the application.
+
+:meth:`~urwid.display.raw.Screen.request_suspend` asks for a suspend.
+It is safe to call from any thread and from a signal handler, and it only records the request.
+Its :class:`~urwid.display.raw.SuspendReply` says what the caller may do:
+``CHANGING_TERMINAL`` means that the screen is setting the terminal up or restoring it,
+so the caller must not stop the process now,
+and ``NOT_RUNNING`` means that the screen does not hold the terminal.
+
+The next input read carries the request out:
+
+- With the screen's own ``SIGTSTP`` handler installed, the screen stops, sends ``SIGTSTP`` to the process with
+  the disposition from before its start, and starts again.
+- Without it, and with no ``suspend_dispatch``, an input read in the main thread stops the screen, stops the
+  process and starts the screen again when the process continues.
+  When the stop fails, the screen stays stopped and the error leaves the read.
+- With ``suspend_dispatch``, the screen stops and calls it in the screen's thread with a
+  :class:`~urwid.display.raw.SuspendRequest`.
+  The loop then goes on without the screen: alarms and :meth:`~urwid.MainLoop.call_from_thread` run, but no input
+  is read, no resize is reported and nothing is drawn.
+- Without the handler and with no way to hand it over, such as a read in another thread without
+  ``suspend_dispatch``, the request is dropped with a warning.
+
+The main thread claims the request with a ``with`` block at a point where its own work may stop,
+puts the terminal back as the process found it, and stops the process with
+:meth:`~urwid.display.raw.SuspendRequest.stop_process`, which returns once the process is continued.
+The screen starts again once the block ends, runs the restart callbacks, and draws the whole screen.
+A block that raises, or calls :meth:`~urwid.display.raw.SuspendRequest.keep_stopped`, leaves the screen stopped,
+so it does not draw on a terminal that was not given back whole.
+The loop keeps running without input; the application takes the terminal back once it is whole by calling the
+screen's :meth:`~urwid.display.raw.Screen.start` in the loop's thread, for example through
+:meth:`~urwid.MainLoop.call_from_thread`.
+A request that is not claimed within five seconds expires, and the screen takes the terminal back by itself::
+
+    pending: collections.deque[urwid.display.raw.SuspendRequest] = collections.deque()
+
+    wake_r, wake_w = os.pipe()  # the main thread's blocking waits select on wake_r
+    os.set_blocking(wake_r, False)
+    os.set_blocking(wake_w, False)
+
+
+    def dispatch(request: urwid.display.raw.SuspendRequest) -> None:  # screen's thread; must not block
+        request.add_restart_callback(apply_tty_key_policy)
+        pending.append(request)
+        with contextlib.suppress(BlockingIOError):  # a full pipe already holds a wake-up
+            os.write(wake_w, b"\0")
+
+
+    screen = urwid.display.raw.Screen(install_signal_handlers=False, suspend_dispatch=dispatch)
+    signal.signal(signal.SIGTSTP, lambda _signum, _frame: screen.request_suspend())
+
+
+    def at_safe_point() -> None:  # main thread, between operations
+        with contextlib.suppress(BlockingIOError):  # drained before the deque is read: a later request writes again
+            while os.read(wake_r, 4096):
+                pass
+        while pending:
+            request = pending.popleft()
+            with request as claimed:
+                if claimed:
+                    try:
+                        put_descriptors_back()  # inside the block: a partial restore is undone too
+                        request.stop_process()
+                    finally:
+                        redirect_descriptors()
+
+Nothing is claimed in a signal handler, because a handler interrupts the main thread in the middle of an
+operation; a :class:`collections.deque` is used rather than :class:`queue.Queue`, whose lock the interrupted
+thread may hold.
+A handler that only sets a flag does not end a blocking call, which Python retries, so the main thread's blocking
+waits include the wake-up descriptor when the process has to stop promptly.
+A key binding can ask for the suspend too: with the suspend key turned off, Ctrl+Z arrives as ``'ctrl z'``,
+and the application's ``unhandled_input`` calls :meth:`~urwid.display.raw.Screen.request_suspend` for it.
 
 
 Log Records From Any Thread
@@ -339,6 +440,21 @@ This event loop integrates with the asyncio module in Python.
     which forward API of the same method from asyncio Event Loop run_in_executor_.
     A worker running there hands its results to the widgets with :meth:`MainLoop.call_from_thread`.
 
+The screen is drawn when asyncio goes back to idle after a callback that urwid registered: an alarm,
+a watched file, input, or a :meth:`MainLoop.call_from_thread` call.
+A widget changed anywhere else is not drawn until one of those runs.
+That covers a callback given to asyncio directly, such as one from ``call_soon_threadsafe()``,
+and a coroutine that changes widgets after an ``await``.
+Such code calls :meth:`MainLoop.request_redraw` after its changes::
+
+    async def show_status(loop: urwid.MainLoop) -> None:
+        reply = await fetch_status()
+        status.set_text(reply)
+        loop.request_redraw()
+
+The requests made before the loop takes the first of them usually share one draw, so calling it
+after every change costs about as much as calling it once.
+
 .. warning::
 
     For input handling, selectors based logic is used.
@@ -373,6 +489,9 @@ Inside a Trio program that is already running, start the loop with
         with loop.start():
             await event_loop.run_async()
         nursery.cancel_scope.cancel()
+
+A task that changes widgets after an ``await`` calls :meth:`MainLoop.request_redraw`, as described
+for ``AsyncioEventLoop`` above.
 
 .. note::
 

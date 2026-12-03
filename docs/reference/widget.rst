@@ -320,6 +320,13 @@ Tabs
 
 .. autoclass:: urwid.widget.constants.OverflowSymbols
 
+Collapsible
+~~~~~~~~~~~
+
+.. autoclass:: Collapsible
+
+.. autoclass:: CollapsibleTitle
+
 BoxAdapter
 ~~~~~~~~~~
 
@@ -378,6 +385,8 @@ Terminal
 .. autoclass:: TerminalTransport
 
 .. autoclass:: ThreadedTransport
+
+.. autoclass:: ConPtyTransport
 
 .. autoexception:: urwid.vterm.TransportClosedError
 

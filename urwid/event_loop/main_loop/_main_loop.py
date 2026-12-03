@@ -136,6 +136,8 @@ class MainLoop(_MainLoopRun):
         self._resize_delay = resize_delay
         # the alarm that calls resized() once the resizes stop, while one is pending
         self._resize_alarm: typing.Any = None
+        # the size last passed to resized() in this run, so a second report of one size is dropped
+        self._size_reported: tuple[int, int] | None = None
         self.logger = logging.getLogger(__package__).getChild(self.__class__.__name__)
         self._widget = widget
         self._topmost_widget = widget

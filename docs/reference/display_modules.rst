@@ -14,6 +14,20 @@ RAW display
 
 .. autoclass:: Screen
 
+On POSIX systems, the suspend that the screen hands to the application (see :ref:`suspend-off-main-thread`):
+
+.. autoclass:: SuspendRequest
+   :members: stop_process, keep_stopped, add_restart_callback, outcome
+   :special-members: __enter__, __exit__
+
+.. autoclass:: SuspendReply
+   :members:
+   :undoc-members:
+
+.. autoclass:: SuspendOutcome
+   :members:
+   :undoc-members:
+
 Curses display
 --------------
 

@@ -31,6 +31,8 @@ import threading
 import time
 import typing
 
+from urwid import _socketpair
+
 __all__ = (
     "InputClosedError",
     "SessionClosedError",
@@ -261,7 +263,7 @@ class ThreadedTransport(TerminalTransport):
                 raise RuntimeError("a transport is started once")
             self._state = "starting"
         try:
-            read_end, write_end = socket.socketpair()
+            read_end, write_end = _socketpair.socketpair()
             with contextlib.ExitStack() as undo:
                 undo.callback(write_end.close)
                 undo.callback(read_end.close)

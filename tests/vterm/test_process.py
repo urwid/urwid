@@ -2,15 +2,12 @@ from __future__ import annotations
 
 import contextlib
 import errno
-import fcntl
 import gc
 import itertools
 import os
-import pty
 import signal
 import struct
 import sys
-import termios
 import threading
 import typing
 import unittest
@@ -23,6 +20,13 @@ import urwid.vterm
 from tests.util import NonExternalLoopScreen, external_loop, pipe_terminal
 from tests.vterm.util import FAKE_MASTER_FD, FAKE_PID, IS_WINDOWS, TermTestBase, forbidden
 
+try:
+    import fcntl
+    import pty
+    import termios
+except ImportError:  # Windows, where the tests that use them skip themselves
+    fcntl = pty = termios = None  # type: ignore[assignment]
+
 if typing.TYPE_CHECKING:
     from collections.abc import Callable
 
@@ -31,6 +35,13 @@ IS_CPYTHON = sys.implementation.name == "cpython"
 
 class _ChildExit(BaseException):
     """Raised by the patched ``os._exit``, so the forked-child branch ends without ending the test process."""
+
+
+class _HandlerError(BaseException):
+    """Stand for an exception from a Python signal handler the child inherited.
+
+    It is none of the exceptions fork_child() reports as a failed start.
+    """
 
 
 class TermProcessTest(TermTestBase):
@@ -145,7 +156,7 @@ class TermProcessTest(TermTestBase):
     def test_failed_start_is_undone(self) -> None:
         """Undo a start that fails at any step, from a focused render or from a key, and raise the error of that step.
 
-        A start that fails in the transport, before or after the fork, leaves the widget not started,
+        A start that fails in the transport, before or after the child starts, leaves the widget not started,
         and the next render starts it.
         A failure after the start ends the child without a ``"closed"`` signal, and the widget renders as terminated.
         An error of the cleanup is logged instead of raised.
@@ -160,13 +171,18 @@ class TermProcessTest(TermTestBase):
             return mock.patch.object(self.event_loop, "watch_file", side_effect=failure)
 
         for label, patches, child_started, logged in (
-            ("fork", lambda: [mock.patch("urwid.vterm._pty.pty.fork", side_effect=failure)], False, False),
-            ("first resize", lambda: [mock.patch("urwid.vterm._pty.fcntl.ioctl", side_effect=failure)], False, False),
+            ("start", lambda: [mock.patch("urwid.vterm._pty.start_child", side_effect=failure)], False, False),
+            (
+                "master made non-blocking",
+                lambda: [mock.patch("urwid.vterm._pty.fcntl.fcntl", side_effect=failure)],
+                False,
+                False,
+            ),
             ("canvas", lambda: [mock.patch("urwid.vterm._view.TermCanvas", side_effect=failure)], True, False),
             ("watch", lambda: [watch_failing()], True, False),
             (
                 "watch, then the resize of the rollback",
-                lambda: [watch_failing(), mock.patch("urwid.vterm._pty.fcntl.ioctl", side_effect=[0, failure])],
+                lambda: [watch_failing(), mock.patch("urwid.vterm._pty.fcntl.ioctl", side_effect=failure)],
                 True,
                 True,
             ),
@@ -210,6 +226,8 @@ class TermProcessTest(TermTestBase):
                     else:
                         self.assertIsNone(self.term.pid)
                         self.assertFalse(self.term.has_focus)
+                        # a child the transport started before the failure is ended and reaped
+                        self.assertEqual(label != "start", self.pty.reaped)
                         self.pty.reset()
                         self.term.render(self.termsize, focus=True)
                         self.assertEqual(self.term.pid, FAKE_PID)
@@ -449,10 +467,16 @@ class TermProcessTest(TermTestBase):
         self.assertIsNone(ref())
 
     def test_failed_exec_exits_the_child(self) -> None:
-        """Exit the forked child with status 127 when the command cannot be run, instead of returning to the caller."""
+        """Exit the forked child with status 127 when the command cannot be run, instead of returning to the caller.
+
+        A command is forked only where start_child() cannot start it, as in a frozen application.
+        """
         term = urwid.Terminal(["/nonexistent"])
         with (
+            mock.patch("urwid.vterm._pty.start_child", return_value=None),
             mock.patch("urwid.vterm._pty.pty.fork", return_value=(0, FAKE_MASTER_FD)),
+            # fork_child() resets the child's signals, which here would be this process's
+            mock.patch("urwid.vterm._pty.signal.signal"),
             mock.patch("urwid.vterm._pty.os.execvpe", side_effect=FileNotFoundError(errno.ENOENT, "No such file")),
             mock.patch("urwid.vterm._pty.os._exit", side_effect=_ChildExit) as exit_,
             mock.patch("urwid.vterm._pty.os.write") as write,
@@ -461,6 +485,44 @@ class TermProcessTest(TermTestBase):
             term.spawn()
         exit_.assert_called_once_with(127)
         write.assert_called_once_with(2, b"/nonexistent: No such file\r\n")
+
+    def test_command_starts_with_the_signals_python_ignores_at_their_defaults(self) -> None:
+        """Set SIGPIPE and SIGXFSZ back to their default actions before a forked command runs.
+
+        A command is forked only where start_child() cannot start it, as in a frozen application.
+        Python ignores both, and a command inherits what Python ignores.
+        ``yes | head -n 1`` then reports a broken pipe.
+        A callable keeps Python's settings.
+        A command still runs when the reset fails.
+        Any other exception, such as one from a signal handler, still ends the child with 127.
+        """
+        reset = [
+            mock.call.signal(signal.SIGPIPE, signal.SIG_DFL),
+            mock.call.signal(signal.SIGXFSZ, signal.SIG_DFL),
+        ]
+        run = mock.call.execvpe("/bin/true", ["/bin/true"], mock.ANY)
+        for label, command, signal_effect, expected_calls in (
+            ("command", ["/bin/true"], None, [*reset, run]),
+            ("callable", lambda: None, None, []),
+            ("reset refused", ["/bin/true"], ValueError("refused"), [reset[0], run]),
+            ("exception from a signal handler", ["/bin/true"], _HandlerError, [reset[0]]),
+        ):
+            with self.subTest(label):
+                order = mock.Mock()
+                order.signal.side_effect = signal_effect
+                term = urwid.Terminal(command)
+                with (
+                    mock.patch("urwid.vterm._pty.start_child", return_value=None),
+                    mock.patch("urwid.vterm._pty.pty.fork", return_value=(0, FAKE_MASTER_FD)),
+                    mock.patch("urwid.vterm._pty.signal.signal", order.signal),
+                    mock.patch("urwid.vterm._pty.os.execvpe", order.execvpe),
+                    mock.patch("urwid.vterm._pty.os._exit", side_effect=_ChildExit) as exit_,
+                    self.assertRaises(_ChildExit),
+                ):
+                    term.spawn()
+
+                self.assertEqual(expected_calls, order.mock_calls)
+                exit_.assert_called_once_with(0 if callable(command) else 127)
 
 
 @unittest.skipIf(IS_WINDOWS, "Terminal is not supported under windows")

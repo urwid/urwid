@@ -229,7 +229,7 @@ class _InputScreen(_ModesScreen):
 
         @functools.wraps(callback)
         def wrapper() -> None:
-            if self._input_timeout:
+            if self._input_timeout is not None:
                 event_loop.remove_alarm(self._input_timeout)
                 self._input_timeout = None
 
@@ -303,6 +303,8 @@ class _InputScreen(_ModesScreen):
         and setting a timeout when an incomplete one is detected.
 
         A terminal resize is reported as ``"window resize"`` after the input typed before it.
+        A resize made while the screen was stopped is reported before all the input read with it,
+        unless input from before the stop was still waiting.
         When the last read of this screen's own input can have left such input waiting,
         the resize is held for a later call and the input loop is woken to read it.
 
@@ -312,7 +314,7 @@ class _InputScreen(_ModesScreen):
 
         # Note: event_loop may be None for 100% synchronous support, only used
         # by get_input.  Not documented because you shouldn't be doing it.
-        if self._input_timeout and event_loop:
+        if self._input_timeout is not None and event_loop is not None:
             event_loop.remove_alarm(self._input_timeout)
             self._input_timeout = None
 
@@ -327,7 +329,7 @@ class _InputScreen(_ModesScreen):
                 self._partial_codes = []
                 self.parse_input(event_loop, callback, partial_codes, wait_for_more=False)
 
-            if event_loop:
+            if event_loop is not None:
                 self._input_timeout = event_loop.alarm(self.complete_wait, _parse_incomplete_input)
 
         # formats the whole input burst, so it is skipped unless the record is emitted
@@ -336,22 +338,28 @@ class _InputScreen(_ModesScreen):
 
         # read once: a resize recorded between two reads would skip the hold below
         resized = self._resized
-        if resized and self._hold_resize and self._resize_held_passes < _RESIZE_HOLD_PASSES:
+        before_input = self._resize_before_input
+        if resized and self._hold_resize and not before_input and self._resize_held_passes < _RESIZE_HOLD_PASSES:
             # Input typed before the resize can still wait: report the resize after it, in a pass this wake-up starts.
             self._resize_held_passes += 1
             self._wake_input_loop()
         elif resized:
             self._resize_held_passes = 0
             self._resized = False
+            self._resize_before_input = False
             # The system's size is the newer one now: a terminal without mode 2048, such as one a multiplexer session
             # was attached to, reports its size this way only.
             self._reported_cols_rows = None
             self.screen_buf = None
-            if output_codes[-1:] != ["window resize"]:
+            if before_input:
+                # A report from the terminal can already be first. A report after the keys gives a second resize.
+                if output_codes[:1] != ["window resize"]:
+                    output_codes.insert(0, "window resize")
+            elif output_codes[-1:] != ["window resize"]:
                 output_codes.append("window resize")
             logger.debug('Added "window resize" to the codes')
 
-        if callback:
+        if callback is not None:
             callback(output_codes, raw_codes)
             return None
 

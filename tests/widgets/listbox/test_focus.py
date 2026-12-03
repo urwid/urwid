@@ -4,7 +4,7 @@ import unittest
 
 import urwid
 import urwid.testing
-from tests.util import SelectableText
+from tests.util import FocusHeightWidget, SelectableText
 from tests.widgets.listbox.util import (
     CappedWrappingWalker,
     V1ProtocolWalker,
@@ -132,6 +132,73 @@ class ListBoxSetFocusValignTest(unittest.TestCase):
         walker.clear()
         lbox.set_focus_valign("middle")
         lbox.render((4, 5), focus=True)  # must not raise; body is now empty
+
+    def test_focus_taller_than_view(self) -> None:
+        """A focus row taller than the view shows its last rows at the bottom and its first rows otherwise."""
+        tall = "\n".join(f"l{i}" for i in range(10))
+        size = (4, 3)
+        cases = (
+            ("valign top", lambda lbox: lbox.set_focus_valign("top"), ["l0", "l1", "l2"]),
+            ("valign middle", lambda lbox: lbox.set_focus_valign("middle"), ["l0", "l1", "l2"]),
+            ("valign relative", lambda lbox: lbox.set_focus_valign(("relative", 75)), ["l0", "l1", "l2"]),
+            ("valign bottom", lambda lbox: lbox.set_focus_valign("bottom"), ["l7", "l8", "l9"]),
+            ("scroll_to_bottom", lambda lbox: lbox.scroll_to_bottom(), ["l7", "l8", "l9"]),
+            ("end", lambda lbox: lbox.keypress(size, "end"), ["l7", "l8", "l9"]),
+        )
+        for label, align, rows in cases:
+            with self.subTest(label):
+                lbox = urwid.ListBox(urwid.SimpleFocusListWalker([urwid.Text("a"), urwid.Text(tall)]))
+                lbox.render(size, focus=True)
+                lbox.focus_position = 1
+                align(lbox)
+                self.assertEqual(rows, [line.decode().rstrip() for line in lbox.render(size, focus=True).text])
+
+    def test_focus_taller_than_view_measured_in_focus(self) -> None:
+        """At the bottom, a focus row is measured in focus, also when the view is queried out of focus."""
+        size = (5, 5)
+        lboxes = {}
+        for label, widget in (
+            ("taller out of focus", FocusHeightWidget(unfocused_rows=10, focused_rows=3)),
+            ("taller in focus", FocusHeightWidget(unfocused_rows=6, focused_rows=8, cursor_row=7)),
+        ):
+            lbox = lboxes[label] = urwid.ListBox(urwid.SimpleFocusListWalker([urwid.Text("x"), widget]))
+            lbox.focus_position = 1
+            lbox.set_focus_valign("bottom")
+        # Measured out of focus, the 3-row widget looked 10 rows tall and got an offset its 3 rows reject.
+        self.assertEqual(["top", "bottom"], lboxes["taller out of focus"].ends_visible(size))
+        lboxes["taller in focus"].ends_visible(size)
+        self.assertEqual((0, 3), lboxes["taller in focus"].get_focus_offset_inset(size))
+
+    def test_focus_taller_than_view_keeps_cursor_in_view(self) -> None:
+        """At the bottom, a focus row shows the rows from its cursor down, and moving the cursor keeps the view."""
+        size = (4, 3)
+        placements = (
+            ("valign bottom", lambda lbox: lbox.set_focus_valign("bottom")),
+            (
+                "valign bottom completed out of focus",
+                lambda lbox: (lbox.set_focus_valign("bottom"), lbox.ends_visible(size)),
+            ),
+            ("selectable end", lambda lbox: lbox.scroll_to_selectable(size, "bottom")),
+        )
+        cursors = (
+            ("cursor on the first row", 0, ["l0", "l1", "l2"], 0),
+            ("cursor in the middle", 15, ["l5", "l6", "l7"], 5),
+            ("cursor on the last row", 27, ["l7", "l8", "l9"], 7),
+        )
+        for placement, place in placements:
+            for label, edit_pos, rows, inset in cursors:
+                with self.subTest(placement, cursor=label):
+                    edit = urwid.Edit("", "\n".join(f"l{i}" for i in range(10)), multiline=True)
+                    lbox = urwid.ListBox(urwid.SimpleFocusListWalker([urwid.Text("h"), edit]))
+                    lbox.render(size, focus=True)
+                    lbox.focus_position = 1
+                    edit.set_edit_pos(edit_pos)
+                    place(lbox)
+                    canvas = lbox.render(size, focus=True)
+                    self.assertEqual(rows, [line.decode().rstrip() for line in canvas.text])
+                    self.assertEqual((0, inset), lbox.get_focus_offset_inset(size))
+                    lbox.keypress(size, "down")
+                    self.assertEqual(rows, [line.decode().rstrip() for line in lbox.render(size, focus=True).text])
 
 
 class ListBoxFirstSelectableTest(unittest.TestCase):

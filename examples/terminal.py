@@ -29,12 +29,13 @@
 """Run the current user's shell in a Terminal widget, inside an Urwid application.
 
 The shell is ``$SHELL``, or :file:`/bin/sh` without it, started on a new pseudo-terminal as the user running the
-script.
+script. On Windows it is ``COMSPEC``, started on a pseudoconsole.
 The window shows the terminal, its size, and an edit field to move the focus to.
 The title the shell sets is shown on the frame, and on the terminal window with the ``raw`` display.
 :kbd:`Q` outside the terminal, or the end of the shell, ends the application.
 
-The terminal type the shell's programs see is chosen with ``--term``: ``linux``, the default, or ``xterm-256color``.
+The terminal type the shell's programs see is chosen with ``--term``: ``linux``, the default, or ``xterm-256color``;
+on Windows ``conpty``, the default, or ``xterm-256color``.
 It is the ``TERM`` the shell gets, and it decides which keys the terminal sends and how it reads what the programs
 write, such as the palette sequences and the cursor colour, so a program's output can look different in each.
 
@@ -104,8 +105,11 @@ WEBSOCKET_PATH: typing.Final = "ws"
 # random bytes in the token of the websocket display
 TOKEN_BYTES: typing.Final = 32
 # the terminal types the Terminal widget emulates
-TermType: typing.TypeAlias = typing.Literal["linux", "xterm-256color"]
-TERM_TYPES: typing.Final = typing.get_args(TermType)
+TermType: typing.TypeAlias = typing.Literal["linux", "xterm-256color", "conpty"]
+# the ones a shell on this system can be given, the default first: a Windows pseudoconsole writes xterm's sequences
+TERM_TYPES: typing.Final[tuple[TermType, ...]] = (
+    ("conpty", "xterm-256color") if sys.platform == "win32" else ("linux", "xterm-256color")
+)
 
 
 def displays() -> list[str]:
@@ -130,7 +134,7 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "--term",
         choices=TERM_TYPES,
-        default="linux",
+        default=TERM_TYPES[0],
         help="terminal type the shell's programs see, which decides how their output is read (default: %(default)s)",
     )
     return parser.parse_args(argv)

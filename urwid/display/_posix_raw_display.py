@@ -23,9 +23,12 @@
 from __future__ import annotations
 
 import contextlib
+import dataclasses
+import enum
 import errno
 import fcntl
 import functools
+import math
 import os
 import signal
 import stat
@@ -33,6 +36,8 @@ import struct
 import subprocess
 import sys
 import termios
+import threading
+import time
 import tty
 import typing
 from subprocess import PIPE, Popen
@@ -41,13 +46,16 @@ from urwid import signals
 from urwid._selectors import read_selector
 
 from . import _raw_display_base, escape
+from ._posix_suspend import DEADLINE, SuspendReply, SuspendRequest
 from .common import INPUT_DESCRIPTORS_CHANGED, InputClosedError
 
 if typing.TYPE_CHECKING:
     from collections.abc import Callable
     from types import FrameType
 
+    from urwid.canvas import Canvas
     from urwid.event_loop import EventLoop
+    from urwid.util import StoppingContext
 
     SignalHandler = Callable[[int, FrameType | None], typing.Any] | int | None
     _MouseInput = tuple[str, int, int, int]
@@ -100,6 +108,46 @@ _TTY_ALIAS_MAJOR = 5
 _TIOCGDEV = 0x40045432 if os.uname().machine.startswith(("alpha", "mips", "parisc", "ppc", "sparc")) else 0x80045432
 
 
+_SUSPEND_DROPPED: typing.Final = "Suspend request dropped: no suspend_dispatch to hand it to from this read."
+
+
+class _State(enum.Enum):
+    """Where the screen is in its lifecycle, as :meth:`Screen.request_suspend` sees it."""
+
+    INACTIVE = enum.auto()  # not started
+    PREPARING = enum.auto()  # _start() up to the return of signal_init()
+    STARTING = enum.auto()  # the rest of _start()
+    ACTIVE = enum.auto()  # started, up to the entry of _restore_terminal()
+    STOPPING = enum.auto()  # _restore_terminal()
+    PAUSED = enum.auto()  # stopped for a suspend request, until the request ends or is detached
+    RESUMING = enum.auto()  # the restart for an ended request: start() and the restart callbacks
+
+
+class _Run:
+    """The record of one run of the screen, from STARTING to STOPPING, which a suspend request is recorded on."""
+
+    __slots__ = ("__weakref__", "suspend_requested")
+
+    def __init__(self) -> None:
+        self.suspend_requested = False
+
+
+@dataclasses.dataclass(frozen=True, slots=True, weakref_slot=True)
+class _Lifecycle:
+    """The state and the run record, replaced together by one assignment so a signal handler never sees a mix."""
+
+    state: _State
+    # set exactly in STARTING and ACTIVE
+    run: _Run | None
+
+
+class _HandOff(enum.Enum):
+    """How a suspend is handed to the application when the screen does not suspend the process itself."""
+
+    INLINE = enum.auto()  # the input read claims and stops the process in the main thread
+    DISPATCH = enum.auto()  # suspend_dispatch gets the request and the loop runs on a control watch until it ends
+
+
 class Screen(_raw_display_base.Screen):
     """Raw screen backend that drives a real POSIX terminal."""
 
@@ -115,6 +163,7 @@ class Screen(_raw_display_base.Screen):
         alternate_scroll: bool | None = None,
         underline_styles: bool | None = None,
         install_signal_handlers: bool = True,
+        suspend_dispatch: Callable[[SuspendRequest], object] | None = None,
     ) -> None:
         """Initialize a screen that directly prints escape codes to an output terminal.
 
@@ -150,6 +199,11 @@ class Screen(_raw_display_base.Screen):
             since only the main thread can install a signal handler.
             The application's own ``SIGWINCH`` handler then calls :meth:`notify_resize`;
             see :ref:`loop-off-main-thread`.
+        :param suspend_dispatch: called in the screen's thread with a :class:`SuspendRequest`
+            once the screen stopped for a suspend that the application carries out in its main thread;
+            see :ref:`suspend-off-main-thread`.
+            It must not block.
+            None (default) carries such a suspend out in the input read when that runs in the main thread.
 
         .. note::
             on terminal-generated signals: putting the terminal into cbreak mode (see `start()`)
@@ -164,6 +218,8 @@ class Screen(_raw_display_base.Screen):
             so a stray Ctrl+Z does not leave a stale, unresponsive frame painted on screen.
             The suspend therefore waits until the application next reads input,
             through `get_input()` or the callback `hook_event_loop()` registers.
+            Without this handler, as with ``install_signal_handlers=False``, a suspend asked for through
+            :meth:`request_suspend` is handed to the application's main thread; see :ref:`suspend-off-main-thread`.
             Applications that install their own ``SIGTSTP`` handler on top of this one
             should chain to the previous handler (as this class does) rather than replacing it outright,
             and multithreaded applications must call `signal_init()` and `signal_restore()` from the main thread,
@@ -199,8 +255,19 @@ class Screen(_raw_display_base.Screen):
         self._signal_handlers_set = False
         # the current start got past signal_init(), before which it changes nothing, so _stop() restores the terminal
         self._terminal_changed = False
-        # Set by the SIGTSTP handler, carried out by get_available_raw_input().
-        self._suspend_requested = False
+        # the alternate_buffer of the last start, which the restart after a suspend starts with again
+        self._started_alternate_buffer = True
+        self._suspend_dispatch = suspend_dispatch
+        # the base signal_init() installed this screen's SIGTSTP handler, and no signal_restore() removed it since
+        self._sigtstp_handler_set = False
+        self._lifecycle = _Lifecycle(_State.INACTIVE, None)
+        # the state the next _stop() publishes: PAUSED for a stop for a suspend
+        self._stopped_state = _State.INACTIVE
+        # the request the screen is stopped for; kept while detached and claimed, so start() can refuse
+        self._suspend_request: SuspendRequest | None = None
+        self._suspend_alarm: typing.Any = None
+        # the event loop whose input watch is reading; None for get_input()
+        self._reading_event_loop: EventLoop | None = None
 
     def __repr__(self) -> str:
         return (
@@ -229,10 +296,41 @@ class Screen(_raw_display_base.Screen):
 
         Restoring the terminal writes to it, changes the termios settings and re-hooks the event loop.
         None of that is safe at the arbitrary point of the program a signal interrupts,
-        so the handler only sets a flag and wakes the input loop.
+        so the handler only records the request and wakes the input loop.
         """
-        self._suspend_requested = True
-        self._wake_input_loop()
+        self.request_suspend()
+
+    def request_suspend(self) -> SuspendReply:
+        """Ask the screen to suspend the process, as ``SIGTSTP`` does.
+
+        Call it from any thread or from a signal handler: it only records the request and wakes the input loop.
+        The next input read stops the screen and either suspends the process itself,
+        when the screen's own ``SIGTSTP`` handler is installed,
+        or hands the suspend to the application; see :ref:`suspend-off-main-thread`.
+
+        :returns: what was done, and what the caller may do; see :class:`SuspendReply`.
+        """
+        # one read: the state and the run record belong to the same moment
+        lifecycle = self._lifecycle
+        match lifecycle.state:
+            case _State.INACTIVE:
+                return SuspendReply.NOT_RUNNING
+            case _State.PREPARING | _State.STOPPING:
+                return SuspendReply.CHANGING_TERMINAL
+            case _State.PAUSED | _State.RESUMING:
+                return SuspendReply.ALREADY_SUSPENDING
+            case _State.STARTING | _State.ACTIVE:
+                run = lifecycle.run
+                if run is None:
+                    raise RuntimeError("A starting or active screen has a run record.")
+                if run.suspend_requested:
+                    return SuspendReply.ALREADY_SUSPENDING
+                # a request on the record of a run that has ended is never read
+                run.suspend_requested = True
+                self._wake_input_loop()
+                return SuspendReply.RECORDED
+            case _:
+                typing.assert_never(lifecycle.state)
 
     def signal_init(self) -> None:
         """Set the SIGWINCH and SIGTSTP signal handlers.
@@ -247,6 +345,7 @@ class Screen(_raw_display_base.Screen):
         self._prev_sigwinch_handler = self.signal_handler_setter(signal.SIGWINCH, self._sigwinch_handler)
         try:
             self._prev_sigtstp_handler = self.signal_handler_setter(signal.SIGTSTP, self._sigtstp_handler)
+            self._sigtstp_handler_set = True
         except BaseException:
             # the start fails, and its undo restores only handlers that signal_init() set completely
             self.signal_handler_setter(signal.SIGWINCH, self._prev_sigwinch_handler or signal.SIG_DFL)
@@ -263,6 +362,7 @@ class Screen(_raw_display_base.Screen):
         if not self._install_signal_handlers:
             return
         self.signal_handler_setter(signal.SIGTSTP, self._prev_sigtstp_handler or signal.SIG_DFL)
+        self._sigtstp_handler_set = False
         self.signal_handler_setter(signal.SIGWINCH, self._prev_sigwinch_handler or signal.SIG_DFL)
 
     def _mouse_tracking(self, enable: bool) -> None:
@@ -354,12 +454,20 @@ class Screen(_raw_display_base.Screen):
         :raises TypeError: unexpected positional or keyword arguments were given.
         """
         self._start_complete = False
+        # the restart after a suspend keeps RESUMING until its restart callbacks ran
+        resuming = self._lifecycle.state is _State.RESUMING
+        if not resuming:
+            self._lifecycle = _Lifecycle(_State.PREPARING, None)
 
         if args or kwargs:
             raise TypeError(f"start() got unexpected arguments: {args=!r}, {kwargs=!r}")
 
+        run = None if resuming else _Run()
         # First: it raises ValueError outside the main thread, and the terminal is then left as it was.
         self.signal_init()
+        # at once: a request the screen's handler makes from here on is recorded
+        if run is not None:
+            self._lifecycle = _Lifecycle(_State.STARTING, run)
         self._signal_handlers_set = self._terminal_changed = True
 
         if alternate_buffer:
@@ -373,6 +481,7 @@ class Screen(_raw_display_base.Screen):
         # Set as soon as the buffer is actually switched, not after: _stop() (e.g. from cleanup
         # after a later exception in this method) has to know to restore the normal buffer.
         self._alternate_buffer = alternate_buffer
+        self._started_alternate_buffer = alternate_buffer
 
         fd = self._input_fileno()
         if fd is not None and os.isatty(fd):
@@ -410,13 +519,24 @@ class Screen(_raw_display_base.Screen):
         # restore mouse tracking to previous state
         self._mouse_tracking(self._mouse_tracking_enabled)
 
-        # The bottom row of an earlier run follows a resize made while the screen was stopped.
-        # A subclass with its own get_cols_rows() sets it there, as the size this screen reads may not be its size.
-        if self.maxrow is not None and type(self).get_cols_rows is Screen.get_cols_rows:
-            self.maxrow = self._read_cols_rows()[1]
+        # No SIGWINCH handler of this screen saw a resize made while it was stopped.
+        # The bottom row of an earlier run is moved to the rows the terminal has now.
+        # A subclass with its own get_cols_rows() sets the bottom row there, as this screen's size may not be its size.
+        # The resize is reported when the size differs from the one the application last read.
+        if (self.maxrow, self._last_cols_rows) != (None, None):
+            size = self._read_cols_rows()
+            if self.maxrow is not None and type(self).get_cols_rows is Screen.get_cols_rows:
+                self.maxrow = size[1]
+            if self._last_cols_rows not in {None, size}:
+                # It goes before the input read with it when no input from before the stop can wait.
+                # The stop discards what a terminal holds, but not the rest of a sequence already read.
+                self._resize_before_input = not self._partial_codes and fd is not None and os.isatty(fd)
+                self.notify_resize()
         self._start_complete = True
 
         super()._start(*args, **kwargs)  # type: ignore[safe-super]
+        if run is not None:
+            self._lifecycle = _Lifecycle(_State.ACTIVE, run)
 
     def _stop(self) -> None:
         """Restore the screen.
@@ -424,12 +544,23 @@ class Screen(_raw_display_base.Screen):
         After a start that failed in :meth:`signal_init` or before it, nothing is written and nothing restored,
         since that start changed nothing.
         """
-        if self._terminal_changed:
-            self._restore_terminal()
-        super()._stop()  # type: ignore[safe-super]
+        stopped_state, self._stopped_state = self._stopped_state, _State.INACTIVE
+        # the undo of a start that failed, which leaves the screen marked stopped whatever happens here
+        undoing_start = self._lifecycle.state in {_State.PREPARING, _State.STARTING}
+        try:
+            if self._terminal_changed:
+                self._restore_terminal()
+            super()._stop()  # type: ignore[safe-super]
+        except BaseException:
+            # A failed stop leaves the screen started, so that stop() can be called again to finish it.
+            self._lifecycle = _Lifecycle(_State.INACTIVE if undoing_start else _State.STOPPING, None)
+            raise
+        self._lifecycle = _Lifecycle(stopped_state, None)
 
     def _restore_terminal(self) -> None:
         """Undo what the start changed: the signal handlers, the terminal modes and the terminal settings."""
+        # published before anything changes, so a request now is not told the screen has let the terminal go
+        self._lifecycle = _Lifecycle(_State.STOPPING, None)
         self.clear()
         if self._signal_handlers_set:
             self._signal_handlers_set = False
@@ -483,8 +614,57 @@ class Screen(_raw_display_base.Screen):
                     raise
         self._terminal_changed = False
 
-        # A suspend requested while the screen ran must not stop the process after a later restart.
-        self._suspend_requested = False
+    def start(self, *args: typing.Any, **kwargs: typing.Any) -> StoppingContext:
+        """Set up the screen; see :meth:`BaseScreen.start <urwid.display.common.BaseScreen.start>`.
+
+        A suspend request the screen is stopped for is cancelled first, unless the main thread claimed it.
+
+        :raises RuntimeError: the main thread holds a claim on a suspend request, so the process may be about to stop.
+        """
+        request = self._suspend_request
+        if request is not None and self._lifecycle.state is not _State.RESUMING:
+            # decided on the cancel itself: a claim made after a separate check would be started over
+            if not request._cancel() and request._claimed:  # pylint: disable=protected-access  # same package
+                raise RuntimeError("The main thread holds a suspend request, and the process may be about to stop.")
+            self._suspend_request = None
+        return super().start(*args, **kwargs)
+
+    def stop(self) -> None:
+        """Tear the screen down; see :meth:`BaseScreen.stop <urwid.display.common.BaseScreen.stop>`.
+
+        A screen stopped for a suspend request only lets the request go:
+        an unclaimed one is cancelled, and a claimed one ends in the main thread without a restart of the screen.
+        """
+        if self._lifecycle.state is _State.PAUSED:
+            request = self._suspend_request
+            # pylint: disable-next=protected-access  # same package
+            if request is None or request._cancel():
+                self._suspend_request = None
+            else:
+                request._detach()  # pylint: disable=protected-access  # same package
+            self._lifecycle = _Lifecycle(_State.INACTIVE, None)
+            signals.emit_signal(self, INPUT_DESCRIPTORS_CHANGED)
+            return
+        if self._lifecycle.state is _State.RESUMING:
+            self._suspend_request = None
+        super().stop()
+
+    def draw_screen(self, size: tuple[int, int], canvas: Canvas) -> None:
+        """Paint screen with rendered canvas; see the base class.
+
+        Nothing is written while the screen is stopped for a suspend request, or restarting after one:
+        the full redraw after the restart shows the result.
+        """
+        if self._lifecycle.state in {_State.PAUSED, _State.RESUMING}:
+            return
+        super().draw_screen(size, canvas)
+
+    def _tty_fileno(self) -> int | None:
+        """Return the descriptor of the screen's input, ``None`` when it has none or is closed."""
+        try:
+            return self._input_fileno()
+        except ValueError:  # the file object was closed
+            return None
 
     def get_input_descriptors(self) -> list[_raw_display_base.SupportsFileno | int]:
         """Return a list of integer file descriptors that should be polled in external event loops.
@@ -494,6 +674,9 @@ class Screen(_raw_display_base.Screen):
         This method is only called by `hook_event_loop`, so if you override
         that, you can safely ignore this.
         """
+        if self._suspend_request is not None and self._lifecycle.state in {_State.PAUSED, _State.RESUMING}:
+            # no input, no resize and no drawing until the request ended and the restart callbacks ran
+            return [self._resize_pipe_rd]
         if not self._started:
             return []
 
@@ -507,9 +690,13 @@ class Screen(_raw_display_base.Screen):
         for handle in self._current_event_loop_handles:
             event_loop.remove_watch_file(handle)
 
-        if self._input_timeout:
+        if self._input_timeout is not None:
             event_loop.remove_alarm(self._input_timeout)
             self._input_timeout = None
+
+        if self._suspend_alarm is not None:
+            event_loop.remove_alarm(self._suspend_alarm)
+            self._suspend_alarm = None
 
     def hook_event_loop(
         self,
@@ -526,6 +713,21 @@ class Screen(_raw_display_base.Screen):
             A subclass that defines ``get_input_nonblocking()`` is still polled through it.
             Override :meth:`get_available_raw_input` instead. This API will be removed in version 7.0.
         """
+        state = self._lifecycle.state
+        # PAUSED before a request exists is the stop of the legacy path, which watches nothing
+        if self._suspend_request is not None and state in {_State.PAUSED, _State.RESUMING}:
+            self._current_event_loop_handles = [
+                event_loop.watch_file(self._resize_pipe_rd.fileno(), self._on_control_watch),
+            ]
+            request = self._suspend_request
+            # pylint: disable-next=protected-access  # same package
+            if state is _State.PAUSED and request is not None and request._restart_allowed is None:
+                self._suspend_alarm = event_loop.alarm(
+                    max(0.0, request._deadline - time.monotonic()),  # pylint: disable=protected-access  # same package
+                    functools.partial(self._on_suspend_deadline, request),
+                )
+            return
+
         if hasattr(self, "get_input_nonblocking"):
             wrapper = self._make_legacy_input_wrapper(event_loop, callback)
         else:
@@ -533,29 +735,235 @@ class Screen(_raw_display_base.Screen):
             @functools.wraps(callback)
             def wrapper() -> tuple[_DecodedInput, list[int]] | None:
                 self.logger.debug('Calling callback for "watch file"')
-                return self.parse_input(event_loop, callback, self.get_available_raw_input())
+                self._reading_event_loop = event_loop
+                try:
+                    codes = self.get_available_raw_input()
+                finally:
+                    self._reading_event_loop = None
+                if self._lifecycle.state in {_State.PAUSED, _State.RESUMING}:
+                    # stopped for a suspend: delivered with the first read after the restart, before its resize
+                    self._partial_codes = [*codes, *self._partial_codes]
+                    return None
+                return self.parse_input(event_loop, callback, codes)
 
         fds = self.get_input_descriptors()
         handles = [event_loop.watch_file(fd if isinstance(fd, int) else fd.fileno(), wrapper) for fd in fds]
         self._current_event_loop_handles = handles
 
     def get_available_raw_input(self) -> list[int]:
-        """Return any currently available input, then carry out a suspend requested by ``SIGTSTP``.
+        """Return any currently available input, then carry out a suspend requested by :meth:`request_suspend`.
 
-        The screen is stopped before the process suspends itself, and restarted and fully redrawn on resume.
-        The flag is checked after the wake-up socket is drained, so a later request keeps its wake-up pending.
+        The screen is stopped before the process suspends, and restarted and fully redrawn on resume.
+        The request is checked after the wake-up socket is drained, so a later request keeps its wake-up pending.
+
+        :raises ~urwid.InputClosedError: the input reached end of file.
+        :raises RuntimeError: a suspend carried out in this read failed a precondition of
+            :meth:`SuspendRequest.stop_process`; the screen stays stopped.
+        :raises OSError: a suspend carried out in this read could not send the stop signal; the screen stays stopped.
+        :raises BaseException: what putting the ``SIGTSTP`` handler back raised, with the screen stopped;
+            what ``suspend_dispatch`` raised when it is :exc:`~urwid.ExitMainLoop` or no :class:`Exception`;
+            or what restarting the screen raised.
         """
         codes = super().get_available_raw_input()
-        if self._suspend_requested and self._started:
-            self._suspend_requested = False
-            self.stop()  # restores the previous SIGTSTP disposition, which the kill below runs
-            os.kill(os.getpid(), signal.SIGTSTP)
-            self.start()
-            # This resize is the redraw after the resume and is set after this pass's read,
-            # so no input typed before it can still be waiting, and it is not held back.
-            self._resized = True
-            self._hold_resize = False
+        lifecycle = self._lifecycle
+        if lifecycle.state is _State.ACTIVE:
+            if lifecycle.run is None:
+                raise RuntimeError("An active screen has a run record.")
+            if lifecycle.run.suspend_requested:
+                lifecycle.run.suspend_requested = False
+                self._carry_out_suspend()
         return codes
+
+    def _carry_out_suspend(self) -> None:
+        """Stop the screen for a recorded request and suspend the process, or hand the suspend to the application.
+
+        Paths, decided by whether this screen's ``SIGTSTP`` handler is installed before and after :meth:`stop`::
+
+            handler set, then cleared by stop()  -> legacy: stop, SIGTSTP to the process, start
+            otherwise (hand-off):
+              no suspend_dispatch, main thread    -> inline: claim and stop_process() here, then start
+              suspend_dispatch, an event loop     -> dispatch: the request goes to suspend_dispatch, the loop pauses
+              any other case                      -> dropped with a warning; the screen keeps or regains the terminal
+
+        :raises BaseException: what :meth:`stop`, the stop signal, the restart or ``suspend_dispatch`` raised;
+            when the process was not stopped and continued, the screen stays stopped.
+        """
+        # How the suspend is handed to the application from this read; None when it cannot be.
+        # The pause needs a loop, and the inline form would skip the application's steps.
+        form: _HandOff | None
+        if self._suspend_dispatch is None:
+            form = _HandOff.INLINE if threading.current_thread() is threading.main_thread() else None
+        else:
+            form = _HandOff.DISPATCH if self._reading_event_loop is not None else None
+        if self._sigtstp_handler_set:
+            # whether stop() removes this screen's handler is known only after it;
+            # PAUSED meanwhile, so a request during the stop is not told the screen let the terminal go
+            self._stopped_state = _State.PAUSED
+            self.stop()
+            if not self._sigtstp_handler_set:
+                # the stop restored the previous SIGTSTP disposition, which this kill runs
+                try:
+                    os.kill(os.getpid(), signal.SIGTSTP)
+                except BaseException:
+                    # a Python handler of that disposition raised: the screen stays stopped
+                    self._lifecycle = _Lifecycle(_State.INACTIVE, None)
+                    raise
+                self._restart_after_suspend()
+                return
+            if form is None:
+                self.logger.warning(_SUSPEND_DROPPED)
+                self._restart_after_suspend()
+                return
+            request = self._suspend_request = SuspendRequest(
+                deadline=time.monotonic() + DEADLINE if form is _HandOff.DISPATCH else math.inf,
+                wake=self._wake_input_loop,
+            )
+            # the loop moves to the control watch and the deadline alarm
+            signals.emit_signal(self, INPUT_DESCRIPTORS_CHANGED)
+        else:
+            if form is None:
+                self.logger.warning(_SUSPEND_DROPPED)
+                return
+            # made before the stop, whose re-hook installs the deadline alarm;
+            # the inline form claims it in this read, so a slow stop must not expire it
+            request = self._suspend_request = SuspendRequest(
+                deadline=time.monotonic() + DEADLINE if form is _HandOff.DISPATCH else math.inf,
+                wake=self._wake_input_loop,
+            )
+            self._stopped_state = _State.PAUSED
+            try:
+                self.stop()
+            except BaseException:
+                self._suspend_request = None
+                raise
+        match form:
+            case _HandOff.INLINE:
+                try:
+                    # a fresh request: the claim succeeds, and stop_process() raises if it did not
+                    with request:
+                        request.stop_process()
+                except BaseException:
+                    self._suspend_request = None
+                    self._lifecycle = _Lifecycle(_State.INACTIVE, None)
+                    # removes the control watch the stop installed for the request
+                    signals.emit_signal(self, INPUT_DESCRIPTORS_CHANGED)
+                    raise
+                self._restart_after_suspend()
+            case _HandOff.DISPATCH:
+                self._dispatch_suspend(request)
+            case _:
+                typing.assert_never(form)
+
+    def _dispatch_suspend(self, request: SuspendRequest) -> None:
+        """Give *request* to ``suspend_dispatch``; the screen is stopped and the loop on the control watch.
+
+        :raises BaseException: what the dispatcher raised when it is :exc:`~urwid.ExitMainLoop` or no
+            :class:`Exception`; the request is then let go as by :meth:`stop`.
+        """
+        if self._suspend_dispatch is None:
+            raise RuntimeError("A dispatched suspend has a suspend_dispatch.")
+        try:
+            self._suspend_dispatch(request)
+        except Exception as exc:
+            # pylint: disable-next=import-outside-toplevel  # the event loops import the displays
+            from urwid.event_loop.abstract_loop import ExitMainLoop
+
+            if isinstance(exc, ExitMainLoop):
+                # the loop is ending anyway
+                self.stop()
+                raise
+            # the loop goes on: a pending request is cancelled and the screen restarts, a claimed one is waited for
+            self.logger.exception("suspend_dispatch raised")
+            request._cancel()  # pylint: disable=protected-access  # same package
+            self._resume_if_ended()
+        except BaseException:
+            self.stop()
+            raise
+
+    def _restart_after_suspend(self) -> None:
+        """Start the screen again in the read that stopped it, with a full redraw after this read's keys."""
+        self.start(self._started_alternate_buffer)
+        # This resize is the redraw after the resume and is set after this pass's read,
+        # so no input typed before it can still be waiting, and it is not held back.
+        # It goes after this pass's keys, also when the terminal was resized during the suspend.
+        self._resized = True
+        self._resize_before_input = False
+        self._hold_resize = False
+
+    def _on_control_watch(self) -> None:
+        """Drain the wake-up socket while stopped for a request, and restart once the request ended."""
+        with contextlib.suppress(BlockingIOError):
+            while self._resize_pipe_rd.recv(128):
+                pass
+        self._resume_if_ended()
+
+    def _on_suspend_deadline(self, request: SuspendRequest) -> None:
+        """Expire *request* if nobody claimed it in time, and restart."""
+        self._suspend_alarm = None
+        request._expire()  # pylint: disable=protected-access  # same package
+        self._resume_if_ended()
+
+    def _resume_if_ended(self) -> None:
+        """Take the terminal back for the request the screen is paused for, once that request has ended.
+
+        Steps, for a request that allows the restart:
+
+        1. :meth:`start` in the state RESUMING, which keeps the loop on the control watch.
+        2. The restart callbacks; the remaining ones are skipped once one of them stopped the screen.
+        3. The state ACTIVE, and the normal input watches.
+        4. A full redraw.
+
+        :raises BaseException: what :meth:`start` raised, with the screen stopped;
+            or the first exception of a restart callback, after the others ran and the screen was stopped.
+        """
+        request = self._suspend_request
+        if self._lifecycle.state is not _State.PAUSED or request is None:
+            return
+        restart = request._restart_allowed  # pylint: disable=protected-access  # same package
+        if restart is None:
+            return
+        if not restart:
+            self._suspend_request = None
+            self._lifecycle = _Lifecycle(_State.INACTIVE, None)
+            signals.emit_signal(self, INPUT_DESCRIPTORS_CHANGED)
+            return
+
+        self._lifecycle = _Lifecycle(_State.RESUMING, None)
+        try:
+            self.start(self._started_alternate_buffer)
+        except BaseException:
+            # the failed start left the screen marked stopped
+            self._suspend_request = None
+            self._lifecycle = _Lifecycle(_State.INACTIVE, None)
+            raise
+
+        # A restart callback may stop the screen or the loop, which ends the way back.
+        first_error: BaseException | None = None
+        for callback in request._restart_callbacks:  # pylint: disable=protected-access  # same package
+            if self._lifecycle.state is not _State.RESUMING or self._suspend_request is not request:
+                break
+            try:
+                callback(request)
+            except BaseException as exc:  # every callback runs: the policy is applied whole or the screen stops
+                if first_error is None:
+                    first_error = exc
+                else:
+                    self.logger.exception("A restart callback raised after an earlier one")
+        resuming = self._lifecycle.state is _State.RESUMING and self._suspend_request is request
+        if first_error is not None:
+            if resuming:
+                # input and drawing must not resume under a key policy that was not applied
+                self.stop()
+            raise first_error
+        if not resuming:
+            return
+        self._suspend_request = None
+        self._lifecycle = _Lifecycle(_State.ACTIVE, _Run())
+        signals.emit_signal(self, INPUT_DESCRIPTORS_CHANGED)
+        self._resized = True
+        self._resize_before_input = False
+        self._hold_resize = False
+        self._wake_input_loop()
 
     def _get_input_codes(self) -> list[int]:
         return super()._get_input_codes() + self._get_gpm_codes()

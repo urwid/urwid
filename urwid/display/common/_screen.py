@@ -89,6 +89,10 @@ class RealTerminal:
         self._signal_keys_set = False
         self._old_signal_keys: tuple[bytes, bytes, bytes, bytes, bytes] | None = None
 
+    def _tty_fileno(self) -> int | None:
+        """Return the descriptor of the terminal :meth:`tty_signal_keys` acts on when it is given none."""
+        return sys.stdin.fileno()
+
     if sys.platform == "win32":
 
         def tty_signal_keys(
@@ -169,12 +173,15 @@ class RealTerminal:
             If this function is called after start() has been called
             then the original settings will be restored when stop()
             is called.
+
+            Without *fileno* it acts on the terminal the screen reads: :data:`sys.stdin`,
+            or the input a raw screen was given.
             """
             import termios
 
             if fileno is None:
-                fileno = sys.stdin.fileno()
-            if not os.isatty(fileno):
+                fileno = self._tty_fileno()
+            if fileno is None or not os.isatty(fileno):
                 return None
 
             tattr = termios.tcgetattr(fileno)

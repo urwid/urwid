@@ -72,6 +72,7 @@ class _MainLoopAlarms:
         "_resize_delay",
         "_resized",
         "_size_read_after_resize",
+        "_size_reported",
         "_stop_subscriptions",
         "_thread_calls",
         "_topmost_widget",
@@ -371,7 +372,7 @@ class _MainLoopAlarms:
         input handlers or alarm callbacks are redrawn automatically.
 
         If you modify the widgets displayed from a callback that does not go through the event loop's idle handling,
-        you will need to call this method yourself to repaint the screen.
+        call this method yourself to repaint the screen, or :meth:`request_redraw` to have one draw for many changes.
 
         .. important::
             Call it only from the thread running the event loop, like every other widget and screen change.
@@ -382,6 +383,9 @@ class _MainLoopAlarms:
         with self._as_running(explicit=True):
             if isinstance(thread_calls := self._thread_calls, _ThreadCalls):
                 thread_calls.drawn = True
+                # Before rendering, so a request made during the render wakes the loop again.
+                # Also recovers a flag that a send which failed left set without a pending wake-up.
+                thread_calls.draw_requested = False
             if not self.screen_size:
                 self.screen_size = self.screen.get_cols_rows()
                 self.logger.debug(f"Screen size recalculated: {self.screen_size!r}")

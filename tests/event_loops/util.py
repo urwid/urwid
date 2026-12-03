@@ -669,8 +669,12 @@ class MainLoopTestMixin:
         self.assertIsNone(urwid.get_running_loop_or_none())
 
     def test_main_loop_call_from_thread(self) -> None:
-        """A call from another thread runs on the loop thread with the loop current, and can stop the loop."""
+        """A call from another thread runs on the loop thread with the loop current, and can stop the loop.
+
+        A submitted call hands its result back to the thread.
+        """
         seen: list[tuple[str, int, bool]] = []
+        submitted: list[int] = []
 
         def record(name: str) -> None:
             seen.append((name, threading.get_ident(), urwid.get_running_loop_or_none() is loop))
@@ -681,6 +685,7 @@ class MainLoopTestMixin:
 
         def work() -> None:
             loop.call_from_thread(record, "first")
+            submitted.append(loop.submit_from_thread(threading.get_ident).result(5))
             loop.call_from_thread(finish)
 
         def give_up() -> typing.NoReturn:
@@ -705,3 +710,45 @@ class MainLoopTestMixin:
 
         loop_thread = threading.get_ident()
         self.assertEqual([("first", loop_thread, True), ("finish", loop_thread, True)], seen)
+        self.assertEqual([loop_thread], submitted)
+
+    def test_main_loop_request_redraw_from_thread(self) -> None:
+        """A redraw requested from another thread is drawn while nothing else wakes the loop."""
+        drawn = threading.Condition()
+        outcome: list[bool] = []
+
+        def count_draw(*_args: object) -> None:
+            with drawn:
+                drawn.notify_all()
+
+        def draws() -> int:
+            return typing.cast("mock.Mock", loop.screen).draw_screen.call_count
+
+        def finish() -> typing.NoReturn:
+            raise urwid.ExitMainLoop
+
+        def work(started_at: int) -> None:
+            with drawn:
+                # the draw on the way back to idle from the alarm that started this thread
+                drawn.wait_for(lambda: draws() > started_at, 5)
+                before = draws()
+            loop.request_redraw()
+            with drawn:
+                outcome.append(drawn.wait_for(lambda: draws() > before, 5))
+            loop.call_from_thread(finish)
+
+        def start_worker() -> None:
+            worker = threading.Thread(target=work, args=(draws(),))
+            workers.append(worker)
+            worker.start()
+
+        workers: list[threading.Thread] = []
+        loop = external_loop(event_loop=self._main_loop_event_loop())
+        typing.cast("mock.Mock", loop.screen).draw_screen.side_effect = count_draw
+        loop.set_alarm_in(0, lambda *_args: start_worker())
+        loop.set_alarm_in(10, lambda *_args: finish())  # guard: the worker's last call never arrives
+        loop.run()
+        for worker in workers:
+            worker.join(10)
+
+        self.assertEqual([True], outcome)

@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import contextlib
 import dataclasses
+import os
+import signal
 import socket
 import sys
 import time
@@ -87,21 +89,26 @@ class TestReadInputThread(unittest.TestCase):
         window_sizes: tuple[tuple[int, int] | None, ...] = (None,),
         start_window_size: tuple[int, int] | None = None,
         sent: list[typing.Any] | None = None,
+        send: typing.Callable[[bytes], int] | None = None,
+        high_surrogate: str = "",
     ) -> list[typing.Any]:
         """Run the reader over console reads returning *batches*, and return what it sent.
 
         A batch holds key characters and console input records; a batch of None is a wait that times out.
         The window size reported to the reader goes through *window_sizes*, then stays at the last one.
-        What is sent is appended to *sent*, a new list by default.
+        What is sent is appended to *sent*, a new list by default, unless *send* stands in for the socket's send.
+        The reader starts with *high_surrogate*, and is kept in ``self.reader`` for the test to inspect.
         """
         sent = [] if sent is None else sent
         sizes = iter(window_sizes)
         thread = _win32_raw_display.ReadInputThread(
-            mock.Mock(sendall=sent.append),
+            mock.Mock(send=send or (lambda data: sent.append(bytes(data)) or len(data))),
             resize or mock.Mock(),
             window_size=lambda: next(sizes, window_sizes[-1]),
             start_window_size=start_window_size,
+            high_surrogate=high_surrogate,
         )
+        self.reader = thread
         pending = list(batches)
 
         def wait(_handle: int, _timeout: int) -> int:
@@ -130,9 +137,41 @@ class TestReadInputThread(unittest.TestCase):
             thread.run()
         return sent
 
+    def test_closed_socket_ends_the_reader(self):
+        """End the reader quietly when the screen closed the input socket under it."""
+        closed = mock.Mock(side_effect=OSError(10038, "not a socket"))
+        with self.assertNoLogs("urwid.display._win32_raw_display", "WARNING"):
+            self._run_reads(["a"], ["b"], send=closed)
+        closed.assert_called_once()
+
     def test_character_split_across_reads_is_joined(self):
         """A character outside the BMP whose two UTF-16 halves arrive in separate reads is sent whole."""
         self.assertEqual([b"a", "\U0001f600b".encode()], self._run_reads(["a", "\ud83d"], ["\ude00", "b"]))
+
+    def test_character_split_across_a_restart_is_joined(self):
+        """The first half of a pair a stopped reader read last is joined by the next reader with the second half."""
+        self.assertEqual([b"a"], self._run_reads(["a", "\ud83d"]))
+        held = self.reader.high_surrogate
+        self.assertEqual("\ud83d", held)
+        self.assertEqual(["\U0001f600b".encode()], self._run_reads(["\ude00", "b"], high_surrogate=held))
+
+    def test_partial_and_refused_sends_keep_the_order(self):
+        """Send the rest of a partly sent chunk, and wait for room when the socket refuses one, keeping the order."""
+        sent: list[bytes] = []
+        replies = iter([1, BlockingIOError()])
+
+        def send(data: bytes) -> int:
+            reply = next(replies, None)
+            if isinstance(reply, BaseException):
+                raise reply
+            taken = len(data) if reply is None else reply
+            sent.append(bytes(data[:taken]))
+            return taken
+
+        with mock.patch.object(_win32_raw_display.select, "select") as wait:
+            self._run_reads(["a", "b", "c"], ["d"], send=send)
+        self.assertEqual(b"abcd", b"".join(sent))
+        wait.assert_called_once()
 
     def test_lone_surrogate_and_phantom_nul_do_not_stop_the_reader(self):
         """A half of a pair with no other half is replaced, and modifier-key NUL input is dropped."""
@@ -194,6 +233,15 @@ class TestReadInputThread(unittest.TestCase):
 @unittest.skipUnless(IS_WINDOWS, "_win32_raw_display needs the Windows console API")
 class TestScreenInput(unittest.TestCase):
     """The Windows screen's handling of its input thread and input socket."""
+
+    def test_unhook_removes_an_alarm_whose_handle_is_false(self):
+        """Remove the pending escape-completion alarm on unhook, also when its handle is false, such as 0."""
+        s = _win32_raw_display.Screen()
+        event_loop = mock.Mock()
+        s._input_timeout = 0
+        s.unhook_event_loop(event_loop)
+        event_loop.remove_alarm.assert_called_once_with(0)
+        self.assertIsNone(s._input_timeout)
 
     def test_stop_ends_the_console_reader_and_unhook_keeps_it(self):
         """The reader ends with the screen, not with each re-hook of the event loop."""
@@ -317,6 +365,117 @@ class TestScreenInput(unittest.TestCase):
         self.assertFalse(s.started)
         self.assertRegex(str(raised.exception.__context__), "for input")
 
+    def test_console_control_handler_lives_while_the_console_modes_are_changed(self) -> None:
+        """Register the console control handler when the start changes the console modes, and remove it at the stop.
+
+        None is registered with ``install_signal_handlers=False``, or when the input is no console.
+        """
+
+        def get_mode(_handle: str, mode: typing.Any) -> int:
+            mode._obj.value = 0
+            return 1
+
+        for name, kwargs, console in (
+            ("default", {}, True),
+            ("install_signal_handlers=False", {"install_signal_handlers": False}, True),
+            ("redirected input", {}, False),
+        ):
+            with self.subTest(name):
+                s = _win32_raw_display.Screen(**kwargs)
+                s.write = lambda _data: None
+                s.flush = lambda: None
+                with contextlib.ExitStack() as stack:
+                    if console:
+                        stack.enter_context(mock.patch.object(_win32, "GetStdHandle", side_effect=lambda h: h))
+                        stack.enter_context(mock.patch.object(_win32, "GetConsoleMode", side_effect=get_mode))
+                        stack.enter_context(mock.patch.object(_win32, "SetConsoleMode", return_value=1))
+                        stack.enter_context(mock.patch.object(_win32_raw_display, "ReadInputThread"))
+                        stack.enter_context(mock.patch.object(s, "_console_window_size", return_value=(80, 24)))
+                    else:
+                        stack.enter_context(_console_with_redirected_input(s, (80, 24)))
+                    set_handler = stack.enter_context(
+                        mock.patch.object(_win32, "SetConsoleCtrlHandler", return_value=1),
+                    )
+                    s.start()
+                    handler = s._control_handler
+                    s.stop()
+
+                if name == "default":
+                    self.assertEqual(
+                        [mock.call(handler, True), mock.call(handler, False)],
+                        set_handler.call_args_list,
+                    )
+                    self.assertIsNone(s._control_handler)
+                else:
+                    set_handler.assert_not_called()
+
+    def test_console_control_handler_removed_with_a_screen_never_stopped(self) -> None:
+        """Unregister the handler when a started screen goes away unstopped, as the console keeps only its pointer."""
+        s = _win32_raw_display.Screen()
+        handler = s._control_handler = _win32.PHANDLER_ROUTINE(s._on_console_control)
+        with mock.patch.object(_win32, "SetConsoleCtrlHandler", return_value=1) as set_handler:
+            s.__del__()
+        set_handler.assert_called_once_with(handler, False)
+
+    def test_console_control_restores_the_console_before_the_process_ends(self) -> None:
+        """Undo the screen's modes on Ctrl+Break, or Ctrl+C, that Python leaves to end the process.
+
+        Nothing changes while Python handles the signal, and a failing restore still lets the process end.
+        """
+        events = _win32.ConsoleControlEvent
+
+        def app_handler(*_args: typing.Any) -> None:
+            """Stand in for an application's own handler."""
+
+        for name, event, signal_number, handler, failure, restored in (
+            ("Ctrl+Break", events.CTRL_BREAK_EVENT, signal.SIGBREAK, signal.SIG_DFL, None, True),
+            ("Ctrl+Break the application handles", events.CTRL_BREAK_EVENT, signal.SIGBREAK, app_handler, None, False),
+            (
+                "Ctrl+C as Python handles it",
+                events.CTRL_C_EVENT,
+                signal.SIGINT,
+                signal.default_int_handler,
+                None,
+                False,
+            ),
+            ("Ctrl+C left to Windows", events.CTRL_C_EVENT, signal.SIGINT, signal.SIG_DFL, None, True),
+            ("a close of the window", events.CTRL_CLOSE_EVENT, signal.SIGBREAK, signal.SIG_DFL, None, False),
+            ("a failing restore", events.CTRL_BREAK_EVENT, signal.SIGBREAK, signal.SIG_DFL, TypeError("gone"), True),
+        ):
+            with self.subTest(name):
+                read_end, write_end = os.pipe()
+                self.addCleanup(os.close, read_end)
+                output = open(write_end, "w")  # noqa: SIM115
+                self.addCleanup(output.close)
+                s = _win32_raw_display.Screen(output=output)
+                s.modes.bracketed_paste = True
+                s._alternate_buffer = True
+                s._dwOriginalOutMode, s._dwOriginalInMode = 1, 2
+                self.addCleanup(signal.signal, signal_number, signal.signal(signal_number, handler))
+
+                with (
+                    mock.patch.object(_win32, "GetStdHandle", side_effect=lambda handle: handle),
+                    mock.patch.object(_win32, "SetConsoleMode", side_effect=failure, return_value=1) as set_mode,
+                ):
+                    # through the callback Windows calls, which has to return 0 on every path
+                    self.assertEqual(0, _win32.PHANDLER_ROUTINE(s._on_console_control)(event))
+
+                output.close()
+                written = os.read(read_end, 4096).decode("ascii")
+                if restored:
+                    for sequence in (
+                        escape.SI,
+                        escape.MOUSE_TRACKING_OFF,
+                        escape.PrivateMode.BRACKETED_PASTE.disable_seq,
+                        escape.PrivateMode.ALTERNATE_SCREEN_BUFFER.disable_seq,
+                        escape.SHOW_CURSOR,
+                    ):
+                        self.assertIn(sequence, written)
+                    set_mode.assert_any_call(_win32.STD_OUTPUT_HANDLE, 1)
+                else:
+                    self.assertEqual("", written)
+                    set_mode.assert_not_called()
+
     def test_stop_after_a_start_with_redirected_input_restores_the_screen(self) -> None:
         """A start that wrote to a console without VT processing, its input redirected, is fully undone by stop()."""
         s = _win32_raw_display.Screen()
@@ -370,6 +529,62 @@ class TestScreenInput(unittest.TestCase):
                 self.assertNotIn(escape.set_cursor_position(0, last_row), "".join(written))
                 self.assertEqual(last_row, s.maxrow)  # kept for the next run that starts
 
+    def test_stop_with_a_full_input_pair_hands_the_input_to_the_next_reader(self):
+        """Stop the reader at once while the application reads no input, and send what it held after the restart."""
+        s = _win32_raw_display.Screen()
+        send_end, read_end = s._send_input, s._term_input_file
+        read_end.settimeout(5)  # a read the reader never answers fails the test instead of hanging it
+        # a blocking send end would hold the reader, and this test's own filling below, until the pair is read
+        self.assertFalse(send_end.getblocking(), "the reader's end of the input pair blocks")
+        filled = 0
+        with contextlib.suppress(BlockingIOError):
+            while True:
+                filled += send_end.send(b"f" * 65536)
+        console = [["x", "y"]]
+
+        def wait(_handle: int, _timeout: int) -> int:
+            if console:
+                return _win32.WAIT_OBJECT_0
+            time.sleep(0.01)
+            return _win32.WAIT_TIMEOUT
+
+        def read_console(_handle: int, records: typing.Any, _size: int, read_count: typing.Any) -> bool:
+            batch = console.pop(0)
+            for index, char in enumerate(batch):
+                records[index] = _key_record(char)
+            read_count.value = len(batch)
+            return True
+
+        with (
+            mock.patch.object(_win32_raw_display, "byref", side_effect=lambda value: value),
+            mock.patch.object(_win32, "GetStdHandle", return_value=1),
+            mock.patch.object(_win32, "WaitForSingleObject", side_effect=wait),
+            mock.patch.object(_win32, "ReadConsoleInputW", side_effect=read_console),
+            mock.patch.object(s, "_console_window_size", return_value=None),
+        ):
+            s._start_input_thread()
+            reader = typing.cast("_win32_raw_display.ReadInputThread", s._input_thread)
+            deadline = time.monotonic() + 5
+            while bytes(reader.unsent) != b"xy" and time.monotonic() < deadline:
+                time.sleep(0.01)
+            self.assertEqual(b"xy", bytes(reader.unsent), "the reader did not take the keys or sent them")
+
+            started = time.monotonic()
+            s._stop_input_thread()
+            self.assertLess(time.monotonic() - started, 1.0)
+            self.assertFalse(reader.is_alive())
+            self.assertEqual(b"xy", s._unsent_input)
+
+            # the application reads its input again, and a new reader sends the held keys first
+            received = bytearray()
+            while len(received) < filled:
+                received += read_end.recv(1 << 20)
+            s._start_input_thread()
+            while len(received) < filled + 2:
+                received += read_end.recv(1 << 20)
+            s._stop_input_thread()
+        self.assertEqual(b"xy", bytes(received[filled:]))
+
     def test_no_reader_outlives_a_stop_that_re_hooks_the_screen(self):
         """A main loop re-hooking the screen while it stops does not leave a reader running."""
         readers: list[mock.Mock] = []
@@ -400,15 +615,33 @@ class TestScreenInput(unittest.TestCase):
         self.assertTrue(all(reader.should_exit for reader in readers))
 
     def test_start_reports_a_window_resized_while_stopped(self) -> None:
-        """Starting the reader reports a window whose size differs from the last drawn size, before the next draw."""
-        for label, last_size, window, resized in (
-            ("resized while stopped", (80, 24), (100, 30), True),
-            ("unchanged", (100, 30), (100, 30), False),
-            ("never drawn", None, (100, 30), False),
-            ("no console window", (80, 24), None, False),
+        """Starting the reader reports a window whose size differs from the last drawn size, before the next draw.
+
+        The report goes before the input read with it, unless input from before the stop still waits.
+        """
+        for label, last_size, window, waiting, resized, first in (
+            ("resized while stopped", (80, 24), (100, 30), None, True, True),
+            ("unsent bytes from before the stop", (80, 24), (100, 30), "unsent", True, False),
+            ("half of a UTF-16 pair from before the stop", (80, 24), (100, 30), "surrogate", True, False),
+            ("rest of a sequence from before the stop", (80, 24), (100, 30), "partial", True, False),
+            ("bytes in the input socket", (80, 24), (100, 30), "socket", True, False),
+            ("unchanged", (100, 30), (100, 30), None, False, False),
+            ("never drawn", None, (100, 30), None, False, False),
+            ("no console window", (80, 24), None, None, False, False),
         ):
             with self.subTest(label):
                 s = _win32_raw_display.Screen()
+                match waiting:
+                    case "unsent":
+                        s._unsent_input = b"a"
+                    case "surrogate":
+                        s._held_surrogate = "\ud83d"
+                    case "partial":
+                        s._partial_codes = [27]
+                    case "socket":
+                        s._send_input.send(b"a")
+                    case None:
+                        pass
                 with (
                     mock.patch.object(_win32_raw_display, "ReadInputThread") as reader_class,
                     mock.patch.object(s, "_console_window_size", return_value=window) as window_size,
@@ -418,6 +651,7 @@ class TestScreenInput(unittest.TestCase):
                     s._start_input_thread()
 
                 self.assertEqual(resized, s._resized)
+                self.assertEqual(first, s._resize_before_input)
                 self.assertEqual(window_size, reader_class.call_args.kwargs["window_size"])
                 self.assertEqual(window, reader_class.call_args.kwargs["start_window_size"])
 

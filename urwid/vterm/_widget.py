@@ -23,6 +23,7 @@
 
 from __future__ import annotations
 
+import codecs
 import os
 import sys
 import typing
@@ -33,6 +34,7 @@ from urwid.canvas.term import (
     TermModes,
 )
 from urwid.canvas.term import _state as _term_state
+from urwid.vterm import _conpty
 from urwid.vterm._input import _TerminalInput
 from urwid.widget import Sizing
 
@@ -92,8 +94,20 @@ class Terminal(_TerminalInput):
 
         ``command`` is the command to execute inside the terminal,
         provided as a list of the command followed by its arguments.
-        If 'command' is None, the command is the current user's shell.
-        You can also provide a callable instead of a command, which will be executed in the subprocess.
+        If 'command' is None, the command is the current user's shell, ``COMSPEC`` on Windows.
+        You can also provide a callable instead of a command, which will be executed in the subprocess;
+        not on Windows, which has no fork.
+        On Windows the child runs on a pseudoconsole, see :class:`ConPtyTransport`.
+        A command list is started without running code of this process in the child,
+        so other threads of the application cannot hold a lock the child needs.
+
+        .. warning::
+            A callable runs in a child forked from this process.
+            So does a command list in an application whose interpreter cannot run urwid's helper file,
+            such as a frozen application, and on PyPy, which has no :func:`os.posix_spawn`.
+            When the application has other threads, a lock one of them held at the fork stays locked in the child,
+            and the child can hang on it. Python 3.12 and later warn about such a fork.
+            Use a command list in a multithreaded application.
 
         ``env`` can be used to pass custom environment variables. If omitted,
         os.environ is used.
@@ -112,36 +126,38 @@ class Terminal(_TerminalInput):
         Set this to the encoding of your terminal if you need to transmit
         characters to the spawned process in non-UTF8 encoding.
         Applies to Python 3.x only.
+        A pseudoconsole reads its input as UTF-8 only, so there it has to be UTF-8.
 
         ``scroll_on_output`` moves a view scrolled back with :kbd:`Page Up` back to the bottom when the child writes,
         as xterm does by default. Set it to ``False`` to keep the view on the lines it shows while new output scrolls
         into the scrollback below them.
 
-        ``pass_signal_keys`` turns off the signal keys of the terminal the application runs in, such as :kbd:`Ctrl+C`,
-        while the widget has the focus, so they reach the child as keys.
-        Set it to ``False`` when that terminal is not the one the user types into, as for a widget shown in a browser,
-        to keep the application's own terminal as it is.
+        ``pass_signal_keys`` turns off the signal keys of the terminal the screen reads, such as :kbd:`Ctrl+C`,
+        while the widget has the focus, so they reach the child as keys; see :meth:`change_focus`.
+        Set it to ``False`` to leave that terminal's keys as they are.
         On a Windows console only :kbd:`Ctrl+C` is such a key; :kbd:`Ctrl+Break` stays a signal.
 
         ``term`` is the terminal type: ``"linux"`` follows the Linux console where it differs from xterm,
         and ``"xterm-256color"`` follows xterm, in the keys sent and in the control functions read,
         as :ref:`the manual <basic-grafic-widgets>` describes.
-        ``None`` means ``"linux"``.
+        ``"conpty"`` is the type of a Windows pseudoconsole, which writes xterm's control functions and takes
+        xterm's keys.
+        ``None`` means ``"conpty"`` for a child on a pseudoconsole, and ``"linux"`` otherwise.
         A child on a pty is given it as ``TERM``; what the peer of another transport takes the terminal to be is
         that transport's business.
 
         ``transport`` is the channel to the program shown, a :class:`TerminalTransport`,
-        instead of a child process on a pty; *command* and *env* are then left out.
-        On Windows, which has no pty, it is required.
+        instead of a child process on a pty or, on Windows, on a pseudoconsole; *command* and *env* are then left out.
 
         ``scrollback`` is the most lines that scrolled off the top of the main screen kept for :kbd:`Page Up`.
 
         ``grab_keys`` starts a key grab at once, so every key the child has a byte form for goes to it from the start,
         :kbd:`Page Up` and :kbd:`Page Down` included. With no *escape_sequence*, no key ends the grab.
 
-        :raises ValueError: *term* is not one of those terminal types, *command* or *env* is given with
-            *transport*, or *scrollback* is negative.
-        :raises NotImplementedError: no *transport* is given on Windows.
+        :raises ValueError: *term* is not one of those terminal types or is ``"linux"`` for a pseudoconsole,
+            *command* or *env* is given with *transport*, *command* is a callable on Windows,
+            *encoding* is not UTF-8 for a pseudoconsole, or *scrollback* is negative.
+        :raises LookupError: *encoding* names no codec, for a pseudoconsole.
 
         .. note::
 
@@ -149,16 +165,24 @@ class Terminal(_TerminalInput):
             It is taken from the locale at start-up, and ``urwid.set_encoding("utf-8")`` sets it.
             See :ref:`text-encodings` for more details.
         """
+        if transport is None:
+            on_pseudo_console = sys.platform == "win32"
+        else:
+            on_pseudo_console = isinstance(transport, _conpty.ConPtyTransport)
         if term is None:
-            term = "linux"
+            term = "conpty" if on_pseudo_console else "linux"
         if term not in _term_state.TERM_TYPES:
             raise ValueError(f"term must be one of {sorted(_term_state.TERM_TYPES)}, not {term!r}")
+        if on_pseudo_console and term == "linux":
+            raise ValueError("a pseudoconsole writes the control functions of xterm, not of the Linux console")
+        if on_pseudo_console and codecs.lookup(encoding).name != "utf-8":
+            raise ValueError(f"a pseudoconsole reads its input as UTF-8, not as {encoding!r}")
         if transport is not None and (command is not None or env is not None):
             raise ValueError("command and env are for a child on a pty, which a transport replaces")
+        if transport is None and sys.platform == "win32" and callable(command):
+            raise ValueError("a callable command runs in a forked child, and Windows has no fork")
         if scrollback < 0:
             raise ValueError(f"scrollback must not be negative, not {scrollback!r}")
-        if transport is None and sys.platform == "win32":
-            raise NotImplementedError("a Terminal on Windows needs a transport: Windows has no pty for a child")
         super().__init__()
 
         #: The terminal type the child is given, see :meth:`__init__`.
@@ -170,7 +194,10 @@ class Terminal(_TerminalInput):
 
         self.env = dict(env or os.environ)
 
-        self.command = command or [self.env.get("SHELL", "/bin/sh")]
+        if sys.platform == "win32":
+            self.command = command or [self.env.get("COMSPEC", "cmd.exe")]
+        else:
+            self.command = command or [self.env.get("SHELL", "/bin/sh")]
 
         self.encoding = encoding
 

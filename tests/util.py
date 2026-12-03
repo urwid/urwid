@@ -282,6 +282,7 @@ def assert_redraws_after_child_change(
     expected: tuple[bytes, ...],
     *,
     focus: bool = False,
+    cached: bool = False,
 ) -> None:
     """Assert that a rendered *container* is drawn again after *change* changes one of its children.
 
@@ -291,11 +292,14 @@ def assert_redraws_after_child_change(
     :param change: changes a child, without touching *container* itself.
     :param expected: the text of the canvas after the change.
     :param focus: whether *container* is rendered in focus.
+    :param cached: also assert that the canvas cache holds the canvas of *container* before the change.
     """
     urwid.CanvasCache.clear()
     test.addCleanup(urwid.CanvasCache.clear)
     # The canvas cache holds canvases weakly: keep the old one alive, as a screen showing it does.
     old_canvas = container.render(size, focus)
+    if cached:
+        test.assertIs(old_canvas, urwid.CanvasCache.fetch(container, type(container), size, focus))
     change()
     test.assertIsNone(urwid.CanvasCache.fetch(container, type(container), size, focus))
     test.assertNotEqual(expected, tuple(old_canvas.text))
@@ -324,6 +328,9 @@ def external_loop(
     screen = unittest.mock.Mock(spec=urwid.display.raw.Screen)
     screen.started = True
     screen.get_cols_rows.return_value = (10, 5)
+    # it is on no terminal, so it has no signal keys, as a real screen with no tty reports
+    screen.tty_signal_keys.return_value = None
+    screen._tty_fileno.return_value = None
     return urwid.MainLoop(
         widget if widget is not None else urwid.SolidFill(),
         screen=screen,
@@ -374,7 +381,7 @@ def pipe_terminal() -> Iterator[tuple[urwid.Terminal, int]]:
     rd, wr = os.pipe()
     try:
         with (
-            mock.patch("urwid.vterm._pty.pty.fork", return_value=(1 << 30, rd)),
+            mock.patch("urwid.vterm._pty.start_child", return_value=(1 << 30, rd, None)),
             mock.patch("urwid.vterm._session.atexit"),
             mock.patch("urwid.vterm._pty.fcntl.ioctl", return_value=0),
             mock.patch("urwid.vterm._session.RealTerminal"),

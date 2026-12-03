@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import struct
-import termios
 import unittest
 from unittest import mock
 
@@ -9,6 +8,11 @@ import urwid
 import urwid.ansi_parser
 import urwid.vterm
 from tests.vterm.util import FAKE_MASTER_FD, TermTestBase
+
+try:
+    import termios
+except ImportError:  # Windows, where TermTestBase skips its tests
+    termios = None  # type: ignore[assignment]
 
 
 class TermRenditionAndScreensTest(TermTestBase):

@@ -46,8 +46,108 @@ if sys.platform != "win32":
     import pty
     import termios
 
+    from urwid.vterm import _ctty
+
 if typing.TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Sequence
+
+#: The helper the child runs to take the pty as its controlling terminal, see :mod:`urwid.vterm._ctty`.
+_CTTY_HELPER: typing.Final = os.path.join(os.path.dirname(__file__), "_ctty.py")
+#: Seconds after the start from which input no longer waits for the child's pipe to reach end of file.
+_HOLD_LIMIT: typing.Final = 2.0
+
+
+def start_child(
+    command: Sequence[str | bytes | os.PathLike[str] | os.PathLike[bytes]],
+    env: dict[str, str],
+    width: int,
+    height: int,
+) -> tuple[int, int, int] | None:
+    """Start *command* with *env* on a new pty of *width* by *height* characters.
+
+    No code of this process runs in the child: it starts this interpreter afresh on the :mod:`urwid.vterm._ctty`
+    helper file, which takes the pty as its controlling terminal and replaces itself with the command.
+    ``sys.executable`` is taken to be that interpreter, as :mod:`multiprocessing` takes it.
+    The command gets exactly *env*, and SIGPIPE and SIGXFSZ at their default actions, as with :mod:`subprocess`.
+    A command that cannot be started exits with 127, after a message on the pty.
+
+    The helper starts with the signals of this process's terminal blocked:
+    until it leads a session of its own, it is in this process's process group, which they reach.
+
+    Nothing is started where the helper cannot run or the command cannot be passed to it, and
+    :func:`fork_child` then starts the command and reports what fails in the child:
+
+    - ``sys.executable`` is no interpreter that can run a file, as in a frozen application;
+    - the helper is not a file on disk, as with urwid imported from a zip file;
+    - this Python has no :func:`os.posix_spawn`, as PyPy;
+    - *command* is a string;
+    - the interpreter cannot be started with the argument list and *env*, for example as one holds a NUL.
+
+    :returns: the child's pid, the pty master, and the non-blocking read end of a pipe.
+        The pipe reaches end of file once the child has taken the pty, or has ended.
+        ``None`` when nothing was started.
+    :raises OSError: no pty or pipe could be created, the pty refused the size,
+        or a descriptor could not be moved off those the child gets.
+    """
+    if (
+        isinstance(command, (str, bytes))
+        or not hasattr(os, "posix_spawn")
+        or getattr(sys, "frozen", False)
+        or not sys.executable
+        or not os.path.isfile(_CTTY_HELPER)
+    ):
+        return None
+    # The helper restores LC_CTYPE, which the interpreter's locale coercion (PEP 538) may set at its start.
+    lc_ctype = "=" + env["LC_CTYPE"] if "LC_CTYPE" in env else "-"
+    blocked = signal.pthread_sigmask(signal.SIG_BLOCK, ())
+    added = sorted(_ctty.TERMINAL_SIGNALS - blocked)  # pylint: disable=possibly-used-before-assignment
+    argv = [sys.executable, "-I", "-S", _CTTY_HELPER, lc_ctype, ",".join(str(int(s)) for s in added) or "-", *command]
+    master, child_side = os.openpty()
+    with contextlib.ExitStack() as undo:
+        undo.callback(os.close, master)
+        # the child's ends are closed in this process on every path
+        with contextlib.ExitStack() as child_ends:
+            child_ends.callback(os.close, child_side)
+            taken, taken_by_child = os.pipe()
+            undo.callback(os.close, taken)
+            child_ends.callback(os.close, taken_by_child)
+
+            def above_the_child_fds(fd: int) -> int:
+                """Return *fd*, or a copy of it above the descriptors the child gets, also closed on every path.
+
+                dup2() onto itself would keep it closed on exec, and onto another of them would replace that one.
+                """
+                if fd > _ctty.PTY_TAKEN_FD:
+                    return fd
+                # fcntl exists wherever a pty does
+                moved: int = fcntl.fcntl(  # pylint: disable=possibly-used-before-assignment
+                    fd,
+                    fcntl.F_DUPFD_CLOEXEC,
+                    _ctty.PTY_TAKEN_FD + 1,
+                )
+                child_ends.callback(os.close, moved)
+                return moved
+
+            child_side, taken_by_child = above_the_child_fds(child_side), above_the_child_fds(taken_by_child)
+            os.set_blocking(taken, False)
+            # before the start, so the child never reads another size
+            set_size(master, width, height)
+            try:
+                pid = os.posix_spawn(
+                    sys.executable,
+                    argv,
+                    env,
+                    file_actions=[
+                        *[(os.POSIX_SPAWN_DUP2, child_side, fd) for fd in (0, 1, 2)],
+                        (os.POSIX_SPAWN_DUP2, taken_by_child, _ctty.PTY_TAKEN_FD),
+                    ],
+                    setsigmask=blocked | set(added),
+                )
+            except (OSError, TypeError, ValueError):
+                # fork_child() then reports in the child what fails for the command
+                return None
+        undo.pop_all()
+    return pid, master, taken
 
 
 def fork_child(
@@ -58,8 +158,14 @@ def fork_child(
 ) -> tuple[int, int]:
     """Fork a child process that runs *command* with *env* on a new pty.
 
+    Python runs in the forked child before the command starts, and runs a callable command there entirely.
+    In a process with other threads that is unsafe: a lock another thread held at the fork stays locked in the child.
+    :func:`start_child` starts a command without that, where it can.
+
     A callable command is called in the child, which then exits with 0, also when it raises.
     A command that cannot be started exits with 127, as in a shell.
+    A command starts with SIGPIPE and SIGXFSZ at their default actions, as with :mod:`subprocess`.
+    Python itself ignores both.
 
     :returns: in the parent, the child's pid and the pty master. The child never returns.
     :raises OSError: no pty or no process could be created.
@@ -81,6 +187,10 @@ def fork_child(
             finally:
                 os._exit(0)
         try:
+            # a command is still run when its signals cannot be reset to their default actions
+            with suppress(OSError, ValueError):
+                for signum in (signal.SIGPIPE, signal.SIGXFSZ):
+                    signal.signal(signum, signal.SIG_DFL)
             os.execvpe(command[0], command, env)  # noqa: S606
         except (OSError, TypeError, ValueError) as exc:
             reason = getattr(exc, "strerror", None) or exc
@@ -245,13 +355,26 @@ class PtyTransport(TerminalTransport):
 
     It owns the child's :attr:`pid` and the pty :attr:`master`, both ``None`` until :meth:`start`.
     The master is non-blocking from the start on.
+    A command is started by :func:`start_child`, and a callable command, or a command it does not start,
+    by :func:`fork_child`.
 
-    :param command: what :func:`fork_child` runs.
+    :param command: the command and its arguments, or a callable to call in the child.
     :param env: the child's environment, ``TERM`` included.
     :param poll: what :func:`end_child` waits for the child with, see there.
     """
 
-    __slots__ = ("_closed", "_eof", "_poll", "_size", "command", "env", "exit_status", "master", "pid")
+    __slots__ = (
+        "_closed",
+        "_eof",
+        "_hold",
+        "_poll",
+        "_size",
+        "command",
+        "env",
+        "exit_status",
+        "master",
+        "pid",
+    )
 
     def __init__(
         self,
@@ -272,28 +395,40 @@ class PtyTransport(TerminalTransport):
         self._size: tuple[int, int] | None = None
         self._eof = False
         self._closed = False
+        # The read end of start_child()'s pipe, and the time.monotonic() deadline of the wait on it.
+        # None once input goes to the pty.
+        self._hold: tuple[int, float] | None = None
         self.exit_status: int | None = None
 
     def start(self, width: int, height: int) -> None:
-        """Fork the child on a new pty of *width* by *height* characters.
+        """Start the child on a new pty of *width* by *height* characters.
 
         :raises TransportClosedError: :meth:`close` was called before.
         :raises RuntimeError: the transport was started before.
         :raises OSError: the child could not be started, or the pty refused the size;
-            a child that was forked is ended before.
+            a child that was started is ended before.
         """
         if self._closed:
             raise TransportClosedError("the transport was closed before it was started")
         if self.pid is not None:
             raise RuntimeError("a transport is started once")
-        pid, master = fork_child(self.command, self.env)
+        started = None if callable(self.command) else start_child(self.command, self.env, width, height)
+        if started is None:
+            pid, master = fork_child(self.command, self.env)
+            hold = None
+        else:
+            pid, master, hold = started
         with contextlib.ExitStack() as undo:
             # the transport stays new when the start fails, so the status of this child is nobody's
             undo.callback(end_child, pid, master, lambda _status: None)
+            if hold is not None:
+                undo.callback(os.close, hold)
             set_nonblocking(master)
-            set_size(master, width, height)
+            if started is None:
+                set_size(master, width, height)
             undo.pop_all()
         self.pid, self.master, self._size = pid, master, (width, height)
+        self._hold = None if hold is None else (hold, time.monotonic() + _HOLD_LIMIT)
 
     def fileno(self) -> int:
         """Return the pty master."""
@@ -313,9 +448,27 @@ class PtyTransport(TerminalTransport):
     def write(self, data: bytes) -> int:
         """Write what the pty takes of *data* now, see :func:`write`.
 
+        A child :func:`start_child` started takes the pty some milliseconds after the start.
+        Until then nothing is taken, and the caller keeps the input.
+        The pty has no foreground process group before that.
+        Its driver would drop a Ctrl-C, together with the input before it.
+        A write ``_HOLD_LIMIT`` seconds or more after the start is no longer held, as the child may never signal.
+
+        :returns: the number of leading bytes of *data* written, 0 while the input is held or the pty takes none.
         :raises SessionClosedError: the child side of the pty is closed.
         :raises OSError: as :func:`write`.
         """
+        if self._hold is not None:
+            pipe, limit = self._hold
+            try:
+                os.read(pipe, 1)
+            except BlockingIOError:
+                # the child has not closed its end of the pipe yet
+                if time.monotonic() < limit:
+                    return 0
+            # cleared first, so a failed close cannot leave a number that may already name another descriptor
+            self._hold = None
+            os.close(pipe)
         return write(typing.cast("int", self.master), data)
 
     def resize(self, width: int, height: int) -> None:
@@ -336,10 +489,15 @@ class PtyTransport(TerminalTransport):
         if self._closed:
             return
         self._closed = True
-        if self.pid is None or self.pid <= 0:
-            return
+        hold, self._hold = self._hold, None
+        try:
+            if self.pid is None or self.pid <= 0:
+                return
 
-        def store_status(status: int) -> None:
-            self.exit_status = status
+            def store_status(status: int) -> None:
+                self.exit_status = status
 
-        end_child(self.pid, typing.cast("int", self.master), store_status, poll=self._poll)
+            end_child(self.pid, typing.cast("int", self.master), store_status, poll=self._poll)
+        finally:
+            if hold is not None:
+                os.close(hold[0])

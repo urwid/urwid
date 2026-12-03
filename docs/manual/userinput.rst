@@ -119,7 +119,8 @@ arrives without the short wait an escape sequence needs.
    With either protocol on, the terminal sends CTRL+C, CTRL+Z and CTRL+\\ as
    ``'ctrl c'``, ``'ctrl z'`` and ``'ctrl \'`` keys, so they no longer raise
    ``SIGINT``, suspend the program or raise ``SIGQUIT``. An application that
-   turns on extended keys handles these keys itself.
+   turns on extended keys handles these keys itself; for ``'ctrl z'`` it calls
+   the raw screen's ``request_suspend()``, see :ref:`suspend-off-main-thread`.
 
 A :class:`Terminal` widget implements the kitty keyboard protocol for its child.
 The child can query, push, pop and set the protocol's flags, and the main and
@@ -189,7 +190,9 @@ terminal sends the new size in the input stream itself, so the resize keeps its
 exact place among the keys. The notifications also arrive over a connection that
 carries no ``SIGWINCH`` and no size of the terminal device: a serial console,
 telnet, or a raw socket. On Windows the console reports every resize in its
-place among the keys without the mode.
+place among the keys without the mode. A resize made while the screen was
+stopped, as while an external program used the terminal, is reported when the
+screen starts again.
 
 The screen asks the terminal whether it supports the mode, and turns the mode on
 when the terminal answers that it does. It does not wait for the answer. The raw

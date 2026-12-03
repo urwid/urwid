@@ -149,6 +149,11 @@ content.
        weighted
    * - :class:`Tabs`
      - ``'box'``, and ``'flow'`` as well when every body is a flow widget
+   * - :class:`Collapsible`
+     - ``'box'``, and ``'flow'`` as well while collapsed or while the body is
+       a flow widget
+   * - :class:`CollapsibleTitle`
+     - ``'flow'``
    * - :class:`Overlay`
      - ``'box'``, and ``'flow'`` and ``'fixed'`` as well when the size and
        position options of the top widget allow it; see
@@ -341,9 +346,11 @@ A :class:`Terminal` shows a program it does not start itself, such as a
 remote shell or a serial console, through a :class:`TerminalTransport` given
 as ``transport``.  A transport has a descriptor the event loop watches, and
 reads and writes without blocking; a child process on a pty is the transport
-of a :class:`Terminal` built without one.  Windows has no pty, so a
-:class:`Terminal` there needs a transport, and its descriptor has to be a
-socket, the only kind the event loop watches there.  A channel whose library only
+of a :class:`Terminal` built without one.  Windows has no pty: there the child
+runs on a pseudoconsole, through a :class:`ConPtyTransport`, which writes the
+control sequences of xterm and gives the ``"conpty"`` terminal type.  The
+descriptor of a transport on Windows has to be a socket, the only kind the
+event loop watches there.  A channel whose library only
 blocks, such as a websocket or a serial line library, is written on
 :class:`ThreadedTransport`: a subclass implements ``receive()`` and
 ``send()``, and ``send_size()`` for a peer that takes the terminal size, and
@@ -372,8 +379,11 @@ Controls
 :class:`Button`, :class:`CheckBox` and :class:`RadioButton` send a signal
 when the user activates them with :kbd:`enter`, :kbd:`space` or a mouse
 click: ``'click'`` for a button and ``'change'`` for a check box or a radio
-button.  :class:`GridFlow` arranges a group of them in equal-width cells, or
-in cells as wide as each widget packs to with ``options('pack')``.
+button.  A program presses a button with :meth:`Button.press`, changes a
+check box with :meth:`CheckBox.toggle_state` and selects a radio button with
+:meth:`RadioButton.toggle_state`; each sends the same signal as the keys and
+the mouse.  :class:`GridFlow` arranges a group of them in equal-width cells,
+or in cells as wide as each widget packs to with ``options('pack')``.
 The ``selected_button`` property of a :class:`RadioButton` returns the selected
 button of its group, or ``None`` when no button of the group is selected.
 
@@ -1548,6 +1558,83 @@ somewhere else also updates that display after its own changes of
 to the calculator of the selected tab.
 
 
+Collapsible Widgets
+-------------------
+
+:class:`Collapsible` shows a title row over a body, and shows the body only
+while the title is expanded.  The title is text markup or a flow widget::
+
+    details = urwid.Collapsible("Details", urwid.Edit("Name: ", "demo"))
+
+which renders 16 columns wide, collapsed and then expanded, as::
+
+    + Details
+
+    - Details
+    Name: demo
+
+:kbd:`enter` or a click on the title row toggles it.  The body is kept while
+it is hidden, so text typed into it survives a toggle.  :kbd:`down` on the
+title moves the focus into a selectable expanded body, and :kbd:`up` that the
+body leaves unhandled moves it back.  A collapse moves the focus to the title.
+
+The title row is a :class:`CollapsibleTitle`, available as
+:attr:`Collapsible.header`.  It holds the state, the indicators and the
+attribute maps, and the container reads them from it.  A ready
+:class:`CollapsibleTitle` can be passed as the title; it is then used as it
+is.  The ``"change"`` and ``"postchange"`` signals of the container are sent
+whichever object is toggled.  The indicators default to ``+`` and ``-``, which
+every terminal draws; ``CollapsibleTitle.Symbols`` has the triangles::
+
+    details = urwid.Collapsible(
+        "Details",
+        body,
+        indicators=(urwid.CollapsibleTitle.Symbols.TRIANGLE_RIGHT, urwid.CollapsibleTitle.Symbols.TRIANGLE_DOWN),
+    )
+
+The title row keeps its indicator before its title when it is narrow.  With
+``w`` the width of the wider indicator:
+
+.. list-table::
+   :header-rows: 1
+
+   * - Columns
+     - Drawn
+   * - 0
+     - one empty row
+   * - 1 to ``w``
+     - the indicator, cut to the width
+   * - ``w + 1``
+     - the indicator and the space after it
+   * - ``w + 2`` and more
+     - the indicator, the space and the title in the columns left
+
+Collapsed, or expanded with a flow body, the container is a flow widget of the
+title rows and the body rows.  A box body makes it a box widget while it is
+expanded: give it a weighted option in a :class:`Pile`, or wrap the body in a
+:class:`BoxAdapter` of a fixed height.  A weighted option keeps the rows of the
+body while it is collapsed; a ``"postchange"`` handler can switch the option to
+``'pack'``::
+
+    def follow(widget: urwid.Collapsible, _old: bool) -> None:
+        option = pile.options("weight", 1) if widget.expanded else pile.options("pack")
+        pile.contents[0] = (widget, option)
+
+    urwid.connect_signal(details, "postchange", follow)
+
+At a box size the title takes rows first.  A flow body taller than the rows
+left is shown from its top, or lower when that is needed to show its cursor.
+A part takes keys and mouse events only while it shows at least one row, but
+``focus_position`` keeps the stored part, so a larger size gives the body its
+input back.
+
+In a :class:`ListBox` row, a title and a flow body keep one height whether
+they are rendered in focus or not: a height that changes with the focus can
+make the list box raise :exc:`ListBoxError` when the focus moves.  A body of
+thousands of rows is better served by rows of the list itself than by one
+:class:`Collapsible` row, since the list box renders the whole focus row.
+
+
 Notifications Widgets
 ---------------------
 
@@ -2026,6 +2113,29 @@ from the view addresses the same widget in the source, and widgets are added or
 removed through the source. The filter_list.py_ example program narrows a list as
 a query is typed.
 
+The :class:`GroupedListWalker` shows rows in groups, each under a
+:class:`CollapsibleTitle` header that shows or hides the rows of its group.
+Its positions are ``(group, row_number)`` for a row and ``(group, None)`` for a
+header.  It guarantees that while a row exists, its position and the widget at
+it do not change, so the focus stays on its row when rows are added, groups are
+toggled or rows are dropped elsewhere.  It does not guarantee which rows are
+visible: the list box lays the view out around the focus row, so expanding a
+group above the focus can change the top visible row.  A total bound and a
+per-group bound drop the oldest rows, rows of collapsed groups first, and
+``follow_end`` keeps the focus on the newest row of the focused group.  The
+thread_worker.py_ example program logs each run into a group of its own.
+
+Choosing between the three ways to show and hide rows:
+
+- :class:`Collapsible` holds one body in one widget.  It fits a :class:`Pile`
+  or a few rows of a list box, but the list box renders the whole focus row, so
+  it does not fit a body of thousands of rows.
+- :class:`GroupedListWalker` holds the rows themselves, one level deep, so a
+  collapsed group costs nothing and the list box renders only the rows in view.
+  A :class:`~urwid.ScrollBar` around the list box still walks the positions
+  before the view on each redraw, as it does for any list walker.
+- :class:`TreeListBox` shows nested levels through a :class:`TreeWalker`.
+
 A custom List Walker object may be passed to the
 :class:`ListBox` constructor instead of a plain list of widgets.
 List Walker objects must implement the :ref:`list-walker-interface`.
@@ -2046,6 +2156,7 @@ directories to be hidden from view when they are "collapsed".
 .. _fib.py: https://github.com/urwid/urwid/blob/master/examples/fib.py
 .. _browse.py: https://github.com/urwid/urwid/blob/master/examples/browse.py
 .. _filter_list.py: https://github.com/urwid/urwid/blob/master/examples/filter_list.py
+.. _thread_worker.py: https://github.com/urwid/urwid/blob/master/examples/thread_worker.py
 
 
 Setting the Focus

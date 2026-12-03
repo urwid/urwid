@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import functools
 import math
 import unittest
+import unittest.mock
 
 import urwid
+from tests.util import assert_redraws_after_child_change
 from urwid.util import set_temporary_encoding
 
 EMPTY = [("normal", 10)]
@@ -181,3 +184,79 @@ class ProgressBarFiniteScaleTest(unittest.TestCase):
                 self.assertEqual(bar.get_text(), expected)
                 row = next(iter(bar.render((10,)).content()))
                 self.assertLess(sum(len(segment) for attr, _charset, segment in row if attr == "complete"), 10)
+
+
+class ProgressBarInvalidationTest(unittest.TestCase):
+    """A setter skips the invalidation only for a plain bar given its current value."""
+
+    def test_plain_bar_invalidates_only_on_change(self) -> None:
+        """Invalidate a plain bar only when the value or its type changes."""
+        for name, changed in (
+            ("current", 31),
+            ("current", 30.0),
+            ("done", 99),
+            ("done", 100.0),
+            ("normal", "other"),
+            ("complete", "other"),
+            ("satt", "smooth"),
+        ):
+            with self.subTest(name=name, changed=changed):
+                bar = urwid.ProgressBar("normal", "complete", 30, 100)
+                with unittest.mock.patch.object(bar, "_invalidate") as invalidate:
+                    setattr(bar, name, getattr(bar, name))
+                    invalidate.assert_not_called()
+
+                    setattr(bar, name, changed)
+                    invalidate.assert_called_once_with()
+                self.assertEqual(changed, getattr(bar, name))
+                self.assertIs(type(changed), type(getattr(bar, name)))
+
+    def test_subclass_always_invalidates(self) -> None:
+        """Invalidate an instance of a subclass on every call, with or without overrides."""
+        for cls in (LabelProgressBar, type("PlainSubclass", (urwid.ProgressBar,), {})):
+            for name in ("current", "done", "normal", "complete", "satt"):
+                with self.subTest(cls=cls.__name__, name=name):
+                    bar = cls("normal", "complete", 30, 100)
+                    with unittest.mock.patch.object(bar, "_invalidate") as invalidate:
+                        setattr(bar, name, getattr(bar, name))
+                        invalidate.assert_called_once_with()
+
+
+class ProgressBarCacheTest(unittest.TestCase):
+    """The canvas cache holds a rendered bar and the containers drawn around it."""
+
+    def test_container_is_cached_until_the_bar_changes(self) -> None:
+        """Cache a container of the bar until the bar's progress changes."""
+        bar = urwid.ProgressBar("normal", "complete", 30)
+        assert_redraws_after_child_change(
+            self,
+            urwid.Pile([bar]),
+            (10,),
+            functools.partial(bar.set_completion, 60),
+            (b"   60 %   ",),
+            cached=True,
+        )
+
+    def test_display_attribute_change_drops_the_cached_canvas(self) -> None:
+        """Drop the cached canvas when a display attribute is set, and draw the bar with the new attribute."""
+        with set_temporary_encoding("utf-8"):
+            for name in ("normal", "complete", "satt"):
+                with self.subTest(name=name):
+                    urwid.CanvasCache.clear()
+                    self.addCleanup(urwid.CanvasCache.clear)
+                    bar = urwid.ProgressBar("normal", "complete", 15, satt="smooth")
+                    pile = urwid.Pile([bar])
+                    # The canvas cache holds canvases weakly: keep the old one alive, as a screen showing it does.
+                    old_canvas = pile.render((10,))
+                    self.assertIs(old_canvas, urwid.CanvasCache.fetch(pile, urwid.Pile, (10,), False))
+
+                    old = getattr(bar, name)
+                    setattr(bar, name, "new")
+
+                    self.assertIsNone(urwid.CanvasCache.fetch(pile, urwid.Pile, (10,), False))
+                    (row,) = pile.render((10,)).content()
+                    runs = (("complete", 1), ("smooth", len("▌".encode())), ("normal", 8))
+                    self.assertEqual(
+                        [("new" if attr == old else attr, length) for attr, length in runs],
+                        [(attr, len(seg)) for attr, _cs, seg in row],
+                    )

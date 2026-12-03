@@ -11,6 +11,7 @@ from .attr_wrap import AttrWrap
 from .bar_graph import BarGraph, BarGraphError, BarGraphMeta, GraphVScale, scale_bar_values
 from .big_text import BigText
 from .box_adapter import BoxAdapter, BoxAdapterError
+from .collapsible import Collapsible, CollapsibleError, CollapsibleTitle
 from .columns import Columns, ColumnsError, ColumnsWarning
 from .constants import (
     RELATIVE_100,
@@ -47,6 +48,7 @@ from .filler import Filler, FillerError, FillerWarning, calculate_top_bottom_fil
 from .filtered_walker import FilteredListWalker
 from .frame import Frame, FrameError
 from .grid_flow import GridFlow, GridFlowError, GridFlowWarning
+from .grouped_walker import GroupedListWalker, RowGroup
 from .line_box import LineBox
 from .list_walker import ListWalker, ListWalkerError, SimpleFocusListWalker, SimpleListWalker
 from .listbox import ListBox, ListBoxError
@@ -125,6 +127,9 @@ __all__ = (
     "Button",
     "CheckBox",
     "CheckBoxError",
+    "Collapsible",
+    "CollapsibleError",
+    "CollapsibleTitle",
     "Columns",
     "ColumnsError",
     "ColumnsWarning",
@@ -146,6 +151,7 @@ __all__ = (
     "GridFlow",
     "GridFlowError",
     "GridFlowWarning",
+    "GroupedListWalker",
     "HorizontalScrollBar",
     "IntEdit",
     "LineBox",
@@ -178,6 +184,7 @@ __all__ = (
     "PopUpTarget",
     "ProgressBar",
     "RadioButton",
+    "RowGroup",
     "ScrollBar",
     "Scrollable",
     "ScrollableError",
