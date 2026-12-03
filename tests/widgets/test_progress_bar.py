@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import math
 import unittest
+import unittest.mock
 
 import urwid
 from urwid.util import set_temporary_encoding
@@ -181,3 +182,32 @@ class ProgressBarFiniteScaleTest(unittest.TestCase):
                 self.assertEqual(bar.get_text(), expected)
                 row = next(iter(bar.render((10,)).content()))
                 self.assertLess(sum(len(segment) for attr, _charset, segment in row if attr == "complete"), 10)
+
+
+class ProgressBarInvalidationTest(unittest.TestCase):
+    """A setter skips the invalidation only for a plain bar given its current value."""
+
+    def test_plain_bar_invalidates_only_on_change(self) -> None:
+        """Invalidate a plain bar only when the value or its type changes."""
+        for name, changed in (("current", 31), ("current", 30.0), ("done", 99), ("done", 100.0)):
+            with self.subTest(name=name, changed=changed):
+                bar = urwid.ProgressBar("normal", "complete", 30, 100)
+                with unittest.mock.patch.object(bar, "_invalidate") as invalidate:
+                    setattr(bar, name, getattr(bar, name))
+                    invalidate.assert_not_called()
+
+                    setattr(bar, name, changed)
+                    invalidate.assert_called_once_with()
+                self.assertEqual(changed, getattr(bar, name))
+                self.assertIs(type(changed), type(getattr(bar, name)))
+
+    def test_subclass_always_invalidates(self) -> None:
+        """Invalidate an instance of a subclass on every call, with or without overrides."""
+        for cls in (LabelProgressBar, type("PlainSubclass", (urwid.ProgressBar,), {})):
+            for name in ("current", "done"):
+                with self.subTest(cls=cls.__name__, name=name):
+                    bar = cls("normal", "complete", 30, 100)
+                    with unittest.mock.patch.object(bar, "_invalidate") as invalidate:
+                        setattr(bar, name, getattr(bar, name))
+                        invalidate.assert_called_once_with()
+

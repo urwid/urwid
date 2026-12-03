@@ -88,9 +88,22 @@ class ProgressBar(Widget):
         self._render_label: Callable[..., TextCanvas] | None = None
 
     def set_completion(self, current: float) -> None:
-        """:param current: current progress"""
+        """Set the current progress.
+
+        A :class:`ProgressBar` is invalidated only when the value or its type changes.
+        The type counts because equal values of different numeric types can round to different bar widths.
+        An instance of a subclass is invalidated on every call, since the subclass may draw from other state.
+
+        :param current: current progress
+        """
+        unchanged = (
+            type(self) is ProgressBar  # pylint: disable=unidiomatic-typecheck  # subclasses are excluded on purpose
+            and type(current) is type(self._current)
+            and current == self._current
+        )
         self._current = current
-        self._invalidate()
+        if not unchanged:
+            self._invalidate()
 
     current = property(lambda self: self._current, set_completion)
 
@@ -101,9 +114,20 @@ class ProgressBar(Widget):
 
     @done.setter
     def done(self, done: int) -> None:
-        """:param done: progress amount at 100%"""
+        """Set the progress amount that represents 100%.
+
+        The bar is invalidated under the same rule as for :meth:`set_completion`.
+
+        :param done: progress amount at 100%
+        """
+        unchanged = (
+            type(self) is ProgressBar  # pylint: disable=unidiomatic-typecheck  # subclasses are excluded on purpose
+            and type(done) is type(self._done)
+            and done == self._done
+        )
         self._done = done
-        self._invalidate()
+        if not unchanged:
+            self._invalidate()
 
     def rows(self, size: tuple[int], focus: bool = False) -> int:
         """Return the number of rows the progress bar occupies, always 1."""
