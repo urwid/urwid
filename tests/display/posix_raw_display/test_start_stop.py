@@ -733,14 +733,18 @@ class TestSignalHandlers(unittest.TestCase):
         self.assertTrue(s._resized)
         self.assertEqual([(signal.SIGWINCH, None)], calls)
 
-    def _started_screen(self) -> Screen:
-        """Start a screen over a pipe whose write end stays open, so reading input finds nothing rather than EOF."""
+    def _started_screen(self, *, alternate_buffer: bool = True, written: list[str] | None = None) -> Screen:
+        """Start a screen over a pipe whose write end stays open, so reading input finds nothing rather than EOF.
+
+        :param alternate_buffer: passed to :meth:`Screen.start`.
+        :param written: collects what the screen writes; it is dropped when None.
+        """
         read_fd, write_fd = os.pipe()
         self.addCleanup(os.close, write_fd)
         s = make_screen(read_fd)
-        s.write = lambda *_a: None
+        s.write = (lambda *_a: None) if written is None else written.append
         s.flush = lambda: None
-        s.start()
+        s.start(alternate_buffer=alternate_buffer)
         self.addCleanup(s.stop)
         return s
 
@@ -773,6 +777,20 @@ class TestSignalHandlers(unittest.TestCase):
         self.assertTrue(s.started)
         self.assertEqual(handler, signal.getsignal(signal.SIGTSTP))
         self.assertEqual(["window resize"], keys)
+
+    @mock.patch("os.kill")
+    def test_suspend_restarts_with_the_alternate_buffer_of_the_start(self, mock_kill):
+        """A screen started on the normal buffer comes back on it after a suspend."""
+        written: list[str] = []
+        s = self._started_screen(alternate_buffer=False, written=written)
+
+        signal.getsignal(signal.SIGTSTP)(signal.SIGTSTP, None)
+        s.get_available_raw_input()
+
+        mock_kill.assert_called_once_with(os.getpid(), signal.SIGTSTP)
+        self.assertTrue(s.started)
+        self.assertFalse(s._alternate_buffer)
+        self.assertNotIn(escape.PrivateMode.ALTERNATE_SCREEN_BUFFER.enable_seq, "".join(written))
 
     def test_resize_during_a_suspend_follows_the_keys_read_before_it(self):
         """Report a resize made while the process was suspended after the keys read in the pass that suspended it."""
