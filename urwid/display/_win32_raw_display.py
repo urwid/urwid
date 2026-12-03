@@ -29,14 +29,13 @@ import logging
 import os
 import selectors
 import signal
-import socket
 import sys
 import threading
 import typing
 from ctypes import byref
 from ctypes.wintypes import DWORD
 
-from urwid import signals
+from urwid import _socketpair, signals
 
 from . import _raw_display_base, _win32, escape
 from .common import INPUT_DESCRIPTORS_CHANGED, InputClosedError
@@ -47,6 +46,7 @@ _INPUT_POLL_MS = 100
 _TITLE_BUFFER_SIZE = 32768
 
 if typing.TYPE_CHECKING:
+    import socket
     from collections.abc import Callable
 
     from urwid.event_loop import EventLoop
@@ -116,7 +116,7 @@ class Screen(_raw_display_base.Screen):
         # Windows has no SIGWINCH and no SIGTSTP; the flag decides the console control handler
         self._install_control_handler = install_signal_handlers
         if input is None:
-            input, self._send_input = socket.socketpair()  # noqa: A001
+            input, self._send_input = _socketpair.socketpair()  # noqa: A001
 
         super().__init__(
             input,

@@ -28,10 +28,9 @@ import dataclasses
 import enum
 import os
 import signal
-import socket
 import typing
 
-from urwid import signals
+from urwid import _socketpair, signals
 from urwid.display import escape
 from urwid.display._raw_display_base._detection import (
     TerminalProperties,
@@ -411,7 +410,7 @@ class _ScreenBase(BaseScreen, RealTerminal):
         self._term_input_file = input
 
         # pipe for signalling external event loops about resize events
-        self._resize_pipe_rd, self._resize_pipe_wr = socket.socketpair()
+        self._resize_pipe_rd, self._resize_pipe_wr = _socketpair.socketpair()
         self._resize_pipe_rd.setblocking(False)
         self._resize_pipe_wr.setblocking(False)
 

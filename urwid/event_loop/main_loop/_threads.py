@@ -28,10 +28,11 @@ import concurrent.futures
 import functools
 import inspect
 import math
-import socket
 import typing
 import weakref
 from contextlib import suppress
+
+from urwid import _socketpair
 
 from ..abstract_loop import ExitMainLoop
 from ._alarms import _MainLoopAlarms
@@ -213,7 +214,7 @@ class _MainLoopThreads(_MainLoopAlarms):
         if self._thread_calls is not None:
             return
         # A socket pair rather than a pipe: select() on Windows takes sockets only.
-        reader, writer = socket.socketpair()
+        reader, writer = _socketpair.socketpair()
         try:
             reader.setblocking(False)
             writer.setblocking(False)
