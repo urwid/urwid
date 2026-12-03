@@ -2113,6 +2113,29 @@ from the view addresses the same widget in the source, and widgets are added or
 removed through the source. The filter_list.py_ example program narrows a list as
 a query is typed.
 
+The :class:`GroupedListWalker` shows rows in groups, each under a
+:class:`CollapsibleTitle` header that shows or hides the rows of its group.
+Its positions are ``(group, row_number)`` for a row and ``(group, None)`` for a
+header.  It guarantees that while a row exists, its position and the widget at
+it do not change, so the focus stays on its row when rows are added, groups are
+toggled or rows are dropped elsewhere.  It does not guarantee which rows are
+visible: the list box lays the view out around the focus row, so expanding a
+group above the focus can change the top visible row.  A total bound and a
+per-group bound drop the oldest rows, rows of collapsed groups first, and
+``follow_end`` keeps the focus on the newest row of the focused group.  The
+thread_worker.py_ example program logs each run into a group of its own.
+
+Choosing between the three ways to show and hide rows:
+
+- :class:`Collapsible` holds one body in one widget.  It fits a :class:`Pile`
+  or a few rows of a list box, but the list box renders the whole focus row, so
+  it does not fit a body of thousands of rows.
+- :class:`GroupedListWalker` holds the rows themselves, one level deep, so a
+  collapsed group costs nothing and the list box renders only the rows in view.
+  A :class:`~urwid.ScrollBar` around the list box still walks the positions
+  before the view on each redraw, as it does for any list walker.
+- :class:`TreeListBox` shows nested levels through a :class:`TreeWalker`.
+
 A custom List Walker object may be passed to the
 :class:`ListBox` constructor instead of a plain list of widgets.
 List Walker objects must implement the :ref:`list-walker-interface`.
@@ -2133,6 +2156,7 @@ directories to be hidden from view when they are "collapsed".
 .. _fib.py: https://github.com/urwid/urwid/blob/master/examples/fib.py
 .. _browse.py: https://github.com/urwid/urwid/blob/master/examples/browse.py
 .. _filter_list.py: https://github.com/urwid/urwid/blob/master/examples/filter_list.py
+.. _thread_worker.py: https://github.com/urwid/urwid/blob/master/examples/thread_worker.py
 
 
 Setting the Focus
