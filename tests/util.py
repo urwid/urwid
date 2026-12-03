@@ -282,6 +282,7 @@ def assert_redraws_after_child_change(
     expected: tuple[bytes, ...],
     *,
     focus: bool = False,
+    cached: bool = False,
 ) -> None:
     """Assert that a rendered *container* is drawn again after *change* changes one of its children.
 
@@ -291,11 +292,14 @@ def assert_redraws_after_child_change(
     :param change: changes a child, without touching *container* itself.
     :param expected: the text of the canvas after the change.
     :param focus: whether *container* is rendered in focus.
+    :param cached: also assert that the canvas cache holds the canvas of *container* before the change.
     """
     urwid.CanvasCache.clear()
     test.addCleanup(urwid.CanvasCache.clear)
     # The canvas cache holds canvases weakly: keep the old one alive, as a screen showing it does.
     old_canvas = container.render(size, focus)
+    if cached:
+        test.assertIs(old_canvas, urwid.CanvasCache.fetch(container, type(container), size, focus))
     change()
     test.assertIsNone(urwid.CanvasCache.fetch(container, type(container), size, focus))
     test.assertNotEqual(expected, tuple(old_canvas.text))

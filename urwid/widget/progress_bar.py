@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import functools
 import math
 import typing
 
@@ -10,7 +11,7 @@ from urwid.util import get_encoding_mode, rle_subseg
 
 from .constants import BAR_SYMBOLS, Align, Sizing, WrapMode
 from .text import Text
-from .widget import Widget, nocache_widget_render_instance
+from .widget import Widget
 
 if typing.TYPE_CHECKING:
     from collections.abc import Callable, Hashable
@@ -173,11 +174,12 @@ class ProgressBar(Widget):
         label, render_label = self._label, self._render_label
         if label is None or render_label is None:
             label = self._label = Text("", self.text_align, WrapMode.CLIP)
-            # The label canvas is thrown away once its attributes are rewritten below, so it is
-            # rendered outside `CanvasCache`: caching it only costs a weakref, a store and a cleanup.
-            render_label = self._render_label = typing.cast(
-                "Callable[..., TextCanvas]",
-                nocache_widget_render_instance(label),
+            # The label is rendered by `Text.render` without its cache wrapper, so the canvas is not finalized.
+            # A canvas finalized for the label would make the bar's canvas depend on the label,
+            # which is never cached, and `CanvasCache` would then store neither the bar nor any container holding it.
+            render_label = self._render_label = functools.partial(
+                Text.render.original_fn,  # type: ignore[attr-defined]  # pylint: disable=no-member
+                label,
             )
         label.set_text(self.get_text())
         if label.align != self.text_align:
