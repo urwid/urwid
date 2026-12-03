@@ -292,6 +292,14 @@ def main() -> None:
             "Make the window narrow to see the label row scroll."
         ),
     ]
+    text_collapsible: list[str | tuple[str, str]] = [
+        "A ",
+        ("important", "Collapsible"),
+        (
+            " widget shows its body only while its title row is expanded.  ENTER or a click on the title "
+            "toggles it, DOWN enters the body and UP leaves it.  Text typed into the body survives a toggle."
+        ),
+    ]
     text_listbox: list[str | tuple[str, str]] = [
         "All these widgets have been displayed with the help of a ",
         ("important", "ListBox"),
@@ -701,6 +709,25 @@ def main() -> None:
                 underline=(urwid.Tabs.Symbols.LINE_LIGHT, urwid.Tabs.Symbols.LINE_HEAVY),
                 attr_map="tab",
                 selected_map="tab selected",
+                focus_map="buttnf",
+            ),
+            left=4,
+            right=3,
+            min_width=20,
+        ),
+        blank,
+        blank,
+        urwid.Padding(urwid.Text(text_collapsible), left=2, right=2, min_width=20),
+        blank,
+        urwid.Padding(
+            urwid.Collapsible(
+                "Connection settings",
+                urwid.Pile(
+                    [
+                        urwid.AttrMap(urwid.Edit("Host: ", "localhost"), "editbx", "editfc"),
+                        urwid.AttrMap(urwid.IntEdit("Port: ", 22), "editbx", "editfc"),
+                    ]
+                ),
                 focus_map="buttnf",
             ),
             left=4,

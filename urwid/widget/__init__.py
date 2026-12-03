@@ -11,6 +11,7 @@ from .attr_wrap import AttrWrap
 from .bar_graph import BarGraph, BarGraphError, BarGraphMeta, GraphVScale, scale_bar_values
 from .big_text import BigText
 from .box_adapter import BoxAdapter, BoxAdapterError
+from .collapsible import Collapsible, CollapsibleError, CollapsibleTitle
 from .columns import Columns, ColumnsError, ColumnsWarning
 from .constants import (
     RELATIVE_100,
@@ -125,6 +126,9 @@ __all__ = (
     "Button",
     "CheckBox",
     "CheckBoxError",
+    "Collapsible",
+    "CollapsibleError",
+    "CollapsibleTitle",
     "Columns",
     "ColumnsError",
     "ColumnsWarning",
