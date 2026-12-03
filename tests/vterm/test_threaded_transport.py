@@ -3,12 +3,14 @@ from __future__ import annotations
 import os
 import queue
 import selectors
+import socket
 import sys
 import threading
 import time
 import traceback
 import typing
 import unittest
+from unittest import mock
 
 import urwid
 from urwid.vterm import InputClosedError, SessionClosedError, TransportClosedError
@@ -394,6 +396,11 @@ class ThreadedTransportTest(unittest.TestCase):
         transport.incoming.put(data)
         transport.incoming.put(b"")
         self.assertEqual(data, read_until_eof(transport))
+
+    def test_close_wakes_a_reader_where_shutdown_wakes_nothing(self) -> None:
+        """Close a full bridge even when socket shutdown cannot wake the sender."""
+        with mock.patch.object(socket.socket, "shutdown"):
+            self.test_close_wakes_a_reader_blocked_on_the_unread_bridge()
 
     def test_close_wakes_a_reader_blocked_on_the_unread_bridge(self) -> None:
         """End the reader that waits to pass output the widget never reads."""
