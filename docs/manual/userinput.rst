@@ -189,7 +189,9 @@ terminal sends the new size in the input stream itself, so the resize keeps its
 exact place among the keys. The notifications also arrive over a connection that
 carries no ``SIGWINCH`` and no size of the terminal device: a serial console,
 telnet, or a raw socket. On Windows the console reports every resize in its
-place among the keys without the mode.
+place among the keys without the mode. A resize made while the screen was
+stopped, as while an external program used the terminal, is reported when the
+screen starts again.
 
 The screen asks the terminal whether it supports the mode, and turns the mode on
 when the terminal answers that it does. It does not wait for the answer. The raw

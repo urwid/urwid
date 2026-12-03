@@ -595,6 +595,30 @@ class MainLoopResizedTest(unittest.TestCase):
                     event_loop.run_until_idle()
                 self.assertEqual(expected, sizes)
 
+    def test_size_reported_by_paused_and_the_screen_is_reported_once(self) -> None:
+        """Report a size once, from paused() and from the screen.
+
+        The screen's own report of the size can arrive after the report paused() made.
+        A screen that reports a resize made while it was stopped does so with its next input, which can come after
+        the report alarm, as with ``resize_delay=0``. The next run of the loop reports the size again.
+        """
+        sizes: list[tuple[int, int]] = []
+        loop, event_loop = self.resizing_loop(resized=sizes.append, resize_delay=0)
+        screen = typing.cast("urwid.testing.ScriptedScreen", loop.screen)
+        with loop.start():
+            event_loop.run_until_idle()
+            with loop.paused():
+                screen.size = (100, 30)
+            event_loop.run_until_idle()
+            loop.process_input(["window resize"])
+            event_loop.run_until_idle()
+        self.assertEqual([(100, 30)], sizes)
+
+        with loop.start():
+            loop.process_input(["window resize"])
+            event_loop.run_until_idle()
+        self.assertEqual([(100, 30), (100, 30)], sizes)
+
     def test_paused_from_a_key_after_a_resize_reports_once(self) -> None:
         """A key handler pausing after a resize in the same batch gives one report, with the size after the pause."""
         sizes: list[tuple[int, int]] = []

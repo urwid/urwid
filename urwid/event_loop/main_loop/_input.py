@@ -86,6 +86,7 @@ class _MainLoopInput(_MainLoopThreads):
     _resized: Callable[[tuple[int, int]], None] | None
     _resize_delay: float
     _resize_alarm: typing.Any
+    _size_reported: tuple[int, int] | None
     _size_read_after_resize: bool
     _mouse_release_subscriptions: list[_MouseReleaseSubscription]
     _dispatched_press: tuple[threading.Thread, int] | None
@@ -384,7 +385,8 @@ class _MainLoopInput(_MainLoopThreads):
 
         A ``"window resize"`` never reaches :meth:`unhandled_input`, so an application that lays itself out
         by the screen size, such as one choosing its columns by the width, does it here.
-        It reports changes only: the application lays itself out for the size it starts at by itself.
+        It reports changes only: the application lays itself out for the size it starts at by itself,
+        and a size it was last called with in this run of the loop is not reported again.
         A subclass may override this method instead of passing *resized*.
 
         It is called *resize_delay* seconds after the last resize of a series, once, with the size read then.
@@ -418,6 +420,10 @@ class _MainLoopInput(_MainLoopThreads):
             self.screen_size = self.screen.get_cols_rows()
             # the screen event loop then keeps it for the next draw, as a screen that scripts its sizes expects
             self._size_read_after_resize = True
+        # one resize can be reported twice, by the screen and by paused()
+        if self.screen_size == self._size_reported:
+            return
+        self._size_reported = self.screen_size
         self.resized(self.screen_size)
 
     def _schedule_resize_report(self) -> None:

@@ -410,10 +410,19 @@ class Screen(_raw_display_base.Screen):
         # restore mouse tracking to previous state
         self._mouse_tracking(self._mouse_tracking_enabled)
 
-        # The bottom row of an earlier run follows a resize made while the screen was stopped.
-        # A subclass with its own get_cols_rows() sets it there, as the size this screen reads may not be its size.
-        if self.maxrow is not None and type(self).get_cols_rows is Screen.get_cols_rows:
-            self.maxrow = self._read_cols_rows()[1]
+        # No SIGWINCH handler of this screen saw a resize made while it was stopped.
+        # The bottom row of an earlier run is moved to the rows the terminal has now.
+        # A subclass with its own get_cols_rows() sets the bottom row there, as this screen's size may not be its size.
+        # The resize is reported when the size differs from the one the application last read.
+        if (self.maxrow, self._last_cols_rows) != (None, None):
+            size = self._read_cols_rows()
+            if self.maxrow is not None and type(self).get_cols_rows is Screen.get_cols_rows:
+                self.maxrow = size[1]
+            if self._last_cols_rows not in {None, size}:
+                # It goes before the input read with it when no input from before the stop can wait.
+                # The stop discards what a terminal holds, but not the rest of a sequence already read.
+                self._resize_before_input = not self._partial_codes and fd is not None and os.isatty(fd)
+                self.notify_resize()
         self._start_complete = True
 
         super()._start(*args, **kwargs)  # type: ignore[safe-super]
@@ -560,7 +569,9 @@ class Screen(_raw_display_base.Screen):
             self.start()
             # This resize is the redraw after the resume and is set after this pass's read,
             # so no input typed before it can still be waiting, and it is not held back.
+            # It goes after this pass's keys, also when the terminal was resized during the suspend.
             self._resized = True
+            self._resize_before_input = False
             self._hold_resize = False
         return codes
 

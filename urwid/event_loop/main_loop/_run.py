@@ -145,6 +145,8 @@ class _MainLoopRun(_MainLoopInput):
         self.logger.debug(f"Starting event loop {self.event_loop.__class__.__name__!r} to manage display.")
 
         self.screen.start()
+        # the application lays itself out for the size it starts at
+        self._size_reported = None
 
         if self.handle_mouse:
             self.screen.set_mouse_tracking()
