@@ -207,6 +207,8 @@ class ConPtyTransportTest(unittest.TestCase):
         """Check that the session ended cleanly: one close of the pseudoconsole, and every handle closed."""
         transport.close()
         wait_for(lambda: not fake.open_handles, f"the handles {fake.open_handles} to be closed")
+        # the close runs on a thread of its own, which close() does not wait for
+        wait_for(lambda: fake.pseudo_console_closes > 0, "the pseudoconsole to be closed")
         self.assertEqual(1, fake.pseudo_console_closes)
 
     def test_output_then_status_then_end_of_file(self) -> None:

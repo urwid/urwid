@@ -40,13 +40,18 @@ class ConPtyWindowsTest(unittest.TestCase):
 
     def test_output_and_exit_status(self) -> None:
         """Pass on all the output a program writes before it exits, then end of file, with its exit status."""
-        transport = self.started(
-            "print('\\n'.join(f'line {n}' for n in range(500))); print('\\u2500\\u00e9'); raise SystemExit(3)"
-        )
-        output = read_until_eof(transport)
-        self.assertIn(b"line 499", output)
-        self.assertIn("─é".encode(), output)
+        transport = self.started("print('\\n'.join(f'line {n}' for n in range(500))); raise SystemExit(3)")
+        self.assertIn(b"line 499", read_until_eof(transport))
         self.assertEqual(3, transport.exit_status)
+
+    @unittest.skipUnless(
+        sys.implementation.name == "cpython",
+        "the child, this interpreter, has to write through WriteConsoleW: PyPy writes bytes in the console code page",
+    )
+    def test_unicode_output(self) -> None:
+        """Pass on the UTF-8 the pseudoconsole writes for text outside ASCII."""
+        transport = self.started("print('\\u2500\\u00e9')")
+        self.assertIn("\u2500\u00e9".encode(), read_until_eof(transport))
 
     def test_environment(self) -> None:
         """Give the program the environment, a character outside the BMP included."""

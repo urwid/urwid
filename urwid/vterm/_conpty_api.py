@@ -195,6 +195,17 @@ def _hresult_error(function: str, result: int) -> OSError:
     return OSError(f"{function} failed with HRESULT {result & 0xFFFFFFFF:#010x}")
 
 
+def _utf16_buffer(text: str) -> ctypes.Array[ctypes.c_char]:
+    """Return *text* as a NUL-terminated UTF-16 string in a buffer of its own.
+
+    Encoded here rather than by :func:`ctypes.create_unicode_buffer`, which on PyPy keeps only the low 16 bits of a
+    character outside the BMP instead of writing its surrogate pair (seen on Windows PyPy 3.11).
+    """
+    # surrogatepass: a Windows string may hold an unpaired surrogate, which os.environ keeps as one
+    data = text.encode("utf-16-le", "surrogatepass") + b"\0\0"
+    return ctypes.create_string_buffer(data, len(data))
+
+
 def _milliseconds(timeout: float | None) -> int:
     """Return *timeout* seconds as the milliseconds of a Win32 wait, ``None`` waiting without end."""
     return _INFINITE if timeout is None else max(0, min(int(timeout * 1000), _INFINITE - 1))
@@ -281,16 +292,15 @@ def create_process(command_line: str, environment: str | None, pseudo_console: i
         )
         information = _PROCESS_INFORMATION()
         # CreateProcessW may write into the command line, so it gets a buffer of its own
-        command_buffer = ctypes.create_unicode_buffer(command_line)
+        command_buffer = _utf16_buffer(command_line)
         flags = _EXTENDED_STARTUPINFO_PRESENT
         environment_buffer = None
         if environment is not None:
             flags |= _CREATE_UNICODE_ENVIRONMENT
-            # sized by ctypes: a character outside the BMP takes two UTF-16 units
-            environment_buffer = ctypes.create_unicode_buffer(environment)
+            environment_buffer = _utf16_buffer(environment)
         if not _CreateProcessW(
             None,
-            command_buffer,
+            ctypes.cast(command_buffer, wintypes.LPWSTR),
             None,
             None,
             False,
