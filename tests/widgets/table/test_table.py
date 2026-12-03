@@ -271,14 +271,14 @@ class TableBasicsTest(TableTestBase):
 
     @unittest.skipUnless(sys.implementation.name == "cpython", "relies on reference counting freeing at once")
     def test_freed_without_collector(self) -> None:
-        """A dropped table with rows is freed by reference counting alone, with no collector run."""
+        """A dropped table and its rows are freed by reference counting alone, with no collector run."""
         table = self.make()
-        ref = weakref.ref(table)
+        refs = (weakref.ref(table), weakref.ref(table.body), weakref.ref(table.body[0]))
         was_enabled = gc.isenabled()
         gc.disable()
         try:
             del table
-            self.assertIsNone(ref())
+            self.assertEqual((None, None, None), tuple(ref() for ref in refs))
         finally:
             if was_enabled:
                 gc.enable()

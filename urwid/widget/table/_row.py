@@ -13,7 +13,7 @@ from urwid.canvas import CompositeCanvas
 from ..attr_map import AttrMap, _attr_map_dict
 from ..columns import Columns
 from ..constants import Align, Sizing, WHSettings, WrapMode
-from ..container import WidgetContainerMixin
+from ..container import WidgetContainerMixin, _WeakCallback
 from ..list_walker import SimpleFocusListWalker
 from ..padding import Padding
 from ..text import Text
@@ -441,7 +441,8 @@ class _TableRows(SimpleFocusListWalker[TableRow]):  # pylint: disable=abstract-m
         converted = [self._convert(row) for row in rows]
         self._validate((0, 0, 1), converted)
         super().__init__(converted)
-        self.set_validate_contents_modified(self._validate_modified)
+        # weakly, as a bound method of its own would keep the rows alive until the collector runs
+        self.set_validate_contents_modified(_WeakCallback(self, type(self)._validate_modified))
 
     def _convert(self, row: Sequence[_Cell] | TableRow) -> TableRow:
         """Return *row* as a row of the layout.
