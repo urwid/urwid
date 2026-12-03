@@ -191,7 +191,15 @@ class ProgressBarInvalidationTest(unittest.TestCase):
 
     def test_plain_bar_invalidates_only_on_change(self) -> None:
         """Invalidate a plain bar only when the value or its type changes."""
-        for name, changed in (("current", 31), ("current", 30.0), ("done", 99), ("done", 100.0)):
+        for name, changed in (
+            ("current", 31),
+            ("current", 30.0),
+            ("done", 99),
+            ("done", 100.0),
+            ("normal", "other"),
+            ("complete", "other"),
+            ("satt", "smooth"),
+        ):
             with self.subTest(name=name, changed=changed):
                 bar = urwid.ProgressBar("normal", "complete", 30, 100)
                 with unittest.mock.patch.object(bar, "_invalidate") as invalidate:
@@ -206,7 +214,7 @@ class ProgressBarInvalidationTest(unittest.TestCase):
     def test_subclass_always_invalidates(self) -> None:
         """Invalidate an instance of a subclass on every call, with or without overrides."""
         for cls in (LabelProgressBar, type("PlainSubclass", (urwid.ProgressBar,), {})):
-            for name in ("current", "done"):
+            for name in ("current", "done", "normal", "complete", "satt"):
                 with self.subTest(cls=cls.__name__, name=name):
                     bar = cls("normal", "complete", 30, 100)
                     with unittest.mock.patch.object(bar, "_invalidate") as invalidate:
@@ -228,3 +236,27 @@ class ProgressBarCacheTest(unittest.TestCase):
             (b"   60 %   ",),
             cached=True,
         )
+
+    def test_display_attribute_change_drops_the_cached_canvas(self) -> None:
+        """Drop the cached canvas when a display attribute is set, and draw the bar with the new attribute."""
+        with set_temporary_encoding("utf-8"):
+            for name in ("normal", "complete", "satt"):
+                with self.subTest(name=name):
+                    urwid.CanvasCache.clear()
+                    self.addCleanup(urwid.CanvasCache.clear)
+                    bar = urwid.ProgressBar("normal", "complete", 15, satt="smooth")
+                    pile = urwid.Pile([bar])
+                    # The canvas cache holds canvases weakly: keep the old one alive, as a screen showing it does.
+                    old_canvas = pile.render((10,))
+                    self.assertIs(old_canvas, urwid.CanvasCache.fetch(pile, urwid.Pile, (10,), False))
+
+                    old = getattr(bar, name)
+                    setattr(bar, name, "new")
+
+                    self.assertIsNone(urwid.CanvasCache.fetch(pile, urwid.Pile, (10,), False))
+                    (row,) = pile.render((10,)).content()
+                    runs = (("complete", 1), ("smooth", len("▌".encode())), ("normal", 8))
+                    self.assertEqual(
+                        [("new" if attr == old else attr, length) for attr, length in runs],
+                        [(attr, len(seg)) for attr, _cs, seg in row],
+                    )
