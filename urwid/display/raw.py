@@ -33,6 +33,6 @@ else:
     from ._posix_raw_display import Screen
 
     # pylint: disable-next=unused-import  # re-exported through the __all__ extended below, which pylint does not follow
-    from ._posix_suspend import SuspendReply
+    from ._posix_suspend import SuspendOutcome, SuspendReply, SuspendRequest
 
-    __all__ += ["SuspendReply"]
+    __all__ += ["SuspendOutcome", "SuspendReply", "SuspendRequest"]

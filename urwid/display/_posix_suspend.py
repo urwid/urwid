@@ -16,19 +16,24 @@
 # Urwid web site: https://urwid.org/
 
 
-"""The suspend request a POSIX raw :class:`~urwid.display.raw.Screen` carries out in the main thread."""
+"""The suspend request a POSIX raw :class:`~urwid.display.raw.Screen` hands to the application's main thread."""
 
 from __future__ import annotations
 
 import enum
 import signal
 import threading
+import time
 import typing
 
 if typing.TYPE_CHECKING:
+    from collections.abc import Callable
     from types import TracebackType
 
 __all__ = ("SuspendOutcome", "SuspendReply", "SuspendRequest")
+
+# seconds the main thread has to claim a request before the screen takes the terminal back
+DEADLINE: typing.Final = 5.0
 
 
 class SuspendReply(enum.Enum):
@@ -36,7 +41,8 @@ class SuspendReply(enum.Enum):
 
     #: The request is recorded; the next input read carries it out or drops it.
     RECORDED = "recorded"
-    #: A request is already recorded, or the screen is stopped for one; this request is not recorded.
+    #: A request is already recorded, or the screen is stopped for one or restarting after it;
+    #: this request is not recorded.
     ALREADY_SUSPENDING = "already suspending"
     #: The screen is setting the terminal up or restoring it; the caller must not stop the process now.
     CHANGING_TERMINAL = "changing terminal"
@@ -54,8 +60,10 @@ class SuspendOutcome(enum.Enum):
     RESTORE_FAILED = "restore failed"
     #: Nothing was sent, and the disposition is as it was.
     FAILED = "failed"
-    #: The request ended without :meth:`SuspendRequest.stop_process`.
+    #: The request ended without :meth:`SuspendRequest.stop_process`, or was cancelled before a claim.
     CANCELLED = "cancelled"
+    #: The request was not claimed before its deadline.
+    EXPIRED = "expired"
 
 
 class _Phase(enum.Enum):
@@ -65,11 +73,15 @@ class _Phase(enum.Enum):
 
 
 class SuspendRequest:
-    """One suspend, claimed in the main thread with a ``with`` block that stops the process inside it.
+    """One suspend, handed by the screen to the application, which claims it in its main thread.
 
-    The block's end ends the request.
+    The screen makes the request after it stopped, and gives it to its ``suspend_dispatch`` callback.
+    The main thread claims it with a ``with`` block, stops the process inside the block, and the block's end ends it.
+    The screen restarts once the request has ended,
+    unless the claiming block raised or called :meth:`keep_stopped`.
+    An unclaimed request expires after a deadline, and the screen then restarts by itself.
 
-    >>> request = SuspendRequest()
+    >>> request = SuspendRequest(deadline=float("inf"), wake=lambda: None)
     >>> with request as claimed:
     ...     claimed
     True
@@ -77,12 +89,35 @@ class SuspendRequest:
     <SuspendOutcome.CANCELLED: 'cancelled'>
     """
 
-    __slots__ = ("__weakref__", "_outcome", "_phase", "_stop_tried")
+    __slots__ = (
+        "__weakref__",
+        "_callbacks",
+        "_deadline",
+        "_detached",
+        "_keep_stopped",
+        "_lock",
+        "_outcome",
+        "_phase",
+        "_restart",
+        "_stop_tried",
+        "_wake",
+    )
 
-    def __init__(self) -> None:
-        """Make a pending request."""
+    def __init__(self, *, deadline: float, wake: Callable[[], object]) -> None:
+        """Make a pending request.
+
+        :param deadline: the :func:`time.monotonic` time after which a claim fails.
+        :param wake: wakes the screen's thread when the request ends.
+        """
+        self._lock = threading.Lock()
+        self._deadline = deadline
+        self._wake = wake
         self._phase = _Phase.PENDING
         self._stop_tried = False
+        self._keep_stopped = False
+        self._restart = False
+        self._detached = False
+        self._callbacks: list[Callable[[SuspendRequest], object]] = []
         self._outcome: SuspendOutcome | None = None
 
     def __repr__(self) -> str:
@@ -96,20 +131,35 @@ class SuspendRequest:
         """
         return self._outcome
 
+    def _end(self, outcome: SuspendOutcome, *, restart: bool) -> None:
+        """End the request with *outcome*; the caller holds the lock."""
+        self._phase = _Phase.ENDED
+        self._outcome = outcome
+        self._restart = restart
+
     def __enter__(self) -> bool:
         """Claim the request in the main thread.
 
-        :returns: ``True`` when this block claimed the request, ``False`` when the request has ended.
+        A request that finds its deadline passed expires here, and wakes the screen.
+
+        :returns: ``True`` when this block claimed the request,
+            ``False`` when the request has ended, expired or been cancelled.
         :raises RuntimeError: the caller is not the main thread, or the request is already claimed.
         """
         if threading.current_thread() is not threading.main_thread():
             raise RuntimeError("A suspend request is claimed in the main thread.")
-        if self._phase is _Phase.CLAIMED:
-            raise RuntimeError("The suspend request is already claimed.")
-        if self._phase is _Phase.ENDED:
-            return False
-        self._phase = _Phase.CLAIMED
-        return True
+        with self._lock:
+            if self._phase is _Phase.CLAIMED:
+                raise RuntimeError("The suspend request is already claimed.")
+            if self._phase is _Phase.ENDED:
+                return False
+            # read at the claim, under the lock: a late alarm cannot expire a claimed request
+            if time.monotonic() < self._deadline:
+                self._phase = _Phase.CLAIMED
+                return True
+            self._end(SuspendOutcome.EXPIRED, restart=True)
+        self._wake()
+        return False
 
     def __exit__(
         self,
@@ -117,12 +167,25 @@ class SuspendRequest:
         exc_val: BaseException | None,
         exc_tb: TracebackType | None,
     ) -> None:
-        """End the claim, also when the block raised; the exit of a block that did not claim does nothing."""
-        if self._phase is not _Phase.CLAIMED:
-            return
-        if not self._stop_tried:
-            self._outcome = SuspendOutcome.CANCELLED
-        self._phase = _Phase.ENDED
+        """End the claim, also when the block raised.
+
+        The screen restarts only when the block raised nothing and did not call :meth:`keep_stopped`.
+        The exit of a block that did not claim does nothing.
+        """
+        with self._lock:
+            if self._phase is not _Phase.CLAIMED:
+                return
+            if not self._stop_tried:
+                outcome = SuspendOutcome.CANCELLED
+            elif self._outcome is None:
+                # stop_process() was interrupted, by an exception from a signal handler, before it sent anything
+                outcome = SuspendOutcome.FAILED
+            else:
+                outcome = self._outcome
+            self._end(outcome, restart=exc_type is None and not self._keep_stopped)
+            wake = not self._detached
+        if wake:
+            self._wake()
 
     def stop_process(self) -> None:
         """Stop the process with ``SIGTSTP`` and its default action, and put the previous handler back.
@@ -144,9 +207,10 @@ class SuspendRequest:
         :raises BaseException: what putting the previous handler back raised, with the outcome
             :attr:`SuspendOutcome.RESTORE_FAILED`.
         """
-        if self._phase is not _Phase.CLAIMED or self._stop_tried:
-            raise RuntimeError("stop_process() runs once, inside the with block that claimed the request.")
-        self._stop_tried = True
+        with self._lock:
+            if self._phase is not _Phase.CLAIMED or self._stop_tried:
+                raise RuntimeError("stop_process() runs once, inside the with block that claimed the request.")
+            self._stop_tried = True
         sent = restoring = False
         try:
             if threading.current_thread() is not threading.main_thread():
@@ -181,3 +245,64 @@ class SuspendRequest:
                 if sent
                 else SuspendOutcome.FAILED
             )
+
+    def keep_stopped(self) -> None:
+        """End the claim without a restart of the screen, for a block that handled a failure without raising.
+
+        :raises RuntimeError: the request is not claimed.
+        """
+        with self._lock:
+            if self._phase is not _Phase.CLAIMED:
+                raise RuntimeError("keep_stopped() is called inside the with block that claimed the request.")
+            self._keep_stopped = True
+
+    def add_restart_callback(self, callback: Callable[[SuspendRequest], object]) -> None:
+        """Have *callback* called with this request after the screen restarted, before input and drawing resume.
+
+        The callbacks run in the screen's thread, in the order they were added.
+        A callback that raises stops the screen again once the others ran.
+        """
+        with self._lock:
+            self._callbacks.append(callback)
+
+    # The screen's side.
+
+    @property
+    def _restart_allowed(self) -> bool | None:
+        """Whether the screen restarts for this request; ``None`` while it has not ended."""
+        with self._lock:
+            return self._restart if self._phase is _Phase.ENDED else None
+
+    @property
+    def _claimed(self) -> bool:
+        """Whether a block in the main thread holds the claim now."""
+        with self._lock:
+            return self._phase is _Phase.CLAIMED
+
+    @property
+    def _restart_callbacks(self) -> list[Callable[[SuspendRequest], object]]:
+        """Return a copy of the restart callbacks, in the order they were added."""
+        with self._lock:
+            return list(self._callbacks)
+
+    def _expire(self) -> None:
+        """End a pending request as expired, from the deadline alarm."""
+        with self._lock:
+            if self._phase is _Phase.PENDING:
+                self._end(SuspendOutcome.EXPIRED, restart=True)
+
+    def _cancel(self) -> bool:
+        """End a pending request as cancelled.
+
+        :returns: ``True`` if it was pending, ``False`` if it is claimed or has ended.
+        """
+        with self._lock:
+            if self._phase is not _Phase.PENDING:
+                return False
+            self._end(SuspendOutcome.CANCELLED, restart=True)
+            return True
+
+    def _detach(self) -> None:
+        """Make the end of a claimed request wake nothing, as the screen no longer waits for it."""
+        with self._lock:
+            self._detached = True

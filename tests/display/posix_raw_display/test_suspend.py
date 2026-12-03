@@ -1,14 +1,17 @@
-"""Suspend and resume of the POSIX raw screen carried out in the main thread: the request, the replies and the paths."""
+"""Suspend and resume of the POSIX raw screen handed to the application: the request, the replies and the pause."""
 
 from __future__ import annotations
 
+import collections
 import os
 import signal
 import threading
+import time
 import typing
 import unittest
 from unittest import mock
 
+import urwid
 from tests.display.posix_raw_display.util import IS_WINDOWS, make_screen
 
 if not IS_WINDOWS:
@@ -70,17 +73,55 @@ class _SuspendTestCase(unittest.TestCase):
 class TestSuspendRequest(_SuspendTestCase):
     """The state machine of one request: claim, expiry, cancellation and end."""
 
-    def test_block_without_stop_process_ends_cancelled(self) -> None:
-        request = SuspendRequest()
+    def _request(self, *, deadline: float = float("inf")) -> tuple[SuspendRequest, list[None]]:
+        wakes: list[None] = []
+        return SuspendRequest(deadline=deadline, wake=lambda: wakes.append(None)), wakes
+
+    def test_block_without_stop_process_ends_cancelled_and_allows_the_restart(self) -> None:
+        request, wakes = self._request()
 
         with request as claimed:
             self.assertTrue(claimed)
             self.assertIsNone(request.outcome)
 
         self.assertEqual(SuspendOutcome.CANCELLED, request.outcome)
+        self.assertTrue(request._restart_allowed)
+        self.assertEqual([None], wakes)
+
+    def test_claim_after_the_deadline_expires_the_request_and_wakes_the_screen(self) -> None:
+        """A claim that finds the deadline passed expires the request itself, also with the alarm held back."""
+        request, wakes = self._request(deadline=time.monotonic() - 1)
+
+        with request as claimed:
+            self.assertFalse(claimed)
+
+        self.assertEqual(SuspendOutcome.EXPIRED, request.outcome)
+        self.assertTrue(request._restart_allowed)
+        self.assertEqual([None], wakes)
+
+    def test_late_alarm_does_not_end_a_claimed_request(self) -> None:
+        request, _wakes = self._request()
+
+        with request:
+            request._expire()
+            self.assertIsNone(request._restart_allowed)
+
+        self.assertEqual(SuspendOutcome.CANCELLED, request.outcome)
+
+    def test_cancel_ends_a_pending_request_only(self) -> None:
+        pending, _ = self._request()
+        claimed, _ = self._request()
+
+        self.assertTrue(pending._cancel())
+        with claimed:
+            self.assertFalse(claimed._cancel())
+        with pending as entered:
+            self.assertFalse(entered)
+
+        self.assertEqual(SuspendOutcome.CANCELLED, pending.outcome)
 
     def test_entry_on_an_ended_request_gives_false_and_its_exit_changes_nothing(self) -> None:
-        request = SuspendRequest()
+        request, wakes = self._request()
         with request:
             pass
 
@@ -88,9 +129,10 @@ class TestSuspendRequest(_SuspendTestCase):
             self.assertFalse(claimed)
 
         self.assertEqual(SuspendOutcome.CANCELLED, request.outcome)
+        self.assertEqual([None], wakes)
 
     def test_nested_entry_raises_and_the_outer_block_keeps_the_claim(self) -> None:
-        request = SuspendRequest()
+        request, _wakes = self._request()
 
         with request:
             with self.assertRaises(RuntimeError), request:
@@ -98,9 +140,10 @@ class TestSuspendRequest(_SuspendTestCase):
             request.stop_process()
 
         self.assertEqual(SuspendOutcome.SIGNALLED, request.outcome)
+        self.assertTrue(request._restart_allowed)
 
     def test_entry_outside_the_main_thread_raises_and_changes_nothing(self) -> None:
-        request = SuspendRequest()
+        request, _wakes = self._request()
         errors: list[BaseException] = []
 
         def claim() -> None:
@@ -115,12 +158,12 @@ class TestSuspendRequest(_SuspendTestCase):
         thread.join(10)
 
         self.assertEqual([RuntimeError], [type(error) for error in errors])
-        with request as claimed:
-            self.assertTrue(claimed)
+        self.assertIsNone(request._restart_allowed)
+        self.assertTrue(request._cancel())
 
     def test_stop_process_sends_sigtstp_with_the_default_action_and_puts_the_handler_back(self) -> None:
         handler = signal.getsignal(signal.SIGTSTP)
-        request = SuspendRequest()
+        request, _wakes = self._request()
 
         with request:
             request.stop_process()
@@ -132,7 +175,7 @@ class TestSuspendRequest(_SuspendTestCase):
     def test_handler_raising_on_the_way_out_of_the_send_counts_as_sent(self) -> None:
         """pthread_kill() runs pending Python handlers before it returns, after the process was continued."""
         handler = signal.getsignal(signal.SIGTSTP)
-        request = SuspendRequest()
+        request, _wakes = self._request()
 
         with (
             mock.patch("signal.pthread_kill", side_effect=KeyboardInterrupt),
@@ -144,8 +187,20 @@ class TestSuspendRequest(_SuspendTestCase):
         self.assertEqual(SuspendOutcome.SIGNALLED, request.outcome)
         self.assertEqual(handler, signal.getsignal(signal.SIGTSTP))
 
+    def test_stop_process_interrupted_before_it_sends_ends_the_claim_as_failed(self) -> None:
+        """An exception from a signal handler right after stop_process() marked its attempt, before its try."""
+        request, wakes = self._request()
+
+        with self.assertRaises(KeyboardInterrupt), request:
+            request._stop_tried = True  # what stop_process() did when the interrupt arrived
+            raise KeyboardInterrupt
+
+        self.assertEqual(SuspendOutcome.FAILED, request.outcome)
+        self.assertFalse(request._restart_allowed)
+        self.assertEqual([None], wakes)
+
     def test_second_stop_process_raises_and_sends_nothing(self) -> None:
-        request = SuspendRequest()
+        request, _wakes = self._request()
 
         with request:
             request.stop_process()
@@ -156,7 +211,7 @@ class TestSuspendRequest(_SuspendTestCase):
         self.assertEqual(SuspendOutcome.SIGNALLED, request.outcome)
 
     def test_stop_process_outside_the_claim_raises(self) -> None:
-        request = SuspendRequest()
+        request, _wakes = self._request()
 
         with self.assertRaises(RuntimeError):
             request.stop_process()
@@ -166,7 +221,7 @@ class TestSuspendRequest(_SuspendTestCase):
 
     def test_stop_process_with_sigtstp_blocked_fails_without_a_stop(self) -> None:
         handler = signal.getsignal(signal.SIGTSTP)
-        request = SuspendRequest()
+        request, _wakes = self._request()
         signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGTSTP})
         self.addCleanup(signal.pthread_sigmask, signal.SIG_UNBLOCK, {signal.SIGTSTP})
 
@@ -176,9 +231,10 @@ class TestSuspendRequest(_SuspendTestCase):
         self.assertEqual([], self.signals.stops)
         self.assertEqual(handler, signal.getsignal(signal.SIGTSTP))
         self.assertEqual(SuspendOutcome.FAILED, request.outcome)
+        self.assertFalse(request._restart_allowed)
 
     def test_stop_process_with_a_handler_python_cannot_put_back_fails(self) -> None:
-        request = SuspendRequest()
+        request, _wakes = self._request()
 
         with mock.patch("signal.getsignal", return_value=None), self.assertRaises(RuntimeError), request:
             request.stop_process()
@@ -188,7 +244,7 @@ class TestSuspendRequest(_SuspendTestCase):
 
     def test_failed_send_puts_the_handler_back(self) -> None:
         handler = signal.getsignal(signal.SIGTSTP)
-        request = SuspendRequest()
+        request, _wakes = self._request()
 
         with (
             mock.patch("signal.pthread_kill", side_effect=OSError("refused")),
@@ -202,7 +258,7 @@ class TestSuspendRequest(_SuspendTestCase):
 
     def test_failed_restore_of_the_handler_is_restore_failed(self) -> None:
         signal.signal(signal.SIGTSTP, lambda _signum, _frame: None)
-        request = SuspendRequest()
+        request, _wakes = self._request()
         real_signal = signal.signal
 
         def refuse_restore(signum: int, handler: typing.Any) -> typing.Any:
@@ -219,6 +275,24 @@ class TestSuspendRequest(_SuspendTestCase):
 
         self.assertEqual(1, len(self.signals.stops))
         self.assertEqual(SuspendOutcome.RESTORE_FAILED, request.outcome)
+        self.assertFalse(request._restart_allowed)
+
+    def test_keep_stopped_ends_the_claim_without_a_restart(self) -> None:
+        request, _wakes = self._request()
+
+        with request:
+            request.stop_process()
+            request.keep_stopped()
+
+        self.assertEqual(SuspendOutcome.SIGNALLED, request.outcome)
+        self.assertFalse(request._restart_allowed)
+        with self.assertRaises(RuntimeError):
+            request.keep_stopped()
+
+
+@unittest.skipIf(IS_WINDOWS, "_posix_raw_display is not importable on Windows (no fcntl/termios/tty)")
+class TestRequestSuspendReplies(_SuspendTestCase):
+    """The reply of request_suspend() comes from one published snapshot of the screen's state."""
 
     def test_reply_of_a_screen_that_is_not_started(self) -> None:
         self.assertEqual(SuspendReply.NOT_RUNNING, make_screen().request_suspend())
@@ -381,6 +455,17 @@ class TestSuspendPaths(_SuspendTestCase):
                 self.assertEqual(["x"], later_keys)
                 self.assertIs(_State.ACTIVE, screen._lifecycle.state)
 
+    def test_inline_form_is_not_expired_by_a_slow_stop(self) -> None:
+        screen = self.make_started_screen()
+        screen.set_input_timeouts(max_wait=0)
+
+        screen.request_suspend()
+        with mock.patch.object(_posix_raw_display, "DEADLINE", -1.0):
+            screen.get_input()
+
+        self.assertEqual([(signal.SIGTSTP, signal.SIG_DFL, False)], self.signals.stops)
+        self.assertTrue(screen.started)
+
     def test_inline_form_whose_handler_restore_fails_leaves_the_screen_stopped(self) -> None:
         signal.signal(signal.SIGTSTP, lambda _signum, _frame: None)
         screen = self.make_started_screen()
@@ -405,24 +490,32 @@ class TestSuspendPaths(_SuspendTestCase):
         screen.start()
         self.assertTrue(screen.started)
 
-    def test_request_read_off_the_main_thread_is_dropped_before_the_stop(self) -> None:
-        screen = self.make_started_screen()
-        screen.request_suspend()
-        stops: list[bool] = []
+    def test_request_without_a_form_is_dropped_before_the_stop(self) -> None:
+        """No dispatcher off the main thread, and a dispatcher under get_input(): the screen keeps running."""
+        dispatched: list[SuspendRequest] = []
+        for options, in_thread in (({}, True), ({"suspend_dispatch": dispatched.append}, False)):
+            with self.subTest(options=options, in_thread=in_thread):
+                screen = self.make_started_screen(**options)
+                screen.request_suspend()
+                stops: list[bool] = []
+                with (
+                    mock.patch.object(screen, "stop", side_effect=lambda: stops.append(True)),
+                    self.assertLogs(screen.logger, "WARNING"),
+                ):
+                    if in_thread:
+                        thread = threading.Thread(target=screen.get_available_raw_input)
+                        thread.start()
+                        thread.join(10)
+                    else:
+                        screen.set_input_timeouts(max_wait=0)
+                        screen.get_input()
 
-        with (
-            mock.patch.object(screen, "stop", side_effect=lambda: stops.append(True)),
-            self.assertLogs(screen.logger, "WARNING"),
-        ):
-            thread = threading.Thread(target=screen.get_available_raw_input)
-            thread.start()
-            thread.join(10)
+                self.assertEqual([], stops)
+                self.assertTrue(screen.started)
+                self.assertEqual([], dispatched)
+                self.assertEqual([], self.signals.stops)
 
-        self.assertEqual([], stops)
-        self.assertTrue(screen.started)
-        self.assertEqual([], self.signals.stops)
-
-    def test_handler_left_by_the_stop_off_the_main_thread_restarts_at_once(self) -> None:
+    def test_handler_left_by_the_stop_without_a_form_restarts_at_once(self) -> None:
         """The application installed the base handlers itself, so the hand-off path is known only after stop()."""
         screen = self.make_started_screen(_EmptySignalMethodsScreen, install_signal_handlers=True)
         Screen.signal_init(screen)
@@ -443,3 +536,376 @@ class TestSuspendPaths(_SuspendTestCase):
         self.assertEqual([True], stops)
         self.assertTrue(screen.started)
         self.assertEqual([], self.signals.stops)
+
+
+class _PausedLoop:
+    """A MainLoop on a SelectEventLoop in the test's thread, with the watch callbacks called by the test."""
+
+    def __init__(self, test: _SuspendTestCase, screen: Screen) -> None:
+        self.screen = screen
+        self.event_loop = urwid.SelectEventLoop()
+        self.keys: list[str] = []
+        self.filtered: list[list[typing.Any]] = []
+
+        def input_filter(keys: list[typing.Any], _raw: list[int]) -> list[typing.Any]:
+            self.filtered.append(keys)
+            return keys
+
+        self.loop = urwid.MainLoop(
+            urwid.SolidFill(),
+            screen=screen,
+            event_loop=self.event_loop,
+            handle_mouse=False,
+            unhandled_input=self.keys.append,
+            input_filter=input_filter,
+        )
+        self.loop.start()
+        self.stopped = False
+        test.addCleanup(self.stop)
+        # pylint: disable-next=protected-access  # the loop's own wake-up descriptor
+        self.thread_calls = self.loop._thread_calls.reader.fileno()
+
+    def stop(self) -> None:
+        if not self.stopped:
+            self.stopped = True
+            self.loop.stop()
+
+    def watched(self) -> set[int]:
+        """Return the descriptors the event loop watches, apart from the loop's own thread calls."""
+        return set(self.event_loop._watch_files) - {self.thread_calls}
+
+    def wake_watch(self) -> None:
+        """Call what the event loop calls when the screen's wake-up socket is readable."""
+        self.event_loop._watch_files[self.screen._resize_pipe_rd.fileno()]()
+
+    def input_watch(self) -> None:
+        """Call what the event loop calls when the terminal input is readable."""
+        self.event_loop._watch_files[self.screen._input_fileno()]()
+
+    def deadline_alarm(self) -> typing.Callable[[], typing.Any] | None:
+        for _when, _seq, callback in self.event_loop._alarms:
+            if getattr(callback, "func", None) == self.screen._on_suspend_deadline:
+                return callback
+        return None
+
+
+@unittest.skipIf(IS_WINDOWS, "_posix_raw_display is not importable on Windows (no fcntl/termios/tty)")
+class TestDispatchAndPause(_SuspendTestCase):
+    """The dispatch form: the request goes to suspend_dispatch and the loop runs on the control watch."""
+
+    def _paused(
+        self,
+        dispatch: typing.Callable[[SuspendRequest], object] | None = None,
+        *,
+        loops: list[_PausedLoop] | None = None,
+    ) -> tuple[_PausedLoop, collections.deque[SuspendRequest]]:
+        """Run a loop, type two keys and request a suspend, which the read of those keys hands over.
+
+        :param loops: gets the loop before the read, for a dispatcher that looks at it.
+        """
+        pending: collections.deque[SuspendRequest] = collections.deque()
+        screen = self.make_started_screen(suspend_dispatch=dispatch or pending.append)
+        run = _PausedLoop(self, screen)
+        if loops is not None:
+            loops.append(run)
+        os.write(self.write_fd, b"ab")
+        self.assertEqual(SuspendReply.RECORDED, screen.request_suspend())
+        run.input_watch()
+        return run, pending
+
+    def test_pause_then_claim_restarts_with_the_keys_of_the_starting_read(self) -> None:
+        order: list[str] = []
+        pending: collections.deque[SuspendRequest] = collections.deque()
+        loops: list[_PausedLoop] = []
+
+        def dispatch(request: SuspendRequest) -> None:
+            order.append(f"dispatched, started={loops[0].screen.started}")
+            request.add_restart_callback(lambda _request: order.append(f"policy, watched={sorted(loops[0].watched())}"))
+            pending.append(request)
+
+        run, _unused = self._paused(dispatch, loops=loops)
+        screen = run.screen
+        wake_fd = screen._resize_pipe_rd.fileno()
+
+        # during the pause
+        self.assertIs(_State.PAUSED, screen._lifecycle.state)
+        self.assertEqual({wake_fd}, run.watched())
+        self.assertIsNotNone(run.deadline_alarm())
+        self.assertEqual(SuspendReply.ALREADY_SUSPENDING, screen.request_suspend())
+        written = len(self.writes)
+        run.loop.draw_screen()
+        self.assertEqual(written, len(self.writes))
+        screen.notify_resize()
+        run.wake_watch()
+        self.assertEqual([], run.keys)
+        self.assertEqual([], run.filtered)
+
+        request = pending.popleft()
+        with request as claimed:
+            self.assertTrue(claimed)
+            request.stop_process()
+        self.assertEqual(SuspendOutcome.SIGNALLED, request.outcome)
+        self.assertIs(_State.PAUSED, screen._lifecycle.state)
+        run.wake_watch()
+
+        self.assertIs(_State.ACTIVE, screen._lifecycle.state)
+        self.assertTrue(screen.started)
+        self.assertIsNone(run.deadline_alarm())
+        self.assertEqual(["dispatched, started=False", f"policy, watched={[wake_fd]}"], order)
+        self.assertIn(screen._input_fileno(), run.watched())
+        run.input_watch()
+        self.assertEqual(["a", "b", "window resize"], [key for keys in run.filtered for key in keys])
+        self.assertEqual([(signal.SIGTSTP, signal.SIG_DFL, False)], self.signals.stops)
+
+    def test_unclaimed_request_expires_and_the_screen_comes_back(self) -> None:
+        run, pending = self._paused()
+        alarm = run.deadline_alarm()
+        self.assertIsNotNone(alarm)
+
+        alarm()
+
+        self.assertIs(_State.ACTIVE, run.screen._lifecycle.state)
+        request = pending.popleft()
+        with request as claimed:
+            self.assertFalse(claimed)
+        self.assertEqual(SuspendOutcome.EXPIRED, request.outcome)
+        self.assertEqual([], self.signals.stops)
+
+    def test_block_that_does_not_allow_the_restart_leaves_the_screen_stopped(self) -> None:
+        """keep_stopped(), an exception from the block, and a failed handler restore; an error caught in it restarts."""
+
+        def keep_stopped(request: SuspendRequest) -> None:
+            request.stop_process()
+            request.keep_stopped()
+
+        def raise_after_the_stop(request: SuspendRequest) -> None:
+            try:
+                request.stop_process()
+            finally:
+                raise OSError("redirect_descriptors failed")
+
+        def caught(request: SuspendRequest) -> None:
+            try:
+                raise OSError("handled")
+            except OSError:
+                request.stop_process()
+
+        for block, restarts in ((keep_stopped, False), (raise_after_the_stop, False), (caught, True)):
+            with self.subTest(block=block.__name__):
+                callbacks: list[SuspendRequest] = []
+                run, pending = self._paused()
+                request = pending.popleft()
+                request.add_restart_callback(callbacks.append)
+
+                try:
+                    with request:
+                        block(request)
+                except OSError:
+                    pass
+                run.wake_watch()
+
+                self.assertEqual(restarts, run.screen.started)
+                self.assertEqual([request] if restarts else [], callbacks)
+                if restarts:
+                    continue
+                self.assertIs(_State.INACTIVE, run.screen._lifecycle.state)
+                self.assertEqual(set(), run.watched())
+                ran: list[bool] = []
+                run.loop.set_alarm_in(0, lambda *_args: ran.append(True))
+                # the first pass of a loop that did something only goes idle
+                for _pass in range(3):
+                    run.event_loop._loop()
+                self.assertEqual([True], ran)
+                run.screen.start()
+                self.assertTrue(run.screen.started)
+
+    def test_failed_handler_restore_leaves_the_screen_stopped(self) -> None:
+        signal.signal(signal.SIGTSTP, lambda _signum, _frame: None)
+        run, pending = self._paused()
+        request = pending.popleft()
+        real_signal = signal.signal
+
+        def refuse_restore(signum: int, handler: typing.Any) -> typing.Any:
+            if signum == signal.SIGTSTP and handler is not signal.SIG_DFL:
+                raise OSError("restore refused")
+            return real_signal(signum, handler)
+
+        with mock.patch("signal.signal", side_effect=refuse_restore), self.assertRaises(OSError), request:
+            request.stop_process()
+        run.wake_watch()
+
+        self.assertEqual(SuspendOutcome.RESTORE_FAILED, request.outcome)
+        self.assertFalse(run.screen.started)
+        self.assertIs(_State.INACTIVE, run.screen._lifecycle.state)
+
+    def test_shutdown_while_the_main_thread_holds_the_claim(self) -> None:
+        run, pending = self._paused()
+        request = pending.popleft()
+        callbacks: list[SuspendRequest] = []
+        request.add_restart_callback(callbacks.append)
+        self.assertTrue(request.__enter__())
+
+        run.stop()
+
+        self.assertFalse(run.screen.started)
+        self.assertIs(_State.INACTIVE, run.screen._lifecycle.state)
+        with self.assertRaises(RuntimeError):
+            run.screen.start()
+        request.__exit__(None, None, None)
+        with self.assertRaises(BlockingIOError):
+            run.screen._resize_pipe_rd.recv(16)
+        self.assertEqual(SuspendOutcome.CANCELLED, request.outcome)
+        self.assertEqual([], callbacks)
+        run.screen.start()
+        self.assertTrue(run.screen.started)
+
+    def test_shutdown_while_pending_cancels_the_request(self) -> None:
+        run, pending = self._paused()
+
+        run.stop()
+
+        request = pending.popleft()
+        with request as claimed:
+            self.assertFalse(claimed)
+        self.assertEqual(SuspendOutcome.CANCELLED, request.outcome)
+        self.assertFalse(run.screen.started)
+
+    def test_start_while_pending_cancels_and_starts(self) -> None:
+        run, pending = self._paused()
+
+        run.screen.start()
+
+        self.assertTrue(run.screen.started)
+        self.assertIs(_State.ACTIVE, run.screen._lifecycle.state)
+        self.assertEqual(SuspendOutcome.CANCELLED, pending.popleft().outcome)
+
+    def test_start_refuses_a_claim_made_while_it_cancels(self) -> None:
+        """The main thread claims between start()'s look at the request and its cancel: the screen stays stopped."""
+        run, pending = self._paused()
+        request = pending.popleft()
+        real_cancel = SuspendRequest._cancel
+
+        def claimed_first(cancelled: SuspendRequest) -> bool:
+            self.assertTrue(cancelled.__enter__())
+            return real_cancel(cancelled)
+
+        with (
+            mock.patch.object(SuspendRequest, "_cancel", autospec=True, side_effect=claimed_first),
+            self.assertRaises(RuntimeError),
+        ):
+            run.screen.start()
+
+        self.assertFalse(run.screen.started)
+        request.__exit__(None, None, None)
+
+    def test_restart_callback_that_stops_ends_the_way_back(self) -> None:
+        for stopper in ("screen", "loop"):
+            with self.subTest(stopper=stopper):
+                run, pending = self._paused()
+                request = pending.popleft()
+                later: list[SuspendRequest] = []
+                request.add_restart_callback(lambda _r: run.screen.stop() if stopper == "screen" else run.stop())
+                request.add_restart_callback(later.append)
+                with request:
+                    request.stop_process()
+
+                run.wake_watch()
+
+                self.assertEqual([], later)
+                self.assertFalse(run.screen.started)
+                self.assertIs(_State.INACTIVE, run.screen._lifecycle.state)
+                self.assertNotIn(run.screen._input_fileno(), run.watched())
+
+    def test_restart_callback_that_raises_stops_the_screen_after_the_others(self) -> None:
+        run, pending = self._paused()
+        request = pending.popleft()
+        later: list[SuspendRequest] = []
+        request.add_restart_callback(lambda _r: (_ for _ in ()).throw(ValueError("policy failed")))
+        request.add_restart_callback(later.append)
+        with request:
+            request.stop_process()
+
+        with self.assertRaisesRegex(ValueError, "policy failed"):
+            run.wake_watch()
+
+        self.assertEqual([request], later)
+        self.assertFalse(run.screen.started)
+        self.assertIs(_State.INACTIVE, run.screen._lifecycle.state)
+
+    def test_dispatcher_that_raises_before_the_claim_lets_the_loop_go_on(self) -> None:
+        def dispatch(_request: SuspendRequest) -> None:
+            raise ValueError("dispatch failed")
+
+        pending: collections.deque[SuspendRequest] = collections.deque()
+        screen = self.make_started_screen(suspend_dispatch=lambda request: (pending.append(request), dispatch(request)))
+        run = _PausedLoop(self, screen)
+        os.write(self.write_fd, b"ab")
+        screen.request_suspend()
+
+        with self.assertLogs(screen.logger, "ERROR"):
+            run.input_watch()
+
+        self.assertTrue(screen.started)
+        self.assertEqual(SuspendOutcome.CANCELLED, pending.popleft().outcome)
+        os.write(self.write_fd, b"c")
+        run.input_watch()
+        self.assertEqual(["a", "b", "window resize", "c"], [key for keys in run.filtered for key in keys])
+
+    def test_dispatcher_that_raises_after_the_claim_waits_for_the_claim(self) -> None:
+        claims: list[SuspendRequest] = []
+
+        def dispatch(request: SuspendRequest) -> None:
+            request.__enter__()
+            claims.append(request)
+            raise ValueError("wake-up write failed")
+
+        screen = self.make_started_screen(suspend_dispatch=dispatch)
+        run = _PausedLoop(self, screen)
+        screen.request_suspend()
+        with self.assertLogs(screen.logger, "ERROR"):
+            run.input_watch()
+        self.assertIs(_State.PAUSED, screen._lifecycle.state)
+
+        request = claims.pop()
+        request.stop_process()
+        request.__exit__(None, None, None)
+        run.wake_watch()
+
+        self.assertTrue(screen.started)
+        os.write(self.write_fd, b"c")
+        run.input_watch()
+        self.assertIn("c", [key for keys in run.filtered for key in keys])
+
+    def test_dispatcher_that_raises_exit_main_loop_lets_the_request_go(self) -> None:
+        pending: collections.deque[SuspendRequest] = collections.deque()
+
+        def dispatch(request: SuspendRequest) -> None:
+            pending.append(request)
+            raise urwid.ExitMainLoop
+
+        screen = self.make_started_screen(suspend_dispatch=dispatch)
+        run = _PausedLoop(self, screen)
+        screen.request_suspend()
+
+        with self.assertRaises(urwid.ExitMainLoop):
+            run.input_watch()
+
+        self.assertIs(_State.INACTIVE, screen._lifecycle.state)
+        self.assertEqual(SuspendOutcome.CANCELLED, pending.popleft().outcome)
+
+    def test_request_recorded_while_main_loop_starts_is_dispatched(self) -> None:
+        """MainLoop.start() starts the screen before it hooks the input, so the request waits for the first read."""
+        pending: collections.deque[SuspendRequest] = collections.deque()
+        screen = self.make_started_screen(suspend_dispatch=pending.append)
+        screen.stop()
+        replies: list[SuspendReply] = []
+
+        with mock.patch.object(
+            screen, "_detect_terminal_modes", side_effect=lambda: replies.append(screen.request_suspend())
+        ):
+            run = _PausedLoop(self, screen)
+        run.wake_watch()
+
+        self.assertEqual([SuspendReply.RECORDED], replies)
+        self.assertEqual(1, len(pending))
+        self.assertIs(_State.PAUSED, screen._lifecycle.state)

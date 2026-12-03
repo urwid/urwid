@@ -2,11 +2,15 @@
 
 from __future__ import annotations
 
+import collections
+import contextlib
 import os
+import select
 import signal
 import threading
 import typing
 import unittest
+from unittest import mock
 
 import urwid
 from tests.display.posix_raw_display.util import IS_WINDOWS
@@ -18,6 +22,7 @@ if not IS_WINDOWS:
     import termios
 
     from urwid.display._posix_raw_display import Screen
+    from urwid.display._posix_suspend import SuspendOutcome, SuspendRequest
 
 # seconds a test waits for the loop thread before it fails, so a regression fails the run instead of hanging it
 _TIMEOUT = 10.0
@@ -72,7 +77,19 @@ class _Pty:
 class _ThreadedRun:
     """A :class:`urwid.MainLoop` run in its own thread, recording the keys it does not handle."""
 
-    def __init__(self, test: unittest.TestCase, screen: Screen) -> None:
+    def __init__(
+        self,
+        test: unittest.TestCase,
+        screen: Screen,
+        *,
+        event_loop: urwid.EventLoop | None = None,
+        suspend_key: str | None = None,
+    ) -> None:
+        """Make the loop; it runs once :meth:`start` is called.
+
+        :param event_loop: the event loop to run on; the default one of :class:`urwid.MainLoop` when None.
+        :param suspend_key: a key bound to :meth:`Screen.request_suspend`, as an application binds Ctrl+Z.
+        """
         self.keys: list[str] = []
         self.sizes: list[tuple[int, int]] = []
         # notified when a key or a size is recorded
@@ -84,9 +101,12 @@ class _ThreadedRun:
             urwid.SolidFill(),
             screen=screen,
             handle_mouse=False,
-            unhandled_input=lambda key: self._record(self.keys, key),
+            unhandled_input=lambda key: (
+                screen.request_suspend() if key == suspend_key else self._record(self.keys, key)
+            ),
             resized=lambda size: self._record(self.sizes, size),
             resize_delay=0,
+            event_loop=event_loop,
         )
         self.loop.set_alarm_in(0, lambda *_args: self.started.set())
         # a guard: the loop ends on its own when a test never gets to end it
@@ -199,3 +219,158 @@ class TestOffMainThread(unittest.TestCase):
         screen.notify_resize()
         run.wait_for(lambda: run.sizes == [(30, 7)])
         run.finish()
+
+
+class _FakeEngine:
+    """The main thread of an application whose loop runs in another thread: it claims suspends at its safe points.
+
+    It follows the example of the documentation: the dispatcher publishes the request, then wakes the main thread
+    through a pipe its waits select on; the main thread drains the pipe, claims, puts the terminal back, stops the
+    process and redirects again.
+    """
+
+    def __init__(self, test: unittest.TestCase, order: list[object]) -> None:
+        self.order = order
+        self.pending: collections.deque[SuspendRequest] = collections.deque()
+        self.outcomes: list[SuspendOutcome | None] = []
+        self.wake_r, self.wake_w = os.pipe()
+        for fd in (self.wake_r, self.wake_w):
+            os.set_blocking(fd, False)
+            test.addCleanup(os.close, fd)
+        self.screen: Screen | None = None
+
+    def dispatch(self, request: SuspendRequest) -> None:
+        """Run in the loop's thread, with the screen stopped."""
+        if self.screen is None:
+            raise RuntimeError("The engine has a screen.")
+        self.order.append(("screen stopped", self.screen.started))
+        request.add_restart_callback(self.apply_tty_key_policy)
+        self.pending.append(request)
+        with contextlib.suppress(BlockingIOError):
+            os.write(self.wake_w, b"\0")
+
+    def apply_tty_key_policy(self, _request: object = None) -> None:
+        """Turn the suspend key off, so Ctrl+Z arrives as a key; also run as a restart callback."""
+        if self.screen is None:
+            raise RuntimeError("The engine has a screen.")
+        self.screen.tty_signal_keys(susp="undefined")
+        self.order.append(("key policy applied", self.screen.started))
+
+    def wait_and_claim(self) -> None:
+        """Wait for a wake-up as a blocking wait of the engine does, then claim at the safe point."""
+        ready, _w, _x = select.select([self.wake_r], [], [], _TIMEOUT)
+        if not ready:
+            raise AssertionError("no suspend was dispatched")
+        with contextlib.suppress(BlockingIOError):
+            while os.read(self.wake_r, 4096):
+                pass
+        while self.pending:
+            request = self.pending.popleft()
+            with request as claimed:
+                if claimed:
+                    try:
+                        self.order.append("descriptors back")
+                        request.stop_process()
+                        self.order.append(("handler back", signal.getsignal(signal.SIGTSTP) == self.handler))
+                    finally:
+                        self.order.append("descriptors redirected")
+            self.outcomes.append(request.outcome)
+
+    def handler(self, _signum: int, _frame: object) -> None:
+        """The application's SIGTSTP handler: only a request to the screen."""
+        if self.screen is not None:
+            self.screen.request_suspend()
+
+
+@unittest.skipIf(IS_WINDOWS, "_posix_raw_display is not importable on Windows (no fcntl/termios/tty)")
+class TestSuspendOffMainThread(unittest.TestCase):
+    """A suspend of a loop that runs in another thread, handed to an application's main thread to claim."""
+
+    def setUp(self) -> None:
+        handlers = {signum: signal.getsignal(signum) for signum in (signal.SIGWINCH, signal.SIGTSTP)}
+
+        def restore() -> None:
+            for signum, handler in handlers.items():
+                signal.signal(signum, handler)
+
+        self.addCleanup(restore)
+        self.order: list[object] = []
+        for target in ("os.kill", "os.killpg"):
+            patcher = mock.patch(target)
+            self.addCleanup(patcher.stop)
+            patcher.start()
+        patcher = mock.patch("signal.pthread_kill", side_effect=self._record_stop)
+        self.addCleanup(patcher.stop)
+        patcher.start()
+
+    def _record_stop(self, _thread: int, signum: int) -> None:
+        self.order.append(("stop", signum, signal.getsignal(signal.SIGTSTP)))
+
+    def _event_loops(self) -> list[tuple[str, typing.Callable[[], urwid.EventLoop]]]:
+        def asyncio_loop() -> urwid.EventLoop:
+            import asyncio  # pylint: disable=import-outside-toplevel  # only this case needs it
+
+            loop = asyncio.new_event_loop()
+            self.addCleanup(loop.close)
+            return urwid.AsyncioEventLoop(loop=loop)
+
+        return [("select", urwid.SelectEventLoop), ("asyncio", asyncio_loop)]
+
+    def test_suspend_is_claimed_in_the_main_thread_and_the_loop_comes_back(self) -> None:
+        """The request comes from the application's SIGTSTP handler, or from a Ctrl+Z binding under the key policy.
+
+        Recorded order: screen stopped, descriptors back, the stop with the default disposition, handler back,
+        descriptors redirected, key policy applied on the started screen; then the resize after the restart,
+        and a key typed after it.
+        """
+        for loop_name, make_loop in self._event_loops():
+            for trigger in ("signal", "ctrl z"):
+                with self.subTest(loop=loop_name, trigger=trigger):
+                    self.order.clear()
+                    self._run_suspend(make_loop(), trigger)
+
+    def _run_suspend(self, event_loop: urwid.EventLoop, trigger: str) -> None:
+        terminal = _Pty(self, 20, 5)
+        operator_susp = termios.tcgetattr(terminal.input.fileno())[6][termios.VSUSP]
+        engine = _FakeEngine(self, self.order)
+        screen = Screen(
+            input=terminal.input,
+            output=terminal.output,
+            install_signal_handlers=False,
+            suspend_dispatch=engine.dispatch,
+        )
+        engine.screen = screen
+        signal.signal(signal.SIGTSTP, engine.handler)
+        run = _ThreadedRun(self, screen, event_loop=event_loop, suspend_key="ctrl z")
+
+        run.start()
+        engine.apply_tty_key_policy()
+        self.order.clear()
+        # the loop reads keys before the suspend
+        terminal.type_keys(b"ab")
+        run.wait_for(lambda: run.keys == ["a", "b"])
+        if trigger == "signal":
+            signal.raise_signal(signal.SIGTSTP)
+        else:
+            terminal.type_keys(b"\x1a")
+        engine.wait_and_claim()
+        run.wait_for(lambda: len(run.sizes) == 1)
+        policy_susp = termios.tcgetattr(terminal.input.fileno())[6][termios.VSUSP]
+        terminal.type_keys(b"c")
+        run.wait_for(lambda: run.keys == ["a", "b", "c"])
+        run.finish()
+
+        self.assertEqual(
+            [
+                ("screen stopped", False),
+                "descriptors back",
+                ("stop", signal.SIGTSTP, signal.SIG_DFL),
+                ("handler back", True),
+                "descriptors redirected",
+                ("key policy applied", True),
+            ],
+            self.order,
+        )
+        self.assertEqual([SuspendOutcome.SIGNALLED], engine.outcomes)
+        self.assertIn(policy_susp, (0, b"\x00"))
+        self.assertEqual(operator_susp, termios.tcgetattr(terminal.input.fileno())[6][termios.VSUSP])
