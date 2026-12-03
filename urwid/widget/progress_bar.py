@@ -78,11 +78,11 @@ class ProgressBar(Widget):
         └──────────────────┘
         """
         super().__init__()
-        self.normal = normal
-        self.complete = complete
+        self._normal = normal
+        self._complete = complete
         self._current = current
         self._done = done
-        self.satt = satt
+        self._satt = satt
         # The label widget is built on first render rather than here, so that an unsupported
         # `text_align` keeps raising from `render` as it did when the widget was built per call.
         self._label: Text | None = None
@@ -92,19 +92,11 @@ class ProgressBar(Widget):
         """Set the current progress.
 
         A :class:`ProgressBar` is invalidated only when the value or its type changes.
-        The type counts because equal values of different numeric types can round to different bar widths.
         An instance of a subclass is invalidated on every call, since the subclass may draw from other state.
 
         :param current: current progress
         """
-        unchanged = (
-            type(self) is ProgressBar  # pylint: disable=unidiomatic-typecheck  # subclasses are excluded on purpose
-            and type(current) is type(self._current)
-            and current == self._current
-        )
-        self._current = current
-        if not unchanged:
-            self._invalidate()
+        self._set_attribute("_current", current)
 
     current = property(lambda self: self._current, set_completion)
 
@@ -121,14 +113,54 @@ class ProgressBar(Widget):
 
         :param done: progress amount at 100%
         """
+        self._set_attribute("_done", done)
+
+    def _set_attribute(self, name: str, value: object) -> None:
+        """Store ``value`` in the private attribute ``name`` and invalidate the bar.
+
+        A :class:`ProgressBar` is not invalidated when the value and its type are unchanged.
+        The type counts because equal values of different numeric types can round to different bar widths.
+        An instance of a subclass is invalidated on every call, since the subclass may draw from other state.
+        Such an instance may set a public attribute before :meth:`__init__` has stored the private one.
+        """
         unchanged = (
             type(self) is ProgressBar  # pylint: disable=unidiomatic-typecheck  # subclasses are excluded on purpose
-            and type(done) is type(self._done)
-            and done == self._done
+            and type(value) is type(getattr(self, name))
+            and value == getattr(self, name)
         )
-        self._done = done
+        setattr(self, name, value)
         if not unchanged:
             self._invalidate()
+
+    @property
+    def normal(self) -> Hashable:
+        """Return the display attribute of the incomplete part of the bar."""
+        return self._normal
+
+    @normal.setter
+    def normal(self, normal: Hashable) -> None:
+        """Set the display attribute of the incomplete part of the bar."""
+        self._set_attribute("_normal", normal)
+
+    @property
+    def complete(self) -> Hashable:
+        """Return the display attribute of the complete part of the bar."""
+        return self._complete
+
+    @complete.setter
+    def complete(self, complete: Hashable) -> None:
+        """Set the display attribute of the complete part of the bar."""
+        self._set_attribute("_complete", complete)
+
+    @property
+    def satt(self) -> Hashable:
+        """Return the display attribute of the smoothed part of the bar, or ``None`` for no smoothing."""
+        return self._satt
+
+    @satt.setter
+    def satt(self, satt: Hashable) -> None:
+        """Set the display attribute of the smoothed part of the bar, or ``None`` for no smoothing."""
+        self._set_attribute("_satt", satt)
 
     def rows(self, size: tuple[int], focus: bool = False) -> int:
         """Return the number of rows the progress bar occupies, always 1."""
