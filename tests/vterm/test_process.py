@@ -156,7 +156,7 @@ class TermProcessTest(TermTestBase):
     def test_failed_start_is_undone(self) -> None:
         """Undo a start that fails at any step, from a focused render or from a key, and raise the error of that step.
 
-        A start that fails in the transport, before or after the fork, leaves the widget not started,
+        A start that fails in the transport, before or after the child starts, leaves the widget not started,
         and the next render starts it.
         A failure after the start ends the child without a ``"closed"`` signal, and the widget renders as terminated.
         An error of the cleanup is logged instead of raised.
@@ -171,13 +171,18 @@ class TermProcessTest(TermTestBase):
             return mock.patch.object(self.event_loop, "watch_file", side_effect=failure)
 
         for label, patches, child_started, logged in (
-            ("fork", lambda: [mock.patch("urwid.vterm._pty.pty.fork", side_effect=failure)], False, False),
-            ("first resize", lambda: [mock.patch("urwid.vterm._pty.fcntl.ioctl", side_effect=failure)], False, False),
+            ("start", lambda: [mock.patch("urwid.vterm._pty.start_child", side_effect=failure)], False, False),
+            (
+                "master made non-blocking",
+                lambda: [mock.patch("urwid.vterm._pty.fcntl.fcntl", side_effect=failure)],
+                False,
+                False,
+            ),
             ("canvas", lambda: [mock.patch("urwid.vterm._view.TermCanvas", side_effect=failure)], True, False),
             ("watch", lambda: [watch_failing()], True, False),
             (
                 "watch, then the resize of the rollback",
-                lambda: [watch_failing(), mock.patch("urwid.vterm._pty.fcntl.ioctl", side_effect=[0, failure])],
+                lambda: [watch_failing(), mock.patch("urwid.vterm._pty.fcntl.ioctl", side_effect=failure)],
                 True,
                 True,
             ),
@@ -221,6 +226,8 @@ class TermProcessTest(TermTestBase):
                     else:
                         self.assertIsNone(self.term.pid)
                         self.assertFalse(self.term.has_focus)
+                        # a child the transport started before the failure is ended and reaped
+                        self.assertEqual(label != "start", self.pty.reaped)
                         self.pty.reset()
                         self.term.render(self.termsize, focus=True)
                         self.assertEqual(self.term.pid, FAKE_PID)
@@ -460,9 +467,13 @@ class TermProcessTest(TermTestBase):
         self.assertIsNone(ref())
 
     def test_failed_exec_exits_the_child(self) -> None:
-        """Exit the forked child with status 127 when the command cannot be run, instead of returning to the caller."""
+        """Exit the forked child with status 127 when the command cannot be run, instead of returning to the caller.
+
+        A command is forked only where start_child() cannot start it, as in a frozen application.
+        """
         term = urwid.Terminal(["/nonexistent"])
         with (
+            mock.patch("urwid.vterm._pty.start_child", return_value=None),
             mock.patch("urwid.vterm._pty.pty.fork", return_value=(0, FAKE_MASTER_FD)),
             # fork_child() resets the child's signals, which here would be this process's
             mock.patch("urwid.vterm._pty.signal.signal"),
@@ -476,8 +487,9 @@ class TermProcessTest(TermTestBase):
         write.assert_called_once_with(2, b"/nonexistent: No such file\r\n")
 
     def test_command_starts_with_the_signals_python_ignores_at_their_defaults(self) -> None:
-        """Set SIGPIPE and SIGXFSZ back to their default actions before the command runs.
+        """Set SIGPIPE and SIGXFSZ back to their default actions before a forked command runs.
 
+        A command is forked only where start_child() cannot start it, as in a frozen application.
         Python ignores both, and a command inherits what Python ignores.
         ``yes | head -n 1`` then reports a broken pipe.
         A callable keeps Python's settings.
@@ -500,6 +512,7 @@ class TermProcessTest(TermTestBase):
                 order.signal.side_effect = signal_effect
                 term = urwid.Terminal(command)
                 with (
+                    mock.patch("urwid.vterm._pty.start_child", return_value=None),
                     mock.patch("urwid.vterm._pty.pty.fork", return_value=(0, FAKE_MASTER_FD)),
                     mock.patch("urwid.vterm._pty.signal.signal", order.signal),
                     mock.patch("urwid.vterm._pty.os.execvpe", order.execvpe),

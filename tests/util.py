@@ -381,7 +381,7 @@ def pipe_terminal() -> Iterator[tuple[urwid.Terminal, int]]:
     rd, wr = os.pipe()
     try:
         with (
-            mock.patch("urwid.vterm._pty.pty.fork", return_value=(1 << 30, rd)),
+            mock.patch("urwid.vterm._pty.start_child", return_value=(1 << 30, rd, None)),
             mock.patch("urwid.vterm._session.atexit"),
             mock.patch("urwid.vterm._pty.fcntl.ioctl", return_value=0),
             mock.patch("urwid.vterm._session.RealTerminal"),
