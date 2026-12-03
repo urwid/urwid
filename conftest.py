@@ -21,6 +21,7 @@ _PLATFORM_ONLY: typing.Final[dict[str, bool]] = {
     "_win32.py": IS_WINDOWS,
     "_win32_raw_display.py": IS_WINDOWS,
     "_conpty_api.py": IS_WINDOWS,
+    "_ctty.py": not IS_WINDOWS,
     # ZMQEventLoop crashes the interpreter on Windows, so urwid never imports it there.
     "zmq_loop.py": not IS_WINDOWS,
 }

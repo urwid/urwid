@@ -272,8 +272,8 @@ class TermTestBase(unittest.TestCase):
 
         # An event loop that never runs: the tests feed the pty themselves, so a render reads nothing.
         self.event_loop = mock.Mock(spec=urwid.SelectEventLoop)
-        # The command is never actually executed:
-        # pty.fork is mocked to take the parent branch and os.execvpe is a no-op for safety.
+        # The command is never actually executed: start_child() is mocked to return a fake child,
+        # pty.fork to take the parent branch for a callable, and os.execvpe is a no-op for safety.
         self.term = urwid.Terminal(["/bin/false"], main_loop=self.event_loop)
         self.resize(80, 24)
 
@@ -322,6 +322,8 @@ class TermTestBase(unittest.TestCase):
 
     def _install_patches(self) -> None:
         patches = [
+            # no pipe to wait on, so input to the fake child is written at once
+            mock.patch("urwid.vterm._pty.start_child", return_value=(FAKE_PID, FAKE_MASTER_FD, None)),
             mock.patch("urwid.vterm._pty.pty.fork", return_value=(FAKE_PID, FAKE_MASTER_FD)),
             mock.patch("urwid.vterm._pty.os.read", side_effect=self.pty.read),
             mock.patch("urwid.vterm._pty.os.write", side_effect=self.pty.write),

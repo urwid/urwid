@@ -98,6 +98,16 @@ class Terminal(_TerminalInput):
         You can also provide a callable instead of a command, which will be executed in the subprocess;
         not on Windows, which has no fork.
         On Windows the child runs on a pseudoconsole, see :class:`ConPtyTransport`.
+        A command list is started without running code of this process in the child,
+        so other threads of the application cannot hold a lock the child needs.
+
+        .. warning::
+            A callable runs in a child forked from this process.
+            So does a command list in an application whose interpreter cannot run urwid's helper file,
+            such as a frozen application, and on PyPy, which has no :func:`os.posix_spawn`.
+            When the application has other threads, a lock one of them held at the fork stays locked in the child,
+            and the child can hang on it. Python 3.12 and later warn about such a fork.
+            Use a command list in a multithreaded application.
 
         ``env`` can be used to pass custom environment variables. If omitted,
         os.environ is used.
