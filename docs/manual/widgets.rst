@@ -149,6 +149,11 @@ content.
        weighted
    * - :class:`Tabs`
      - ``'box'``, and ``'flow'`` as well when every body is a flow widget
+   * - :class:`Collapsible`
+     - ``'box'``, and ``'flow'`` as well while collapsed or while the body is
+       a flow widget
+   * - :class:`CollapsibleTitle`
+     - ``'flow'``
    * - :class:`Overlay`
      - ``'box'``, and ``'flow'`` and ``'fixed'`` as well when the size and
        position options of the top widget allow it; see
@@ -1551,6 +1556,83 @@ was the last.  The ``"focus changed"`` signal reports the index, see
 somewhere else also updates that display after its own changes of
 ``contents``.  ``examples/calc.py`` uses the signal to move the number shown
 to the calculator of the selected tab.
+
+
+Collapsible Widgets
+-------------------
+
+:class:`Collapsible` shows a title row over a body, and shows the body only
+while the title is expanded.  The title is text markup or a flow widget::
+
+    details = urwid.Collapsible("Details", urwid.Edit("Name: ", "demo"))
+
+which renders 16 columns wide, collapsed and then expanded, as::
+
+    + Details
+
+    - Details
+    Name: demo
+
+:kbd:`enter` or a click on the title row toggles it.  The body is kept while
+it is hidden, so text typed into it survives a toggle.  :kbd:`down` on the
+title moves the focus into a selectable expanded body, and :kbd:`up` that the
+body leaves unhandled moves it back.  A collapse moves the focus to the title.
+
+The title row is a :class:`CollapsibleTitle`, available as
+:attr:`Collapsible.header`.  It holds the state, the indicators and the
+attribute maps, and the container reads them from it.  A ready
+:class:`CollapsibleTitle` can be passed as the title; it is then used as it
+is.  The ``"change"`` and ``"postchange"`` signals of the container are sent
+whichever object is toggled.  The indicators default to ``+`` and ``-``, which
+every terminal draws; ``CollapsibleTitle.Symbols`` has the triangles::
+
+    details = urwid.Collapsible(
+        "Details",
+        body,
+        indicators=(urwid.CollapsibleTitle.Symbols.TRIANGLE_RIGHT, urwid.CollapsibleTitle.Symbols.TRIANGLE_DOWN),
+    )
+
+The title row keeps its indicator before its title when it is narrow.  With
+``w`` the width of the wider indicator:
+
+.. list-table::
+   :header-rows: 1
+
+   * - Columns
+     - Drawn
+   * - 0
+     - one empty row
+   * - 1 to ``w``
+     - the indicator, cut to the width
+   * - ``w + 1``
+     - the indicator and the space after it
+   * - ``w + 2`` and more
+     - the indicator, the space and the title in the columns left
+
+Collapsed, or expanded with a flow body, the container is a flow widget of the
+title rows and the body rows.  A box body makes it a box widget while it is
+expanded: give it a weighted option in a :class:`Pile`, or wrap the body in a
+:class:`BoxAdapter` of a fixed height.  A weighted option keeps the rows of the
+body while it is collapsed; a ``"postchange"`` handler can switch the option to
+``'pack'``::
+
+    def follow(widget: urwid.Collapsible, _old: bool) -> None:
+        option = pile.options("weight", 1) if widget.expanded else pile.options("pack")
+        pile.contents[0] = (widget, option)
+
+    urwid.connect_signal(details, "postchange", follow)
+
+At a box size the title takes rows first.  A flow body taller than the rows
+left is shown from its top, or lower when that is needed to show its cursor.
+A part takes keys and mouse events only while it shows at least one row, but
+``focus_position`` keeps the stored part, so a larger size gives the body its
+input back.
+
+In a :class:`ListBox` row, a title and a flow body keep one height whether
+they are rendered in focus or not: a height that changes with the focus can
+make the list box raise :exc:`ListBoxError` when the focus moves.  A body of
+thousands of rows is better served by rows of the list itself than by one
+:class:`Collapsible` row, since the list box renders the whole focus row.
 
 
 Notifications Widgets

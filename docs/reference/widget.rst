@@ -320,6 +320,13 @@ Tabs
 
 .. autoclass:: urwid.widget.constants.OverflowSymbols
 
+Collapsible
+~~~~~~~~~~~
+
+.. autoclass:: Collapsible
+
+.. autoclass:: CollapsibleTitle
+
 BoxAdapter
 ~~~~~~~~~~
 
