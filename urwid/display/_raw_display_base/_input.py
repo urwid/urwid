@@ -312,7 +312,7 @@ class _InputScreen(_ModesScreen):
 
         # Note: event_loop may be None for 100% synchronous support, only used
         # by get_input.  Not documented because you shouldn't be doing it.
-        if self._input_timeout and event_loop:
+        if self._input_timeout and event_loop is not None:
             event_loop.remove_alarm(self._input_timeout)
             self._input_timeout = None
 
@@ -327,7 +327,7 @@ class _InputScreen(_ModesScreen):
                 self._partial_codes = []
                 self.parse_input(event_loop, callback, partial_codes, wait_for_more=False)
 
-            if event_loop:
+            if event_loop is not None:
                 self._input_timeout = event_loop.alarm(self.complete_wait, _parse_incomplete_input)
 
         # formats the whole input burst, so it is skipped unless the record is emitted
@@ -351,7 +351,7 @@ class _InputScreen(_ModesScreen):
                 output_codes.append("window resize")
             logger.debug('Added "window resize" to the codes')
 
-        if callback:
+        if callback is not None:
             callback(output_codes, raw_codes)
             return None
 

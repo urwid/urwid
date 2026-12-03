@@ -53,30 +53,39 @@ class TestParseInput(unittest.TestCase):
 
     def test_incomplete_sequence_waits_for_more_input(self) -> None:
         """Keep a sequence the codes end in the middle of for the next read, decoding it alone if none comes."""
-        s = urwid.display.raw.Screen()
-        event_loop = mock.Mock()
-        callback = mock.Mock()
+        # an event loop or a callback that is false in a boolean context is used all the same: only None is "not given"
+        for label, truthy in (("truthy", True), ("false in a boolean context", False)):
+            with self.subTest(label):
+                s = urwid.display.raw.Screen()
+                event_loop = mock.MagicMock(**{"__bool__.return_value": truthy})
+                callback = mock.MagicMock(**{"__bool__.return_value": truthy})
 
-        s.parse_input(event_loop, callback, [ord("a"), *b"\x1b[B", 27, ord("[")])
+                self.assertIsNone(s.parse_input(event_loop, callback, [ord("a"), *b"\x1b[B", 27, ord("[")]))
 
-        callback.assert_called_once_with(["a", "down"], [ord("a"), *b"\x1b[B"])
-        self.assertEqual([27, ord("[")], s._partial_codes)
-        event_loop.alarm.assert_called_once()
-        delay, parse_incomplete_input = event_loop.alarm.call_args.args
-        self.assertEqual(s.complete_wait, delay)
+                callback.assert_called_once_with(["a", "down"], [ord("a"), *b"\x1b[B"])
+                self.assertEqual([27, ord("[")], s._partial_codes)
+                event_loop.alarm.assert_called_once()
+                delay, parse_incomplete_input = event_loop.alarm.call_args.args
+                self.assertEqual(s.complete_wait, delay)
 
-        # the next read starts with the codes still waiting
-        with mock.patch.object(s, "_get_input_codes", return_value=[ord("A")]):
-            self.assertEqual([27, ord("["), ord("A")], s.get_available_raw_input())
+                # the next read starts with the codes still waiting
+                with mock.patch.object(s, "_get_input_codes", return_value=[ord("A")]):
+                    self.assertEqual([27, ord("["), ord("A")], s.get_available_raw_input())
 
-        # with no more input before the alarm, the codes waiting are decoded as they are
-        callback.reset_mock()
-        s._partial_codes = [27, ord("[")]
-        parse_incomplete_input()
+                # with no more input before the alarm, the codes waiting are decoded as they are
+                callback.reset_mock()
+                s._partial_codes = [27, ord("[")]
+                parse_incomplete_input()
 
-        callback.assert_called_once_with(["meta ["], [27, ord("[")])
-        self.assertEqual([], s._partial_codes)
-        self.assertIsNone(s._input_timeout)
+                callback.assert_called_once_with(["meta ["], [27, ord("[")])
+                self.assertEqual([], s._partial_codes)
+                self.assertIsNone(s._input_timeout)
+
+                # new input before the alarm removes it
+                s.parse_input(event_loop, callback, [27, ord("[")])
+                pending = s._input_timeout
+                s.parse_input(event_loop, callback, [ord("A")])
+                event_loop.remove_alarm.assert_called_once_with(pending)
 
     def test_resize_throttle_waits_no_longer_than_the_caller_allows(self) -> None:
         """Wait for more input after repeated resizes only within max_wait, so an alarm due sooner is not held up."""
