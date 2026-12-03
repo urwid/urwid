@@ -56,7 +56,12 @@ class ConPtyWindowsTest(unittest.TestCase):
     def test_environment(self) -> None:
         """Give the program the environment, a character outside the BMP included."""
         env = {**os.environ, "URWID_CONPTY_TEST": "x\U0001f600y"}
-        transport = self.started("import os; print(ascii(os.environ['URWID_CONPTY_TEST']))", env)
+        # PyPy reads a character outside the BMP from its environment as an uncombined surrogate pair
+        transport = self.started(
+            "import os; value = os.environ['URWID_CONPTY_TEST']; "
+            "print(ascii(value.encode('utf-16-le', 'surrogatepass').decode('utf-16-le')))",
+            env,
+        )
         self.assertIn(b"'x\\U0001f600y'", read_until_eof(transport))
 
     def test_input_and_resize(self) -> None:
