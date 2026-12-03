@@ -264,7 +264,7 @@ class ListBoxHomeEndModeTest(unittest.TestCase):
                 [SelectableText("\n".join("pqrs")), urwid.Text("f")],
                 "bottom",
                 0,
-                ["p", "q", "r"],
+                ["q", "r", "s"],
             ),
             ("nothing beyond", [SelectableText("x"), urwid.Text("t")], "top", 0, ["x", "t", ""]),
         )
@@ -276,6 +276,21 @@ class ListBoxHomeEndModeTest(unittest.TestCase):
                 self.assertTrue(lbox.scroll_to_selectable((6, 3), end))
                 self.assertEqual(position, lbox.focus_position)
                 self.assertEqual(rows, [line.decode().rstrip() for line in lbox.render((6, 3), focus=True).text])
+
+    def test_zero_rows_with_focus_aligned_to_bottom(self) -> None:
+        """A view with no rows places a multi-row focus aligned to the bottom without raising."""
+        cases = (
+            ("pending bottom valign", "top", 1),
+            ("bottom end", "bottom", 2),
+        )
+        for label, end, position in cases:
+            with self.subTest(label):
+                edit = urwid.Edit("", "1\n2\n3\n4", multiline=True)
+                lbox = urwid.ListBox(urwid.SimpleFocusListWalker([urwid.Text("t"), urwid.Button("a"), edit]))
+                lbox.focus_position = 2
+                lbox.set_focus_valign("bottom")
+                self.assertTrue(lbox.scroll_to_selectable((10, 0), end))
+                self.assertEqual(position, lbox.focus_position)
 
     def test_pending_focus_is_replaced(self) -> None:
         """A focus or an alignment set before the call does not replace the placement at the next render."""

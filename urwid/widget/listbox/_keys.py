@@ -374,6 +374,8 @@ class _ListBoxKeys(_ListBoxMoves[_K]):
 
         The widgets between *end* and the new focus are shown as far as the view has room for them,
         so a heading above the first selectable widget stays in view.
+        A widget taller than the view shows its last rows when *end* is ``"bottom"``,
+        or the rows from its cursor down when its cursor is above them.
         Unlike :meth:`focus_first_selectable` and :meth:`focus_last_selectable`,
         it places the view, and it does not enter the widget.
 
@@ -425,7 +427,16 @@ class _ListBoxKeys(_ListBoxMoves[_K]):
                 break
             beyond += neighbour.rows((maxcol,), False)
         shown = max(0, min(beyond, room))
-        self.change_focus(size, typing.cast("_K", position), offset_inset=max(0, room - shown) if last else shown)
+        if not last:
+            offset_inset = shown
+        elif maxrow:
+            # A widget taller than the view gets a negative room, so at the bottom it shows its last rows.
+            offset_inset = room - shown
+        else:
+            offset_inset = 0  # a view with no rows shows no row of the widget to choose from
+        self.change_focus(size, typing.cast("_K", position), offset_inset=offset_inset)
+        if offset_inset < 0:
+            self.make_cursor_visible(size)
         return True
 
     def _keypress_max_left(self, size: tuple[int, int]) -> None:
