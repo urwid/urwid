@@ -329,7 +329,17 @@ class _ListBoxFocus(Widget, SelectNavigationMixin[_K], _UnfocusedFocusAttrMixin)
         self,
         valign: Literal["top", "middle", "bottom"] | VAlign | tuple[Literal["relative", WHSettings.RELATIVE], int],
     ) -> None:
-        """Set the focus widget's display offset and inset.
+        r"""Set the focus widget's display offset and inset.
+
+        A focus widget taller than the list box shows its last rows with ``'bottom'``, or the rows from its cursor down
+        when its cursor is above them, and its first rows with any other alignment.
+
+        >>> import urwid
+        >>> listbox = urwid.ListBox([urwid.Text("title"), urwid.Text("1\n2\n3\n4")])
+        >>> listbox.focus_position = 1
+        >>> listbox.set_focus_valign("bottom")
+        >>> [line.decode() for line in listbox.render((5, 2)).text]
+        ['3    ', '4    ']
 
         :param valign: one of: 'top', 'middle', 'bottom' ('relative', percentage 0=top 100=bottom)
         """
@@ -418,6 +428,15 @@ class _ListBoxFocus(Widget, SelectNavigationMixin[_K], _UnfocusedFocusAttrMixin)
         if focus_widget is None:
             return
 
+        if vt == VAlign.BOTTOM and maxrow:
+            # The focus widget is laid out in focus, as shift_focus() measures it.
+            # calculate_top_bottom_filler() never returns a negative top, so it would show the first rows instead.
+            focused_rows = focus_widget.rows((maxcol,), True)
+            if focused_rows > maxrow:
+                self.shift_focus((maxcol, maxrow), maxrow - focused_rows)
+                # Store the inset a focused render draws, also when this completes out of focus.
+                self.make_cursor_visible((maxcol, maxrow))
+                return
         rows = focus_widget.rows((maxcol,), focus)
         rtop, _rbot = calculate_top_bottom_filler(
             maxrow,
