@@ -37,6 +37,7 @@ from contextlib import suppress
 from ..abstract_loop import ExitMainLoop
 
 if typing.TYPE_CHECKING:
+    import concurrent.futures
     import socket
     from collections.abc import Callable
 
@@ -71,12 +72,18 @@ class _Activation:
 
 
 class _ThreadCall:
-    """One call queued by :meth:`MainLoop.call_from_thread`."""
+    """One call queued by :meth:`MainLoop.call_from_thread` or :meth:`MainLoop.submit_from_thread`."""
 
-    __slots__ = ("__weakref__", "call", "taken")
+    __slots__ = ("__weakref__", "call", "future", "taken")
 
-    def __init__(self, call: Callable[[], object]) -> None:
+    def __init__(
+        self,
+        call: Callable[[], object],
+        *,
+        future: concurrent.futures.Future[typing.Any] | None = None,
+    ) -> None:
         self.call: typing.Final = call
+        self.future: typing.Final = future  # the future submit_from_thread() returned, cancelled if the call is dropped
         # Set by the loop thread before it runs the call, so the sender can tell a call that ran from a dropped one.
         self.taken = False
 
@@ -94,7 +101,7 @@ class _ThreadCalls:
     run, which nothing reads any more, and never in the deque of a later run.
     """
 
-    __slots__ = ("__weakref__", "active", "calls", "drawn", "handle", "reader", "writer")
+    __slots__ = ("__weakref__", "active", "calls", "draw_requested", "drawn", "handle", "reader", "writer")
 
     def __init__(self, reader: socket.socket, writer: socket.socket) -> None:
         # append() and popleft() of a deque are atomic, so neither a thread nor a signal handler takes a lock.
@@ -104,6 +111,8 @@ class _ThreadCalls:
         self.handle: typing.Any = None  # the event loop's watch of reader
         self.active = True  # False once the run ended: a pass in progress stops after its current call
         self.drawn = True  # the screen was drawn since the last pass
+        # a MainLoop.request_redraw() wake-up is pending, so a further request sends none
+        self.draw_requested = False
 
 
 # Immutable tuples: a mutable default would be shared by every context of the process.

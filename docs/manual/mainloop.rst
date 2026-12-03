@@ -170,10 +170,26 @@ afterwards, :exc:`ExitMainLoop` raised by it stops the loop, and any other
 exception is logged.
 Calls run in the order they were made, and a call made after the loop stopped
 raises :exc:`RuntimeError`.
-With a screen that has no event loop support, such as the curses screen, a call
-waits for the next input or alarm unless the loop polls: see
+With a screen that has no event loop support, such as the curses screen, a call,
+like a :meth:`MainLoop.request_redraw` draw, waits for the next input or alarm
+unless the loop polls: see
 :ref:`screens-without-event-loop-support`.
 It is safe to call from a signal handler as well.
+
+A worker that needs what the call returns, or has to wait until the call has run,
+uses :meth:`MainLoop.submit_from_thread` instead.
+It returns a :class:`concurrent.futures.Future`::
+
+    def work(loop: urwid.MainLoop) -> None:
+        name = loop.submit_from_thread(name_edit.get_edit_text).result(timeout=10)
+        upload(name)
+
+The future resolves with the callback's result, or with the exception it raised,
+which is then not logged.
+It is cancelled when the loop stops before the call ran, so a waiting worker
+gets :exc:`concurrent.futures.CancelledError` instead of waiting forever.
+Never wait for the future on the loop's thread: the call runs on that thread, so
+the wait does not end.
 
 A worker that produces a stream of small updates, such as the lines of a log,
 does not make one call per line: each call costs a pass of the event loop.
@@ -339,6 +355,21 @@ This event loop integrates with the asyncio module in Python.
     which forward API of the same method from asyncio Event Loop run_in_executor_.
     A worker running there hands its results to the widgets with :meth:`MainLoop.call_from_thread`.
 
+The screen is drawn when asyncio goes back to idle after a callback that urwid registered: an alarm,
+a watched file, input, or a :meth:`MainLoop.call_from_thread` call.
+A widget changed anywhere else is not drawn until one of those runs.
+That covers a callback given to asyncio directly, such as one from ``call_soon_threadsafe()``,
+and a coroutine that changes widgets after an ``await``.
+Such code calls :meth:`MainLoop.request_redraw` after its changes::
+
+    async def show_status(loop: urwid.MainLoop) -> None:
+        reply = await fetch_status()
+        status.set_text(reply)
+        loop.request_redraw()
+
+The requests made before the loop takes the first of them usually share one draw, so calling it
+after every change costs about as much as calling it once.
+
 .. warning::
 
     For input handling, selectors based logic is used.
@@ -373,6 +404,9 @@ Inside a Trio program that is already running, start the loop with
         with loop.start():
             await event_loop.run_async()
         nursery.cancel_scope.cancel()
+
+A task that changes widgets after an ``await`` calls :meth:`MainLoop.request_redraw`, as described
+for ``AsyncioEventLoop`` above.
 
 .. note::
 
