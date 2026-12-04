@@ -33,6 +33,7 @@ from __future__ import annotations
 
 import typing
 
+from cryptography.hazmat.primitives.asymmetric import ed25519
 from twisted.application.internet import TCPServer
 from twisted.application.service import Application
 from twisted.conch.insults.insults import ServerProtocol, TerminalProtocol
@@ -44,6 +45,7 @@ from twisted.conch.manhole_ssh import (
     TerminalSessionTransport,
     TerminalUser,
 )
+from twisted.conch.ssh import keys
 from twisted.cred.portal import Portal
 from twisted.python.components import Adapter, Componentized
 from zope.interface import Attribute, Interface, implementer  # type: ignore[import-untyped]
@@ -53,7 +55,7 @@ from urwid.display import escape
 from urwid.display.raw import Screen
 
 if typing.TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Iterable
 
     from twisted.cred.checkers import ICredentialsChecker
     from twisted.internet.protocol import ProcessProtocol
@@ -62,12 +64,12 @@ if typing.TYPE_CHECKING:
     _DecodedInput = list[str | tuple[str, int, int, int] | tuple[typing.Literal["cursor position"], int, int]]
 
     # Matches the (unexported) palette parameter type of urwid.MainLoop.__init__.
-    _Palette = typing.Iterable[
+    _Palette = Iterable[
         tuple[str, str] | tuple[str, str, str] | tuple[str, str, str, str] | tuple[str, str, str, str, str, str]
     ]
 
 
-class IUrwidUi(Interface):
+class IUrwidUi(Interface):  # pylint: disable=inherit-non-class  # zope.interface declares interfaces this way
     """Toplevel urwid widget."""
 
     toplevel = Attribute("Urwid Toplevel Widget")
@@ -77,14 +79,14 @@ class IUrwidUi(Interface):
 
     # zope.interface methods declare no `self`; mypy doesn't understand the Interface metaclass and would otherwise
     # demand an annotated `self`, which would misrepresent this as a real, callable method.
-    def create_urwid_toplevel():  # type: ignore[no-untyped-def]
+    def create_urwid_toplevel():  # type: ignore[no-untyped-def]  # pylint: disable=no-method-argument
         """Create a toplevel widget."""
 
-    def create_urwid_mainloop():  # type: ignore[no-untyped-def]
+    def create_urwid_mainloop():  # type: ignore[no-untyped-def]  # pylint: disable=no-method-argument
         """Create the urwid main loop."""
 
 
-class IUrwidMind(Interface):
+class IUrwidMind(Interface):  # pylint: disable=inherit-non-class  # zope.interface declares interfaces this way
     """Interface for the adapter that drives an urwid UI over a Twisted terminal protocol."""
 
     ui = Attribute("")
@@ -93,10 +95,11 @@ class IUrwidMind(Interface):
     checkers = Attribute("")
     avatar = Attribute("The avatar")
 
-    def push(data):  # type: ignore[no-untyped-def]
+    # zope.interface methods declare no `self`, as above
+    def push(data):  # type: ignore[no-untyped-def]  # pylint: disable=no-self-argument
         """Push data."""
 
-    def draw():  # type: ignore[no-untyped-def]
+    def draw():  # type: ignore[no-untyped-def]  # pylint: disable=no-method-argument
         """Refresh the UI."""
 
 
@@ -104,14 +107,20 @@ class UrwidUi:
     """Base class building the toplevel widget, palette, screen and main loop for a :class:`UrwidMind`."""
 
     def __init__(self, urwid_mind: UrwidMind) -> None:
-        """Build and run the toplevel widget, palette, screen and main loop for `urwid_mind`."""
+        """Build and run the toplevel widget, palette, screen and main loop for `urwid_mind`.
+
+        :raises RuntimeError: `urwid_mind` has no terminal protocol attached yet.
+        """
         self.mind = urwid_mind
+        if self.mind.terminalProtocol is None:
+            msg = "the UI is built by set_terminalProtocol(), once a terminal protocol is attached"
+            raise RuntimeError(msg)
         self.toplevel: urwid.Widget = self.create_urwid_toplevel()
         self.palette: _Palette = self.create_urwid_palette()
         self.screen: TwistedScreen = TwistedScreen(self.mind.terminalProtocol)
         self.loop: urwid.MainLoop = self.create_urwid_mainloop()
 
-    def create_urwid_toplevel(self) -> typing.NoReturn:
+    def create_urwid_toplevel(self) -> urwid.Widget:
         """Build the toplevel widget for the UI.
 
         :raises NotImplementedError: always; subclasses must override this.
@@ -160,7 +169,7 @@ class UnhandledKeyHandler:
 
         :raises RuntimeError: the UI is not built yet, because ``set_terminalProtocol()`` has not run.
         """
-        if self.mind.ui is None:
+        if self.mind.ui is None or self.mind.terminal is None:
             msg = "the UI is only available after set_terminalProtocol() has run"
             raise RuntimeError(msg)
         self.mind.ui.screen.end_session()
@@ -177,6 +186,15 @@ class UrwidMind(Adapter):
     ui_factory: type[UrwidUi] | None = None
     unhandled_key_factory = UnhandledKeyHandler
 
+    def __init__(self, original: Componentized) -> None:
+        """Adapt the avatar *original*; the terminal is attached later by :meth:`set_terminalProtocol`."""
+        super().__init__(original)
+        self.terminalProtocol: UrwidTerminalProtocol | None = None
+        # the server protocol that terminalProtocol writes to
+        self.terminal: ServerProtocol | None = None
+        self.unhandled_key_handler = self.unhandled_key_factory(self)
+        self.unhandled_key = self.unhandled_key_handler.push
+
     @property
     def avatar(self) -> IConchUser:
         """Return the adapted object as an :class:`IConchUser`."""
@@ -189,8 +207,6 @@ class UrwidMind(Adapter):
         """
         self.terminalProtocol = terminalProtocol
         self.terminal = terminalProtocol.terminal
-        self.unhandled_key_handler = self.unhandled_key_factory(self)
-        self.unhandled_key = self.unhandled_key_handler.push
         if self.ui_factory is None:
             msg = "ui_factory must be set by a subclass"
             raise RuntimeError(msg)
@@ -241,6 +257,9 @@ class TwistedScreen(Screen):
         self.terminalProtocol = terminalProtocol
         self.terminal = terminalProtocol.terminal
         self._data: list[int] = []
+        # both set by hook_event_loop() when the main loop starts
+        self._urwid_callback: Callable[[_DecodedInput, list[int]], typing.Any] | None = None
+        self._evl: urwid.EventLoop | None = None
         super().__init__()
         self.colors = 16
         self.bright_is_bold = True
@@ -362,6 +381,9 @@ class TwistedScreen(Screen):
             *data* is as large as the peer sends.
             It is decoded in time linear in its size, but the transport should still bound how much one read returns.
         """
+        if self._evl is None or self._urwid_callback is None:
+            msg = "input arrived before the main loop started"
+            raise RuntimeError(msg)
         self._data = list(data)
         self.parse_input(self._evl, self._urwid_callback, self.get_available_raw_input())
         self.loop.draw_screen()
@@ -458,18 +480,9 @@ class UrwidTerminalProtocol(TerminalProtocol):
         """
         self.urwid_mind.push(data)
 
-    def _unhandled_input(self, data: str) -> None:
-        # evil
-        proceed = True
-        if hasattr(self.urwid_toplevel, "app"):  # type: ignore[attr-defined]  # dead code kept as-is; never called
-            proceed = self.urwid_toplevel.app.unhandled_input(self, data)  # type: ignore[attr-defined]
-        if not proceed:
-            return
-        if data == "ctrl c":
-            self.terminal.loseConnection()
 
-
-class UrwidServerProtocol(ServerProtocol):
+# getHost and getPeer belong to the transport, as for ServerProtocol itself
+class UrwidServerProtocol(ServerProtocol):  # pylint: disable=abstract-method
     """A conch server protocol that proxies input straight to the terminal protocol."""
 
     def dataReceived(self, data: bytes) -> None:
@@ -498,28 +511,39 @@ class UrwidUser(TerminalUser):
 class UrwidTerminalSession(TerminalSession):
     """A terminal session that remembers the avatar and chained protocol for later use.
 
-    Also implements a missing method for changed window size.
+    Also implements the methods for a changed window size and the end of the input, which the base class leaves
+    unimplemented.
 
     Note: This implementation assumes that each SSH connection will only
     request a single shell, which is not an entirely safe assumption, but is
     by far the most common case.
     """
 
+    def __init__(self, original: Componentized) -> None:
+        """Adapt the avatar *original*; the protocol is chained when the shell opens."""
+        super().__init__(original)
+        self.chained_protocol: UrwidServerProtocol | None = None
+
     def openShell(self, proto: ProcessProtocol) -> None:
         """Open a shell."""
         self.chained_protocol = UrwidServerProtocol(UrwidTerminalProtocol, IUrwidMind(self.original))
-        TerminalSessionTransport(proto, self.chained_protocol, IConchUser(self.original), self.height, self.width)
+        TerminalSessionTransport(proto, self.chained_protocol, IConchUser(self.original), self.width, self.height)
 
-    def windowChanged(self, dimensions: tuple[int, int, int, int]) -> None:
+    def windowChanged(self, newWindowSize: tuple[int, int, int, int]) -> None:
         """Handle the window size changing.
 
         :raises RuntimeError: no terminal protocol is connected.
         """
-        (h, w, _x, _y) = dimensions
-        if self.chained_protocol.terminalProtocol is None:
+        (h, w, _x, _y) = newWindowSize
+        if self.chained_protocol is None or self.chained_protocol.terminalProtocol is None:
             msg = "terminalSize needs a connected terminal protocol"
             raise RuntimeError(msg)
         self.chained_protocol.terminalProtocol.terminalSize(w, h)
+
+    def eofReceived(self) -> None:
+        """Close the session once the client sends no more input."""
+        if self.chained_protocol is not None:
+            self.chained_protocol.loseConnection()
 
 
 class UrwidRealm(TerminalRealm):
@@ -566,7 +590,13 @@ def create_server_factory(urwid_mind_factory: type[UrwidMind]) -> ConchFactory:
     # zope.interface lacks type stubs, so @implementer-declared interfaces (here, portal.IRealm on TerminalRealm)
     # aren't visible to mypy; UrwidRealm genuinely implements IRealm at runtime.
     ptl = Portal(rlm, urwid_mind_factory.cred_checkers)  # type: ignore[arg-type]
-    return ConchFactory(ptl)
+    factory = ConchFactory(ptl)
+    # ConchFactory has no host key: generate one for this process, so the example keeps no key file
+    host_key = keys.Key(ed25519.Ed25519PrivateKey.generate())
+    factory.publicKeys = {b"ssh-ed25519": host_key.public()}
+    # twisted annotates privateKeys as holding bytes, but SSHFactory reads Key objects from it
+    factory.privateKeys = {b"ssh-ed25519": host_key}  # type: ignore[dict-item]
+    return factory
 
 
 def create_service(urwid_mind_factory: type[UrwidMind], port: int, *args: typing.Any, **kw: typing.Any) -> TCPServer:
@@ -580,6 +610,6 @@ def create_application(
 ) -> Componentized:
     """Create an application suitable for tac file."""
     application: Componentized = Application(application_name)
-    svc = create_service(urwid_mind_factory, 6022)
+    svc = create_service(urwid_mind_factory, port, *args, **kw)
     svc.setServiceParent(application)
     return application

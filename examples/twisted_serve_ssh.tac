@@ -1,9 +1,10 @@
 """
 Example application for integrating serving a Urwid application remotely.
 
-Run this application with::
+It needs Twisted with its SSH support, ``pip install "urwid[twisted]" "twisted[conch]"``.
+Run this application from the directory of this file, which twistd does not add to the import path::
 
-    twistd -ny twisted_serve_ssh.tac
+    PYTHONPATH=. twistd -ny twisted_serve_ssh.tac
 
 Then in another terminal run::
 
@@ -38,11 +39,16 @@ class HelloUi(UrwidUi):
         return fill
 
 
+# SSH credentials arrive as bytes, so the user is added as bytes rather than with keyword arguments
+CHECKER = InMemoryUsernamePasswordDatabaseDontUse()
+CHECKER.addUser(b"user", b"pw")
+
+
 class HelloMind(UrwidMind):
     """Serve :class:`HelloUi` to a user who logs in with the password ``pw``."""
 
     ui_factory = HelloUi
-    cred_checkers: typing.ClassVar[list[ICredentialsChecker]] = [InMemoryUsernamePasswordDatabaseDontUse(user="pw")]
+    cred_checkers: typing.ClassVar[list[ICredentialsChecker]] = [CHECKER]
 
 
 application = create_application("TXUrwid Demo", HelloMind, 6022)

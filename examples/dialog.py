@@ -1,4 +1,4 @@
-#!/usr/bin/env python
+#!/usr/bin/env python3
 #
 # Urwid example similar to dialog(1) program
 #    Copyright (C) 2004-2009  Ian Ward
@@ -18,11 +18,25 @@
 #    Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 #
 # Urwid web site: https://urwid.org/
+#
+# /// script
+# requires-python = ">=3.11"
+# dependencies = [
+#     "urwid>=5.2",
+# ]
+# ///
+"""Urwid example similar to dialog(1) program.
 
-"""Urwid example similar to dialog(1) program."""
+The command line names one dialog mode and its arguments, as ``--help`` lists them.
+The dialog runs in the terminal and exits with the status of the button that closed it.
+A mode with a result, such as the text typed into ``--inputbox`` or the items picked in ``--checklist``,
+writes it to standard error.
+``--textbox`` reads the file it is given.
+"""
 
 from __future__ import annotations
 
+import argparse
 import sys
 import typing
 
@@ -30,7 +44,7 @@ import urwid
 from urwid.command_map import Command
 
 if typing.TYPE_CHECKING:
-    from collections.abc import Hashable, Sequence
+    from collections.abc import Callable, Hashable, Sequence
 
     from urwid.util import _TagMarkup
 
@@ -49,7 +63,7 @@ class ExitButton(urwid.Button):
     def __init__(
         self,
         label: _TagMarkup,
-        on_press: typing.Callable[[ExitButton], typing.NoReturn],
+        on_press: Callable[[ExitButton], typing.NoReturn],
         exitcode: int,
     ) -> None:
         """Initialize with the exit code raised by `DialogDisplay.button_press` on press."""
@@ -138,7 +152,7 @@ class DialogDisplay:
         # pad area around listbox
         w = urwid.Padding(w, urwid.LEFT, left=2, right=2)
         w = urwid.Pile([("pack", urwid.Divider()), ("weight", 1, w), ("pack", urwid.Divider())], focus_item=1)
-        w = urwid.AttrMap(w, "body")
+        w = urwid.AttrMap(w, "body")  # pylint: disable=redefined-variable-type  # declared union type
 
         # "shadow" effect
         shadow = urwid.AttrMap(urwid.Filler(urwid.Text(("border", "  ")), urwid.TOP), "shadow")
@@ -158,9 +172,11 @@ class DialogDisplay:
             urwid.AttrMap(ExitButton(name, self.button_press, exitcode), "selectable", "focus")
             for name, exitcode in buttons
         ]
-        self.buttons = urwid.GridFlow(lines, 10, 3, 1, urwid.CENTER)
         self.default_exitcode = buttons[0][1] if buttons else None
-        self.frame.footer = urwid.Pile([urwid.Divider(), self.buttons], focus_item=1)
+        self.frame.footer = urwid.Pile(
+            [urwid.Divider(), urwid.GridFlow(lines, 10, 3, 1, urwid.CENTER)],
+            focus_item=1,
+        )
 
     def button_press(self, button: ExitButton) -> typing.NoReturn:
         """Raise `DialogExit` with the pressed button's exit code."""
@@ -168,9 +184,9 @@ class DialogDisplay:
 
     def main(self) -> tuple[int, str]:
         """Run the dialog's main loop and return its exit code and message."""
-        self.loop: urwid.MainLoop = urwid.MainLoop(self.view, self.palette, unhandled_input=self.unhandled_input)
+        loop = urwid.MainLoop(self.view, self.palette, unhandled_input=self.unhandled_input)
         try:
-            self.loop.run()
+            loop.run()
         except DialogExit as e:
             return self.on_exit(e.args[0])
         raise AssertionError("unreachable: MainLoop.run() returned without raising DialogExit")
@@ -268,7 +284,7 @@ class ListDialogDisplay(DialogDisplay):
         text: _TagMarkup | None,
         height: int | str,
         width: int | str,
-        constr: typing.Callable[[str, bool], _ListItem],
+        constr: Callable[[str, bool], _ListItem],
         items: tuple[str, ...],
         has_default: bool,
     ) -> None:
@@ -452,7 +468,7 @@ def do_yesno(text: str, height: str, width: str) -> DialogDisplay:
 
 
 # pylint: disable-next=consider-using-namedtuple-or-dataclass  # made before argparse in stdlib
-MODES: dict[str, tuple[typing.Callable[..., DialogDisplay], str]] = {
+MODES: dict[str, tuple[Callable[..., DialogDisplay], str]] = {
     "--checklist": (do_checklist, "text height width list-height [ tag item status ] ..."),
     "--inputbox": (do_inputbox, "text height width"),
     "--menu": (do_menu, "text height width menu-height [ tag item ] ..."),
@@ -463,31 +479,39 @@ MODES: dict[str, tuple[typing.Callable[..., DialogDisplay], str]] = {
 }
 
 
-def show_usage() -> None:
-    """Display a helpful usage message."""
-    modelist = sorted((mode, help_mode) for (mode, (fn, help_mode)) in MODES.items())
+def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
+    """Parse the command line and return the raw parsed arguments.
 
-    sys.stdout.write(
-        (__doc__ or "")  # noqa: FURB143  # __doc__ is None under python -OO
-        + "\n".join([f"{mode:<15} {help_mode}" for (mode, help_mode) in modelist])
-        + """
-
-height and width may be set to 0 to auto-size.
-list-height and menu-height are currently ignored.
-status may be either on or off.
-"""
+    The mode's own arguments are stored under the mode name without its leading dashes.
+    """
+    parser = argparse.ArgumentParser(
+        description="Show a dialog box in the terminal.",
+        epilog="height and width may be set to 0 to auto-size. "
+        "list-height and menu-height are currently ignored. "
+        "status may be either on or off.",
     )
+    modes = parser.add_mutually_exclusive_group(required=True)
+    for mode, (_fn, help_mode) in MODES.items():
+        if "[" in help_mode:
+            modes.add_argument(mode, nargs="+", metavar="ARG", help=help_mode)
+        else:
+            modes.add_argument(mode, nargs=len(help_mode.split()), metavar=tuple(help_mode.split()), help=help_mode)
+    args = parser.parse_args(argv)
+    for mode, (_fn, help_mode) in MODES.items():
+        values = getattr(args, mode[2:])
+        if values is not None and len(values) < len(help_mode.split(" [", 1)[0].split()):
+            parser.error(f"{mode} takes {help_mode}")
+    return args
 
 
-def main() -> None:
+def main(argv: Sequence[str] | None = None) -> None:
     """Parse the command line, run the requested dialog mode, and exit with its exit code."""
-    if len(sys.argv) < 2 or sys.argv[1] not in MODES:
-        show_usage()
-        return
+    args = parse_args(argv)
+    mode, values = next((mode, getattr(args, mode[2:])) for mode in MODES if getattr(args, mode[2:]) is not None)
 
     # Create a DialogDisplay instance
-    fn, _help_mode = MODES[sys.argv[1]]
-    d = fn(*sys.argv[2:])
+    fn, _help_mode = MODES[mode]
+    d = fn(*values)
 
     # Run it
     exitcode, exitstring = d.main()

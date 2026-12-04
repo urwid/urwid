@@ -61,6 +61,7 @@ documentation = [
 # The example programs' tests, run apart from urwid's: an example may need packages urwid does not.
 examples = [
   "babel",
+  "paramiko",
   "pygments",
   { include-group = "pytest" },
 ]
@@ -79,7 +80,11 @@ mypy = [
 pre-commit = [
   "prek",
 ]
+# The examples are linted too, so their imports are installed.
 pylint = [
+  "babel",
+  "paramiko",
+  "pygments",
   "pylint",
 ]
 pyrefly = [

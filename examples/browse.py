@@ -1,4 +1,4 @@
-#!/usr/bin/env python
+#!/usr/bin/env python3
 #
 # Urwid example lazy directory browser / tree view
 #    Copyright (C) 2004-2011  Ian Ward
@@ -20,7 +20,13 @@
 #    Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 #
 # Urwid web site: https://urwid.org/
-
+#
+# /// script
+# requires-python = ">=3.11"
+# dependencies = [
+#     "urwid>=5.2",
+# ]
+# ///
 """
 Urwid example lazy directory browser / tree view.
 
@@ -30,6 +36,9 @@ Features:
 - custom list walker for displaying widgets in a tree fashion
 - outputs a quoted list of files and directories "selected" on exit
 - copies the path in focus to the clipboard of the terminal (OSC 52)
+
+It reads the directory tree from the current directory up and down as it is browsed, and writes no files.
+On exit it prints the flagged names to standard output and exits with status 0.
 """
 
 from __future__ import annotations
@@ -275,18 +284,19 @@ class DirectoryNode(urwid.ParentNode[str]):
 class DirectoryBrowser:
     """Interactive lazy directory tree browser."""
 
-    palette: typing.ClassVar[list[tuple[str, str, str] | tuple[str, str, str, str]]] = [
-        ("body", "black", "light gray"),
-        ("flagged", "black", "dark green", "bold,underline"),
-        ("focus", "light gray", "dark blue", "standout"),
-        ("flagged focus", "yellow", "dark cyan", "bold,standout,underline"),
-        ("head", "yellow", "black", "standout"),
-        ("foot", "light gray", "black"),
-        ("key", "light cyan", "black", "underline"),
-        ("title", "white", "black", "bold"),
-        ("dirmark", "black", "dark cyan", "bold"),
-        ("flag", "dark gray", "light gray"),
-        ("error", "dark red", "light gray"),
+    # Dark Monokai: (name, 16-color fg, 16-color bg, monochrome settings, high-color fg, high-color bg).
+    palette: typing.ClassVar[list[tuple[str, str, str, str | None, str, str]]] = [
+        ("body", "light gray", "black", None, "#f8f8f2", "#272822"),
+        ("flagged", "light green,bold", "black", "bold,underline", "#a6e22e,bold", "#272822"),
+        ("focus", "black", "dark cyan", "standout", "#272822", "#66d9ef"),
+        ("flagged focus", "black,bold", "dark green", "bold,standout,underline", "#272822,bold", "#a6e22e"),
+        ("head", "black", "dark green", "standout", "#272822", "#a6e22e"),
+        ("foot", "light gray", "black", None, "#f8f8f2", "#3e3d32"),
+        ("key", "light cyan", "black", "underline", "#66d9ef", "#3e3d32"),
+        ("title", "yellow,bold", "black", "bold", "#e6db74,bold", "#3e3d32"),
+        ("dirmark", "light magenta,bold", "black", "bold", "#ae81ff,bold", "#272822"),
+        ("flag", "dark gray", "black", None, "#75715e", "#272822"),
+        ("error", "light red", "black", None, "#f92672", "#272822"),
     ]
 
     footer_text: typing.ClassVar[list[tuple[str, str] | str]] = [
@@ -341,13 +351,13 @@ class DirectoryBrowser:
 
     def main(self) -> None:
         """Run the program."""
-        self.loop = urwid.MainLoop(
+        loop = urwid.MainLoop(
             self.view,
             self.palette,
             screen=self.screen,
             unhandled_input=self.unhandled_input,
         )
-        self.loop.run()
+        loop.run()
 
         # on exit, write the flagged filenames to the console
         names = [escape_filename_sh(x) for x in get_flagged_names()]

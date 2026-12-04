@@ -47,6 +47,14 @@ import urwid
 import urwid.log_handler
 
 STEPS = 20
+# Dark Monokai: (name, 16-color fg, 16-color bg, monochrome settings, high-color fg, high-color bg).
+PALETTE: tuple[tuple[str, str, str, str | None, str, str], ...] = (
+    ("body", "light gray", "black", None, "#f8f8f2", "#272822"),
+    ("button normal", "light gray", "black", "standout", "#f8f8f2", "#3e3d32"),
+    ("button select", "black", "dark cyan", None, "#272822", "#66d9ef"),
+    ("pg normal", "light gray", "black", "standout", "#f8f8f2", "#3e3d32"),
+    ("pg complete", "black", "dark green", None, "#272822", "#a6e22e"),
+)
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -85,15 +93,18 @@ class App:
         self.runs = 0
         body = urwid.Pile(
             [
-                (urwid.PACK, urwid.Button("Compute", on_press=self.start)),
+                (
+                    urwid.PACK,
+                    urwid.AttrMap(urwid.Button("Compute", on_press=self.start), "button normal", "button select"),
+                ),
                 (urwid.PACK, self.progress),
                 (urwid.PACK, self.status),
                 urwid.ListBox(self.walker),
             ],
         )
         self.loop = urwid.MainLoop(
-            body,
-            palette=[("pg normal", "white", "dark gray"), ("pg complete", "white", "dark blue")],
+            urwid.AttrMap(body, "body"),
+            palette=PALETTE,
             unhandled_input=self.handle_key,
             screen=screen,
             event_loop=event_loop,

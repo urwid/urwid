@@ -1,4 +1,4 @@
-#!/usr/bin/env python
+#!/usr/bin/env python3
 #
 # Urwid example fibonacci sequence viewer / unbounded data demo
 #    Copyright (C) 2004-2007  Ian Ward
@@ -18,13 +18,21 @@
 #    Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 #
 # Urwid web site: https://urwid.org/
-
+#
+# /// script
+# requires-python = ">=3.11"
+# dependencies = [
+#     "urwid>=5.2",
+# ]
+# ///
 """
 Urwid example fibonacci sequence viewer / unbounded data demo.
 
 Features:
 - custom list walker class for browsing infinite set
 - custom wrap mode "numeric" for wrapping numbers to right and bottom
+
+The script reads and writes no files. It exits with status 0.
 """
 
 from __future__ import annotations
@@ -76,15 +84,12 @@ class FibonacciWalker(urwid.ListWalker[tuple[int, int], urwid.Text]):
 
 def main() -> None:
     """Run the fibonacci sequence viewer application."""
-    palette: list[tuple[str, str, str] | tuple[str, str, str, str]] = [
-        ("body", "black", "dark cyan", "standout"),
-        ("foot", "light gray", "black"),
-        ("key", "light cyan", "black", "underline"),
-        (
-            "title",
-            "white",
-            "black",
-        ),
+    # Dark Monokai: (name, 16-color fg, 16-color bg, monochrome settings, high-color fg, high-color bg).
+    palette: list[tuple[str, str, str, str | None, str, str]] = [
+        ("body", "light magenta", "black", None, "#ae81ff", "#272822"),
+        ("foot", "black", "dark green", "standout", "#272822", "#a6e22e"),
+        ("key", "black,underline", "dark green", "standout,underline", "#272822,underline", "#a6e22e"),
+        ("title", "black,bold", "dark green", "standout,bold", "#272822,bold", "#a6e22e"),
     ]
 
     footer_text: list[tuple[str, str] | str] = [

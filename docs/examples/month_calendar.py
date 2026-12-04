@@ -17,6 +17,6 @@ NOW = dt.datetime(2026, 8, 12, 10, 30, tzinfo=dt.UTC)
 
 names = real_month_calendar.babel_names("en_GB") or real_month_calendar.system_names()
 app = real_month_calendar.CalendarApp(NOW.date(), names, clock=lambda: NOW)
-loop = urwid.MainLoop(app.top, real_month_calendar.PALETTE)
+loop = urwid.MainLoop(app.top, real_month_calendar.PALETTE, unhandled_input=app.unhandled_input)
 app.tick(loop)
 loop.run()

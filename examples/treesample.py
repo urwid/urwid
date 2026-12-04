@@ -1,4 +1,4 @@
-#!/usr/bin/env python
+#!/usr/bin/env python3
 #
 # Trivial data browser
 #    This version:
@@ -21,14 +21,21 @@
 #    Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 #
 # Urwid web site: https://urwid.org/
-
+#
+# /// script
+# requires-python = ">=3.11"
+# dependencies = [
+#     "urwid>=5.2",
+# ]
+# ///
 """
-Urwid example lazy directory browser / tree view.
+Urwid example tree view of a nested sample data structure.
 
 Features:
-- custom selectable widgets for files and directories
-- custom message widgets to identify access errors and empty directories
-- custom list walker for displaying widgets in a tree fashion
+- custom tree widgets and nodes over a built-in sample tree
+- a TreeListBox to expand, collapse and move through it
+
+The script reads and writes no files. It exits with status 0.
 """
 
 from __future__ import annotations
@@ -105,16 +112,17 @@ class ExampleParentNode(urwid.ParentNode[SampleTree]):
 class ExampleTreeBrowser:
     """Interactive browser for the example tree."""
 
-    palette: typing.ClassVar[list[tuple[str, str, str] | tuple[str, str, str, str]]] = [
-        ("body", "default", "default"),
-        ("line", "dark gray", "default"),
-        ("focus", "default,standout", "default", "standout"),
-        ("head", "yellow", "black", "standout"),
-        ("foot", "light gray", "black"),
-        ("key", "light cyan", "black", "underline"),
-        ("title", "white", "black", "bold"),
-        ("flag", "dark gray", "default"),
-        ("error", "dark red", "default"),
+    # Dark Monokai: (name, 16-color fg, 16-color bg, monochrome settings, high-color fg, high-color bg).
+    palette: typing.ClassVar[list[tuple[str, str, str, str | None, str, str]]] = [
+        ("body", "light gray", "black", None, "#f8f8f2", "#272822"),
+        ("line", "dark gray", "black", None, "#75715e", "#272822"),
+        ("focus", "black", "dark cyan", "standout", "#272822", "#66d9ef"),
+        ("head", "black", "dark green", "standout", "#272822", "#a6e22e"),
+        ("foot", "light gray", "black", None, "#f8f8f2", "#3e3d32"),
+        ("key", "light cyan", "black", "underline", "#66d9ef", "#3e3d32"),
+        ("title", "yellow,bold", "black", "bold", "#e6db74,bold", "#3e3d32"),
+        ("flag", "dark gray", "black", None, "#75715e", "#272822"),
+        ("error", "light red", "black", None, "#f92672", "#272822"),
     ]
 
     footer_text: typing.ClassVar[list[tuple[str, str] | str]] = [
@@ -156,8 +164,8 @@ class ExampleTreeBrowser:
 
     def main(self) -> None:
         """Run the program."""
-        self.loop = urwid.MainLoop(self.view, self.palette, unhandled_input=self.unhandled_input)
-        self.loop.run()
+        loop = urwid.MainLoop(self.view, self.palette, unhandled_input=self.unhandled_input)
+        loop.run()
 
     def unhandled_input(self, k: str | tuple[str, int, int, int]) -> None:
         """Handle keys not consumed by the widgets: :kbd:`q` to exit.

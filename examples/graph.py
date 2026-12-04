@@ -1,4 +1,4 @@
-#!/usr/bin/env python
+#!/usr/bin/env python3
 #
 # Urwid graphics example program
 #    Copyright (C) 2004-2011  Ian Ward
@@ -18,10 +18,19 @@
 #    Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 #
 # Urwid web site: https://urwid.org/
-
+#
+# /// script
+# requires-python = ">=3.11"
+# dependencies = [
+#     "urwid>=5.2",
+# ]
+# ///
 """Urwid example demonstrating use of the BarGraph widget and creating a floating-window appearance.
 
 Also shows use of alarms to create timed animation.
+:kbd:`q`, :kbd:`Q` or the :guilabel:`Exit` button exits.
+
+The script reads and writes no files. It exits with status 0.
 """
 
 from __future__ import annotations
@@ -100,24 +109,23 @@ class GraphModel:
 class GraphView(urwid.WidgetWrap[urwid.Widget]):
     """Provide the application's interface and graph display."""
 
-    palette: typing.ClassVar[list[tuple[str, str, str] | tuple[str, str, str, str]]] = [
-        ("body", "black", "light gray", "standout"),
-        ("header", "white", "dark red", "bold"),
-        ("screen edge", "light blue", "dark cyan"),
-        ("main shadow", "dark gray", "black"),
-        ("line", "black", "light gray", "standout"),
-        ("bg background", "light gray", "black"),
-        ("bg 1", "black", "dark blue", "standout"),
-        ("bg 1 smooth", "dark blue", "black"),
-        ("bg 2", "black", "dark cyan", "standout"),
-        ("bg 2 smooth", "dark cyan", "black"),
-        ("button normal", "light gray", "dark blue", "standout"),
-        ("button select", "white", "dark green"),
-        ("line", "black", "light gray", "standout"),
-        ("pg normal", "white", "black", "standout"),
-        ("pg complete", "white", "dark magenta"),
-        ("pg smooth", "dark magenta", "black"),
-    ]
+    # Dark Monokai: (name, 16-color fg, 16-color bg, monochrome settings, high-color fg, high-color bg).
+    palette: typing.ClassVar[tuple[tuple[str, str, str, str | None, str, str], ...]] = (
+        ("body", "light gray", "black", "standout", "#f8f8f2", "#272822"),
+        ("screen edge", "dark gray", "black", None, "#49483e", "#3e3d32"),
+        ("main shadow", "black", "black", None, "#1e1f1c", "#1e1f1c"),
+        ("line", "dark gray", "black", "standout", "#75715e", "#272822"),
+        ("bg background", "light gray", "black", None, "#f8f8f2", "#272822"),
+        ("bg 1", "black", "dark green", "standout", "#272822", "#a6e22e"),
+        ("bg 1 smooth", "dark green", "black", None, "#a6e22e", "#272822"),
+        ("bg 2", "black", "dark magenta", "standout", "#272822", "#ae81ff"),
+        ("bg 2 smooth", "dark magenta", "black", None, "#ae81ff", "#272822"),
+        ("button normal", "light gray", "black", "standout", "#f8f8f2", "#3e3d32"),
+        ("button select", "black", "dark cyan", None, "#272822", "#66d9ef"),
+        ("pg normal", "light gray", "black", "standout", "#f8f8f2", "#3e3d32"),
+        ("pg complete", "black", "brown", None, "#272822", "#fd971f"),
+        ("pg smooth", "brown", "black", None, "#fd971f", "#3e3d32"),
+    )
 
     graph_samples_per_bar: typing.ClassVar[int] = 10
     graph_num_bars: typing.ClassVar[int] = 5
@@ -130,6 +138,10 @@ class GraphView(urwid.WidgetWrap[urwid.Widget]):
         self.start_time: float | None = None
         self.offset = 0
         self.last_offset: int | None = None
+        self.mode_buttons: list[urwid.AttrMap[urwid.RadioButton]] = []
+        self.animate_button = self.button("", self.on_animate_button)
+        self.animate_progress = self.progress_bar()
+        self.animate_progress_wrap = urwid.WidgetWrap(self.animate_progress)
         super().__init__(self.main_window())
 
     def get_offset_now(self) -> int:
@@ -339,22 +351,19 @@ class GraphView(urwid.WidgetWrap[urwid.Widget]):
         raise urwid.ExitMainLoop
 
     def graph_controls(self) -> urwid.ListBox[int]:
-        """Build the list of mode, animation and quit controls shown beside the graph.
+        """Build the list of mode, animation and exit controls shown beside the graph.
 
         :returns: the controls list box
         """
         modes = self.controller.get_modes()
         # setup mode radio buttons
-        self.mode_buttons: list[urwid.AttrMap[urwid.RadioButton]] = []
         group: list[urwid.RadioButton] = []
         for m in modes:
             rb = self.radio_button(group, m, self.on_mode_button)
             self.mode_buttons.append(rb)
         # setup animate button
-        self.animate_button = self.button("", self.on_animate_button)
         self.on_animate_button(self.animate_button.original_widget)
         self.offset = 0
-        self.animate_progress = self.progress_bar()
         animate_controls = urwid.GridFlow(
             [
                 self.animate_button,
@@ -373,8 +382,6 @@ class GraphView(urwid.WidgetWrap[urwid.Widget]):
         else:
             unicode_checkbox = urwid.Text("UTF-8 encoding not detected")
 
-        self.animate_progress_wrap = urwid.WidgetWrap(self.animate_progress)
-
         lines: list[urwid.Widget] = [
             urwid.Text("Mode", align=urwid.CENTER),
             *self.mode_buttons,
@@ -385,7 +392,7 @@ class GraphView(urwid.WidgetWrap[urwid.Widget]):
             urwid.Divider(),
             urwid.LineBox(unicode_checkbox),
             urwid.Divider(),
-            self.button("Quit", self.exit_program),
+            self.button("Exit", self.exit_program),
         ]
         # select_navigation lets TAB / SHIFT TAB move between the controls
         walker = urwid.SimpleListWalker(lines)
@@ -407,7 +414,7 @@ class GraphView(urwid.WidgetWrap[urwid.Widget]):
             focus_column=2,
         )
         w = urwid.Padding(w, urwid.LEFT, left=1)
-        w = urwid.AttrMap(w, "body")
+        w = urwid.AttrMap(w, "body")  # pylint: disable=redefined-variable-type  # declared union type
         w = urwid.LineBox(w)
         w = urwid.AttrMap(w, "line")
         w = self.main_shadow(w)
@@ -428,6 +435,15 @@ class GraphController:
         # update the view
         self.view.on_mode_change(mode)
         self.view.update_graph(True)
+        self.loop = urwid.MainLoop(self.view, self.view.palette, unhandled_input=self.unhandled_input)
+
+    def unhandled_input(self, key: str | tuple[str, int, int, int]) -> None:
+        """Exit the main loop on :kbd:`q` or :kbd:`Q`.
+
+        :raises urwid.ExitMainLoop: on :kbd:`q` or :kbd:`Q`.
+        """
+        if key in {"q", "Q"}:
+            raise urwid.ExitMainLoop
 
     def get_modes(self) -> list[str]:
         """Allow our view access to the list of modes."""
@@ -449,7 +465,6 @@ class GraphController:
 
     def main(self) -> None:
         """Run the main loop."""
-        self.loop: urwid.MainLoop = urwid.MainLoop(self.view, self.view.palette)
         self.loop.run()
 
     def animate_graph(self, loop: urwid.MainLoop | None = None, user_data: typing.Any = None) -> None:
