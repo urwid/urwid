@@ -465,8 +465,8 @@ class _ListBoxFocus(Widget, SelectNavigationMixin[_K], _UnfocusedFocusAttrMixin)
             return
 
         row_offset, focus_widget, _focus_pos, focus_rows, _cursor = middle  # pylint: disable=unpacking-non-sequence
-        _trim_top, _fill_above = top  # pylint: disable=unpacking-non-sequence
-        trim_bottom, fill_below = bottom  # pylint: disable=unpacking-non-sequence
+        _trim_top, _fill_above = top
+        trim_bottom, fill_below = bottom
 
         if focus_widget.selectable():
             return
@@ -811,8 +811,8 @@ class _ListBoxFocus(Widget, SelectNavigationMixin[_K], _UnfocusedFocusAttrMixin)
         middle, top, bottom = self.calculate_visible((maxcol, maxrow), focus=focus)
         if middle is None or top is None or bottom is None:  # empty listbox
             return ["top", "bottom"]
-        trim_top, above = top  # pylint: disable=unpacking-non-sequence
-        trim_bottom, below = bottom  # pylint: disable=unpacking-non-sequence
+        trim_top, above = top
+        trim_bottom, below = bottom
 
         if trim_bottom == 0:
             row_offset, _w, pos, rows, _c = middle  # pylint: disable=unpacking-non-sequence
@@ -823,7 +823,7 @@ class _ListBoxFocus(Widget, SelectNavigationMixin[_K], _UnfocusedFocusAttrMixin)
                 result.append("bottom")
 
         if trim_top == 0:
-            row_offset, _w, pos, _rows, _c = middle  # pylint: disable=unpacking-non-sequence
+            row_offset, _w, pos, _rows, _c = middle
             for _w, pos, rows in above:  # noqa: B007  # magic with scope
                 row_offset -= rows
             if self._body.get_prev(pos) == (None, None):

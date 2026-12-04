@@ -311,7 +311,6 @@ class _ListBoxKeys(_ListBoxMoves[_K]):
             raise TypeError(f"{type(self.body)}.positions is not implemented.")
 
         for position in self.body.positions(reverse=True) if bottom else self.body.positions():
-            # pylint: disable-next=attribute-defined-outside-init  # a property of _ListBoxFocus
             self.focus_position = position
             self.set_focus_valign(VAlign.BOTTOM if bottom else VAlign.TOP)
             return
@@ -364,7 +363,6 @@ class _ListBoxKeys(_ListBoxMoves[_K]):
         candidates = self._select_walk(focus_pos, forward=not reverse, seen=seen, edges=edges)
         for widget, position in itertools.chain(candidates, wrapped()) if wrap else candidates:
             if predicate(widget):
-                # pylint: disable-next=attribute-defined-outside-init  # a property of _ListBoxFocus
                 self.focus_position = position
                 return typing.cast("_K", position)
         return None

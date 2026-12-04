@@ -1107,7 +1107,7 @@ class Pile(
             if heights[i] == 0:
                 return None
 
-            if (coords := get_cursor_coords(size_args[i])) is not None:  # pylint: disable=not-callable
+            if (coords := get_cursor_coords(size_args[i])) is not None:
                 x, y = coords
                 if i > 0:
                     y += sum(heights[:i])

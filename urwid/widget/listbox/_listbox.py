@@ -343,9 +343,9 @@ class ListBox(_ListBoxKeys[_K]):
         if middle is None or top is None or bottom is None:
             return False
 
-        _ignore, focus_widget, focus_pos, focus_rows, _cursor = middle  # pylint: disable=unpacking-non-sequence
-        trim_top, fill_above = top  # pylint: disable=unpacking-non-sequence
-        _ignore, fill_below = bottom  # pylint: disable=unpacking-non-sequence
+        _ignore, focus_widget, focus_pos, focus_rows, _cursor = middle
+        trim_top, fill_above = top
+        _ignore, fill_below = bottom
 
         fill_above.reverse()  # fill_above is in bottom-up order
         w_list = [*fill_above, (focus_widget, focus_pos, focus_rows), *fill_below]

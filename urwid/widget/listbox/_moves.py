@@ -86,7 +86,7 @@ class _ListBoxMoves(_ListBoxScroll[_K]):  # pylint: disable=abstract-method
         if middle is None or ahead is None:
             return True
 
-        focus_row_offset, focus_widget, focus_pos, focus_rows, cursor = middle  # pylint: disable=unpacking-non-sequence
+        focus_row_offset, focus_widget, focus_pos, focus_rows, cursor = middle
         _trim, fill = ahead
 
         # edge: the row the next widget in the direction of travel starts at (down) or ends before (up)
@@ -203,7 +203,7 @@ class _ListBoxMoves(_ListBoxScroll[_K]):  # pylint: disable=abstract-method
         if middle is None or ahead is None:
             return True
 
-        row_offset, focus_widget, focus_pos, focus_rows, cursor = middle  # pylint: disable=unpacking-non-sequence
+        row_offset, focus_widget, focus_pos, focus_rows, cursor = middle
         _trim, fill = ahead
 
         # edge is the number of rows from the top row of the focus to the bottom of the view (down),
@@ -331,7 +331,7 @@ class _ListBoxMoves(_ListBoxScroll[_K]):  # pylint: disable=abstract-method
             # find out where that actually puts us
             middle, _top, _bottom = self.calculate_visible((maxcol, maxrow), True)
             act_middle = typing.cast("VisibleInfoMiddle", middle)
-            act_row_offset, _ign1, _ign2, _ign3, _ign4 = act_middle  # pylint: disable=unpacking-non-sequence
+            act_row_offset, _ign1, _ign2, _ign3, _ign4 = act_middle
 
             # discard chosen widget if it will reduce scroll amount
             # because of a fixed cursor (absolute last resort)
@@ -388,7 +388,7 @@ class _ListBoxMoves(_ListBoxScroll[_K]):  # pylint: disable=abstract-method
         # final check for pathological case where we may fall short
         middle, _top, _bottom = self.calculate_visible((maxcol, maxrow), True)
         act_middle = typing.cast("VisibleInfoMiddle", middle)
-        act_row_offset, _act_w, pos, _act_rows, _act_cursor = act_middle  # pylint: disable=unpacking-non-sequence
+        act_row_offset, _act_w, pos, _act_rows, _act_cursor = act_middle
         if step * (act_row_offset - row_offset) <= 0:
             # no problem
             return None

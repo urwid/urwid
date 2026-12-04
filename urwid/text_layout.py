@@ -968,7 +968,7 @@ def calc_coords(
             distance = abs(s.offs - pos)
             if s.end is not None and s.end < pos:
                 distance = pos - (s.end - 1)
-            if closest is None or distance < closest[0]:  # pylint: disable=unsubscriptable-object
+            if closest is None or distance < closest[0]:
                 closest = distance, (x, y)
             x += s.sc
         y += 1
