@@ -1,4 +1,4 @@
-#!/usr/bin/env python
+#!/usr/bin/env python3
 #
 # Trivial data browser
 #    This version:
@@ -21,14 +21,21 @@
 #    Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 #
 # Urwid web site: https://urwid.org/
-
+#
+# /// script
+# requires-python = ">=3.11"
+# dependencies = [
+#     "urwid>=5.2",
+# ]
+# ///
 """
-Urwid example lazy directory browser / tree view.
+Urwid example tree view of a nested sample data structure.
 
 Features:
-- custom selectable widgets for files and directories
-- custom message widgets to identify access errors and empty directories
-- custom list walker for displaying widgets in a tree fashion
+- custom tree widgets and nodes over a built-in sample tree
+- a TreeListBox to expand, collapse and move through it
+
+The script reads and writes no files. It exits with status 0.
 """
 
 from __future__ import annotations
@@ -156,8 +163,8 @@ class ExampleTreeBrowser:
 
     def main(self) -> None:
         """Run the program."""
-        self.loop = urwid.MainLoop(self.view, self.palette, unhandled_input=self.unhandled_input)
-        self.loop.run()
+        loop = urwid.MainLoop(self.view, self.palette, unhandled_input=self.unhandled_input)
+        loop.run()
 
     def unhandled_input(self, k: str | tuple[str, int, int, int]) -> None:
         """Handle keys not consumed by the widgets: :kbd:`q` to exit.

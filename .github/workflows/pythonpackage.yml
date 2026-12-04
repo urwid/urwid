@@ -78,10 +78,10 @@ jobs:
       - name: Install package with all extras
         run: uv pip install -e ".[curses,serial,tornado,trio,twisted,zmq]"
       - name: Install dependencies
-        run: uv pip install --upgrade -r pylint-requirements.txt
+        run: uv pip install --upgrade -r pylint-requirements.txt -r examples-requirements.txt
       # tests are not checked, see [tool.ruff.lint] exclude in pyproject.toml
       - name: Lint with pylint
-        run: uv run --no-project pylint --output-format=github urwid
+        run: uv run --no-project pylint --output-format=github urwid examples
 
   Mypy:
     name: Check with mypy

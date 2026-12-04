@@ -1,4 +1,4 @@
-#!/usr/bin/env python
+#!/usr/bin/env python3
 #
 # Urwid example lazy directory browser / tree view
 #    Copyright (C) 2004-2011  Ian Ward
@@ -20,7 +20,13 @@
 #    Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 #
 # Urwid web site: https://urwid.org/
-
+#
+# /// script
+# requires-python = ">=3.11"
+# dependencies = [
+#     "urwid>=5.2",
+# ]
+# ///
 """
 Urwid example lazy directory browser / tree view.
 
@@ -30,6 +36,9 @@ Features:
 - custom list walker for displaying widgets in a tree fashion
 - outputs a quoted list of files and directories "selected" on exit
 - copies the path in focus to the clipboard of the terminal (OSC 52)
+
+It reads the directory tree from the current directory up and down as it is browsed, and writes no files.
+On exit it prints the flagged names to standard output and exits with status 0.
 """
 
 from __future__ import annotations
@@ -341,13 +350,13 @@ class DirectoryBrowser:
 
     def main(self) -> None:
         """Run the program."""
-        self.loop = urwid.MainLoop(
+        loop = urwid.MainLoop(
             self.view,
             self.palette,
             screen=self.screen,
             unhandled_input=self.unhandled_input,
         )
-        self.loop.run()
+        loop.run()
 
         # on exit, write the flagged filenames to the console
         names = [escape_filename_sh(x) for x in get_flagged_names()]

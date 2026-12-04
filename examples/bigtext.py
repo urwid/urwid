@@ -274,7 +274,7 @@ class BigTextDisplay:
         if key in {"y", "Y"}:
             raise urwid.ExitMainLoop
         if key in {"n", "N"}:
-            self.loop.widget = self.view
+            self.loop.widget = self.view  # pylint: disable=redefined-variable-type  # MainLoop.widget takes any widget
             return True
         return None
 

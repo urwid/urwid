@@ -1,2 +1,3 @@
 babel==2.19.0
+paramiko==5.1.0
 pygments==2.21.0

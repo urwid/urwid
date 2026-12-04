@@ -1,8 +1,36 @@
-#!/usr/bin/env python
-
+#!/usr/bin/env python3
+#
+# Urwid example: menus on a Crystalfontz 635 USB LCD
+#    Copyright (C) 2010 Ian Ward
+#
+#    This library is free software; you can redistribute it and/or
+#    modify it under the terms of the GNU Lesser General Public
+#    License as published by the Free Software Foundation; either
+#    version 2.1 of the License, or (at your option) any later version.
+#
+#    This library is distributed in the hope that it will be useful,
+#    but WITHOUT ANY WARRANTY; without even the implied warranty of
+#    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+#    Lesser General Public License for more details.
+#
+#    You should have received a copy of the GNU Lesser General Public
+#    License along with this library; if not, write to the Free Software
+#    Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
+#
+# Urwid web site: https://urwid.org/
+#
+# /// script
+# requires-python = ">=3.11"
+# dependencies = [
+#     "urwid[serial]>=5.2",
+# ]
+# ///
 """Example: menus, slider controls and custom characters on a Crystalfontz 635 USB LCD.
 
 The LCD display module this example uses is deprecated and will be removed in urwid 6.0.
+
+The serial device of the LCD is the only argument.
+The menus change the LCD's own settings while it runs: the backlight, the contrast, the LEDs and the cursor style.
 
 The crystalfontz 635 has these characters in ROM.
 
@@ -23,13 +51,13 @@ respectively.
 
 from __future__ import annotations
 
-import sys
+import argparse
 import typing
 
 import urwid
 
 if typing.TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Sequence
     from typing import Literal, TypeAlias
 
     from urwid.display.lcd import CF635Screen
@@ -169,8 +197,8 @@ class LCDHorizontalSlider(urwid.WidgetWrap[urwid.Columns]):
 class MenuOption(urwid.Button):
     """A menu option, indicated with a single arrow character."""
 
-    def __init__(self, label: str, submenu: Menu) -> None:
-        """Initialize with `label` and the `submenu` opened when this option is chosen."""
+    def __init__(self, label: str, submenu: Menu, show_menu: Callable[[Menu], None]) -> None:
+        """Initialize with `label` and the `submenu` that `show_menu` opens when this option is chosen."""
         super().__init__("")
         # use a Text widget for label, we want the cursor
         # on the arrow not the label. Button types self._label as SelectableIcon; a Text works
@@ -193,31 +221,41 @@ class MenuOption(urwid.Button):
 class Menu(urwid.ListBox[int]):
     """A submenu of :class:`MenuOption` widgets that can return to its parent menu."""
 
-    def __init__(self, widgets: list[MenuWidget]) -> None:
-        """Initialize with `widgets` as its options and no parent menu set."""
+    def __init__(self, widgets: list[MenuWidget], show_menu: Callable[[Menu], None]) -> None:
+        """Initialize with `widgets` as its options, `show_menu` to go back with, and no parent menu set."""
         self.menu_parent: Menu | None = None
+        self.show_menu = show_menu
         super().__init__(urwid.SimpleListWalker(widgets))
 
     def keypress(self, size: tuple[int, int], key: str) -> str | None:  # type: ignore[override]
         """Go back to the previous menu when :kbd:`left` or :kbd:`esc` is pressed."""
         parsed_key = super().keypress(size, key)
         if parsed_key in {"left", "esc"} and self.menu_parent:
-            show_menu(self.menu_parent)
+            self.show_menu(self.menu_parent)
             return None
 
         return parsed_key
 
 
-def build_menus() -> Menu:
-    """Build and return the top-level settings menu for the LCD display."""
+def build_menus(screen: CF635Screen, show_menu: Callable[[Menu], None]) -> Menu:
+    """Build and return the top-level settings menu for the LCD display *screen*.
+
+    :param screen: the LCD display whose settings the menus change.
+    :param show_menu: called with the menu to show when an option opens a submenu or a submenu goes back.
+    """
     cursor_option_group: list[urwid.RadioButton] = []
 
-    def cursor_option(label: str, style: Literal[1, 2, 3, 4]) -> LCDRadioButton:
-        """Build a radio button that sets the cursor style when selected."""
+    def cursor_option(label: str, style: int) -> LCDRadioButton:
+        """Build a radio button that sets the cursor style when selected.
+
+        :param label: the label of the radio button.
+        :param style: one of the screen's ``CURSOR_*`` styles other than ``CURSOR_NONE``.
+        """
 
         def on_change(b: urwid.RadioButton, state: bool) -> None:
             if state:
-                screen.set_cursor_style(style)
+                # the CURSOR_* constants are plain ints in urwid.display.lcd
+                screen.set_cursor_style(typing.cast("Literal[1, 2, 3, 4]", style))
 
         b = LCDRadioButton(cursor_option_group, label, screen.cursor_style == style)
         urwid.connect_signal(b, "change", on_change)
@@ -299,10 +337,10 @@ def build_menus() -> Menu:
             if isinstance(opt, tuple):
                 name, sub = opt
                 submenu = build_submenu(sub)
-                opt = MenuOption(name, submenu)  # noqa: PLW2901
+                opt = MenuOption(name, submenu, show_menu)  # noqa: PLW2901
                 submenus.append(submenu)
             options.append(opt)
-        menu = Menu(options)
+        menu = Menu(options, show_menu)
         for s in submenus:
             s.menu_parent = menu
         return menu
@@ -310,18 +348,29 @@ def build_menus() -> Menu:
     return build_submenu(menu_structure)
 
 
-screen = urwid.display.lcd.CF635Screen(sys.argv[1])
-# set up our font
-program_cgram(screen)
-loop = urwid.MainLoop(build_menus(), screen=screen)
-# FIXME: want screen to know it is in narrow mode, or better yet,
-# do the unicode conversion for us
-urwid.set_encoding("narrow")
+def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
+    """Parse the command line and return the raw parsed arguments."""
+    parser = argparse.ArgumentParser(description="Show settings menus on a Crystalfontz 635 USB LCD.")
+    parser.add_argument("device", help="serial device of the LCD, for example /dev/ttyUSB0")
+    return parser.parse_args(argv)
 
 
-def show_menu(menu: Menu) -> None:
-    """Replace the main loop's displayed widget with *menu*."""
-    loop.widget = menu
+def main(argv: Sequence[str] | None = None) -> None:
+    """Run the menus on the LCD the command line names."""
+    screen = urwid.display.lcd.CF635Screen(parse_args(argv).device)
+    # set up our font
+    program_cgram(screen)
+
+    def show_menu(menu: Menu) -> None:
+        placeholder.original_widget = menu
+
+    placeholder = urwid.WidgetPlaceholder(build_menus(screen, show_menu))
+    loop = urwid.MainLoop(placeholder, screen=screen)
+    # FIXME: want screen to know it is in narrow mode, or better yet,
+    # do the unicode conversion for us
+    urwid.set_encoding("narrow")
+    loop.run()
 
 
-loop.run()
+if __name__ == "__main__":
+    main()

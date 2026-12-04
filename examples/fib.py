@@ -1,4 +1,4 @@
-#!/usr/bin/env python
+#!/usr/bin/env python3
 #
 # Urwid example fibonacci sequence viewer / unbounded data demo
 #    Copyright (C) 2004-2007  Ian Ward
@@ -18,13 +18,21 @@
 #    Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 #
 # Urwid web site: https://urwid.org/
-
+#
+# /// script
+# requires-python = ">=3.11"
+# dependencies = [
+#     "urwid>=5.2",
+# ]
+# ///
 """
 Urwid example fibonacci sequence viewer / unbounded data demo.
 
 Features:
 - custom list walker class for browsing infinite set
 - custom wrap mode "numeric" for wrapping numbers to right and bottom
+
+The script reads and writes no files. It exits with status 0.
 """
 
 from __future__ import annotations

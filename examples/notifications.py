@@ -1,10 +1,37 @@
-#!/usr/bin/env python
-
+#!/usr/bin/env python3
+#
+# Urwid example: messages of each severity in the footer of a window
+#    Copyright (C) 2026 Urwid developers
+#
+#    This library is free software; you can redistribute it and/or
+#    modify it under the terms of the GNU Lesser General Public
+#    License as published by the Free Software Foundation; either
+#    version 2.1 of the License, or (at your option) any later version.
+#
+#    This library is distributed in the hope that it will be useful,
+#    but WITHOUT ANY WARRANTY; without even the implied warranty of
+#    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+#    Lesser General Public License for more details.
+#
+#    You should have received a copy of the GNU Lesser General Public
+#    License along with this library; if not, write to the Free Software
+#    Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
+#
+# Urwid web site: https://urwid.org/
+#
+# /// script
+# requires-python = ">=3.11"
+# dependencies = [
+#     "urwid>=5.2",
+# ]
+# ///
 """Example: messages of each severity in the footer of a window, each shown for five seconds.
 
 g, i, w, e and r post a debug, an info, a warning, an error and a critical message,
 s posts one that stays until it is dismissed,
 d dismisses the newest message, c clears them all, and q exits. The keys work in either case.
+
+The script reads and writes no files. It exits with status 0.
 """
 
 from __future__ import annotations

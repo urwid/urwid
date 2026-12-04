@@ -1,4 +1,4 @@
-#!/usr/bin/env python
+#!/usr/bin/env python3
 #
 # Urwid graphics example program
 #    Copyright (C) 2004-2011  Ian Ward
@@ -18,10 +18,18 @@
 #    Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 #
 # Urwid web site: https://urwid.org/
-
+#
+# /// script
+# requires-python = ">=3.11"
+# dependencies = [
+#     "urwid>=5.2",
+# ]
+# ///
 """Urwid example demonstrating use of the BarGraph widget and creating a floating-window appearance.
 
 Also shows use of alarms to create timed animation.
+
+The script reads and writes no files. It exits with status 0.
 """
 
 from __future__ import annotations
@@ -130,6 +138,10 @@ class GraphView(urwid.WidgetWrap[urwid.Widget]):
         self.start_time: float | None = None
         self.offset = 0
         self.last_offset: int | None = None
+        self.mode_buttons: list[urwid.AttrMap[urwid.RadioButton]] = []
+        self.animate_button = self.button("", self.on_animate_button)
+        self.animate_progress = self.progress_bar()
+        self.animate_progress_wrap = urwid.WidgetWrap(self.animate_progress)
         super().__init__(self.main_window())
 
     def get_offset_now(self) -> int:
@@ -345,16 +357,13 @@ class GraphView(urwid.WidgetWrap[urwid.Widget]):
         """
         modes = self.controller.get_modes()
         # setup mode radio buttons
-        self.mode_buttons: list[urwid.AttrMap[urwid.RadioButton]] = []
         group: list[urwid.RadioButton] = []
         for m in modes:
             rb = self.radio_button(group, m, self.on_mode_button)
             self.mode_buttons.append(rb)
         # setup animate button
-        self.animate_button = self.button("", self.on_animate_button)
         self.on_animate_button(self.animate_button.original_widget)
         self.offset = 0
-        self.animate_progress = self.progress_bar()
         animate_controls = urwid.GridFlow(
             [
                 self.animate_button,
@@ -372,8 +381,6 @@ class GraphView(urwid.WidgetWrap[urwid.Widget]):
             unicode_checkbox = urwid.CheckBox("Enable Unicode Graphics", on_state_change=self.on_unicode_checkbox)
         else:
             unicode_checkbox = urwid.Text("UTF-8 encoding not detected")
-
-        self.animate_progress_wrap = urwid.WidgetWrap(self.animate_progress)
 
         lines: list[urwid.Widget] = [
             urwid.Text("Mode", align=urwid.CENTER),
@@ -407,7 +414,7 @@ class GraphView(urwid.WidgetWrap[urwid.Widget]):
             focus_column=2,
         )
         w = urwid.Padding(w, urwid.LEFT, left=1)
-        w = urwid.AttrMap(w, "body")
+        w = urwid.AttrMap(w, "body")  # pylint: disable=redefined-variable-type  # declared union type
         w = urwid.LineBox(w)
         w = urwid.AttrMap(w, "line")
         w = self.main_shadow(w)
@@ -428,6 +435,7 @@ class GraphController:
         # update the view
         self.view.on_mode_change(mode)
         self.view.update_graph(True)
+        self.loop = urwid.MainLoop(self.view, self.view.palette)
 
     def get_modes(self) -> list[str]:
         """Allow our view access to the list of modes."""
@@ -449,7 +457,6 @@ class GraphController:
 
     def main(self) -> None:
         """Run the main loop."""
-        self.loop: urwid.MainLoop = urwid.MainLoop(self.view, self.view.palette)
         self.loop.run()
 
     def animate_graph(self, loop: urwid.MainLoop | None = None, user_data: typing.Any = None) -> None:
