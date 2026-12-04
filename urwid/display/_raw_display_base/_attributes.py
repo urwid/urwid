@@ -43,6 +43,9 @@ if typing.TYPE_CHECKING:
 # BaseScreen.register_palette_entry() emits via UPDATE_PALETTE_ENTRY, keyed by this screen's
 # current color count.
 _ATTRSPEC_INDEX_BY_COLORS: Mapping[_ColorCount, int] = {16: 0, 1: 1, 88: 2, 256: 3, 16777216: 4}
+# Palette entries per OSC 4 sequence: libghostty-vt drops an OSC string over 2 KiB whole, and 16 entries stay
+# under 300 bytes.
+_OSC4_ENTRIES: typing.Final = 16
 
 
 class _AttributesScreen(_ScreenBase):  # pylint: disable=abstract-method  # a platform screen completes it
@@ -148,8 +151,8 @@ class _AttributesScreen(_ScreenBase):  # pylint: disable=abstract-method  # a pl
     def modify_terminal_palette(self, entries: Iterable[tuple[int, int, int, int]]) -> None:
         """Attempt to set part of the terminal palette; this does not work on all terminals.
 
-        The changes are sent as a single escape sequence so they should all take effect at the same time.
-        The Linux console takes one sequence per entry instead, and applies each as it arrives.
+        The changes are sent in one write, as one OSC 4 sequence per 16 entries, which a terminal applies in turn.
+        The Linux console takes one sequence per entry instead.
 
         0 <= index < 256 (some terminals will only have 16 or 88 colors)
         0 <= red, green, blue < 256
@@ -188,6 +191,11 @@ class _AttributesScreen(_ScreenBase):  # pylint: disable=abstract-method  # a pl
             self.write(f"{escape.CSI}3;{';'.join(modify)}}}")
         else:
             modify = [f"{index:d};rgb:{red:02x}/{green:02x}/{blue:02x}" for index, red, green, blue in entries]
-            self.write(f"{escape.OSC}4;{';'.join(modify)}{escape.ST}")
+            self.write(
+                "".join(
+                    f"{escape.OSC}4;{';'.join(modify[start : start + _OSC4_ENTRIES])}{escape.ST}"
+                    for start in range(0, len(modify), _OSC4_ENTRIES)
+                )
+            )
         self.flush()
         self._modified_palette_entries.update(index for index, _red, _green, _blue in entries)
