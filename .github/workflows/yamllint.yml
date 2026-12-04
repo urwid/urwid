@@ -7,6 +7,9 @@ on:
       - "**.yaml"
       - "yamllint-requirements.txt"
 
+permissions:
+  contents: read
+
 concurrency:
   group: "${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}"
   cancel-in-progress: true
@@ -15,15 +18,23 @@ jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
       - name: Install uv
-        uses: astral-sh/setup-uv@v10.4.0
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d  # v10.4.0
       - name: Lint YAML files
         run: uv run --no-project --with-requirements yamllint-requirements.txt yamllint . -f github
 
   actionlint:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      checks: write  # reviewdog's default github-pr-check reporter
+      pull-requests: read  # the reporter reads the pull request's diff
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
       - name: Check workflow files
-        uses: reviewdog/action-actionlint@v1
+        uses: reviewdog/action-actionlint@21b0d2b49e827194ccb5d015624c00b5a84c093b  # v1.85.0
