@@ -570,6 +570,8 @@ High colors may be specified by their index ``'h0'``, ..., ``'h255'`` or with th
 shortcuts for the color cube ``'#000'``, ``'#006'``, ``'#008'``, ..., ``'#fff'`` or
 gray scale entries ``'g0'`` (black from color cube) , ``'g3'``, ``'g7'``, ...
 ``'g100'`` (white from color cube).
+A 24-bit color ``'#rrggbb'`` is the entry above 15 nearest to it, by the distance of its red, green and blue
+values.
 
 .. seealso::
    The palette_test.py_ example program
@@ -592,6 +594,8 @@ High colors may be specified by their index ``'h0'``, ..., ``'h87'`` or with the
 shortcuts for the color cube ``'#000'``, ``'#008'``, ``'#00c'``, ..., ``'#fff'`` or
 gray scale entries ``'g0'`` (black from color cube), ``'g19'``, ``'g35'``, ...
 ``'g100'`` (white from color cube).
+A 24-bit color ``'#rrggbb'`` is the entry above 15 nearest to it, by the distance of its red, green and blue
+values.
 
 .. seealso::
    The palette_test.py_ example program
