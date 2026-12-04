@@ -109,24 +109,23 @@ class GraphModel:
 class GraphView(urwid.WidgetWrap[urwid.Widget]):
     """Provide the application's interface and graph display."""
 
-    palette: typing.ClassVar[list[tuple[str, str, str] | tuple[str, str, str, str]]] = [
-        ("body", "black", "light gray", "standout"),
-        ("header", "white", "dark red", "bold"),
-        ("screen edge", "light blue", "dark cyan"),
-        ("main shadow", "dark gray", "black"),
-        ("line", "black", "light gray", "standout"),
-        ("bg background", "light gray", "black"),
-        ("bg 1", "black", "dark blue", "standout"),
-        ("bg 1 smooth", "dark blue", "black"),
-        ("bg 2", "black", "dark cyan", "standout"),
-        ("bg 2 smooth", "dark cyan", "black"),
-        ("button normal", "light gray", "dark blue", "standout"),
-        ("button select", "white", "dark green"),
-        ("line", "black", "light gray", "standout"),
-        ("pg normal", "white", "black", "standout"),
-        ("pg complete", "white", "dark magenta"),
-        ("pg smooth", "dark magenta", "black"),
-    ]
+    # Dark Monokai: (name, 16-color fg, 16-color bg, monochrome settings, high-color fg, high-color bg).
+    palette: typing.ClassVar[tuple[tuple[str, str, str, str | None, str, str], ...]] = (
+        ("body", "light gray", "black", "standout", "#f8f8f2", "#272822"),
+        ("screen edge", "dark gray", "black", None, "#49483e", "#3e3d32"),
+        ("main shadow", "black", "black", None, "#1e1f1c", "#1e1f1c"),
+        ("line", "dark gray", "black", "standout", "#75715e", "#272822"),
+        ("bg background", "light gray", "black", None, "#f8f8f2", "#272822"),
+        ("bg 1", "black", "dark green", "standout", "#272822", "#a6e22e"),
+        ("bg 1 smooth", "dark green", "black", None, "#a6e22e", "#272822"),
+        ("bg 2", "black", "dark magenta", "standout", "#272822", "#ae81ff"),
+        ("bg 2 smooth", "dark magenta", "black", None, "#ae81ff", "#272822"),
+        ("button normal", "light gray", "black", "standout", "#f8f8f2", "#3e3d32"),
+        ("button select", "black", "dark cyan", None, "#272822", "#66d9ef"),
+        ("pg normal", "light gray", "black", "standout", "#f8f8f2", "#3e3d32"),
+        ("pg complete", "black", "brown", None, "#272822", "#fd971f"),
+        ("pg smooth", "brown", "black", None, "#fd971f", "#3e3d32"),
+    )
 
     graph_samples_per_bar: typing.ClassVar[int] = 10
     graph_num_bars: typing.ClassVar[int] = 5

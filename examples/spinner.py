@@ -40,7 +40,12 @@ import urwid
 # Bounds for + and -: a shorter interval redraws the screen almost continuously.
 MIN_INTERVAL = 0.0125
 MAX_INTERVAL = 1.6
-PALETTE = [("frame", "light cyan", ""), ("help", "black", "light gray")]
+# Dark Monokai: (name, 16-color fg, 16-color bg, monochrome settings, high-color fg, high-color bg).
+PALETTE: tuple[tuple[str, str, str, str | None, str, str], ...] = (
+    ("body", "light gray", "black", None, "#f8f8f2", "#272822"),
+    ("frame", "light cyan", "black", None, "#66d9ef", "#272822"),
+    ("help", "black", "dark green", "standout", "#272822", "#a6e22e"),
+)
 
 
 def main() -> None:
@@ -85,8 +90,8 @@ def main() -> None:
                     spinner.step()
 
     body = urwid.Filler(urwid.Pile(rows), valign=urwid.TOP)
-    frame: urwid.Frame[urwid.Filler[urwid.Pile], None, urwid.AttrMap[urwid.Text]] = urwid.Frame(
-        body,
+    frame: urwid.Frame[urwid.AttrMap[urwid.Filler[urwid.Pile]], None, urwid.AttrMap[urwid.Text]] = urwid.Frame(
+        urwid.AttrMap(body, "body"),
         footer=urwid.AttrMap(status, "help"),
     )
     loop = urwid.MainLoop(frame, PALETTE, unhandled_input=unhandled)
