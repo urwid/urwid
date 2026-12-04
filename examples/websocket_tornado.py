@@ -30,7 +30,7 @@
 
 Every browser page that connects gets its own session: one :class:`urwid.display.websocket.Screen`
 and one :class:`urwid.MainLoop`, all on the one Tornado event loop.
-The session ends when the page closes, when the user selects :guilabel:`Quit`,
+The session ends when the page closes, when the user selects :guilabel:`Exit`,
 or when no input arrived for the idle timeout.
 
 .. warning::
@@ -141,10 +141,12 @@ MAX_FAILURES_TOTAL: typing.Final = 100
 # Tornado caps the timeout at the interval
 PING_TIMEOUT: typing.Final = 20.0
 
+# Dark Monokai: (name, 16-color fg, 16-color bg, monochrome settings, high-color fg, high-color bg).
 PALETTE: typing.Final = [
-    ("header", "white", "dark blue"),
-    ("button", "black", "light gray"),
-    ("button focus", "white", "dark red"),
+    ("body", "light gray", "black", None, "#f8f8f2", "#272822"),
+    ("header", "black", "dark green", "standout", "#272822", "#a6e22e"),
+    ("button", "light gray", "black", None, "#f8f8f2", "#3e3d32"),
+    ("button focus", "black", "dark cyan", "standout", "#272822", "#66d9ef"),
 ]
 
 
@@ -631,7 +633,7 @@ class SessionHandler(tornado.websocket.WebSocketHandler):  # pylint: disable=abs
 def build_widget() -> urwid.Widget:
     """Return the widget of one session.
 
-    Selecting :guilabel:`Quit` raises :exc:`urwid.ExitMainLoop`, which ends this session only.
+    Selecting :guilabel:`Exit` raises :exc:`urwid.ExitMainLoop`, which ends this session only.
     """
     reply = urwid.Text("")
     name = urwid.Edit("What is your name? ")
@@ -639,14 +641,14 @@ def build_widget() -> urwid.Widget:
     def on_name_change(edit: urwid.Edit, _old_text: str) -> None:
         reply.set_text(f"Nice to meet you, {edit.edit_text}." if edit.edit_text else "")
 
-    def on_quit(_button: urwid.Button) -> typing.NoReturn:
+    def on_exit(_button: urwid.Button) -> typing.NoReturn:
         raise urwid.ExitMainLoop
 
     urwid.connect_signal(name, "postchange", on_name_change)
-    quit_button = urwid.AttrMap(urwid.Button("Quit", on_quit), "button", "button focus")
-    body = urwid.ListBox(urwid.SimpleFocusListWalker([name, reply, urwid.Divider(), quit_button]))
+    exit_button = urwid.AttrMap(urwid.Button("Exit", on_exit), "button", "button focus")
+    body = urwid.ListBox(urwid.SimpleFocusListWalker([name, reply, urwid.Divider(), exit_button]))
     header = urwid.AttrMap(urwid.Text(f"{TITLE}: each browser tab is a session of its own"), "header")
-    return urwid.Frame(body, header=header)
+    return urwid.AttrMap(urwid.Frame(body, header=header), "body")
 
 
 def make_app(config: Config, sessions: set[SessionHandler]) -> tornado.web.Application:

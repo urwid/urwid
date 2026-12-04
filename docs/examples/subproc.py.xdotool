@@ -1,2 +1,2 @@
-windowsize --usehints $TERMWINDOWID 39 18
+windowsize --usehints $TERMWINDOWID 39 18 sleep 1.5
 key --window $TERMWINDOWID a n y t h i n g question

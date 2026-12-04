@@ -83,15 +83,17 @@ def main() -> None:
 
     body = urwid.Filler(urwid.Text("Messages appear in the footer, oldest at the top.", align="center"))
     frame: urwid.Frame[urwid.Filler[urwid.Text], None, urwid.Notifications] = urwid.Frame(body, footer=notifications)
-    palette: list[tuple[str, str, str]] = [
-        ("help", "black", "light gray"),
-        ("debug", "dark gray", "black"),
-        ("info", "white", "dark blue"),
-        ("warning", "black", "brown"),
-        ("error", "white", "dark red"),
-        ("critical", "yellow", "dark red"),
+    # Dark Monokai: (name, 16-color fg, 16-color bg, monochrome settings, high-color fg, high-color bg).
+    palette: list[tuple[str, str, str, str | None, str, str]] = [
+        ("body", "light gray", "black", None, "#f8f8f2", "#272822"),
+        ("help", "black", "dark green", "standout", "#272822", "#a6e22e"),
+        ("debug", "dark gray", "black", None, "#75715e", "#3e3d32"),
+        ("info", "light cyan", "black", None, "#66d9ef", "#3e3d32"),
+        ("warning", "yellow", "black", "bold", "#fd971f", "#3e3d32"),
+        ("error", "light red", "black", "bold", "#f92672", "#3e3d32"),
+        ("critical", "white,bold", "dark red", "bold,standout", "#272822,bold", "#f92672"),
     ]
-    urwid.MainLoop(frame, palette, unhandled_input=unhandled).run()
+    urwid.MainLoop(urwid.AttrMap(frame, "body"), palette, unhandled_input=unhandled).run()
 
 
 if __name__ == "__main__":

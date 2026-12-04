@@ -36,7 +36,7 @@ Keys:
 - the arrows, :kbd:`page up` and :kbd:`page down` scroll;
 - a number followed by :kbd:`g` goes to that line, and :kbd:`g` alone to the first line;
 - :kbd:`esc` forgets a number typed so far;
-- :kbd:`q` quits.
+- :kbd:`q` or :kbd:`Q` quits.
 
 The file is read as UTF-8, with any bytes that are not UTF-8 shown as replacement characters.
 """
@@ -54,7 +54,11 @@ import urwid
 if typing.TYPE_CHECKING:
     from collections.abc import Sequence
 
-PALETTE: typing.Final = (("status", "white", "dark blue"),)
+# Dark Monokai: (name, 16-color fg, 16-color bg, monochrome settings, high-color fg, high-color bg).
+PALETTE: typing.Final = (
+    ("body", "light gray", "black", None, "#f8f8f2", "#272822"),
+    ("status", "black", "dark green", "standout", "#272822", "#a6e22e"),
+)
 # Most digits a line number may have; more are ignored.
 MAX_DIGITS: typing.Final = 12
 
@@ -173,7 +177,7 @@ class Pager:
         """Handle a key the list box did not use.
 
         :returns: ``True`` when the key was handled, ``None`` otherwise.
-        :raises urwid.ExitMainLoop: on :kbd:`q`.
+        :raises urwid.ExitMainLoop: on :kbd:`q` or :kbd:`Q`.
         """
         if not isinstance(key, str):
             return None
@@ -184,7 +188,7 @@ class Pager:
             self.number = ""
         elif key == "esc":
             self.number = ""
-        elif key == "q":
+        elif key in {"q", "Q"}:
             raise urwid.ExitMainLoop
         else:
             return None
@@ -209,7 +213,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 1
     with file:
         pager = Pager(LineWalker(file), str(args.file))
-        urwid.MainLoop(pager.frame, PALETTE, unhandled_input=pager.unhandled_input).run()
+        urwid.MainLoop(urwid.AttrMap(pager.frame, "body"), PALETTE, unhandled_input=pager.unhandled_input).run()
     return 0
 
 

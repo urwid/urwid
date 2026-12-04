@@ -398,10 +398,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parse_args(argv)
     first_colors: Literal[1, 16, 88, 256, 16777216] = args.colors
     first_foreground = args.chart == "foreground"
+    # Dark Monokai: (name, 16-color fg, 16-color bg, monochrome settings, high-color fg, high-color bg).
     palette = [
-        ("header", "black,underline", "light gray", "standout,underline", "black,underline", "#88a"),
-        ("panel", "light gray", "dark blue", "", "#ffd", "#00a"),
-        ("focus", "light gray", "dark cyan", "standout", "#ff8", "#806"),
+        ("body", "light gray", "black", "", "#f8f8f2", "#272822"),
+        ("header", "black,underline", "dark green", "standout,underline", "#272822,underline", "#a6e22e"),
+        ("panel", "light gray", "black", "", "#f8f8f2", "#3e3d32"),
+        ("focus", "black", "dark cyan", "standout", "#272822", "#66d9ef"),
     ]
 
     screen = urwid.display.raw.Screen()
@@ -422,13 +424,17 @@ def main(argv: Sequence[str] | None = None) -> int:
         screen.set_terminal_properties(colors)
         screen.reset_default_terminal_palette()
 
-        chart_fn = (background_chart, foreground_chart)[is_foreground_chart]
         if colors == 1:
             lb[chart_offset] = urwid.Divider()
+            return
+        chart: str = {16: CHART_16, 88: CHART_88, 256: CHART_256, 2**24: CHART_TRUE}[colors]
+        # the chart is drawn on the colors of the "body" entry, like the rest of the window
+        body_foreground, body_background = ("light gray", "black") if colors == 16 else ("#f8f8f2", "#272822")
+        if is_foreground_chart:
+            txt = foreground_chart(chart, body_background, colors)
         else:
-            chart: str = {16: CHART_16, 88: CHART_88, 256: CHART_256, 2**24: CHART_TRUE}[colors]
-            txt = chart_fn(chart, "default", colors)
-            lb[chart_offset] = urwid.Text(txt, wrap=urwid.CLIP)
+            txt = background_chart(chart, body_foreground, colors)
+        lb[chart_offset] = urwid.Text(txt, wrap=urwid.CLIP)
 
     def on_mode_change(colors: Literal[1, 16, 88, 256, 16777216], rb: urwid.RadioButton, state: bool) -> None:
         # if this radio button is checked
@@ -499,7 +505,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         if key in {"Q", "q", "esc"}:
             raise urwid.ExitMainLoop
 
-    urwid.MainLoop(urwid.ListBox(lb, select_navigation=True), screen=screen, unhandled_input=unhandled_input).run()
+    urwid.MainLoop(
+        urwid.AttrMap(urwid.ListBox(lb, select_navigation=True), "body"), screen=screen, unhandled_input=unhandled_input
+    ).run()
     return 0
 
 

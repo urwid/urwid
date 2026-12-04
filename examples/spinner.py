@@ -28,7 +28,7 @@
 """Example: a spinner for every frame preset, started and stopped together.
 
 Space starts or stops the spinners, + and - make them faster or slower,
-s shows the next frame of the stopped spinners, and q exits.
+s shows the next frame of the stopped spinners, and q or Q exits.
 
 The script reads and writes no files. It exits with status 0.
 """
@@ -64,7 +64,7 @@ def main() -> None:
         show_status()
 
     def unhandled(key: str | tuple[str, int, int, int]) -> None:
-        if key == "q":
+        if key in {"q", "Q"}:
             for spinner in spinners:
                 spinner.stop()
             raise urwid.ExitMainLoop

@@ -47,9 +47,15 @@ if typing.TYPE_CHECKING:
 SYLLABLES = ("ba", "ce", "di", "fo", "gu", "ka", "le", "mi", "no", "pu", "ra", "se", "ti", "vo", "ya", "zu", "xe")
 LIST_KEYS = frozenset({"up", "down", "page up", "page down", "home", "end", "enter"})
 HELP = "arrows, page up/down, home/end: move  enter: pick  esc: quit"
+# Dark Monokai: (name, 16-color fg, 16-color bg, monochrome settings, high-color fg, high-color bg).
+PALETTE: typing.Final = (
+    ("body", "light gray", "black", None, "#f8f8f2", "#272822"),
+    ("query", "yellow", "black", "bold", "#e6db74", "#3e3d32"),
+    ("status", "black", "dark green", "standout", "#272822", "#a6e22e"),
+)
 
 
-class FilterFrame(urwid.Frame[urwid.ListBox[int], urwid.Edit, urwid.Text]):
+class FilterFrame(urwid.Frame[urwid.ListBox[int], urwid.AttrMap[urwid.Edit], urwid.AttrMap[urwid.Text]]):
     """Frame with the query in focus that sends the list keys to the list.
 
     The keys go to the list before the query sees them,
@@ -61,7 +67,13 @@ class FilterFrame(urwid.Frame[urwid.ListBox[int], urwid.Edit, urwid.Text]):
 
         On a short screen the list keeps 3 rows before the status line, which wraps on a narrow one.
         """
-        super().__init__(listbox, header=query, footer=status, focus_part="header", min_body_rows=3)
+        super().__init__(
+            listbox,
+            header=urwid.AttrMap(query, "query"),
+            footer=urwid.AttrMap(status, "status"),
+            focus_part="header",
+            min_body_rows=3,
+        )
         self._query = query
 
     def keypress(self, size: tuple[int, int], key: str) -> str | None:  # type: ignore[override]
@@ -120,7 +132,7 @@ def main() -> None:
         if key == "esc":
             raise urwid.ExitMainLoop
 
-    urwid.MainLoop(frame, unhandled_input=unhandled).run()
+    urwid.MainLoop(urwid.AttrMap(frame, "body"), PALETTE, unhandled_input=unhandled).run()
 
 
 if __name__ == "__main__":

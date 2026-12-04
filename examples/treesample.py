@@ -112,16 +112,17 @@ class ExampleParentNode(urwid.ParentNode[SampleTree]):
 class ExampleTreeBrowser:
     """Interactive browser for the example tree."""
 
-    palette: typing.ClassVar[list[tuple[str, str, str] | tuple[str, str, str, str]]] = [
-        ("body", "default", "default"),
-        ("line", "dark gray", "default"),
-        ("focus", "default,standout", "default", "standout"),
-        ("head", "yellow", "black", "standout"),
-        ("foot", "light gray", "black"),
-        ("key", "light cyan", "black", "underline"),
-        ("title", "white", "black", "bold"),
-        ("flag", "dark gray", "default"),
-        ("error", "dark red", "default"),
+    # Dark Monokai: (name, 16-color fg, 16-color bg, monochrome settings, high-color fg, high-color bg).
+    palette: typing.ClassVar[list[tuple[str, str, str, str | None, str, str]]] = [
+        ("body", "light gray", "black", None, "#f8f8f2", "#272822"),
+        ("line", "dark gray", "black", None, "#75715e", "#272822"),
+        ("focus", "black", "dark cyan", "standout", "#272822", "#66d9ef"),
+        ("head", "black", "dark green", "standout", "#272822", "#a6e22e"),
+        ("foot", "light gray", "black", None, "#f8f8f2", "#3e3d32"),
+        ("key", "light cyan", "black", "underline", "#66d9ef", "#3e3d32"),
+        ("title", "yellow,bold", "black", "bold", "#e6db74,bold", "#3e3d32"),
+        ("flag", "dark gray", "black", None, "#75715e", "#272822"),
+        ("error", "light red", "black", None, "#f92672", "#272822"),
     ]
 
     footer_text: typing.ClassVar[list[tuple[str, str] | str]] = [

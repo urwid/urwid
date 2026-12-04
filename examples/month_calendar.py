@@ -37,6 +37,7 @@ It is not a working calendar: it shows how a :class:`urwid.Table` lays out cells
 - Six weeks of three-row dates, the header and the title need 20 rows, and the table with the panel about 78 columns,
   so on a smaller terminal the table scrolls, with a scroll bar for each direction that overflows.
 - On the right are the time, a check box that shows or hides the week numbers, and an Exit button.
+  :kbd:`q` or :kbd:`Q` exits as well.
 
 The arrows move between the dates; :kbd:`right` past the last date, and the mouse, reach the panel on the right.
 
@@ -60,19 +61,21 @@ import urwid
 if typing.TYPE_CHECKING:
     from collections.abc import Callable, Sequence
 
+# Dark Monokai: (name, 16-color fg, 16-color bg, monochrome settings, high-color fg, high-color bg).
 PALETTE: typing.Final = (
-    ("title", "default,bold", ""),
-    ("header", "light gray,bold", "dark blue"),
-    ("week", "dark cyan", ""),
-    ("past", "dark gray", ""),
-    ("past focus", "light gray", "dark blue"),
-    ("today", "yellow,bold", "dark red"),
-    ("today focus", "yellow,bold", "dark blue"),
-    ("future", "default", ""),
-    ("future focus", "white,bold", "dark blue"),
-    ("clock", "dark green,bold", ""),
-    ("button", "default", ""),
-    ("button focus", "white,bold", "dark blue"),
+    ("body", "light gray", "black", None, "#f8f8f2", "#272822"),
+    ("title", "yellow,bold", "black", "bold", "#e6db74,bold", "#272822"),
+    ("header", "black", "dark green", "standout", "#272822", "#a6e22e"),
+    ("week", "light cyan", "black", None, "#66d9ef", "#272822"),
+    ("past", "dark gray", "black", None, "#75715e", "#272822"),
+    ("past focus", "black", "dark cyan", "standout", "#272822", "#66d9ef"),
+    ("today", "white,bold", "dark red", "bold", "#272822,bold", "#f92672"),
+    ("today focus", "dark red,bold", "dark cyan", "bold,standout", "#f92672,bold", "#66d9ef"),
+    ("future", "light gray", "black", None, "#f8f8f2", "#272822"),
+    ("future focus", "black,bold", "dark cyan", "bold,standout", "#272822,bold", "#66d9ef"),
+    ("clock", "light green,bold", "black", "bold", "#a6e22e,bold", "#272822"),
+    ("button", "light gray", "black", None, "#f8f8f2", "#3e3d32"),
+    ("button focus", "black", "dark cyan", "standout", "#272822", "#66d9ef"),
 )
 #: The width of the panel on the right of the table.
 PANEL_WIDTH: typing.Final = 18
@@ -194,9 +197,12 @@ class CalendarApp:
             ]
         )
         title = urwid.AttrMap(urwid.Text(names.month_title(today), align=urwid.CENTER), "title")
-        self.top = urwid.Columns(
-            [urwid.Frame(self.table, header=title), (PANEL_WIDTH, panel)],
-            dividechars=1,
+        self.top = urwid.AttrMap(
+            urwid.Columns(
+                [urwid.Frame(self.table, header=title), (PANEL_WIDTH, panel)],
+                dividechars=1,
+            ),
+            "body",
         )
         self.update_clock()
 
@@ -236,6 +242,11 @@ class CalendarApp:
         """Stop the program."""
         raise urwid.ExitMainLoop
 
+    def unhandled_input(self, key: str | tuple[str, int, int, int]) -> None:
+        """Stop the program on :kbd:`q` or :kbd:`Q`."""
+        if key in {"q", "Q"}:
+            self.exit()
+
 
 def local_now() -> dt.datetime:
     """Return the time now in the local time zone."""
@@ -243,14 +254,14 @@ def local_now() -> dt.datetime:
 
 
 def main() -> int:
-    """Show the current month until Exit is pressed."""
+    """Show the current month until Exit, :kbd:`q` or :kbd:`Q` is pressed."""
     # an unknown locale in the environment leaves the C locale
     with contextlib.suppress(locale.Error):
         locale.setlocale(locale.LC_ALL, "")
     # babel is given the C library's time locale, so both agree on it
     names = babel_names(locale.getlocale(locale.LC_TIME)[0]) or system_names()
     app = CalendarApp(local_now().date(), names, clock=local_now)
-    loop = urwid.MainLoop(app.top, PALETTE)
+    loop = urwid.MainLoop(app.top, PALETTE, unhandled_input=app.unhandled_input)
     app.tick(loop)
     loop.run()
     return 0

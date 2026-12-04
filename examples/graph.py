@@ -28,6 +28,7 @@
 """Urwid example demonstrating use of the BarGraph widget and creating a floating-window appearance.
 
 Also shows use of alarms to create timed animation.
+:kbd:`q`, :kbd:`Q` or the :guilabel:`Exit` button exits.
 
 The script reads and writes no files. It exits with status 0.
 """
@@ -351,7 +352,7 @@ class GraphView(urwid.WidgetWrap[urwid.Widget]):
         raise urwid.ExitMainLoop
 
     def graph_controls(self) -> urwid.ListBox[int]:
-        """Build the list of mode, animation and quit controls shown beside the graph.
+        """Build the list of mode, animation and exit controls shown beside the graph.
 
         :returns: the controls list box
         """
@@ -392,7 +393,7 @@ class GraphView(urwid.WidgetWrap[urwid.Widget]):
             urwid.Divider(),
             urwid.LineBox(unicode_checkbox),
             urwid.Divider(),
-            self.button("Quit", self.exit_program),
+            self.button("Exit", self.exit_program),
         ]
         # select_navigation lets TAB / SHIFT TAB move between the controls
         walker = urwid.SimpleListWalker(lines)
@@ -435,7 +436,15 @@ class GraphController:
         # update the view
         self.view.on_mode_change(mode)
         self.view.update_graph(True)
-        self.loop = urwid.MainLoop(self.view, self.view.palette)
+        self.loop = urwid.MainLoop(self.view, self.view.palette, unhandled_input=self.unhandled_input)
+
+    def unhandled_input(self, key: str | tuple[str, int, int, int]) -> None:
+        """Exit the main loop on :kbd:`q` or :kbd:`Q`.
+
+        :raises urwid.ExitMainLoop: on :kbd:`q` or :kbd:`Q`.
+        """
+        if key in {"q", "Q"}:
+            raise urwid.ExitMainLoop
 
     def get_modes(self) -> list[str]:
         """Allow our view access to the list of modes."""

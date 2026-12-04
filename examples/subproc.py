@@ -45,6 +45,11 @@ import urwid
 
 FACTOR_ME: typing.Final = 362923067964327863989661926737477737673859044111968554257667
 RUN_ME: typing.Final = os.path.join(os.path.dirname(os.path.abspath(__file__)), "subproc2.py")
+# Dark Monokai: (name, 16-color fg, 16-color bg, monochrome settings, high-color fg, high-color bg).
+PALETTE: typing.Final = (
+    ("body", "light gray", "black", None, "#f8f8f2", "#272822"),
+    ("header", "black", "dark green", "standout", "#272822", "#a6e22e"),
+)
 
 
 def exit_on_enter(key: str | tuple[str, int, int, int]) -> None:
@@ -61,12 +66,12 @@ def main() -> None:
     """Run the subprocess and show its output until :kbd:`enter` is pressed."""
     output_widget = urwid.Text(f"Factors of {FACTOR_ME:d}:\n")
     edit_widget = urwid.Edit("Type anything or press enter to exit:")
-    frame_widget = urwid.Frame[urwid.Filler[urwid.Text], urwid.Edit, None](
-        header=edit_widget,
+    frame_widget = urwid.Frame[urwid.Filler[urwid.Text], urwid.AttrMap[urwid.Edit], None](
+        header=urwid.AttrMap(edit_widget, "header"),
         body=urwid.Filler(output_widget, valign=urwid.BOTTOM),
         focus_part="header",
     )
-    loop = urwid.MainLoop(frame_widget, unhandled_input=exit_on_enter)
+    loop = urwid.MainLoop(urwid.AttrMap(frame_widget, "body"), PALETTE, unhandled_input=exit_on_enter)
 
     def received_output(data: bytes) -> bool:
         """Append data received from the subprocess to the output widget.

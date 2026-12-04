@@ -28,7 +28,7 @@
 """Example: a chart drawn with terminal escape sequences, shown in a TerminalOutput widget.
 
 The chart is drawn again for the new size whenever the window is resized, and the chart drawn before scrolls into
-the scrollback: Page Up and Page Down, or the mouse wheel, scroll through it, and q exits.
+the scrollback: Page Up and Page Down, or the mouse wheel, scroll through it, and q or Q exits.
 
 The script reads and writes no files. It exits with status 0.
 """
@@ -75,7 +75,7 @@ def main() -> None:
     urwid.connect_signal(output, "resize", draw_for)
 
     def unhandled(key: str | tuple[str, int, int, int]) -> None:
-        if key == "q":
+        if key in {"q", "Q"}:
             raise urwid.ExitMainLoop
 
     frame: urwid.Frame[urwid.TerminalOutput, None, urwid.Text] = urwid.Frame(
