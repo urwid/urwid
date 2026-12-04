@@ -179,6 +179,31 @@ class TestRawDisplayTerminalIO(unittest.TestCase):
                 outputs.add(output)
         self.assertEqual(1, len(outputs))
 
+    def test_reset_default_terminal_palette_in_short_sequences(self) -> None:
+        """Send every entry in order, at most 16 per OSC 4 sequence, since some terminals drop a long one whole."""
+        for colors, count in ((88, 88), (256, 256), (2**24, 256)):
+            with self.subTest(colors=colors):
+                s = urwid.display.raw.Screen()
+                s.term = "xterm-256color"
+                s.set_terminal_properties(colors=colors)
+                written: list[str] = []
+                s.write = written.append
+                s.flush = lambda: None
+                s._started = True
+
+                s.reset_default_terminal_palette()
+
+                sequences = "".join(written).split("\x1b\\")
+                self.assertEqual("", sequences.pop())
+                indexes: list[int] = []
+                for sequence in sequences:
+                    self.assertTrue(sequence.startswith("\x1b]4;"), sequence)
+                    entries = sequence.removeprefix("\x1b]4;").split(";")[::2]
+                    self.assertLessEqual(len(entries), 16)
+                    indexes.extend(map(int, entries))
+                self.assertEqual(list(range(count)), indexes)
+                self.assertEqual(set(range(count)), s._modified_palette_entries)
+
     def test_stop_restore_palette_noop_when_untouched(self):
         """No reset escape should be sent if the palette was never modified."""
         for term in ("xterm-256color", "linux"):
