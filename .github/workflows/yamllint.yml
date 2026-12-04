@@ -6,6 +6,7 @@ on:
       - "**.yml"
       - "**.yaml"
       - "yamllint-requirements.txt"
+      - "zizmor-requirements.txt"
 
 permissions:
   contents: read
@@ -38,3 +39,18 @@ jobs:
           persist-credentials: false
       - name: Check workflow files
         uses: reviewdog/action-actionlint@21b0d2b49e827194ccb5d015624c00b5a84c093b  # v1.85.0
+        with:
+          fail_level: error
+
+  zizmor:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install uv
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d  # v10.4.0
+      - name: Audit workflow files with zizmor
+        env:
+          GH_TOKEN: ${{ github.token }}  # for the online audits, such as known-vulnerable-actions
+        run: uv run --no-project --with-requirements zizmor-requirements.txt zizmor --format github .
