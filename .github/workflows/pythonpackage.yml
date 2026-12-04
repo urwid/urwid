@@ -30,6 +30,15 @@ concurrency:
   group: "${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}"
   cancel-in-progress: true
 
+env:
+  # Tests that need no extra and no thread or interpreter-specific coverage: the Widgets job runs them on the oldest
+  # and newest CPython only. The Test job runs every other test, so a new test directory gets the full matrix unless
+  # it is listed here.
+  WIDGET_TESTS: "tests/widgets tests/canvas"
+  # Progress as one line per test file instead of per test and subtest: the -vvvv of addopts, doubled by the
+  # pytest-xdist worker lines, made a test job log about ten thousand lines. Assertion output keeps the -vvvv detail.
+  PYTEST_ADDOPTS: "-o verbosity_test_cases=0"
+
 jobs:
   Ruff-format:
     name: Validate formatting
@@ -135,6 +144,10 @@ jobs:
           # trio needs cffi on Windows, which publishes no 3.13t wheel and refuses to build for it.
           - os: "windows-latest"
             python-version: "3.13t"
+    env:
+      # coverage.py has no C tracer on PyPy and on free-threaded 3.13, and its Python tracer makes these runs about ten
+      # times slower. urwid has no code that only these interpreters run, so the other jobs measure the same lines.
+      MEASURE_COVERAGE: ${{ !startsWith(matrix.python-version, 'pypy') && matrix.python-version != '3.13t' }}
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -165,12 +178,51 @@ jobs:
           && 'serial,tornado,trio,twisted,zmq'
           || 'curses,serial,tornado,trio,twisted,zmq' }}]"
       - name: Test
+        shell: bash
         # One pytest-xdist worker per runner CPU.
-        run: uv run --no-project python -m pytest -n auto --cov-report=term --cov-report=xml
+        run: |
+          read -ra widget_tests <<< "$WIDGET_TESTS"
+          if [[ "$MEASURE_COVERAGE" == true ]]; then coverage=(--cov-report=xml); else coverage=(--no-cov); fi
+          uv run --no-project python -m pytest -n auto "${coverage[@]}" "${widget_tests[@]/#/--ignore=}"
       - name: Coveralls Parallel
+        if: env.MEASURE_COVERAGE == 'true'
         uses: coverallsapp/github-action@8d6379e14d29928660c4ba802d8e85393440b329  # v2.3.8
         with:
           flag-name: run-${{ matrix.python-version }}-${{ matrix.os }}
+          parallel: true
+          file: coverage.xml
+
+  Widgets:
+    name: Test the widgets
+    needs: [ Ruff-format, Ruff, PyLint, Mypy, Pyrefly ]
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        # Windows too: the file system widgets have Windows-specific paths.
+        os: [ "ubuntu-latest", "windows-latest" ]
+        python-version: [ "3.11", "3.15" ]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0  # need for setuptools_scm
+      - name: Install uv
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d  # v10.4.0
+      - name: Create virtual environment
+        run: uv venv --python ${{ matrix.python-version }}
+      - name: Install dependencies
+        run: uv pip install -r pytest_requirements.txt
+      - name: Install package
+        run: uv pip install -e .
+      - name: Test
+        shell: bash
+        run: |
+          read -ra widget_tests <<< "$WIDGET_TESTS"
+          uv run --no-project python -m pytest -n auto --cov-report=xml "${widget_tests[@]}"
+      - name: Coveralls Parallel
+        uses: coverallsapp/github-action@8d6379e14d29928660c4ba802d8e85393440b329  # v2.3.8
+        with:
+          flag-name: widgets-${{ matrix.python-version }}-${{ matrix.os }}
           parallel: true
           file: coverage.xml
 
@@ -207,7 +259,7 @@ jobs:
 
   UploadCoverage:
     name: Upload coverage to Coveralls
-    needs: [ Test ]
+    needs: [ Test, Widgets ]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     steps:
@@ -218,7 +270,7 @@ jobs:
 
   build:
     name: Build distribution
-    needs: [ Test, Ruff-format, Ruff, PyLint ]
+    needs: [ Test, Widgets, Ruff-format, Ruff, PyLint ]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
