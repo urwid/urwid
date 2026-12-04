@@ -78,10 +78,11 @@ class _DequeWalker(deque[_T]):
 
     def __reduce__(self) -> tuple[typing.Any, ...]:
         """Pass the capacity in its walker constructor position when reconstructing."""
-        factory, args, *rest = super().__reduce__()
-        contents = args[0] if args else ()
+        factory, _args, state, *_items = super().__reduce__()
+        # Pass the items to the constructor: restored after the state, they would clamp the focus.
+        contents = list(self)
         walker_args = (contents,) if self.maxlen is None else (contents, self.wrap_around, self.maxlen)
-        return factory, walker_args, *rest
+        return factory, walker_args, state
 
 
 class SimpleDequeWalker(
@@ -133,6 +134,14 @@ class SimpleDequeWalker(
         if self.focus >= len(self):
             self.focus = max(0, len(self) - 1)
         ListWalker._modified(self)
+
+    def copy(self) -> Self:
+        """Return a shallow copy with the same capacity, wrapping setting and focus."""
+        result = super().copy()
+        result.focus = self.focus
+        return result
+
+    __copy__ = copy
 
     def set_modified_callback(self, callback: Callable[[], typing.Any]) -> typing.NoReturn:
         """Raise :exc:`NotImplementedError`: this function inherited from MonitoredDeque is not implemented here.
@@ -256,9 +265,11 @@ class SimpleFocusDequeWalker(
         self.wrap_around = wrap_around
 
     def copy(self) -> Self:
-        """Return a shallow copy with the same capacity, wrapping and :attr:`follow_end` settings."""
+        """Return a shallow copy with the same capacity, wrapping and :attr:`follow_end` settings, and focus."""
         result = super().copy()
         result.follow_end = self.follow_end
+        if (focus := self.focus) is not None:
+            result.focus = focus
         return result
 
     __copy__ = copy
