@@ -1,0 +1,15 @@
+name: PR changed
+
+# Unprivileged first half of the labeler: its completion starts "Set PR labels" (labels.yml),
+# which runs with a token that can label pull requests from forks.
+on:
+  pull_request: {}
+
+permissions: {}
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Hand the pull request over to "Set PR labels"
+        run: "true"

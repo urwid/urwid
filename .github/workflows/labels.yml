@@ -1,15 +1,41 @@
 name: Set PR labels
 
+# Privileged second half of the labeler, started by "PR changed" (pr-changed.yml).
+# workflow_run always runs this file and .github/labeler.yml from the default branch, and the pull request's own
+# code is never checked out, so nothing a pull request contains runs with the write token.
 on:
-  pull_request_target: {}
+  # The write token never meets code from the pull request: nothing is checked out, and only the event's head
+  # fields reach the shell, through env.
+  workflow_run:  # zizmor: ignore[dangerous-triggers]
+    workflows: ["PR changed"]
+    types: [completed]
+
+permissions: {}
 
 jobs:
   triage:
+    if: github.event.workflow_run.event == 'pull_request'
+    runs-on: ubuntu-latest
     permissions:
       contents: read
       pull-requests: write
-    runs-on: ubuntu-latest
     steps:
-    - uses: actions/labeler@v7
-      with:
-        dot: true
+      - name: Find the pull requests
+        id: pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          HEAD_OWNER: ${{ github.event.workflow_run.head_repository.owner.login }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        # The event lists no pull request when the head branch is in a fork, so they are looked up by their head;
+        # only open pull requests whose head is still the commit that ran are labelled, one per line of the output.
+        run: |
+          [[ "$HEAD_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::unexpected head SHA"; exit 1; }
+          numbers=$(gh api --method GET "repos/$REPO/pulls" -f state=open -f "head=$HEAD_OWNER:$HEAD_BRANCH" \
+            --jq ".[] | select(.head.sha == \"$HEAD_SHA\") | .number")
+          [[ -z "$numbers" ]] || printf 'numbers<<EOF\n%s\nEOF\n' "$numbers" >> "$GITHUB_OUTPUT"
+      - if: steps.pr.outputs.numbers != ''
+        uses: actions/labeler@bf12e9b00b37c5c0ca2b87b79b2daf7891dbda13  # v7.0.0
+        with:
+          pr-number: ${{ steps.pr.outputs.numbers }}
