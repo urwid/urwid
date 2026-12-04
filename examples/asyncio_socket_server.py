@@ -96,13 +96,13 @@ class AsyncScreen(Screen):
     remote screen.  Fixing that depends on the nature of the stream.
     """
 
-    _pending_task: asyncio.Task[bytes] | None
-
     def __init__(self, reader: asyncio.StreamReader, writer: asyncio.WriteTransport, encoding: str = "utf-8") -> None:
         """Initialize with the asyncio stream reader and writer to speak the screen protocol over."""
         self.reader = reader
         self.writer = writer
         self.encoding = encoding
+        # the read in progress while the screen is hooked into the event loop
+        self._pending_task: asyncio.Task[bytes] | None = None
 
         # AsyncScreen overrides every method that would touch the underlying input/output files, so the defaults
         # (sys.stdin/sys.stdout) used by the base Screen are never actually read from or written to.
