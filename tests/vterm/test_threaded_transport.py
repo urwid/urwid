@@ -10,6 +10,7 @@ import time
 import traceback
 import typing
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 
 import urwid
 from urwid.vterm import InputClosedError, SessionClosedError, TransportClosedError
@@ -36,6 +37,9 @@ class Channel(urwid.ThreadedTransport):
         self.send_gate.set()
         self.sending = threading.Event()
         self.send_error: BaseException | None = None
+        self.connect_gate = threading.Event()
+        self.connect_gate.set()
+        self.connecting = threading.Event()
         self.connected: tuple[int, int] | None = None
         self.connect_error: BaseException | None = None
         self.disconnects = 0
@@ -44,6 +48,9 @@ class Channel(urwid.ThreadedTransport):
         self.uninterruptible = False
 
     def connect(self, width: int, height: int) -> None:
+        self.connecting.set()
+        if not self.connect_gate.wait(WAIT):
+            raise AssertionError("connect() was not released")
         if self.connect_error is not None:
             raise self.connect_error
         self.connected = (width, height)
@@ -456,6 +463,35 @@ class ThreadedTransportTest(unittest.TestCase):
         self.assertEqual(threads, threading.active_count())
         transport.close()
         self.assertEqual(0, transport.disconnects)
+
+    def test_start_rejects_a_second_caller_during_connect(self) -> None:
+        """Claim the transport before connecting, so only one caller can open a channel."""
+        transport = Channel(close_timeout=WAIT)
+        transport.connect_gate.clear()
+        self.addCleanup(transport.close)
+        with ThreadPoolExecutor(max_workers=1) as executor:
+            first_start = executor.submit(transport.start, 80, 24)
+            try:
+                self.assertTrue(transport.connecting.wait(WAIT))
+                with self.assertRaisesRegex(RuntimeError, "started once"):
+                    transport.start(100, 40)
+            finally:
+                transport.connect_gate.set()
+            first_start.result(timeout=WAIT)
+        self.assertEqual((80, 24), transport.connected)
+
+    def test_start_can_retry_after_failed_connect(self) -> None:
+        """A failed connection releases the start claim without marking the transport closed."""
+        transport = Channel(close_timeout=WAIT)
+        self.addCleanup(transport.close)
+        transport.connect_error = ConnectionRefusedError("refused")
+        with self.assertRaises(ConnectionRefusedError):
+            transport.start(80, 24)
+        transport.connect_error = None
+        transport.start(80, 24)
+        transport.incoming.put(b"ready")
+        transport.incoming.put(b"")
+        self.assertEqual(b"ready", read_until_eof(transport))
 
     def test_start_once_and_not_after_close(self) -> None:
         """Refuse a second start, and a start after close() with the closed error."""
