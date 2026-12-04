@@ -33,6 +33,7 @@ from __future__ import annotations
 
 import typing
 
+from cryptography.hazmat.primitives.asymmetric import ed25519
 from twisted.application.internet import TCPServer
 from twisted.application.service import Application
 from twisted.conch.insults.insults import ServerProtocol, TerminalProtocol
@@ -44,6 +45,7 @@ from twisted.conch.manhole_ssh import (
     TerminalSessionTransport,
     TerminalUser,
 )
+from twisted.conch.ssh import keys
 from twisted.cred.portal import Portal
 from twisted.python.components import Adapter, Componentized
 from zope.interface import Attribute, Interface, implementer  # type: ignore[import-untyped]
@@ -506,11 +508,11 @@ class UrwidUser(TerminalUser):
         self.avatarId = avatarId
 
 
-# eofReceived is not implemented by TerminalSession either
-class UrwidTerminalSession(TerminalSession):  # pylint: disable=abstract-method
+class UrwidTerminalSession(TerminalSession):
     """A terminal session that remembers the avatar and chained protocol for later use.
 
-    Also implements a missing method for changed window size.
+    Also implements the methods for a changed window size and the end of the input, which the base class leaves
+    unimplemented.
 
     Note: This implementation assumes that each SSH connection will only
     request a single shell, which is not an entirely safe assumption, but is
@@ -525,7 +527,7 @@ class UrwidTerminalSession(TerminalSession):  # pylint: disable=abstract-method
     def openShell(self, proto: ProcessProtocol) -> None:
         """Open a shell."""
         self.chained_protocol = UrwidServerProtocol(UrwidTerminalProtocol, IUrwidMind(self.original))
-        TerminalSessionTransport(proto, self.chained_protocol, IConchUser(self.original), self.height, self.width)
+        TerminalSessionTransport(proto, self.chained_protocol, IConchUser(self.original), self.width, self.height)
 
     def windowChanged(self, newWindowSize: tuple[int, int, int, int]) -> None:
         """Handle the window size changing.
@@ -537,6 +539,11 @@ class UrwidTerminalSession(TerminalSession):  # pylint: disable=abstract-method
             msg = "terminalSize needs a connected terminal protocol"
             raise RuntimeError(msg)
         self.chained_protocol.terminalProtocol.terminalSize(w, h)
+
+    def eofReceived(self) -> None:
+        """Close the session once the client sends no more input."""
+        if self.chained_protocol is not None:
+            self.chained_protocol.loseConnection()
 
 
 class UrwidRealm(TerminalRealm):
@@ -583,7 +590,13 @@ def create_server_factory(urwid_mind_factory: type[UrwidMind]) -> ConchFactory:
     # zope.interface lacks type stubs, so @implementer-declared interfaces (here, portal.IRealm on TerminalRealm)
     # aren't visible to mypy; UrwidRealm genuinely implements IRealm at runtime.
     ptl = Portal(rlm, urwid_mind_factory.cred_checkers)  # type: ignore[arg-type]
-    return ConchFactory(ptl)
+    factory = ConchFactory(ptl)
+    # ConchFactory has no host key: generate one for this process, so the example keeps no key file
+    host_key = keys.Key(ed25519.Ed25519PrivateKey.generate())
+    factory.publicKeys = {b"ssh-ed25519": host_key.public()}
+    # twisted annotates privateKeys as holding bytes, but SSHFactory reads Key objects from it
+    factory.privateKeys = {b"ssh-ed25519": host_key}  # type: ignore[dict-item]
+    return factory
 
 
 def create_service(urwid_mind_factory: type[UrwidMind], port: int, *args: typing.Any, **kw: typing.Any) -> TCPServer:
@@ -597,6 +610,6 @@ def create_application(
 ) -> Componentized:
     """Create an application suitable for tac file."""
     application: Componentized = Application(application_name)
-    svc = create_service(urwid_mind_factory, 6022)
+    svc = create_service(urwid_mind_factory, port, *args, **kw)
     svc.setServiceParent(application)
     return application
