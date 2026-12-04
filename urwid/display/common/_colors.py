@@ -414,13 +414,36 @@ def _parse_color_256(desc: str) -> int | None:
         return None
 
 
+def _parse_rgb_hex(desc: str) -> tuple[int, int, int] | None:
+    """Return the red, green and blue values of *desc*, a color of the form '#rrggbb'.
+
+    :returns: None if desc is not of that form.
+
+    >>> _parse_rgb_hex("#a6e22e"), _parse_rgb_hex("#a6e22"), _parse_rgb_hex("#-12345")
+    ((166, 226, 46), None, None)
+    """
+    if len(desc) != 7 or not desc.startswith("#"):
+        return None
+    try:
+        red, green, blue = bytes.fromhex(desc[1:])
+    except ValueError:
+        # not hex digits, or a space that bytes.fromhex skips left fewer than 3 values
+        return None
+    return red, green, blue
+
+
 @functools.lru_cache(maxsize=512)
 def _true_to_256(desc: str) -> str | None:
-    if not (desc.startswith("#") and len(desc) == 7):
-        return None
+    """Return the description of the 256-color entry above 15 nearest to *desc*, a color of the form '#rrggbb'.
 
-    c256 = _parse_color_256("#" + "".join(format(int(x, 16) // 16, "x") for x in (desc[1:3], desc[3:5], desc[5:7])))
-    return _color_desc_256(typing.cast("int", c256))  # we control input
+    :returns: None if desc is not of that form.
+
+    >>> _true_to_256("#a6e22e"), _true_to_256("#3e3d32"), _true_to_256("#ff0000")
+    ('#ad0', 'g23', '#f00')
+    """
+    if (rgb := _parse_rgb_hex(desc)) is None:
+        return None
+    return _color_desc_256(_nearest_color(rgb, 256))
 
 
 @functools.lru_cache(maxsize=512)
@@ -431,6 +454,7 @@ def _parse_color_88(desc: str) -> int | None:
     '#000'..'#fff' -> 16..79 color cube colors
     'g0'..'g100' -> 16, 80..87, 79 grays and color cube black/white
     'g#00'..'g#ff' -> 16, 80...87, 79 gray and color cube black/white
+    '#000000'..'#ffffff' -> 16..87 the nearest color cube or gray entry
 
     :returns: None if desc is invalid.
 
@@ -445,7 +469,9 @@ def _parse_color_88(desc: str) -> int | None:
     83
     """
     if len(desc) == 7:
-        desc = desc[0:2] + desc[3] + desc[5]
+        # '#rrggbb' is the nearest entry above 15
+        red_green_blue = _parse_rgb_hex(desc)
+        return None if red_green_blue is None else _nearest_color(red_green_blue, 88)
     if len(desc) > 4:
         # keep the length within reason before parsing
         return None

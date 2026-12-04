@@ -368,14 +368,14 @@ class AttrSpecInheritTest(unittest.TestCase):
                 ("h196", "inherit", 256),
                 ("inherit", "#ccc", 2**24),
                 {"colors": 88},
-                ("#f00", "#ccc", 88),
+                ("#f00", "g82", 88),
             ),
             (
                 "given color mode",
                 ("#f0d", "inherit", 256),
                 ("inherit", "#ccc", 2**24),
                 {"colors": 88},
-                ("#f0d", "#ccc", 88),
+                ("#f0d", "g82", 88),
             ),
         )
         for name, inner, outer, options, expected in cases:
@@ -394,6 +394,27 @@ class AttrSpecHighColorTest(unittest.TestCase):
                 self.assertEqual(("h0", "h0"), (aspec.foreground, aspec.background))
                 self.assertEqual(0, aspec.foreground_number)
                 self.assertIsNotNone(aspec.underline_color)
+
+    def test_rgb_hex_is_the_nearest_entry(self) -> None:
+        """Take the entry above 15 nearest to a ``#rrggbb`` color, by the distance of its red, green and blue values."""
+        for colors, color, expected in (
+            (256, "#a6e22e", (175, 215, 0)),
+            (256, "#3e3d32", (58, 58, 58)),
+            (256, "#e6db74", (215, 215, 135)),
+            (256, "#ff0000", (255, 0, 0)),
+            (88, "#a6e22e", (139, 205, 0)),
+            (88, "#d7d7d7", (208, 208, 208)),
+            (88, "#ff0000", (255, 0, 0)),
+        ):
+            with self.subTest(colors=colors, color=color):
+                self.assertEqual(expected, AttrSpec(color, "default", colors).get_rgb_values()[:3])
+
+    def test_invalid_rgb_hex_is_rejected(self) -> None:
+        """Reject a seven-character ``#`` color that is not six hex digits, in both modes."""
+        for colors in (88, 256):
+            for color in ("#zzzzzz", "#-12345", "#12 34 "):
+                with self.subTest(colors=colors, color=color), self.assertRaises(AttrSpecError):
+                    AttrSpec(color, "default", colors)
 
 
 class AttrSpecChannelTest(unittest.TestCase):
