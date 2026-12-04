@@ -35,6 +35,9 @@ env:
   # and newest CPython only. The Test job runs every other test, so a new test directory gets the full matrix unless
   # it is listed here.
   WIDGET_TESTS: "tests/widgets tests/canvas"
+  # Progress as one line per test file instead of per test and subtest: the -vvvv of addopts, doubled by the
+  # pytest-xdist worker lines, made a test job log about ten thousand lines. Assertion output keeps the -vvvv detail.
+  PYTEST_ADDOPTS: "-o verbosity_test_cases=0"
 
 jobs:
   Ruff-format:
@@ -141,6 +144,10 @@ jobs:
           # trio needs cffi on Windows, which publishes no 3.13t wheel and refuses to build for it.
           - os: "windows-latest"
             python-version: "3.13t"
+    env:
+      # coverage.py has no C tracer on PyPy and on free-threaded 3.13, and its Python tracer makes these runs about ten
+      # times slower. urwid has no code that only these interpreters run, so the other jobs measure the same lines.
+      MEASURE_COVERAGE: ${{ !startsWith(matrix.python-version, 'pypy') && matrix.python-version != '3.13t' }}
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -175,9 +182,10 @@ jobs:
         # One pytest-xdist worker per runner CPU.
         run: |
           read -ra widget_tests <<< "$WIDGET_TESTS"
-          uv run --no-project python -m pytest -n auto --cov-report=xml \
-            "${widget_tests[@]/#/--ignore=}"
+          if [[ "$MEASURE_COVERAGE" == true ]]; then coverage=(--cov-report=xml); else coverage=(--no-cov); fi
+          uv run --no-project python -m pytest -n auto "${coverage[@]}" "${widget_tests[@]/#/--ignore=}"
       - name: Coveralls Parallel
+        if: env.MEASURE_COVERAGE == 'true'
         uses: coverallsapp/github-action@8d6379e14d29928660c4ba802d8e85393440b329  # v2.3.8
         with:
           flag-name: run-${{ matrix.python-version }}-${{ matrix.os }}

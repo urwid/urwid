@@ -483,8 +483,8 @@ doctest_optionflags = [ "DONT_ACCEPT_TRUE_FOR_1", "ELLIPSIS", "IGNORE_EXCEPTION_
 # pytest-asyncio warns at startup while this is unset; the tests define no asyncio fixtures, so it changes nothing.
 asyncio_default_fixture_loop_scope = "function"
 # The timeout is in seconds per test, so a hang fails that one test instead of the whole CI job. The slowest test
-# takes about 1 s on a workstation and about 10 s on CI with CPython, but about 95 s on CI with free-threaded 3.13,
-# where coverage traces in Python.
+# takes about 1 s on a workstation and about 10 s on CI with CPython, but about 95 s with free-threaded 3.13 when
+# coverage is measured, because coverage.py traces in Python there.
 timeout = 300
 
 [tool.coverage.run]
