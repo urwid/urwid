@@ -179,7 +179,7 @@ class TableLayout:
             raise TableError(f"column {index}: invalid width {width!r}")
         if (
             kind != WHSettings.GIVEN
-            and not (kind == WHSettings.PACK and column.min_width == WHSettings.PACK)
+            and not kind == column.min_width == WHSettings.PACK
             and (not isinstance(column.min_width, int) or isinstance(column.min_width, bool) or column.min_width < 1)
         ):
             raise TableError(

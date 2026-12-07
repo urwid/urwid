@@ -66,6 +66,7 @@ from __future__ import annotations
 import argparse
 import contextlib
 import getpass
+import itertools
 import logging
 import pathlib
 import queue
@@ -140,7 +141,7 @@ class SubmitEdit(urwid.Edit):
 def buttons(*labels: tuple[str, Callable[[urwid.Button], None]], focus: int = 0) -> urwid.GridFlow:
     """Return a centred row of buttons, each a label and the function its press calls."""
     return urwid.GridFlow(
-        [urwid.Button(label, on_press) for label, on_press in labels],
+        list(itertools.starmap(urwid.Button, labels)),
         BUTTON_WIDTH,
         2,
         0,
