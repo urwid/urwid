@@ -29,6 +29,7 @@ from __future__ import annotations
 import types
 import typing
 
+from urwid.display import escape
 from urwid.display.common import _BASIC_COLORS as BASIC_COLORS
 from urwid.display.common import _SETTING_OFF_PREFIX, AttrSpec, _depth
 from urwid.display.common import _UNDERLINE_STYLE_NAMES as UNDERLINE_STYLE_NAMES
@@ -136,6 +137,48 @@ def underline_color_parameter(attrspec: AttrSpec) -> str | None:
             return f"58:5:{line.number:d}"
         case _:
             typing.assert_never(line.kind)
+
+
+def underline_parameters(attrspec: AttrSpec, *, styles: bool) -> str:
+    """Return the SGR parameters of the underline of *attrspec*, each followed by ``;``, empty without an underline.
+
+    :param attrspec: the attributes to write.
+    :param styles: write the style and the colour of the underline, for a terminal that draws them.
+
+    >>> from urwid import AttrSpec
+    >>> underline_parameters(AttrSpec("double underline", "default"), styles=True)
+    '4:2;'
+    >>> underline_parameters(AttrSpec("double underline", "default"), styles=False)
+    '4;'
+    """
+    if not attrspec.underline:
+        return ""
+    if not styles:
+        return "4;"
+    color = underline_color_parameter(attrspec)
+    return f"{underline_style_parameter(attrspec)};" + (f"{color};" if color is not None else "")
+
+
+def sequence(attrspec: AttrSpec, *, fg_bright_flag: bool, bg_bright_flag: bool, underline: str) -> str:
+    r"""Return the SGR sequence that selects every attribute of *attrspec*, starting from a reset.
+
+    The colours are written as *attrspec* declares them; converting them to what a terminal draws is up to the caller.
+
+    :param attrspec: the attributes to write.
+    :param fg_bright_flag: write a bright basic foreground as SGR 1 and the normal colour.
+    :param bg_bright_flag: write a bright basic background as SGR 5 and the normal colour.
+    :param underline: the parameters of the underline, as :func:`underline_parameters` gives them.
+
+    >>> from urwid import AttrSpec
+    >>> sequence(AttrSpec("light red,bold", "dark blue"), fg_bright_flag=False, bg_bright_flag=False, underline="")
+    '\x1b[0;91;1;44m'
+    """
+    settings = "".join(
+        underline if name == "underline" else f"{code:d};" * getattr(attrspec, name) for name, code in FLAGS
+    )
+    fg = color_parameters(attrspec, background=False, bright_flag=fg_bright_flag) or "39"
+    bg = color_parameters(attrspec, background=True, bright_flag=bg_bright_flag) or "49"
+    return f"{escape.CSI}0;{fg};{settings}{bg}m"
 
 
 _SGR_ATTR_NAMES: tuple[str, ...] = tuple(name for name, _code in FLAGS)

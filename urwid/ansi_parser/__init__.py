@@ -36,7 +36,6 @@ from __future__ import annotations
 
 from urwid.ansi_parser._grammar import _CANCEL as _CANCEL
 from urwid.ansi_parser._grammar import MAX_CSI_LENGTH, MAX_OSC_LENGTH, OSC_IGNORED_CONTROLS, ParseState
-from urwid.ansi_parser._parser import _DEC_SPECIAL_GRAPHICS as _DEC_SPECIAL_GRAPHICS
 from urwid.ansi_parser._parser import _FBTERM_COLOR_SGR as _FBTERM_COLOR_SGR
 from urwid.ansi_parser._parser import _INLINE_CONTROLS as _INLINE_CONTROLS
 from urwid.ansi_parser._parser import _LINE_END_PAIR as _LINE_END_PAIR
@@ -60,6 +59,7 @@ from urwid.display._sgr import parse_sgr_parameters, sgi_params_to_attrspec, spl
 from urwid.display.common import _BASIC_COLORS as BASIC_COLORS
 from urwid.display.common import _color_desc_256 as color_desc_256
 from urwid.display.common import _color_desc_true as color_desc_true
+from urwid.display.escape import _DEC_SPECIAL_GRAPHICS as _DEC_SPECIAL_GRAPHICS
 
 # Defined in this module in 5.1.3.
 from urwid.display.escape import BEL as BEL

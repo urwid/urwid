@@ -50,6 +50,8 @@ _SI_SO: typing.Final = SI + SO
 DEC_TAG: typing.Final = "0"
 DEC_SPECIAL_CHARS: typing.Final = "▮◆▒␉␌␍␊°±␤␋┘┐┌└┼⎺⎻─⎼⎽├┤┴┬│≤≥π≠£·"
 ALT_DEC_SPECIAL_CHARS: typing.Final = "_`abcdefghijklmnopqrstuvwxyz{|}~"
+#: Characters drawn in place of their ASCII counterparts while the DEC Special Graphics character set is shifted in.
+_DEC_SPECIAL_GRAPHICS: typing.Final = str.maketrans(ALT_DEC_SPECIAL_CHARS, DEC_SPECIAL_CHARS)
 
 DEC_SPECIAL_CHARMAP: typing.Final[dict[int, str]] = {}
 

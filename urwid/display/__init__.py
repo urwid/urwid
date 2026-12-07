@@ -7,6 +7,7 @@ import sys
 import typing
 
 from . import raw
+from ._ansi import attr_spec_to_sgr, canvas_to_ansi, markup_to_ansi
 from .common import (
     BLACK,
     BROWN,
@@ -70,10 +71,13 @@ __all__: tuple[str, ...] = (
     "PaletteEntrySpecs",
     "RealTerminal",
     "ScreenError",
+    "attr_spec_to_sgr",
+    "canvas_to_ansi",
     # Lazy imported
     "curses",
     "html_fragment",
     "lcd",
+    "markup_to_ansi",
     "raw",
     "web",
     "websocket",

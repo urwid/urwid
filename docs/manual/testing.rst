@@ -45,6 +45,11 @@ without spelling out the whole row::
 :func:`resolve_attr` and :func:`resolve_runs` show the colors a screen with a given palette draws those attributes
 with.
 
+:func:`urwid.display.canvas_to_ansi` writes a rendered canvas as ANSI text in the colors a screen draws it with, with a
+``colors`` argument to choose the number of colors.
+The text can be compared with what :func:`urwid.ansi_parser.parse_ansi_text` reads back, or printed in a real
+terminal to look at.
+
 Sizing checks
 =============
 

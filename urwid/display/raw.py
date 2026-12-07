@@ -24,7 +24,9 @@ from __future__ import annotations
 
 import sys
 
-__all__ = ["Screen"]
+from ._raw_display_base import TerminalProperties, detect_terminal_properties
+
+__all__ = ["Screen", "TerminalProperties", "detect_terminal_properties"]
 
 if sys.platform == "win32":
     from ._win32_raw_display import Screen
