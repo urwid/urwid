@@ -208,6 +208,7 @@ class _MainLoopAlarms:
             If the callback returns ``False`` then the watch will be removed from :attr:`event_loop`
             and the read end of the pipe will be closed.
             The same happens once every write end is closed: the callback then receives ``b""`` one last time.
+            A callback that raises keeps the watch, except on that last ``b""``, and the exception propagates.
             You are responsible for closing the write end of the pipe with ``os.close(fd)``.
 
             .. note::
@@ -246,8 +247,13 @@ class _MainLoopAlarms:
                         return
                     data = os.read(pipe_rd, PIPE_BUFFER_READ_SIZE)
                     with self._as_running():
-                        if (callback(data) is False or not data) and self._watch_pipes.get(pipe_wr) is entry:
-                            self.remove_watch_pipe(pipe_wr)
+                        keep = bool(data)  # at end of file the watch is removed even when the callback raises
+                        try:
+                            if callback(data) is False:
+                                keep = False
+                        finally:
+                            if not keep and self._watch_pipes.get(pipe_wr) is entry:
+                                self.remove_watch_pipe(pipe_wr)
 
             # An entry left under this number belongs to a write end the caller has closed since.
             self.remove_watch_pipe(pipe_wr)
