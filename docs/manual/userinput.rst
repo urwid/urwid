@@ -8,19 +8,16 @@
 
 .. currentmodule:: urwid
 
-All input from the user is parsed by a display module, and returned as a list,
-either from the :meth:`get_input() <display.raw.Screen.get_input>` method or to the callback registered with
-:meth:`hook_event_loop() <display.raw.Screen.hook_event_loop>`, which :class:`MainLoop` uses.
+All input from the user is parsed by a display module and returned as a list.
+The raw screen returns this list from ``get_input()`` or passes it to the callback
+registered with :meth:`hook_event_loop() <display.raw.Screen.hook_event_loop>`, which :class:`MainLoop` uses.
 Window resize events are also included in the user input.
 
-The :class:`MainLoop` class will take this input and pass each
-item to the widget methods :meth:`keypress() <Widget.keypress>` or
-:meth:`mouse_event() <Widget.mouse_event>`. You may
-filter input (possibly removing or altering it) before it is passed to the
-widgets, or can catch unhandled input by passing functions into the
-:class:`MainLoop` constructor. If the window was resized
-:class:`MainLoop` will query the new display size and update
-the screen.
+The :class:`MainLoop` class takes this input and passes each item to the widget methods
+:meth:`keypress() <Widget.keypress>` or :meth:`mouse_event() <Widget.mouse_event>`.
+Functions passed to the :class:`MainLoop` constructor can filter the input, removing or altering it, before it is
+passed to the widgets, and can catch input that no widget handled.
+If the window was resized, :class:`MainLoop` queries the new display size and updates the screen.
 
 There may be more than one keystroke or mouse event processed at a time, and
 each is sent as a separate item in the list.
@@ -28,17 +25,40 @@ each is sent as a separate item in the list.
 A terminal's reply to a cursor position query (``CSI 6 n``) is returned as a
 ``("cursor position", x, y)`` item, where ``(0, 0)`` is the top left of the
 screen. Urwid does not send this query itself.
-An application that sends it takes the reply in its input filter:
+An application that sends it takes the reply in its input filter.
 :class:`MainLoop` passes the item to no widget and skips it.
+
+.. _input-dispatch:
+
+How Input Reaches the Widgets
+=============================
+
+:meth:`MainLoop.process_input` handles each item of the input in turn:
+
+* A key goes to the :meth:`keypress() <Widget.keypress>` method of the topmost widget only when the topmost
+  widget's :meth:`Widget.selectable` returns ``True``.
+  Otherwise every key goes straight to :meth:`MainLoop.unhandled_input`.
+* The topmost widget passes the key down its focus chain, as :ref:`architecture` describes,
+  and returns it when no widget used it.
+* A returned key that the shared ``urwid.command_map`` maps to ``'redraw screen'``, :kbd:`Ctrl+L` by default,
+  makes the screen repaint all of itself on the next draw.
+  Any other returned key goes to :meth:`MainLoop.unhandled_input`.
+* A mouse event goes to the topmost widget whether or not it is selectable, as :ref:`mouse-routing` describes.
+  An event that no widget handled goes to :meth:`MainLoop.unhandled_input` as its tuple.
+* A ``'window resize'`` goes to no widget and not to :meth:`MainLoop.unhandled_input`.
+
+An ``unhandled_input`` function therefore receives the mouse event tuples and the special keys that no widget used,
+such as ``'focus in'`` and ``'begin paste'`` (see :ref:`paste-and-focus`), along with the keys the user typed.
+It returns ``True`` for the input it handled, and ignores the rest.
 
 .. _keyboard-input:
 
 Keyboard Input
 ==============
 
-Not all keystrokes are sent by a user's terminal to the program, and which keys
-are sent varies from terminal to terminal, but Urwid will report any keys that
-are sent.
+A user's terminal does not send every keystroke to the program, and which keys it sends varies from terminal to
+terminal.
+Urwid reports every key that is sent.
 
 ============= =================
 Key pressed   Input returned
@@ -55,17 +75,17 @@ CTRL+SHIFT+F5 ``'shift ctrl f5'``
 ALT+J         ``'meta j'``
 ============= =================
 
-A control sequence that Urwid does not recognise is returned as a single key
-holding the characters after ``ESC [``, so that its characters are not received
-as typed text: ``ESC [ 1;2X`` returns ``'<csi 1;2X>'``.
+A control sequence that Urwid does not recognize is returned as a single key holding the characters after
+``ESC [``, so that its characters are not received as typed text.
+For example, ``ESC [ 1;2X`` returns ``'<csi 1;2X>'``.
 
-Non-ASCII characters are returned as strings, whatever the
-:ref:`text encoding <text-encodings>`: input in a non-UTF-8 encoding is
-decoded with that encoding. A byte that is not a character of a non-UTF-8
-encoding is returned as the Latin-1 character with the same value. A byte that
-is not valid UTF-8 is returned as its value in angle brackets, such as
-``'<255>'``, and so is a C1 control character, U+0080 to U+009F, in any
-encoding, such as ``'<155>'``, so that it is not received as typed text.
+Non-ASCII characters are returned as strings, whatever the :ref:`text encoding <text-encodings>`.
+Input in a non-UTF-8 encoding is decoded with that encoding.
+A byte that is not a character of a non-UTF-8 encoding is returned as the Latin-1 character with the same value.
+These are returned as their value in angle brackets, so that they are not received as typed text:
+
+* A byte that is not valid UTF-8, such as ``'<255>'``.
+* A C1 control character, U+0080 to U+009F, in any encoding, such as ``'<155>'``.
 
 =========== ==============
 Key pressed Input returned
@@ -74,6 +94,37 @@ Key pressed Input returned
 Ж           ``'Ж'``
 カ          ``'カ'``
 =========== ==============
+
+
+.. _modifier-key-names:
+
+Modifier Keys
+-------------
+
+A key pressed with modifiers is named by the key's name after one word per modifier, separated by spaces.
+The modifier words always come in this order, whatever order the user pressed the modifiers in:
+
+#. ``shift``
+#. ``meta``
+#. ``ctrl``
+#. ``super``
+#. ``hyper``
+
+``meta`` stands for both the Alt key and the Meta key.
+In the legacy encodings a terminal sends Alt with a key as ``ESC`` followed by the key.
+The kitty keyboard protocol reports Alt and Meta as separate modifiers, but Urwid names both ``meta`` there too,
+so an application cannot tell them apart.
+``super`` and ``hyper`` arrive only with the kitty keyboard protocol, as :ref:`extended-keys` describes.
+
+Examples of composed names:
+
+* ``'meta x'`` for :kbd:`Alt+X`.
+* ``'meta ctrl a'`` for :kbd:`Ctrl+Alt+A`.
+* ``'shift meta home'`` for :kbd:`Shift+Alt+Home`.
+* ``'shift meta ctrl up'`` for :kbd:`Ctrl+Alt+Shift+Up`.
+* ``'ctrl super a'`` for :kbd:`Super+Ctrl+A` with the kitty keyboard protocol.
+
+An application that compares keys writes the modifier words in this order, since ``'ctrl meta a'`` never arrives.
 
 
 .. _extended-keys:
@@ -90,10 +141,11 @@ this on when it is created with ``extended_keys=True``::
     screen = urwid.display.raw.Screen(extended_keys=True)
 
 The screen then asks the terminal for both protocols and turns on the one the
-terminal answers for, preferring the kitty keyboard protocol. It does not wait
-for the answer: keys typed before it arrives are reported as before. The state
-the terminal had is restored when the screen stops. Which protocols the terminal
-supports is kept in ``screen.modes.kitty_keyboard`` and
+terminal answers for, preferring the kitty keyboard protocol.
+It does not wait for the answer.
+Keys typed before the answer arrives are reported as they are without either protocol.
+The state the terminal had is restored when the screen stops.
+Which protocols the terminal supports is kept in ``screen.modes.kitty_keyboard`` and
 ``screen.modes.modify_other_keys``.
 
 =============== ====================== ===================
@@ -116,29 +168,12 @@ arrives without the short wait an escape sequence needs.
 
 .. note::
 
-   With either protocol on, the terminal sends CTRL+C, CTRL+Z and CTRL+\\ as
-   ``'ctrl c'``, ``'ctrl z'`` and ``'ctrl \'`` keys, so they no longer raise
-   ``SIGINT``, suspend the program or raise ``SIGQUIT``. An application that
-   turns on extended keys handles these keys itself; for ``'ctrl z'`` it calls
-   the raw screen's ``request_suspend()``, see :ref:`suspend-off-main-thread`.
+   With either protocol on, the terminal sends CTRL+C, CTRL+Z and CTRL+\\ as ``'ctrl c'``, ``'ctrl z'`` and
+   ``'ctrl \'`` keys, so they do not raise ``SIGINT``, suspend the program or raise ``SIGQUIT``.
+   An application that turns on extended keys handles these keys itself.
+   For ``'ctrl z'`` it calls the raw screen's ``request_suspend()``, as :ref:`suspend-off-main-thread` describes.
 
-A :class:`Terminal` widget implements the kitty keyboard protocol for its child.
-The child can query, push, pop and set the protocol's flags, and the main and
-the alternate screen each keep their own stack of them. While the child has
-*disambiguate escape codes* or *report all keys as escape codes* set, the
-Terminal sends keys as the protocol reports them, so ``'ctrl enter'`` and
-``'super a'`` reach the child as they were pressed. With *report alternate keys*
-an upper case letter carries its shifted key, and with *report associated text*
-a key that types text carries that text. urwid reports key presses only, so the
-child gets no repeat or release events even with *report event types* set. The
-keypad keys are sent as the main keys, which urwid names them as, and pasted
-text is sent as text.
-
-Without these flags, the Terminal passes ENTER, TAB, BACKSPACE and ESC with
-modifiers, and CTRL with SPACE, /, ? or ~, to its child as a legacy terminal
-sends them under the ``linux`` terminal type, also for ``xterm-256color``
-except for Shift+TAB, which is sent as ``CSI Z``, so ``'ctrl enter'`` arrives as
-ENTER. It returns the other new keys, such as ``'super a'``.
+The keys a :class:`Terminal` widget sends to its child are described in :ref:`terminal-keys`.
 
 
 .. _flow-control-keys:
@@ -146,11 +181,10 @@ ENTER. It returns the other new keys, such as ``'super a'``.
 Flow Control Keys
 -----------------
 
-By default the tty treats CTRL+S and CTRL+Q as XOFF and XON: CTRL+S stops the
-terminal output until CTRL+Q resumes it, and the application never receives
-either key. To receive them as ``'ctrl s'`` and ``'ctrl q'``, unmap them from
-flow control with the screen's ``tty_signal_keys()`` method before the
-main loop starts, and put the old settings back once it ends::
+By default the tty treats CTRL+S and CTRL+Q as XOFF and XON.
+CTRL+S stops the terminal output until CTRL+Q resumes it, and the application never receives either key.
+To receive them as ``'ctrl s'`` and ``'ctrl q'``, unmap them from flow control with the screen's
+``tty_signal_keys()`` method before the main loop starts, and put the old settings back once it ends::
 
     screen = urwid.display.raw.Screen()
     loop = urwid.MainLoop(widget, screen=screen)
@@ -161,8 +195,8 @@ main loop starts, and put the old settings back once it ends::
         if old_keys:
             screen.tty_signal_keys(*old_keys)
 
-CTRL+V, CTRL+O and CTRL+Y need no such call: the raw and curses displays
-turn the ``IEXTEN`` line discipline extensions off themselves, as the
+CTRL+V, CTRL+O and CTRL+Y need no such call.
+The raw and curses displays turn the ``IEXTEN`` line discipline extensions off themselves, as the
 :class:`~urwid.display.raw.Screen` documentation describes.
 
 The screen does not undo the change when it stops, which is what the
@@ -172,6 +206,153 @@ control again.
 ``tty_signal_keys()`` returns ``None`` when the input is not a tty. Passing
 ``intr``, ``quit`` and ``susp`` as ``"undefined"`` too stops CTRL+C, CTRL+\\
 and CTRL+Z from raising signals, as ``examples/input_test.py`` does.
+
+
+.. _paste-and-focus:
+
+Bracketed Paste and Focus Reports
+---------------------------------
+
+The raw display turns on two terminal modes by default:
+
+* Bracketed paste (DEC private mode 2004).
+  The terminal sends a ``'begin paste'`` key before text the user pastes and an ``'end paste'`` key after it.
+  The pasted text itself arrives as ordinary keys between them, with a line break as ``'enter'``.
+* Focus reporting (DEC private mode 1004).
+  The terminal sends a ``'focus in'`` key when its window gets the keyboard focus and a ``'focus out'`` key when
+  the window loses it.
+
+With the default ``bracketed_paste_mode=None`` and ``focus_reporting=None``, the screen asks the terminal with a
+DECRQM query whether it supports each mode, and turns the mode on when the terminal answers that it does.
+It does not wait for the answer.
+A terminal that does not answer never sends these keys.
+The screen turns both modes off when it stops.
+The curses display does not turn on either mode.
+
+These keys reach the widgets in the focus chain like any other key.
+Of the widgets that come with Urwid, only :class:`Terminal` handles them:
+
+* It sends ``'focus in'`` and ``'focus out'`` to its child program when the child turned focus reporting on,
+  and returns them otherwise.
+* It takes ``'begin paste'`` and ``'end paste'`` itself, and sends them to the child when the child turned
+  bracketed paste on.
+
+Every other widget returns them, so they reach :meth:`MainLoop.unhandled_input`.
+An ``unhandled_input`` function that acts on single characters, such as ``'q'`` to quit, either ignores the keys
+between ``'begin paste'`` and ``'end paste'`` or turns bracketed paste off,
+so that pasted text that no widget takes does not run its commands::
+
+    class App:
+        def __init__(self):
+            self.pasting = False
+
+        def unhandled_input(self, key):
+            if key in {"begin paste", "end paste"}:
+                self.pasting = key == "begin paste"
+                return True
+            if self.pasting or key in {"focus in", "focus out"}:
+                return True
+            if key == "q":
+                raise urwid.ExitMainLoop()
+            return False
+
+An application can also use the keys:
+``'focus out'`` to pause an animation, or ``'begin paste'`` and ``'end paste'`` to insert a paste as one change.
+
+To turn either mode off, or to turn it on without asking the terminal, pass ``False`` or ``True``::
+
+    screen = urwid.display.raw.Screen(bracketed_paste_mode=False, focus_reporting=False)
+
+With bracketed paste off, a paste arrives as typed keys with nothing to mark it.
+
+
+.. _key-bindings:
+
+Key Bindings
+------------
+
+The widgets that come with Urwid compare most keys through a :class:`CommandMap` rather than by name.
+A command is a string, such as ``'cursor up'`` or ``'activate'``, that names what the widget does.
+A widget looks the key up in its command map and acts on the command the key maps to.
+For example, :class:`Button` emits ``'click'`` for any key that maps to ``'activate'``,
+which are :kbd:`Space` and :kbd:`Enter` by default.
+
+``urwid.command_map`` is one :class:`CommandMap` that every widget shares.
+:class:`Widget` sets it as the class attribute ``_command_map``, which the widgets look keys up in.
+The default bindings are listed in the :class:`CommandMap` reference.
+
+To change a key for the whole application, change the shared map before the main loop starts.
+Item assignment binds a key, replacing the command it had, and assigning ``None`` removes the key's binding::
+
+    from urwid.command_map import Command
+
+    urwid.command_map["ctrl f"] = Command.PAGE_DOWN
+    urwid.command_map["ctrl b"] = Command.PAGE_UP
+    urwid.command_map["esc"] = None
+
+:meth:`CommandMap.bind` binds keys to a command too, but raises :exc:`ValueError` for a key that is already bound
+to another command, so it does not take a key away from another command by mistake.
+
+To change a key for one widget class only, give the class its own copy of the map::
+
+    class VimListBox(urwid.ListBox):
+        _command_map = urwid.command_map.copy()
+        _command_map["k"] = Command.UP
+        _command_map["j"] = Command.DOWN
+
+The copy is taken when the class is defined, so later changes to the shared map do not reach it.
+The class's own map applies to the keys that the class itself handles.
+The widgets inside a :class:`ListBox` look keys up in their own maps, and the :class:`ListBox` gets only the keys
+they return.
+
+:class:`Edit` inserts a printable character before it looks the key up,
+so a printable key such as ``'j'`` bound to a command still types the character while an :class:`Edit` has the
+focus.
+Bind such commands to keys with ``ctrl`` or ``meta``, or to keys that no widget in the focus chain types.
+
+An application can bind keys to its own commands and look them up in its ``unhandled_input``.
+:meth:`CommandMap.keys_for` returns the keys bound to a command, which a help screen or a footer can show:
+
+>>> import urwid
+>>> cm = urwid.CommandMap()
+>>> cm.bind("quit", "q", "ctrl q")
+>>> cm["ctrl q"]
+'quit'
+>>> cm.keys_for("quit")
+('q', 'ctrl q')
+>>> cm.keys_for("activate")
+(' ', 'enter')
+
+The standard commands are the members of the ``urwid.command_map.Command`` enumeration.
+It is a string enumeration, so a member compares equal to its string.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Commands
+     - Handled by
+   * - ``'cursor up'``, ``'cursor down'``, ``'cursor left'``, ``'cursor right'``,
+       ``'cursor page up'``, ``'cursor page down'``, ``'cursor max left'``, ``'cursor max right'``
+     - Containers, :class:`ListBox` and :class:`Edit`.
+   * - ``'activate'``
+     - :class:`Button`, :class:`CheckBox`, :class:`RadioButton` and other controls.
+       :kbd:`Enter` in an :class:`Edit` emits ``'submit'``.
+   * - ``'menu'``
+     - :class:`Edit`, which emits ``'cancel'``.
+       :class:`Overlay`, which emits ``'menu'``.
+       A :class:`PopUpLauncher` created with ``close_on_menu=True``, which closes its pop-up.
+   * - ``'next selectable'``, ``'prev selectable'``
+     - Containers created with ``select_navigation=True``, see :ref:`select-navigation`.
+   * - ``'redraw screen'``
+     - :class:`MainLoop`.
+   * - The readline editing commands, ``'undo'``, ``'redo'``, ``'yank'``, ``'complete next'``,
+       ``'complete previous'``
+     - :class:`Edit`, see :class:`CommandMap`.
+   * - ``'next tab'``, ``'previous tab'``
+     - :class:`Tabs`.
+
+No key is bound to the editing commands or the tab commands by default.
+:meth:`CommandMap.bind_readline` binds the usual readline keys to the editing commands.
 
 
 .. _in-band-resize:
@@ -208,10 +389,10 @@ until the next ``SIGWINCH``, which makes the size of the terminal device current
 again. The mode is turned off when the screen stops.
 
 The curses display turns the mode on only when it is created with
-``in_band_resize=True``, without asking the terminal. Use it only with a
-terminal that supports the mode: the mode stays on while ncurses suspends the
-program with CTRL+Z, so a terminal resized then sends the notifications to the
-shell.
+``in_band_resize=True``, without asking the terminal.
+Use it only with a terminal that supports the mode.
+The mode stays on while ncurses suspends the program with CTRL+Z, so a terminal resized during the suspension
+sends the notifications to the shell.
 
 .. note::
 
@@ -225,21 +406,48 @@ shell.
 Mouse Input
 ===========
 
-Mouse input is sent as a (*event*, *button*, *x*, *y*) tuple. *event* is a string
-describing the event. If the *SHIFT*, *ALT* or *CTRL* keys are held when a mouse
-event is sent then *event* may be prefixed by ``'shift '``, ``'meta '`` or
-``'ctrl '``. *button* is a number, named by :class:`MouseButton`. *x* and *y*
-are character coordinates starting from ``(0, 0)`` at the top-left of the
-screen.
+Mouse input is sent as a (*event*, *button*, *x*, *y*) tuple.
+*event* is a string describing the event.
+If the *SHIFT*, *ALT* or *CTRL* keys are held when a mouse event is sent, *event* may be prefixed by
+``'shift '``, ``'meta '`` or ``'ctrl '``.
+*button* is a number, named by :class:`MouseButton`.
+*x* and *y* are character coordinates starting from ``(0, 0)`` at the top-left of the screen.
 
-Support for the right-mouse button and use of modifier keys is poor in many
-terminals and some users don't have a middle mouse button, so these shouldn't
-be relied on.
+Many terminals support the right mouse button and modifier keys poorly, and some users do not have a middle mouse
+button, so an application should not rely on them.
 
 The side buttons (8 and 9) reach the application only in some terminals:
-VTE-based terminals such as GNOME Terminal report them, Konsole does not, and
-the terminal of an IDE such as PyCharm uses them for its own navigation and
-does not pass them on. Offer another way to do what they do.
+
+* VTE-based terminals such as GNOME Terminal report them.
+* Konsole does not.
+* The terminal of an IDE such as PyCharm uses them for its own navigation and does not pass them on.
+
+Offer another way to do what they do.
+
+.. _mouse-routing:
+
+Where Mouse Events Go
+---------------------
+
+A mouse event goes by its position, not by the focus:
+
+* :class:`MainLoop` passes it to the :meth:`mouse_event() <Widget.mouse_event>` method of the topmost widget,
+  with ``focus=True``.
+* Each container passes it to the child under the pointer, with *col* and *row* relative to the child's top-left
+  corner.
+  The child gets ``focus=True`` only when it is the container's focus and the container itself got
+  ``focus=True``.
+* An :class:`Overlay` passes it only to its top widget.
+* ``mouse_event()`` returns ``True`` when the widget handled the event, and a container returns what its child
+  returned.
+  An event that the topmost widget does not handle goes to :meth:`MainLoop.unhandled_input`.
+
+Handling a press does not give a widget the focus, and a widget that does not handle a press can still get it.
+The container decides the focus.
+:class:`Pile`, :class:`Columns`, :class:`ListBox` and :class:`Frame` move their focus to a selectable child under
+the pointer on a press of mouse button 1, before they pass the event to the child.
+A press of another button moves no focus, unless the widget asks for it, as :ref:`focus-request` describes.
+A widget that is not selectable never gets the focus from a click.
 
 ``'mouse press'`` Events
 ------------------------
@@ -267,7 +475,7 @@ Which buttons arrive depends on the screen:
 
 * the raw screen (:mod:`urwid.display.raw`) decodes 1 to 11 from the
   terminal's mouse reports;
-* the curses screen delivers 1 to 5, the buttons Python's :mod:`curses`
+* the curses screen delivers 1 to 5, the buttons Python's ``curses``
   defines;
 * GPM, the Linux console mouse, delivers 1 to 3 to the raw screen when the
   screen reads from a Linux virtual console and ``TERM`` names it:
@@ -311,9 +519,11 @@ Without mouse tracking, as with ``handle_mouse=False``, a terminal in
 alternate scroll mode (DEC private mode 1007) sends the wheel on the
 alternate screen as ``'up'`` and ``'down'`` keys, so a list box still scrolls
 with it. Many terminals turn the mode on themselves, and the raw screen leaves
-it as it is. To choose it, pass ``alternate_scroll``; the screen sets the mode
-when it starts and sets back the state the terminal reported when it stops, or
-leaves it as set when the terminal reported none::
+it as it is.
+To choose the mode, pass ``alternate_scroll``.
+The screen sets the mode when it starts.
+When it stops, it sets back the state the terminal reported, or leaves the mode as set when the terminal reported
+none::
 
     screen = urwid.display.raw.Screen(alternate_scroll=True)
 
@@ -335,10 +545,10 @@ button was released, and *button* is then 0, :attr:`MouseButton.UNKNOWN`.
 ``'mouse drag'`` Events
 -----------------------
 
-In the rare event that your user is using a terminal that can send these events
-you can use them to track their mouse dragging from one character cell to the
-next across the screen. Be aware that you might see *x* and/or *y* coordinates
-one position off the screen if the user drags their mouse to the edge.
+Few terminals send these events.
+Where the user's terminal does, they track the mouse being dragged from one character cell to the next across the
+screen.
+The *x* or *y* coordinate, or both, can be one position off the screen when the user drags the mouse to the edge.
 
 A drag and its release go to the widget under the pointer, not to the one the
 press went to, so a widget that follows a drag does not see a release over
@@ -347,12 +557,12 @@ another widget. A widget that has to know when its drag ends calls
 press. The callback is called once: after the release is dispatched, before the
 next press when the terminal did not report the release, or with ``None`` when
 the loop stops or is paused. The widget tells a release over itself from one
-elsewhere by whether its own ``mouse_event`` received it. Only a press or a
-release of the button that started the drag ends it, so a click of another
-button or a wheel step does not. A release of button 0 ends every drag, since
-it does not say which button was released: in X10 mouse reports that includes
-the release of a second button, and on the FreeBSD console the release sent
-after a wheel step.
+elsewhere by whether its own ``mouse_event`` received it.
+Only a press or a release of the button that started the drag ends it, so a click of another button or a wheel
+step does not.
+A release of button 0 ends every drag, since it does not say which button was released.
+In X10 mouse reports, such a release includes the release of a second button.
+On the FreeBSD console, it includes the release sent after a wheel step.
 
 An :class:`Edit` ignores a drag or a release that comes without a press of
 button 1 on it, so a press made over another widget does not move its cursor.

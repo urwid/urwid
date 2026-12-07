@@ -1,0 +1,3 @@
+windowsize --usehints $TERMWINDOWID 46 11
+key --window $TERMWINDOWID Down Down
+key --window $TERMWINDOWID Up Up Up Up Right Return

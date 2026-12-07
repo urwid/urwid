@@ -175,7 +175,7 @@ class CommandMap(MutableMapping[str, str | Command | None]):
         """Set command in the command map.
 
         :param key: keystroke
-        :param command: command aliad. If the alias is `None`, the command is removed from the map.
+        :param command: command alias. If the alias is `None`, the command is removed from the map.
         """
         if command is None:
             if key in self._command:

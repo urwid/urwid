@@ -7,21 +7,22 @@
 .. currentmodule:: urwid.testing
 
 A widget renders to a canvas and handles keys and mouse events through plain method calls, so a test needs no
-terminal. The :mod:`urwid.testing` module collects the helpers such tests keep rewriting. It is not imported by
-:mod:`urwid`, so the examples below start with::
+terminal.
+The :mod:`urwid.testing` module collects the helpers that such tests would otherwise each write again.
+It is not imported by ``urwid``, so the examples below start with::
 
-    from urwid.testing import (
-        ScriptedScreen,
-        VirtualClockEventLoop,
-        attrs_for_text,
-        check_sizing,
-        press,
-        render_runs,
-        render_text,
-    )
+    >>> from urwid.testing import (
+    ...     ScriptedScreen,
+    ...     VirtualClockEventLoop,
+    ...     attrs_for_text,
+    ...     check_sizing,
+    ...     press,
+    ...     render_runs,
+    ...     render_text,
+    ... )
 
 Every check raises :exc:`AssertionError` with a message that names the call and the mismatch, and the module
-imports no test framework, so the helpers work with :mod:`unittest`, pytest or any other runner.
+imports no test framework, so the helpers work with ``unittest``, pytest or any other runner.
 
 Rendering
 =========
@@ -58,15 +59,15 @@ The checks empty the canvas cache before every case, so they belong in tests, no
 Input
 =====
 
-:func:`press` sends keys and returns the ones the widget did not handle; :func:`click` sends one mouse event with
-named arguments::
+:func:`press` sends keys and returns the ones the widget did not handle.
+:func:`click` sends one mouse event with named arguments::
 
     >>> from urwid import Edit
     >>> press(Edit("> "), (10,), "a", "b", "esc")
     ['esc']
 
 Pop-ups
-==========
+========
 
 A pop-up is drawn, and receives keys and mouse events, only inside a :class:`~urwid.PopUpTarget`
 (see :ref:`pop-up-widgets`). A test wraps the widget in one itself and passes the wrapper to the helpers, so no main
@@ -143,7 +144,8 @@ under :meth:`~VirtualClockEventLoop.run_until_idle`, while the screen records th
     >>> [frame.decoded_text for frame in screen.canvases]
     [('done ',), ('later',)]
 
-The clock is the loop's own: a widget that reads :func:`time.monotonic` itself, such as :class:`~urwid.Spinner`
-choosing its frame, does not see it move.
+The clock belongs to the loop.
+A widget that reads ``time.monotonic`` itself, such as :class:`~urwid.Spinner` choosing its frame,
+does not see it move.
 
 To keep the frames as HTML for documentation instead, use :class:`urwid.display.html_fragment.HtmlGenerator`.

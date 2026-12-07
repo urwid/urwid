@@ -54,7 +54,7 @@ Edit
 
 .. autoclass:: Edit
    :inherited-members:
-   :exclude-members: base_widget, enter_selectable, focus, focus_position, pack, request_focus
+   :exclude-members: base_widget, enter_selectable, focus, focus_position, request_focus
 
 IntEdit
 ~~~~~~~
@@ -403,6 +403,8 @@ Scrollable
 
 .. autoclass:: Scrollable
 
+.. autoexception:: urwid.widget.scrollable.ScrollableError
+
 ScrollBar
 ~~~~~~~~~
 
@@ -410,6 +412,10 @@ ScrollBar
 
 .. autoclass:: urwid.widget.scrollable.ScrollbarSymbols
    :undoc-members:
+
+.. autoclass:: urwid.widget.scrollable.SupportsScroll
+
+.. autoclass:: urwid.widget.scrollable.SupportsRelativeScroll
 
 HorizontalScrollBar
 ~~~~~~~~~~~~~~~~~~~

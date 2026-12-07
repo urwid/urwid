@@ -48,14 +48,9 @@ class AsyncioEventLoop(EventLoop):
     Event loop based on the standard library ``asyncio`` module.
 
     .. note::
-        If you make any changes to the urwid state outside of it
-        handling input or responding to alarms (for example, from asyncio.Task
-        running in background), and wish the screen to be
-        redrawn, you must call :meth:`MainLoop.draw_screen` method of the
-        main loop manually.
-
-        A good way to do this:
-            asyncio.get_running_loop().call_soon(main_loop.draw_screen)
+        A change to widgets made outside the callbacks urwid registered (input, alarms, watched files,
+        :meth:`MainLoop.call_from_thread`), for example from an :class:`asyncio.Task`, is not drawn by itself.
+        Call :meth:`MainLoop.request_redraw` after such a change.
 
     .. note::
         :meth:`alarm`, :meth:`watch_file` and :meth:`enter_idle` accept an ``async def``

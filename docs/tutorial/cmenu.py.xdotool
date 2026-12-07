@@ -1,4 +1,0 @@
-windowsize --usehints $TERMWINDOWID 33 14
-key --window $TERMWINDOWID Return
-key --window $TERMWINDOWID Return Down
-key --window $TERMWINDOWID Return

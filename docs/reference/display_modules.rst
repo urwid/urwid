@@ -14,6 +14,15 @@ RAW display
 
 .. autoclass:: Screen
 
+   .. automethod:: set_terminal_properties
+   .. autoproperty:: terminal_default_colors
+   .. automethod:: modify_terminal_palette
+   .. automethod:: reset_default_terminal_palette
+   .. automethod:: set_title
+   .. automethod:: copy_to_clipboard
+   .. automethod:: notify_resize
+   .. automethod:: tty_signal_keys
+
 On POSIX systems, the suspend that the screen hands to the application (see :ref:`suspend-off-main-thread`):
 
 .. autoclass:: SuspendRequest

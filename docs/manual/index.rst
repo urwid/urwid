@@ -8,9 +8,14 @@
    :maxdepth: 2
 
    overview
+   architecture
    mainloop
    displaymodules
    widgets
+   containers
+   listbox
+   terminal
+   customwidgets
    userinput
    textlayout
    encodings

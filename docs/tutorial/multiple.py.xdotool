@@ -1,4 +1,4 @@
-windowsize --usehints $TERMWINDOWID 23 13
+windowsize --usehints $TERMWINDOWID 30 13
 key --window $TERMWINDOWID A b e Return B o b
 key --window $TERMWINDOWID Return C a r l Return
 key --window $TERMWINDOWID D a v e Return

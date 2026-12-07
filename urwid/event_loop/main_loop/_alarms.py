@@ -201,8 +201,9 @@ class _MainLoopAlarms:
             Another thread hands work to the loop with :meth:`call_from_thread` instead.
 
             Data may be written to the returned file descriptor with ``os.write(fd, data)``.
-            Ensure that data is less than 512 bytes (or 4K on Linux)
-            so that the callback will be triggered just once with the complete value of data passed in.
+            The callback gets at most 4096 bytes per call.
+            A larger write arrives split over several calls, and writes made before the loop wakes arrive joined,
+            so data that needs message boundaries carries its own framing.
 
             If the callback returns ``False`` then the watch will be removed from :attr:`event_loop`
             and the read end of the pipe will be closed.
@@ -353,9 +354,11 @@ class _MainLoopAlarms:
                 _running.reset(token)
 
     def entering_idle(self) -> None:
-        """Call :meth:`draw_screen` to update the screen when anything has changed.
+        """Call :meth:`draw_screen` while the screen is started.
 
         This method is called whenever the event loop is about to enter the idle state.
+        It draws on every call.
+        Unchanged widgets return their cached canvases, so a draw with no change is cheap.
         """
         with self._as_running():
             if self.screen.started:

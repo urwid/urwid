@@ -119,6 +119,10 @@ class _ListBoxKeys(_ListBoxMoves[_K]):
         :kbd:`end`
             move to the last widget, or to the last selectable one; see :attr:`home_end`
 
+        With a list walker created with ``wrap_around=True``, :kbd:`up`, :kbd:`down`, :kbd:`page up` and
+        :kbd:`page down` continue at the other end of the list.
+        A non-empty list then never returns them, and :attr:`edge` has no effect.
+
         With :attr:`edge` ``"stop"``, :kbd:`up` at the first row and :kbd:`down` at the last row are consumed.
         Whatever :attr:`edge` is, a key that moves nothing at an end sends the ``"edge reached"`` signal.
 

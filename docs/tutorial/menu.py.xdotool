@@ -1,0 +1,5 @@
+windowsize --usehints $TERMWINDOWID 52 11
+key --window $TERMWINDOWID Return
+key --window $TERMWINDOWID Right Right Return Return
+key --window $TERMWINDOWID Down Return
+key --window $TERMWINDOWID Left Left Return q

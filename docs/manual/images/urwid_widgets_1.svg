@@ -1,0 +1,365 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd" width="832" height="712" viewBox="0 0 832 712" version="1.1">
+  <defs>
+    <marker orient="auto" refY="0" refX="0" id="TriangleInM" style="overflow:visible">
+      <path d="m 5.77,0 -8.65,5 0,-10 8.65,5 z" style="fill-rule:evenodd;stroke:#000000;stroke-width:1pt;marker-start:none" transform="scale(-0.4,-0.4)" />
+    </marker>
+    <marker orient="auto" refY="0" refX="0" id="TriangleOutM" style="overflow:visible">
+      <path d="m 5.77,0 -8.65,5 0,-10 8.65,5 z" style="fill-rule:evenodd;stroke:#000000;stroke-width:1pt;marker-start:none" transform="scale(0.4,0.4)" />
+    </marker>
+  </defs>
+  <g id="layer-frame" inkscape:groupmode="layer" inkscape:label="Frame">
+    <rect x="0.5" y="0.5" width="831" height="711" style="fill:#ffffff;stroke:#000000;stroke-width:1px" />
+  </g>
+  <g id="layer-legend" inkscape:groupmode="layer" inkscape:label="Legend">
+    <g id="legend-box-widget" inkscape:label="legend Box widget" transform="translate(720,16)">
+      <rect x="0.5" y="0.5" width="95" height="23" style="fill:#afc6e9;stroke:#000000;stroke-width:1px" />
+      <text x="6.822" y="17.112" style="font-size:12px;font-weight:normal;font-family:'Noto Sans', sans-serif;fill:#000000" xml:space="preserve">Box widget</text>
+    </g>
+    <g id="legend-flow-widget" inkscape:label="legend Flow widget" transform="translate(720,48)">
+      <rect x="0.5" y="0.5" width="95" height="23" style="fill:#e9c6af;stroke:#000000;stroke-width:1px" />
+      <text x="6.822" y="17.112" style="font-size:12px;font-weight:normal;font-family:'Noto Sans', sans-serif;fill:#000000" xml:space="preserve">Flow widget</text>
+    </g>
+    <g id="legend-fixed-widget" inkscape:label="legend Fixed widget" transform="translate(720,80)">
+      <rect x="0.5" y="0.5" width="95" height="23" style="fill:#ffeeaa;stroke:#000000;stroke-width:1px" />
+      <text x="6.822" y="17.112" style="font-size:12px;font-weight:normal;font-family:'Noto Sans', sans-serif;fill:#000000" xml:space="preserve">Fixed widget</text>
+    </g>
+  </g>
+  <g id="layer-widgets" inkscape:groupmode="layer" inkscape:label="Widgets">
+    <g id="basic-widgets" inkscape:label="Basic Widgets">
+      <text x="16" y="32" style="font-size:20px;font-weight:normal;font-family:'Noto Sans', sans-serif;fill:#000000" xml:space="preserve">Basic Widgets</text>
+      <g id="text" inkscape:label="Text" transform="translate(16,48)">
+        <g id="text-title" inkscape:label="Text title">
+          <path d="M 0,0 120,0 120,24 0,24 Z" style="fill:#ffeeaa;stroke:none" />
+          <path d="M 72,0 120,0 120,24 48,24 Z" style="fill:#e9c6af;stroke:none" />
+          <text x="2" y="17" style="font-size:14px;font-weight:bold;font-family:'Noto Sans', sans-serif;fill:#000000" xml:space="preserve">Text</text>
+        </g>
+        <g id="text-content" inkscape:label="Text content">
+          <rect x="0.5" y="32.5" width="119" height="87" style="fill:none;stroke:#000000;stroke-width:1px" />
+          <text x="8" y="48" style="fill:#000000;stroke:none;font-size:10px;font-weight:normal;font-family:'Noto Sans', sans-serif" xml:space="preserve"><tspan x="8" y="48" sodipodi:role="line">Text content wrapped</tspan><tspan x="8" y="60.5" sodipodi:role="line">or clipped to fill the</tspan><tspan x="8" y="73" sodipodi:role="line">available width, may</tspan><tspan x="8" y="85.5" sodipodi:role="line">also contain</tspan><tspan x="8" y="98" sodipodi:role="line">attributes (colors,</tspan><tspan x="8" y="110.5" sodipodi:role="line">underline, bold)</tspan></text>
+        </g>
+      </g>
+      <g id="edit" inkscape:label="Edit" transform="translate(152,48)">
+        <g id="edit-title" inkscape:label="Edit title">
+          <path d="M 0,0 120,0 120,24 0,24 Z" style="fill:#e9c6af;stroke:none" />
+          <text x="2" y="17" style="font-size:14px;font-weight:bold;font-family:'Noto Sans', sans-serif;fill:#000000" xml:space="preserve">Edit</text>
+        </g>
+        <g id="edit-content" inkscape:label="Edit content">
+          <rect x="0.5" y="32.5" width="119" height="87" style="fill:none;stroke:#000000;stroke-width:1px" />
+          <text x="8" y="48" style="fill:#000000;stroke:none;font-size:10px;font-weight:normal;font-family:'Noto Sans', sans-serif" xml:space="preserve"><tspan x="8" y="48" sodipodi:role="line">User-editable text</tspan><tspan x="8" y="60.5" sodipodi:role="line">with an optional</tspan><tspan x="8" y="73" sodipodi:role="line">caption</tspan></text>
+        </g>
+      </g>
+      <g id="solidfill" inkscape:label="SolidFill" transform="translate(288,48)">
+        <g id="solidfill-title" inkscape:label="SolidFill title">
+          <path d="M 0,0 120,0 120,24 0,24 Z" style="fill:#afc6e9;stroke:none" />
+          <text x="2" y="17" style="font-size:14px;font-weight:bold;font-family:'Noto Sans', sans-serif;fill:#000000" xml:space="preserve">SolidFill</text>
+        </g>
+        <g id="solidfill-content" inkscape:label="SolidFill content">
+          <rect x="0.5" y="32.5" width="119" height="87" style="fill:none;stroke:#000000;stroke-width:1px" />
+          <text x="8" y="44" style="fill:#000000;stroke:none;font-size:12px;font-weight:normal;font-family:'Noto Sans', sans-serif" textLength="104" lengthAdjust="spacing" xml:space="preserve"><tspan x="8" y="44" sodipodi:role="line" textLength="104" lengthAdjust="spacing">xxxxxxxxxxxxxxx</tspan></text>
+          <text x="8" y="58" style="fill:#000000;stroke:none;font-size:12px;font-weight:normal;font-family:'Noto Sans', sans-serif" textLength="104" lengthAdjust="spacing" xml:space="preserve"><tspan x="8" y="58" sodipodi:role="line" textLength="104" lengthAdjust="spacing">xxxxxxxxxxxxxxx</tspan></text>
+          <text x="8" y="72" style="fill:#000000;stroke:none;font-size:12px;font-weight:normal;font-family:'Noto Sans', sans-serif" textLength="104" lengthAdjust="spacing" xml:space="preserve"><tspan x="8" y="72" sodipodi:role="line" textLength="104" lengthAdjust="spacing">xxxxxxxxxxxxxxx</tspan></text>
+          <text x="8" y="86" style="fill:#000000;stroke:none;font-size:12px;font-weight:normal;font-family:'Noto Sans', sans-serif" textLength="104" lengthAdjust="spacing" xml:space="preserve"><tspan x="8" y="86" sodipodi:role="line" textLength="104" lengthAdjust="spacing">xxxxxxxxxxxxxxx</tspan></text>
+          <text x="8" y="100" style="fill:#000000;stroke:none;font-size:12px;font-weight:normal;font-family:'Noto Sans', sans-serif" textLength="104" lengthAdjust="spacing" xml:space="preserve"><tspan x="8" y="100" sodipodi:role="line" textLength="104" lengthAdjust="spacing">xxxxxxxxxxxxxxx</tspan></text>
+          <text x="8" y="114" style="fill:#000000;stroke:none;font-size:12px;font-weight:normal;font-family:'Noto Sans', sans-serif" textLength="104" lengthAdjust="spacing" xml:space="preserve"><tspan x="8" y="114" sodipodi:role="line" textLength="104" lengthAdjust="spacing">xxxxxxxxxxxxxxx</tspan></text>
+        </g>
+      </g>
+      <g id="divider" inkscape:label="Divider" transform="translate(424,48)">
+        <g id="divider-title" inkscape:label="Divider title">
+          <path d="M 0,0 120,0 120,24 0,24 Z" style="fill:#e9c6af;stroke:none" />
+          <text x="2" y="17" style="font-size:14px;font-weight:bold;font-family:'Noto Sans', sans-serif;fill:#000000" xml:space="preserve">Divider</text>
+        </g>
+        <g id="divider-content" inkscape:label="Divider content">
+          <rect x="0.5" y="32.5" width="119" height="31" style="fill:#ffffff;stroke:#000000;stroke-width:1px" />
+          <rect x="0.5" y="88.5" width="119" height="31" style="fill:#ffffff;stroke:#000000;stroke-width:1px" />
+          <path d="m 60.337,44 0,8" style="fill:none;stroke:#000000;stroke-width:1px;marker-start:url(#TriangleInM);marker-end:url(#TriangleOutM)" />
+          <path d="m 60.337,100 0,8" style="fill:none;stroke:#000000;stroke-width:1px;marker-start:url(#TriangleInM);marker-end:url(#TriangleOutM)" />
+          <rect x="0.5" y="32.5" width="119" height="87" style="fill:none;stroke:#000000;stroke-width:1px" />
+          <path d="M 8,76.5 H 112" style="fill:none;stroke:#000000;stroke-width:1px;stroke-dasharray:4,2" />
+        </g>
+      </g>
+      <g id="notifications" inkscape:label="Notifications" transform="translate(560,48)">
+        <g id="notifications-title" inkscape:label="Notifications title">
+          <path d="M 0,0 120,0 120,24 0,24 Z" style="fill:#e9c6af;stroke:none" />
+          <text x="2" y="17" style="font-size:14px;font-weight:bold;font-family:'Noto Sans', sans-serif;fill:#000000" xml:space="preserve">Notifications</text>
+        </g>
+        <g id="notifications-content" inkscape:label="Notifications content">
+          <rect x="0.5" y="32.5" width="119" height="87" style="fill:none;stroke:#000000;stroke-width:1px" />
+          <rect x="0.5" y="32.5" width="119" height="20" style="fill:#ffffff;stroke:#000000;stroke-width:1px" />
+          <text x="8" y="46" style="fill:#000000;stroke:none;font-size:10px;font-weight:normal;font-family:'Noto Sans', sans-serif" xml:space="preserve">oldest message</text>
+          <rect x="0.5" y="52.5" width="119" height="20" style="fill:#ffffff;stroke:#000000;stroke-width:1px" />
+          <text x="8" y="66" style="fill:#000000;stroke:none;font-size:10px;font-weight:normal;font-family:'Noto Sans', sans-serif" xml:space="preserve">message</text>
+          <rect x="0.5" y="72.5" width="119" height="20" style="fill:#ffffff;stroke:#000000;stroke-width:1px" />
+          <text x="8" y="86" style="fill:#000000;stroke:none;font-size:10px;font-weight:normal;font-family:'Noto Sans', sans-serif" xml:space="preserve">newest message</text>
+          <text x="8" y="104" style="fill:#000000;stroke:none;font-size:10px;font-weight:normal;font-family:'Noto Sans', sans-serif" xml:space="preserve"><tspan x="8" y="104" sodipodi:role="line">each one removed</tspan><tspan x="8" y="116.5" sodipodi:role="line">after its timeout</tspan></text>
+        </g>
+      </g>
+    </g>
+    <g id="controls" inkscape:label="Controls">
+      <text x="16" y="208" style="font-size:20px;font-weight:normal;font-family:'Noto Sans', sans-serif;fill:#000000" xml:space="preserve">Controls</text>
+      <g id="buttons-etc" inkscape:label="Buttons etc." transform="translate(16,224)">
+        <g id="buttons-etc-title" inkscape:label="Buttons etc. title">
+          <path d="M 0,0 120,0 120,24 0,24 Z" style="fill:#ffeeaa;stroke:none" />
+          <path d="M 72,0 120,0 120,24 48,24 Z" style="fill:#e9c6af;stroke:none" />
+          <text x="2" y="17" style="font-size:14px;font-weight:bold;font-family:'Noto Sans', sans-serif;fill:#000000" xml:space="preserve">Buttons etc.</text>
+        </g>
+        <g id="buttons-etc-content" inkscape:label="Buttons etc. content">
+          <rect x="0.5" y="32.5" width="119" height="23" style="fill:none;stroke:#000000;stroke-width:1px" />
+          <text x="16" y="48" style="fill:#000000;stroke:none;font-size:10px;font-weight:normal;font-family:'Noto Sans', sans-serif" xml:space="preserve"><tspan x="16" y="48" sodipodi:role="line">&lt; Button &gt;</tspan></text>
+          <rect x="0.5" y="96.5" width="119" height="23" style="fill:none;stroke:#000000;stroke-width:1px" />
+          <text x="16" y="112" style="fill:#000000;stroke:none;font-size:10px;font-weight:normal;font-family:'Noto Sans', sans-serif" xml:space="preserve"><tspan x="16" y="112" sodipodi:role="line">( ) RadioButton</tspan></text>
+          <rect x="0.5" y="64.5" width="119" height="23" style="fill:none;stroke:#000000;stroke-width:1px" />
+          <text x="16" y="80" style="fill:#000000;stroke:none;font-size:10px;font-weight:normal;font-family:'Noto Sans', sans-serif" xml:space="preserve"><tspan x="16" y="80" sodipodi:role="line">[ ] CheckBox</tspan></text>
+        </g>
+      </g>
+      <g id="dropdown" inkscape:label="DropDown" transform="translate(152,224)">
+        <g id="dropdown-title" inkscape:label="DropDown title">
+          <path d="M 0,0 120,0 120,24 0,24 Z" style="fill:#ffeeaa;stroke:none" />
+          <path d="M 72,0 120,0 120,24 48,24 Z" style="fill:#e9c6af;stroke:none" />
+          <text x="2" y="17" style="font-size:14px;font-weight:bold;font-family:'Noto Sans', sans-serif;fill:#000000" xml:space="preserve">DropDown</text>
+        </g>
+        <g id="dropdown-content" inkscape:label="DropDown content">
+          <rect x="0.5" y="32.5" width="119" height="87" style="fill:none;stroke:#000000;stroke-width:1px" />
+          <rect x="8.5" y="40.5" width="103" height="17" style="fill:none;stroke:#000000;stroke-width:1px" />
+          <text x="14" y="53" style="font-size:10px;font-weight:normal;font-family:'Noto Sans', sans-serif;fill:#000000" xml:space="preserve">green</text>
+          <text x="97.5" y="53" style="font-size:10px;font-weight:normal;font-family:'Noto Sans', sans-serif;fill:#000000" xml:space="preserve">v</text>
+          <rect x="9" y="81" width="102" height="14" style="fill:#dddddd;stroke:none;stroke-width:1px" />
+          <rect x="8.5" y="62.5" width="103" height="49" style="fill:none;stroke:#000000;stroke-width:1px" />
+          <text x="14" y="76" style="font-size:10px;font-weight:normal;font-family:'Noto Sans', sans-serif;fill:#000000" xml:space="preserve">red</text>
+          <text x="14" y="91" style="font-size:10px;font-weight:normal;font-family:'Noto Sans', sans-serif;fill:#000000" xml:space="preserve">green</text>
+          <text x="14" y="106" style="font-size:10px;font-weight:normal;font-family:'Noto Sans', sans-serif;fill:#000000" xml:space="preserve">blue</text>
+        </g>
+      </g>
+      <g id="actionmenu" inkscape:label="ActionMenu" transform="translate(288,224)">
+        <g id="actionmenu-title" inkscape:label="ActionMenu title">
+          <path d="M 0,0 120,0 120,24 0,24 Z" style="fill:#ffeeaa;stroke:none" />
+          <path d="M 72,0 120,0 120,24 48,24 Z" style="fill:#e9c6af;stroke:none" />
+          <text x="2" y="17" style="font-size:14px;font-weight:bold;font-family:'Noto Sans', sans-serif;fill:#000000" xml:space="preserve">ActionMenu</text>
+        </g>
+        <g id="actionmenu-content" inkscape:label="ActionMenu content">
+          <rect x="0.5" y="32.5" width="119" height="87" style="fill:none;stroke:#000000;stroke-width:1px" />
+          <rect x="8.5" y="38.5" width="55" height="17" style="fill:none;stroke:#000000;stroke-width:1px" />
+          <text x="14" y="51" style="font-size:10px;font-weight:normal;font-family:'Noto Sans', sans-serif;fill:#000000" xml:space="preserve">Actions</text>
+          <text x="53" y="51" style="font-size:10px;font-weight:normal;font-family:'Noto Sans', sans-serif;fill:#000000" xml:space="preserve">&gt;</text>
+          <rect x="8.5" y="59.5" width="64" height="55" style="fill:none;stroke:#000000;stroke-width:1px" />
+          <rect x="9" y="62" width="63" height="14" style="fill:#dddddd;stroke:none;stroke-width:1px" />
+          <text x="14" y="73" style="font-size:10px;font-weight:normal;font-family:'Noto Sans', sans-serif;fill:#000000" xml:space="preserve">Open</text>
+          <text x="14" y="87" style="font-size:10px;font-weight:normal;font-family:'Noto Sans', sans-serif;fill:#888888" xml:space="preserve">Rename</text>
+          <path d="M 8.5,92.5 72.5,92.5" style="fill:none;stroke:#000000;stroke-width:1px" />
+          <rect x="9" y="96" width="63" height="14" style="fill:#dddddd;stroke:none;stroke-width:1px" />
+          <text x="14" y="107" style="font-size:10px;font-weight:normal;font-family:'Noto Sans', sans-serif;fill:#000000" xml:space="preserve">Send to</text>
+          <text x="63" y="107" style="font-size:10px;font-weight:normal;font-family:'Noto Sans', sans-serif;fill:#000000" xml:space="preserve">&gt;</text>
+          <rect x="72.5" y="93.5" width="38" height="21" style="fill:none;stroke:#000000;stroke-width:1px" />
+          <rect x="73" y="96" width="37" height="14" style="fill:#dddddd;stroke:none;stroke-width:1px" />
+          <text x="78" y="107" style="font-size:10px;font-weight:normal;font-family:'Noto Sans', sans-serif;fill:#000000" xml:space="preserve">Mail</text>
+        </g>
+      </g>
+      <g id="selectableicon" inkscape:label="SelectableIcon" transform="translate(424,224)">
+        <g id="selectableicon-title" inkscape:label="SelectableIcon title">
+          <path d="M 0,0 120,0 120,24 0,24 Z" style="fill:#ffeeaa;stroke:none" />
+          <path d="M 72,0 120,0 120,24 48,24 Z" style="fill:#e9c6af;stroke:none" />
+          <text x="2" y="17" style="font-size:14px;font-weight:bold;font-family:'Noto Sans', sans-serif;fill:#000000" xml:space="preserve">SelectableIcon</text>
+        </g>
+        <g id="selectableicon-content" inkscape:label="SelectableIcon content">
+          <rect x="0.5" y="32.5" width="119" height="87" style="fill:none;stroke:#000000;stroke-width:1px" />
+          <rect x="2" y="69" width="116" height="14" style="fill:#dddddd;stroke:none;stroke-width:1px" />
+          <text x="10" y="64" style="font-size:10px;font-weight:normal;font-family:'Noto Sans', sans-serif;fill:#000000" xml:space="preserve">red</text>
+          <text x="10" y="79" style="font-size:10px;font-weight:normal;font-family:'Noto Sans', sans-serif;fill:#000000" xml:space="preserve">green</text>
+          <text x="10" y="94" style="font-size:10px;font-weight:normal;font-family:'Noto Sans', sans-serif;fill:#000000" xml:space="preserve">blue</text>
+          <path d="M 9.5,72 9.5,82" style="fill:none;stroke:#000000;stroke-width:1px" />
+        </g>
+      </g>
+      <g id="filechooser" inkscape:label="FileChooser" transform="translate(560,224)">
+        <g id="filechooser-title" inkscape:label="FileChooser title">
+          <path d="M 0,0 120,0 120,24 0,24 Z" style="fill:#afc6e9;stroke:none" />
+          <path d="M 72,0 120,0 120,24 48,24 Z" style="fill:#e9c6af;stroke:none" />
+          <text x="2" y="17" style="font-size:14px;font-weight:bold;font-family:'Noto Sans', sans-serif;fill:#000000" xml:space="preserve">FileChooser</text>
+        </g>
+        <g id="filechooser-content" inkscape:label="FileChooser content">
+          <rect x="0.5" y="32.5" width="119" height="87" style="fill:none;stroke:#000000;stroke-width:1px" />
+          <rect x="6.5" y="37.5" width="107" height="15" style="fill:#ffffff;stroke:#000000;stroke-width:1px" />
+          <text x="10" y="49" style="font-size:10px;font-weight:normal;font-family:'Noto Sans', sans-serif;fill:#000000" xml:space="preserve">File: notes.txt</text>
+          <path d="M 4,58.5 116,58.5" style="fill:none;stroke:#000000;stroke-width:1px" />
+          <text x="8" y="70" style="font-size:9px;font-weight:bold;font-family:'Noto Sans', sans-serif;fill:#000000" xml:space="preserve">Name ^</text>
+          <text x="112" y="70" style="font-size:9px;font-weight:bold;font-family:'Noto Sans', sans-serif;fill:#000000;text-anchor:end" xml:space="preserve">Size</text>
+          <text x="8" y="83" style="font-size:10px;font-weight:normal;font-family:'Noto Sans', sans-serif;fill:#000000" xml:space="preserve">docs/</text>
+          <rect x="2" y="86" width="116" height="13" style="fill:#dddddd;stroke:none;stroke-width:1px" />
+          <text x="8" y="96" style="font-size:10px;font-weight:normal;font-family:'Noto Sans', sans-serif;fill:#000000" xml:space="preserve">notes.txt</text>
+          <text x="112" y="96" style="font-size:10px;font-weight:normal;font-family:'Noto Sans', sans-serif;fill:#000000;text-anchor:end" xml:space="preserve">1.2K</text>
+          <text x="8" y="109" style="font-size:10px;font-weight:normal;font-family:'Noto Sans', sans-serif;fill:#000000" xml:space="preserve">todo.md</text>
+          <text x="112" y="109" style="font-size:10px;font-weight:normal;font-family:'Noto Sans', sans-serif;fill:#000000;text-anchor:end" xml:space="preserve">380</text>
+        </g>
+      </g>
+    </g>
+    <g id="graphic-widgets" inkscape:label="Graphic Widgets">
+      <text x="16" y="384" style="font-size:20px;font-weight:normal;font-family:'Noto Sans', sans-serif;fill:#000000" xml:space="preserve">Graphic Widgets</text>
+      <g id="bargraph" inkscape:label="BarGraph" transform="translate(16,400)">
+        <g id="bargraph-title" inkscape:label="BarGraph title">
+          <path d="M 0,0 120,0 120,24 0,24 Z" style="fill:#afc6e9;stroke:none" />
+          <text x="2" y="17" style="font-size:14px;font-weight:bold;font-family:'Noto Sans', sans-serif;fill:#000000" xml:space="preserve">BarGraph</text>
+        </g>
+        <g id="bargraph-content" inkscape:label="BarGraph content">
+          <rect x="0.5" y="32.5" width="119" height="87" style="fill:none;stroke:#000000;stroke-width:1px" />
+          <text x="7.702" y="111.29" style="fill:#000000;stroke:none;font-size:10px;font-weight:normal;font-family:'Noto Sans', sans-serif" xml:space="preserve"><tspan x="7.702" y="111.29" sodipodi:role="line">X</tspan></text>
+          <text x="7.702" y="103.29" style="fill:#000000;stroke:none;font-size:10px;font-weight:normal;font-family:'Noto Sans', sans-serif" xml:space="preserve"><tspan x="7.702" y="103.29" sodipodi:role="line">X</tspan></text>
+          <text x="7.702" y="95.29" style="fill:#000000;stroke:none;font-size:10px;font-weight:normal;font-family:'Noto Sans', sans-serif" xml:space="preserve"><tspan x="7.702" y="95.29" sodipodi:role="line">X</tspan></text>
+          <text x="7.702" y="87.29" style="fill:#000000;stroke:none;font-size:10px;font-weight:normal;font-family:'Noto Sans', sans-serif" xml:space="preserve"><tspan x="7.702" y="87.29" sodipodi:role="line">X</tspan></text>
+          <text x="15.702" y="111.29" style="fill:#000000;stroke:none;font-size:10px;font-weight:normal;font-family:'Noto Sans', sans-serif" xml:space="preserve"><tspan x="15.702" y="111.29" sodipodi:role="line">X</tspan></text>
+          <text x="15.702" y="103.29" style="fill:#000000;stroke:none;font-size:10px;font-weight:normal;font-family:'Noto Sans', sans-serif" xml:space="preserve"><tspan x="15.702" y="103.29" sodipodi:role="line">X</tspan></text>
+          <text x="15.702" y="95.29" style="fill:#000000;stroke:none;font-size:10px;font-weight:normal;font-family:'Noto Sans', sans-serif" xml:space="preserve"><tspan x="15.702" y="95.29" sodipodi:role="line">X</tspan></text>
+          <text x="15.702" y="87.29" style="fill:#000000;stroke:none;font-size:10px;font-weight:normal;font-family:'Noto Sans', sans-serif" xml:space="preserve"><tspan x="15.702" y="87.29" sodipodi:role="line">X</tspan></text>
+          <text x="23.702" y="111.29" style="fill:#000000;stroke:none;font-size:10px;font-weight:normal;font-family:'Noto Sans', sans-serif" xml:space="preserve"><tspan x="23.702" y="111.29" sodipodi:role="line">X</tspan></text>
+          <text x="23.702" y="103.29" style="fill:#000000;stroke:none;font-size:10px;font-weight:normal;font-family:'Noto Sans', sans-serif" xml:space="preserve"><tspan x="23.702" y="103.29" sodipodi:role="line">X</tspan></text>
+          <text x="55.702" y="79.29" style="fill:#000000;stroke:none;font-size:10px;font-weight:normal;font-family:'Noto Sans', sans-serif" xml:space="preserve"><tspan x="55.702" y="79.29" sodipodi:role="line">X</tspan></text>
+          <text x="55.702" y="71.29" style="fill:#000000;stroke:none;font-size:10px;font-weight:normal;font-family:'Noto Sans', sans-serif" xml:space="preserve"><tspan x="55.702" y="71.29" sodipodi:role="line">X</tspan></text>
+          <text x="31.702" y="111.29" style="fill:#000000;stroke:none;font-size:10px;font-weight:normal;font-family:'Noto Sans', sans-serif" xml:space="preserve"><tspan x="31.702" y="111.29" sodipodi:role="line">X</tspan></text>
+          <text x="31.702" y="103.29" style="fill:#000000;stroke:none;font-size:10px;font-weight:normal;font-family:'Noto Sans', sans-serif" xml:space="preserve"><tspan x="31.702" y="103.29" sodipodi:role="line">X</tspan></text>
+          <text x="63.702" y="79.29" style="fill:#000000;stroke:none;font-size:10px;font-weight:normal;font-family:'Noto Sans', sans-serif" xml:space="preserve"><tspan x="63.702" y="79.29" sodipodi:role="line">X</tspan></text>
+          <text x="63.702" y="71.29" style="fill:#000000;stroke:none;font-size:10px;font-weight:normal;font-family:'Noto Sans', sans-serif" xml:space="preserve"><tspan x="63.702" y="71.29" sodipodi:role="line">X</tspan></text>
+          <text x="39.702" y="111.29" style="fill:#000000;stroke:none;font-size:10px;font-weight:normal;font-family:'Noto Sans', sans-serif" xml:space="preserve"><tspan x="39.702" y="111.29" sodipodi:role="line">X</tspan></text>
+          <text x="39.702" y="103.29" style="fill:#000000;stroke:none;font-size:10px;font-weight:normal;font-family:'Noto Sans', sans-serif" xml:space="preserve"><tspan x="39.702" y="103.29" sodipodi:role="line">X</tspan></text>
+          <text x="71.702" y="79.29" style="fill:#000000;stroke:none;font-size:10px;font-weight:normal;font-family:'Noto Sans', sans-serif" xml:space="preserve"><tspan x="71.702" y="79.29" sodipodi:role="line">X</tspan></text>
+          <text x="71.702" y="71.29" style="fill:#000000;stroke:none;font-size:10px;font-weight:normal;font-family:'Noto Sans', sans-serif" xml:space="preserve"><tspan x="71.702" y="71.29" sodipodi:role="line">X</tspan></text>
+          <text x="47.702" y="111.29" style="fill:#000000;stroke:none;font-size:10px;font-weight:normal;font-family:'Noto Sans', sans-serif" xml:space="preserve"><tspan x="47.702" y="111.29" sodipodi:role="line">X</tspan></text>
+          <text x="47.702" y="103.29" style="fill:#000000;stroke:none;font-size:10px;font-weight:normal;font-family:'Noto Sans', sans-serif" xml:space="preserve"><tspan x="47.702" y="103.29" sodipodi:role="line">X</tspan></text>
+          <text x="79.702" y="79.29" style="fill:#000000;stroke:none;font-size:10px;font-weight:normal;font-family:'Noto Sans', sans-serif" xml:space="preserve"><tspan x="79.702" y="79.29" sodipodi:role="line">X</tspan></text>
+          <text x="79.702" y="71.29" style="fill:#000000;stroke:none;font-size:10px;font-weight:normal;font-family:'Noto Sans', sans-serif" xml:space="preserve"><tspan x="79.702" y="71.29" sodipodi:role="line">X</tspan></text>
+          <text x="55.702" y="111.29" style="fill:#000000;stroke:none;font-size:10px;font-weight:normal;font-family:'Noto Sans', sans-serif" xml:space="preserve"><tspan x="55.702" y="111.29" sodipodi:role="line">X</tspan></text>
+          <text x="55.702" y="103.29" style="fill:#000000;stroke:none;font-size:10px;font-weight:normal;font-family:'Noto Sans', sans-serif" xml:space="preserve"><tspan x="55.702" y="103.29" sodipodi:role="line">X</tspan></text>
+          <text x="55.702" y="95.29" style="fill:#000000;stroke:none;font-size:10px;font-weight:normal;font-family:'Noto Sans', sans-serif" xml:space="preserve"><tspan x="55.702" y="95.29" sodipodi:role="line">X</tspan></text>
+          <text x="55.702" y="87.29" style="fill:#000000;stroke:none;font-size:10px;font-weight:normal;font-family:'Noto Sans', sans-serif" xml:space="preserve"><tspan x="55.702" y="87.29" sodipodi:role="line">X</tspan></text>
+          <text x="63.702" y="111.29" style="fill:#000000;stroke:none;font-size:10px;font-weight:normal;font-family:'Noto Sans', sans-serif" xml:space="preserve"><tspan x="63.702" y="111.29" sodipodi:role="line">X</tspan></text>
+          <text x="63.702" y="103.29" style="fill:#000000;stroke:none;font-size:10px;font-weight:normal;font-family:'Noto Sans', sans-serif" xml:space="preserve"><tspan x="63.702" y="103.29" sodipodi:role="line">X</tspan></text>
+          <text x="63.702" y="95.29" style="fill:#000000;stroke:none;font-size:10px;font-weight:normal;font-family:'Noto Sans', sans-serif" xml:space="preserve"><tspan x="63.702" y="95.29" sodipodi:role="line">X</tspan></text>
+          <text x="63.702" y="87.29" style="fill:#000000;stroke:none;font-size:10px;font-weight:normal;font-family:'Noto Sans', sans-serif" xml:space="preserve"><tspan x="63.702" y="87.29" sodipodi:role="line">X</tspan></text>
+          <text x="71.702" y="111.29" style="fill:#000000;stroke:none;font-size:10px;font-weight:normal;font-family:'Noto Sans', sans-serif" xml:space="preserve"><tspan x="71.702" y="111.29" sodipodi:role="line">X</tspan></text>
+          <text x="71.702" y="103.29" style="fill:#000000;stroke:none;font-size:10px;font-weight:normal;font-family:'Noto Sans', sans-serif" xml:space="preserve"><tspan x="71.702" y="103.29" sodipodi:role="line">X</tspan></text>
+          <text x="71.702" y="95.29" style="fill:#000000;stroke:none;font-size:10px;font-weight:normal;font-family:'Noto Sans', sans-serif" xml:space="preserve"><tspan x="71.702" y="95.29" sodipodi:role="line">X</tspan></text>
+          <text x="71.702" y="87.29" style="fill:#000000;stroke:none;font-size:10px;font-weight:normal;font-family:'Noto Sans', sans-serif" xml:space="preserve"><tspan x="71.702" y="87.29" sodipodi:role="line">X</tspan></text>
+          <text x="79.702" y="111.29" style="fill:#000000;stroke:none;font-size:10px;font-weight:normal;font-family:'Noto Sans', sans-serif" xml:space="preserve"><tspan x="79.702" y="111.29" sodipodi:role="line">X</tspan></text>
+          <text x="79.702" y="103.29" style="fill:#000000;stroke:none;font-size:10px;font-weight:normal;font-family:'Noto Sans', sans-serif" xml:space="preserve"><tspan x="79.702" y="103.29" sodipodi:role="line">X</tspan></text>
+          <text x="79.702" y="95.29" style="fill:#000000;stroke:none;font-size:10px;font-weight:normal;font-family:'Noto Sans', sans-serif" xml:space="preserve"><tspan x="79.702" y="95.29" sodipodi:role="line">X</tspan></text>
+          <text x="79.702" y="87.29" style="fill:#000000;stroke:none;font-size:10px;font-weight:normal;font-family:'Noto Sans', sans-serif" xml:space="preserve"><tspan x="79.702" y="87.29" sodipodi:role="line">X</tspan></text>
+          <text x="87.702" y="111.29" style="fill:#000000;stroke:none;font-size:10px;font-weight:normal;font-family:'Noto Sans', sans-serif" xml:space="preserve"><tspan x="87.702" y="111.29" sodipodi:role="line">X</tspan></text>
+          <text x="87.702" y="103.29" style="fill:#000000;stroke:none;font-size:10px;font-weight:normal;font-family:'Noto Sans', sans-serif" xml:space="preserve"><tspan x="87.702" y="103.29" sodipodi:role="line">X</tspan></text>
+          <text x="87.702" y="95.29" style="fill:#000000;stroke:none;font-size:10px;font-weight:normal;font-family:'Noto Sans', sans-serif" xml:space="preserve"><tspan x="87.702" y="95.29" sodipodi:role="line">X</tspan></text>
+          <text x="87.702" y="87.29" style="fill:#000000;stroke:none;font-size:10px;font-weight:normal;font-family:'Noto Sans', sans-serif" xml:space="preserve"><tspan x="87.702" y="87.29" sodipodi:role="line">X</tspan></text>
+          <text x="95.702" y="111.29" style="fill:#000000;stroke:none;font-size:10px;font-weight:normal;font-family:'Noto Sans', sans-serif" xml:space="preserve"><tspan x="95.702" y="111.29" sodipodi:role="line">X</tspan></text>
+          <text x="95.702" y="103.29" style="fill:#000000;stroke:none;font-size:10px;font-weight:normal;font-family:'Noto Sans', sans-serif" xml:space="preserve"><tspan x="95.702" y="103.29" sodipodi:role="line">X</tspan></text>
+          <text x="95.702" y="95.29" style="fill:#000000;stroke:none;font-size:10px;font-weight:normal;font-family:'Noto Sans', sans-serif" xml:space="preserve"><tspan x="95.702" y="95.29" sodipodi:role="line">X</tspan></text>
+          <text x="95.702" y="87.29" style="fill:#000000;stroke:none;font-size:10px;font-weight:normal;font-family:'Noto Sans', sans-serif" xml:space="preserve"><tspan x="95.702" y="87.29" sodipodi:role="line">X</tspan></text>
+          <text x="103.702" y="111.29" style="fill:#000000;stroke:none;font-size:10px;font-weight:normal;font-family:'Noto Sans', sans-serif" xml:space="preserve"><tspan x="103.702" y="111.29" sodipodi:role="line">X</tspan></text>
+          <text x="103.702" y="103.29" style="fill:#000000;stroke:none;font-size:10px;font-weight:normal;font-family:'Noto Sans', sans-serif" xml:space="preserve"><tspan x="103.702" y="103.29" sodipodi:role="line">X</tspan></text>
+          <text x="103.702" y="95.29" style="fill:#000000;stroke:none;font-size:10px;font-weight:normal;font-family:'Noto Sans', sans-serif" xml:space="preserve"><tspan x="103.702" y="95.29" sodipodi:role="line">X</tspan></text>
+          <text x="103.702" y="87.29" style="fill:#000000;stroke:none;font-size:10px;font-weight:normal;font-family:'Noto Sans', sans-serif" xml:space="preserve"><tspan x="103.702" y="87.29" sodipodi:role="line">X</tspan></text>
+        </g>
+      </g>
+      <g id="graphvscale" inkscape:label="GraphVScale" transform="translate(152,400)">
+        <g id="graphvscale-title" inkscape:label="GraphVScale title">
+          <path d="M 0,0 120,0 120,24 0,24 Z" style="fill:#afc6e9;stroke:none" />
+          <text x="2" y="17" style="font-size:14px;font-weight:bold;font-family:'Noto Sans', sans-serif;fill:#000000" xml:space="preserve">GraphVScale</text>
+        </g>
+        <g id="graphvscale-content" inkscape:label="GraphVScale content">
+          <rect x="0.5" y="32.5" width="119" height="87" style="fill:none;stroke:#000000;stroke-width:1px" />
+          <text x="7.702" y="79.29" style="fill:#000000;stroke:none;font-size:10px;font-weight:normal;font-family:'Noto Sans', sans-serif" xml:space="preserve"><tspan x="7.702" y="79.29" sodipodi:role="line">Label2</tspan></text>
+          <text x="7.702" y="55.29" style="fill:#000000;stroke:none;font-size:10px;font-weight:normal;font-family:'Noto Sans', sans-serif" xml:space="preserve"><tspan x="7.702" y="55.29" sodipodi:role="line">Label1</tspan></text>
+          <text x="7.702" y="103.858" style="fill:#000000;stroke:none;font-size:10px;font-weight:normal;font-family:'Noto Sans', sans-serif" xml:space="preserve"><tspan x="7.702" y="103.858" sodipodi:role="line">Label3</tspan></text>
+        </g>
+      </g>
+      <g id="progressbar" inkscape:label="ProgressBar" transform="translate(288,400)">
+        <g id="progressbar-title" inkscape:label="ProgressBar title">
+          <path d="M 0,0 120,0 120,24 0,24 Z" style="fill:#e9c6af;stroke:none" />
+          <text x="2" y="17" style="font-size:14px;font-weight:bold;font-family:'Noto Sans', sans-serif;fill:#000000" xml:space="preserve">ProgressBar</text>
+        </g>
+        <g id="progressbar-content" inkscape:label="ProgressBar content">
+          <rect x="0.5" y="56.5" width="119" height="23" style="fill:none;stroke:#000000;stroke-width:1px" />
+          <text x="7.019" y="70.963" style="fill:#000000;stroke:none;font-size:10px;font-weight:normal;font-family:'Noto Sans', sans-serif" xml:space="preserve"><tspan x="7.019" y="70.963" sodipodi:role="line">XXX       25%</tspan></text>
+        </g>
+      </g>
+      <g id="bigtext" inkscape:label="BigText" transform="translate(424,400)">
+        <g id="bigtext-title" inkscape:label="BigText title">
+          <path d="M 0,0 120,0 120,24 0,24 Z" style="fill:#ffeeaa;stroke:none" />
+          <text x="2" y="17" style="font-size:14px;font-weight:bold;font-family:'Noto Sans', sans-serif;fill:#000000" xml:space="preserve">BigText</text>
+        </g>
+        <g id="bigtext-content" inkscape:label="BigText content">
+          <rect x="0.5" y="32.5" width="119" height="87" style="fill:none;stroke:#000000;stroke-width:1px" />
+          <text x="23.702" y="71.29" style="fill:#000000;stroke:none;font-size:10px;font-weight:normal;font-family:'Noto Sans', sans-serif" xml:space="preserve"><tspan x="23.702" y="71.29" sodipodi:role="line">X</tspan></text>
+          <text x="7.702" y="103.29" style="fill:#000000;stroke:none;font-size:10px;font-weight:normal;font-family:'Noto Sans', sans-serif" xml:space="preserve"><tspan x="7.702" y="103.29" sodipodi:role="line">X</tspan></text>
+          <text x="7.702" y="95.29" style="fill:#000000;stroke:none;font-size:10px;font-weight:normal;font-family:'Noto Sans', sans-serif" xml:space="preserve"><tspan x="7.702" y="95.29" sodipodi:role="line">X</tspan></text>
+          <text x="23.702" y="87.29" style="fill:#000000;stroke:none;font-size:10px;font-weight:normal;font-family:'Noto Sans', sans-serif" xml:space="preserve"><tspan x="23.702" y="87.29" sodipodi:role="line">X</tspan></text>
+          <text x="15.702" y="111.29" style="fill:#000000;stroke:none;font-size:10px;font-weight:normal;font-family:'Noto Sans', sans-serif" xml:space="preserve"><tspan x="15.702" y="111.29" sodipodi:role="line">X</tspan></text>
+          <text x="31.702" y="87.29" style="fill:#000000;stroke:none;font-size:10px;font-weight:normal;font-family:'Noto Sans', sans-serif" xml:space="preserve"><tspan x="31.702" y="87.29" sodipodi:role="line">X</tspan></text>
+          <text x="31.702" y="95.29" style="fill:#000000;stroke:none;font-size:10px;font-weight:normal;font-family:'Noto Sans', sans-serif" xml:space="preserve"><tspan x="31.702" y="95.29" sodipodi:role="line">X</tspan></text>
+          <text x="15.702" y="87.29" style="fill:#000000;stroke:none;font-size:10px;font-weight:normal;font-family:'Noto Sans', sans-serif" xml:space="preserve"><tspan x="15.702" y="87.29" sodipodi:role="line">X</tspan></text>
+          <text x="23.702" y="111.29" style="fill:#000000;stroke:none;font-size:10px;font-weight:normal;font-family:'Noto Sans', sans-serif" xml:space="preserve"><tspan x="23.702" y="111.29" sodipodi:role="line">X</tspan></text>
+          <text x="15.702" y="71.29" style="fill:#000000;stroke:none;font-size:10px;font-weight:normal;font-family:'Noto Sans', sans-serif" xml:space="preserve"><tspan x="15.702" y="71.29" sodipodi:role="line">X</tspan></text>
+          <text x="71.702" y="87.29" style="fill:#000000;stroke:none;font-size:10px;font-weight:normal;font-family:'Noto Sans', sans-serif" xml:space="preserve"><tspan x="71.702" y="87.29" sodipodi:role="line">X</tspan></text>
+          <text x="31.702" y="111.29" style="fill:#000000;stroke:none;font-size:10px;font-weight:normal;font-family:'Noto Sans', sans-serif" xml:space="preserve"><tspan x="31.702" y="111.29" sodipodi:role="line">X</tspan></text>
+          <text x="31.702" y="103.29" style="fill:#000000;stroke:none;font-size:10px;font-weight:normal;font-family:'Noto Sans', sans-serif" xml:space="preserve"><tspan x="31.702" y="103.29" sodipodi:role="line">X</tspan></text>
+          <text x="47.702" y="79.29" style="fill:#000000;stroke:none;font-size:10px;font-weight:normal;font-family:'Noto Sans', sans-serif" xml:space="preserve"><tspan x="47.702" y="79.29" sodipodi:role="line">X</tspan></text>
+          <text x="47.702" y="95.29" style="fill:#000000;stroke:none;font-size:10px;font-weight:normal;font-family:'Noto Sans', sans-serif" xml:space="preserve"><tspan x="47.702" y="95.29" sodipodi:role="line">X</tspan></text>
+          <text x="31.702" y="79.29" style="fill:#000000;stroke:none;font-size:10px;font-weight:normal;font-family:'Noto Sans', sans-serif" xml:space="preserve"><tspan x="31.702" y="79.29" sodipodi:role="line">X</tspan></text>
+          <text x="47.702" y="63.29" style="fill:#000000;stroke:none;font-size:10px;font-weight:normal;font-family:'Noto Sans', sans-serif" xml:space="preserve"><tspan x="47.702" y="63.29" sodipodi:role="line">X</tspan></text>
+          <text x="63.702" y="79.29" style="fill:#000000;stroke:none;font-size:10px;font-weight:normal;font-family:'Noto Sans', sans-serif" xml:space="preserve"><tspan x="63.702" y="79.29" sodipodi:role="line">X</tspan></text>
+          <text x="47.702" y="111.29" style="fill:#000000;stroke:none;font-size:10px;font-weight:normal;font-family:'Noto Sans', sans-serif" xml:space="preserve"><tspan x="47.702" y="111.29" sodipodi:role="line">X</tspan></text>
+          <text x="47.702" y="103.29" style="fill:#000000;stroke:none;font-size:10px;font-weight:normal;font-family:'Noto Sans', sans-serif" xml:space="preserve"><tspan x="47.702" y="103.29" sodipodi:role="line">X</tspan></text>
+          <text x="55.702" y="111.29" style="fill:#000000;stroke:none;font-size:10px;font-weight:normal;font-family:'Noto Sans', sans-serif" xml:space="preserve"><tspan x="55.702" y="111.29" sodipodi:role="line">X</tspan></text>
+          <text x="55.702" y="79.29" style="fill:#000000;stroke:none;font-size:10px;font-weight:normal;font-family:'Noto Sans', sans-serif" xml:space="preserve"><tspan x="55.702" y="79.29" sodipodi:role="line">X</tspan></text>
+          <text x="63.702" y="111.29" style="fill:#000000;stroke:none;font-size:10px;font-weight:normal;font-family:'Noto Sans', sans-serif" xml:space="preserve"><tspan x="63.702" y="111.29" sodipodi:role="line">X</tspan></text>
+          <text x="47.702" y="87.29" style="fill:#000000;stroke:none;font-size:10px;font-weight:normal;font-family:'Noto Sans', sans-serif" xml:space="preserve"><tspan x="47.702" y="87.29" sodipodi:role="line">X</tspan></text>
+          <text x="47.702" y="71.29" style="fill:#000000;stroke:none;font-size:10px;font-weight:normal;font-family:'Noto Sans', sans-serif" xml:space="preserve"><tspan x="47.702" y="71.29" sodipodi:role="line">X</tspan></text>
+          <text x="103.702" y="79.29" style="fill:#000000;stroke:none;font-size:10px;font-weight:normal;font-family:'Noto Sans', sans-serif" xml:space="preserve"><tspan x="103.702" y="79.29" sodipodi:role="line">X</tspan></text>
+          <text x="71.702" y="103.29" style="fill:#000000;stroke:none;font-size:10px;font-weight:normal;font-family:'Noto Sans', sans-serif" xml:space="preserve"><tspan x="71.702" y="103.29" sodipodi:role="line">X</tspan></text>
+          <text x="71.702" y="95.29" style="fill:#000000;stroke:none;font-size:10px;font-weight:normal;font-family:'Noto Sans', sans-serif" xml:space="preserve"><tspan x="71.702" y="95.29" sodipodi:role="line">X</tspan></text>
+          <text x="87.702" y="103.29" style="fill:#000000;stroke:none;font-size:10px;font-weight:normal;font-family:'Noto Sans', sans-serif" xml:space="preserve"><tspan x="87.702" y="103.29" sodipodi:role="line">X</tspan></text>
+          <text x="87.702" y="95.29" style="fill:#000000;stroke:none;font-size:10px;font-weight:normal;font-family:'Noto Sans', sans-serif" xml:space="preserve"><tspan x="87.702" y="95.29" sodipodi:role="line">X</tspan></text>
+          <text x="95.702" y="111.29" style="fill:#000000;stroke:none;font-size:10px;font-weight:normal;font-family:'Noto Sans', sans-serif" xml:space="preserve"><tspan x="95.702" y="111.29" sodipodi:role="line">X</tspan></text>
+          <text x="87.702" y="87.29" style="fill:#000000;stroke:none;font-size:10px;font-weight:normal;font-family:'Noto Sans', sans-serif" xml:space="preserve"><tspan x="87.702" y="87.29" sodipodi:role="line">X</tspan></text>
+          <text x="103.702" y="111.29" style="fill:#000000;stroke:none;font-size:10px;font-weight:normal;font-family:'Noto Sans', sans-serif" xml:space="preserve"><tspan x="103.702" y="111.29" sodipodi:role="line">X</tspan></text>
+          <text x="95.702" y="79.29" style="fill:#000000;stroke:none;font-size:10px;font-weight:normal;font-family:'Noto Sans', sans-serif" xml:space="preserve"><tspan x="95.702" y="79.29" sodipodi:role="line">X</tspan></text>
+        </g>
+      </g>
+      <g id="spinner" inkscape:label="Spinner" transform="translate(560,400)">
+        <g id="spinner-title" inkscape:label="Spinner title">
+          <path d="M 0,0 120,0 120,24 0,24 Z" style="fill:#ffeeaa;stroke:none" />
+          <path d="M 72,0 120,0 120,24 48,24 Z" style="fill:#e9c6af;stroke:none" />
+          <text x="2" y="17" style="font-size:14px;font-weight:bold;font-family:'Noto Sans', sans-serif;fill:#000000" xml:space="preserve">Spinner</text>
+        </g>
+        <g id="spinner-content" inkscape:label="Spinner content">
+          <rect x="0.5" y="32.5" width="119" height="87" style="fill:none;stroke:#000000;stroke-width:1px" />
+          <text x="8" y="62" style="fill:#000000;stroke:none;font-size:14px;font-weight:bold;font-family:'Noto Sans Mono', monospace" xml:space="preserve">-  \  |  /</text>
+          <text x="8" y="92" style="fill:#000000;stroke:none;font-size:10px;font-weight:normal;font-family:'Noto Sans', sans-serif" xml:space="preserve"><tspan x="8" y="92" sodipodi:role="line">frames shown in turn</tspan><tspan x="8" y="104.5" sodipodi:role="line">while work runs</tspan></text>
+        </g>
+      </g>
+    </g>
+    <g id="terminal-widgets" inkscape:label="Terminal Widgets">
+      <text x="16" y="560" style="font-size:20px;font-weight:normal;font-family:'Noto Sans', sans-serif;fill:#000000" xml:space="preserve">Terminal Widgets</text>
+      <g id="terminal" inkscape:label="Terminal" transform="translate(16,576)">
+        <g id="terminal-title" inkscape:label="Terminal title">
+          <path d="M 0,0 120,0 120,24 0,24 Z" style="fill:#afc6e9;stroke:none" />
+          <text x="2" y="17" style="font-size:14px;font-weight:bold;font-family:'Noto Sans', sans-serif;fill:#000000" xml:space="preserve">Terminal</text>
+        </g>
+        <g id="terminal-content" inkscape:label="Terminal content">
+          <rect x="0.5" y="32.5" width="119" height="87" style="fill:none;stroke:#000000;stroke-width:1px" />
+          <text x="8" y="50" style="fill:#000000;stroke:none;font-size:10px;font-weight:normal;font-family:'Noto Sans Mono', monospace" xml:space="preserve">$ ls</text>
+          <text x="8" y="63" style="fill:#000000;stroke:none;font-size:10px;font-weight:normal;font-family:'Noto Sans Mono', monospace" xml:space="preserve">docs  urwid</text>
+          <text x="8" y="76" style="fill:#000000;stroke:none;font-size:10px;font-weight:normal;font-family:'Noto Sans Mono', monospace" xml:space="preserve">$ _</text>
+          <text x="8" y="92" style="fill:#000000;stroke:none;font-size:10px;font-weight:normal;font-family:'Noto Sans', sans-serif" xml:space="preserve"><tspan x="8" y="92" sodipodi:role="line">output of a child</tspan><tspan x="8" y="104.5" sodipodi:role="line">process on a pty</tspan></text>
+        </g>
+      </g>
+      <g id="terminaloutput" inkscape:label="TerminalOutput" transform="translate(152,576)">
+        <g id="terminaloutput-title" inkscape:label="TerminalOutput title">
+          <path d="M 0,0 120,0 120,24 0,24 Z" style="fill:#afc6e9;stroke:none" />
+          <text x="2" y="17" style="font-size:14px;font-weight:bold;font-family:'Noto Sans', sans-serif;fill:#000000" xml:space="preserve">TerminalOutput</text>
+        </g>
+        <g id="terminaloutput-content" inkscape:label="TerminalOutput content">
+          <rect x="0.5" y="32.5" width="119" height="87" style="fill:none;stroke:#000000;stroke-width:1px" />
+          <text x="8" y="50" style="fill:#000000;stroke:none;font-size:10px;font-weight:normal;font-family:'Noto Sans Mono', monospace" xml:space="preserve">[ ok ] build</text>
+          <text x="8" y="63" style="fill:#000000;stroke:none;font-size:10px;font-weight:normal;font-family:'Noto Sans Mono', monospace" xml:space="preserve">[ ok ] tests</text>
+          <text x="8" y="76" style="fill:#000000;stroke:none;font-size:10px;font-weight:normal;font-family:'Noto Sans Mono', monospace" xml:space="preserve">[fail] docs</text>
+          <text x="8" y="92" style="fill:#000000;stroke:none;font-size:10px;font-weight:normal;font-family:'Noto Sans', sans-serif" xml:space="preserve"><tspan x="8" y="92" sodipodi:role="line">output the application</tspan><tspan x="8" y="104.5" sodipodi:role="line">writes, no process</tspan></text>
+        </g>
+      </g>
+    </g>
+  </g>
+</svg>

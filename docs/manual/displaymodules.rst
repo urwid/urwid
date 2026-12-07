@@ -6,21 +6,26 @@
 
 .. currentmodule:: urwid
 
-Urwid's display modules provide a layer of abstraction for drawing to the
-screen and reading user input. The display module you choose will depend on
-how you plan to use Urwid.
+Urwid's display modules provide a layer of abstraction for drawing to the screen and reading user input.
+Which display module you choose depends on how you plan to use Urwid.
 
 .. image:: images/display_modules.png
+   :alt: Display modules figure.
+         display.raw reads a POSIX tty or the Windows console and draws on a console or terminal.
+         display.curses works through the curses library and draws on a console or terminal.
+         display.websocket works through a WebSocket connection of the application's server and draws in a web
+         browser.
+         display.web runs as a CGI script under Apache and draws in a web browser.
+         display.html_fragment takes simulated input and draws HTML text.
+         display.lcd, which is deprecated, works through a serial port and draws on a Crystalfontz LCD.
 
-Typically you will select a display module by passing it to your
-:class:`MainLoop` constructor, eg:
+You typically select a display module by passing it to the :class:`MainLoop` constructor:
 
 ::
 
     loop = MainLoop(widget, ..., screen=urwid.display.curses.Screen())
 
-If you don't specify a display module, the default main loop will use
-:class:`display.raw.Screen` by default
+If you do not specify a display module, the main loop uses :class:`display.raw.Screen` by default:
 
 ::
 
@@ -33,20 +38,30 @@ Raw and Curses Display Modules
 
 Urwid has two display modules for displaying to terminals or the console.
 
-The :class:`display.raw.Screen` module is a pure-python display module with no
-external dependencies. It sends and interprets terminal escape sequences
-directly. This is the default display module used by
-:class:`MainLoop`.
+The raw display module implements :class:`display.raw.Screen` in Python without external dependencies.
+The screen sends and interprets terminal escape sequences directly.
+:class:`MainLoop` uses it by default.
 
-The :class:`display.curses.Screen` module uses the curses or ncurses library
+The :class:`display.curses.Screen` class uses the curses or ncurses library
 provided by the operating system. The library does some optimization of screen
-updates and uses termcap to adjust to the user's terminal.
+updates and uses terminfo to adjust to the user's terminal.
 
-The (n)curses library will disable colors if it detects a monochrome terminal,
-so a separate set of attributes should be given for monochrome mode when
-registering a palette with :class:`display.curses.Screen` High colors will not be
-used by the :class:`display.curses.Screen` module. See :ref:`setting-a-palette`
-below.
+The (n)curses library disables colors when it detects a monochrome terminal,
+so give a separate set of attributes for monochrome mode when registering a palette with
+:class:`display.curses.Screen`.
+The curses screen draws the 8 basic colors, and draws a bright color as its dark counterpart.
+See :ref:`setting-a-palette`.
+
+The curses screen takes one constructor option, ``in_band_resize``, which is ``False`` by default.
+With ``in_band_resize=True`` the screen turns on the resize notifications that the terminal sends in the input
+(DEC private mode 2048) and takes the size from them as well as from the resizes curses reports,
+as described in :ref:`in-band-resize`.
+The screen does not ask the terminal whether it supports the mode, so pass ``True`` only for a terminal known to
+support it.
+The screen turns the mode on only when both standard input and the curses output are terminals,
+and never on Windows.
+The mode stays on while ncurses suspends the program, so a terminal resized then sends the notifications to the
+shell.
 
 This table summarizes the differences between the two modules:
 
@@ -68,13 +83,14 @@ alternate scroll (mode 1007)   YES [9]_    no
 underline styles and color     YES [10]_   no
 ============================== =========== ==============
 
-.. [1] if the termcap entry exists and TERM environment variable is set
+.. [1] if the terminfo entry exists and the TERM environment variable is set
        correctly
-.. [2] if python is linked against the wide version of ncurses
-.. [3] when using xterm or gnome-terminal
+.. [2] if Python is linked against the wide version of ncurses
+.. [3] when ``TERM`` names a terminal that draws bright colors without bold, such as xterm, a VTE-based
+       terminal, Konsole, kitty or Windows Terminal, or after ``set_terminal_properties(bright_is_bold=False)``
 .. [4] after ``set_terminal_properties(hyperlinks=True)``, see :ref:`hyperlinks`
-.. [5] with :meth:`display.raw.Screen.set_title`; the previous title comes back
-       when the screen stops, on terminals with a title stack and on the Windows console
+.. [5] with :meth:`display.raw.Screen.set_title`.
+       The previous title comes back when the screen stops, on terminals with a title stack and on the Windows console.
 .. [6] with :meth:`display.raw.Screen.copy_to_clipboard`, on terminals that support OSC 52
 .. [7] on terminals that support it, see :ref:`in-band-resize`
 .. [8] with ``in_band_resize=True``, see :ref:`in-band-resize`
@@ -83,38 +99,233 @@ underline styles and color     YES [10]_   no
 .. [10] on terminals that draw them, see :ref:`underline-styles`
 
 
-.. _screens-without-event-loop-support:
+.. _raw-screen-options:
 
-Screens Without Event Loop Support
-==================================
+Raw Screen Options
+------------------
 
-The curses and web screens read their input themselves and cannot hand their
-descriptors to an event loop, so :class:`MainLoop` drives them with a loop of its
-own that waits in the screen's ``get_input()``.
-Files watched with :meth:`MainLoop.watch_file`, and calls made with
-:meth:`MainLoop.call_from_thread`, are handled when that wait ends.
+The :class:`display.raw.Screen` constructor takes these arguments.
+The first five can be passed by position, the rest by keyword only.
 
-The curses screen waits until a key arrives (a window resize counts as one) or the
-next alarm is due, so a worker's update can wait until the user presses a key.
-Pass ``poll_interval`` to cut the wait into polls, so they are handled within that
-many seconds::
+- ``input`` is the terminal input, ``sys.stdin`` by default.
+  It is any object with a ``fileno()`` method, and the screen reads that descriptor directly.
+- ``output`` is the terminal output, ``sys.stdout`` by default.
+  It is any object with ``write(str)`` and ``flush()`` methods.
+  The screen reads the terminal size from its descriptor, when it has one.
+- ``bracketed_paste_mode`` turns on bracketed paste.
+  The terminal then sends pasted text between a ``'begin paste'`` key and an ``'end paste'`` key.
+- ``focus_reporting`` turns on focus reporting.
+  The terminal then sends a ``'focus in'`` key and a ``'focus out'`` key when its window gains or loses focus.
+  See :ref:`paste-and-focus` for both modes.
+- ``extended_keys`` reports the keys that the legacy key encodings cannot tell apart, such as ``'ctrl enter'``,
+  through the keyboard protocol the terminal supports.
+  It is ``False`` by default.
+  See :ref:`extended-keys`.
+- ``in_band_resize`` takes the terminal size from the resize notifications that the terminal sends in the input
+  (DEC private mode 2048) as well as from ``SIGWINCH``.
+  See :ref:`in-band-resize`.
+- ``alternate_scroll`` sets whether the terminal sends the mouse wheel as cursor up and down keys
+  (DEC private mode 1007).
+  ``None``, the default, leaves the terminal's own setting.
+  ``True`` or ``False`` sets the mode when the screen starts, and the screen sets back the state the terminal
+  reported when it stops.
+  See :ref:`mouse-input`.
+- ``underline_styles`` draws the underline styles and underline colors of the display attributes.
+  ``None``, the default, decides by the terminfo entry of ``TERM`` and by the terminal's replies to its queries.
+  ``True`` or ``False`` forces the choice.
+  See :ref:`underline-styles`.
+- ``install_signal_handlers`` decides whether the screen installs its ``SIGWINCH`` and ``SIGTSTP`` handlers.
+  It is ``True`` by default.
+  See :ref:`loop-off-main-thread`.
+- ``suspend_dispatch`` is called with a suspend that the application carries out in its main thread.
+  It exists on POSIX systems only.
+  See :ref:`suspend-off-main-thread`.
 
-    loop = urwid.MainLoop(widget, screen=urwid.display.curses.Screen(), poll_interval=0.5)
+``bracketed_paste_mode``, ``focus_reporting`` and ``in_band_resize`` are ``None`` by default.
+``None`` asks the terminal with a DECRQM query when the screen starts, and turns the mode on once the terminal
+reports that it supports the mode.
+``True`` or ``False`` sets the mode without asking.
+On POSIX, ``in_band_resize=None`` stays off on the iTerm2 releases that send the notifications without their final
+byte.
+The screen sends the queries only when the input is a terminal.
 
-Each poll wakes the process, which costs CPU time and power while the application is
-idle, so set it only when something has to reach the screen without input, and
-choose the longest interval the application can accept. The shortest is 0.1 seconds,
-since the curses screen waits in tenths of a second.
-An application with an alarm that fires regularly, such as a clock, gets the same
-effect from that alarm.
-On Windows the curses screen cannot stop waiting before a key arrives, so
-``poll_interval`` has no effect there.
+The screen can run on a terminal other than the one on standard input and output,
+such as a second terminal window or a pseudo-terminal the application opened.
+The input is opened in binary mode without buffering, and the output in text mode::
 
-The web screen ends its wait every 0.5 seconds by itself, so it needs no
-``poll_interval``, and a shorter one does not make it check sooner.
+    tty_in = open("/dev/pts/3", "rb", buffering=0)
+    tty_out = open("/dev/pts/3", "w", encoding="utf-8")
+    screen = urwid.display.raw.Screen(input=tty_in, output=tty_out)
+    loop = urwid.MainLoop(widget, screen=screen)
 
-The raw display, the default, needs none of this: it waits on all its descriptors and
-the watched files at once.
+The kernel sends ``SIGWINCH`` only to the foreground process group of the terminal whose size changed.
+A screen on a terminal that is not the process's controlling terminal therefore learns of a resize
+from the in-band resize notifications, on a terminal that sends them,
+or from a call to :meth:`~urwid.display.raw.Screen.notify_resize`.
+
+:meth:`~urwid.display.raw.Screen.start` takes one argument, ``alternate_buffer``, which is ``True`` by default.
+With ``alternate_buffer=False`` the screen draws in the terminal's normal buffer instead of switching to the
+alternate screen.
+
+
+.. _raw-screen-windows:
+
+The Raw Screen on Windows
+-------------------------
+
+On Windows, :mod:`urwid.display.raw` exports a Windows implementation under the same name,
+:class:`display.raw.Screen`, and :class:`MainLoop` uses it by default.
+It draws with the same escape sequences as on POSIX, and these parts differ:
+
+- ``input`` is a socket, not a file.
+  With the default ``None`` the screen creates a socket pair, and a thread reads the console input and writes it into
+  that socket.
+  The thread writes a console resize into the socket as an in-band resize notification, in order with the keys.
+  A socket that the caller passes gets no console input and no resizes from the screen.
+- ``in_band_resize`` is accepted and has no effect, because the console reports each resize itself.
+- The screen installs no signal handlers and starts in any thread.
+  ``install_signal_handlers`` decides instead whether it registers a console control handler.
+  When :kbd:`Ctrl+Break`, or a :kbd:`Ctrl+C` that the application left to Windows, ends the process,
+  that handler restores the console first.
+- The constructor has no ``suspend_dispatch``.
+  The screen has no :meth:`~urwid.display.raw.Screen.request_suspend`, and :mod:`urwid.display.raw` does not export
+  the suspend classes.
+- The screen reads the size of the console window only when ``output`` is ``sys.stdout``.
+  For any other output it uses 80 columns by 24 rows.
+
+When standard input and standard output are both console handles, :meth:`~urwid.display.raw.Screen.start` turns on
+virtual terminal processing for the output and virtual terminal input for the input
+(``ENABLE_VIRTUAL_TERMINAL_PROCESSING`` and ``ENABLE_VIRTUAL_TERMINAL_INPUT``),
+and :meth:`~urwid.display.raw.Screen.stop` sets back the modes it found.
+On a console that refuses the output mode, ``start()`` raises :exc:`RuntimeError` before it writes any escape
+sequence, since such a console prints the sequences as text.
+When the standard handles are not consoles, for example when they are redirected, the screen changes no console
+mode and writes the escape sequences as they are.
+
+:meth:`MainLoop.watch_pipe` does not exist on Windows.
+Another thread hands work to the loop with :meth:`MainLoop.call_from_thread`.
+For asyncio on Windows, see :ref:`event-loops`.
+
+
+.. _loop-off-main-thread:
+
+A Loop Off the Main Thread
+--------------------------
+
+Only the main thread can install a signal handler.
+The raw screen installs two as it starts: one for ``SIGWINCH``, which reports a resize,
+and one for ``SIGTSTP``, which restores the terminal before the process is suspended.
+In any other thread its :meth:`~urwid.display.raw.Screen.start` therefore raises :exc:`ValueError`,
+before it writes anything to the terminal.
+
+An application that keeps the main thread for its own work makes the screen with
+``install_signal_handlers=False`` and handles both signals itself.
+The screen then starts in any thread.
+The application's ``SIGWINCH`` handler, installed in the main thread, tells the screen that the size may have
+changed with :meth:`~urwid.display.raw.Screen.notify_resize`, which is safe to call from a signal handler::
+
+    screen = urwid.display.raw.Screen(install_signal_handlers=False)
+    signal.signal(signal.SIGWINCH, lambda _signum, _frame: screen.notify_resize())
+    loop = urwid.MainLoop(widget, screen=screen)
+    threading.Thread(target=loop.run).start()
+
+Without the screen's ``SIGTSTP`` handler, an outside ``SIGTSTP`` stops the process with the terminal still in the
+screen's modes.
+Such an application installs its own ``SIGTSTP`` handler, which asks the screen for the suspend,
+as described in :ref:`suspend-off-main-thread`,
+or turns the terminal's suspend key off (:meth:`~urwid.display.raw.Screen.tty_signal_keys`),
+so that Ctrl+Z arrives as a key.
+
+Overriding :meth:`~urwid.display.raw.Screen.signal_init` and
+:meth:`~urwid.display.raw.Screen.signal_restore` to do nothing has the same effect.
+
+
+.. _suspend-off-main-thread:
+
+Suspend Off the Main Thread
+---------------------------
+
+The suspend API in this section exists on POSIX systems only.
+:mod:`urwid.display.raw` does not export it on Windows.
+
+Only the main thread can stop the process with ``SIGTSTP`` safely,
+since only it can change the signal's disposition, and only it knows whether its own work is at a point where
+the process may stop.
+A screen without its own ``SIGTSTP`` handler therefore hands the suspend to the application.
+
+:meth:`~urwid.display.raw.Screen.request_suspend` asks for a suspend.
+It is safe to call from any thread and from a signal handler, and it only records the request.
+Its :class:`~urwid.display.raw.SuspendReply` says what the caller may do:
+
+- ``CHANGING_TERMINAL`` means that the screen is setting the terminal up or restoring it,
+  so the caller must not stop the process now.
+- ``NOT_RUNNING`` means that the screen does not hold the terminal.
+
+The next input read carries the request out:
+
+- With the screen's own ``SIGTSTP`` handler installed, the screen stops, sends ``SIGTSTP`` to the process with
+  the disposition from before its start, and starts again.
+- Without it, and with no ``suspend_dispatch``, an input read in the main thread stops the screen, stops the
+  process and starts the screen again when the process continues.
+  When the stop fails, the screen stays stopped and the error leaves the read.
+- With ``suspend_dispatch``, the screen stops and calls it in the screen's thread with a
+  :class:`~urwid.display.raw.SuspendRequest`.
+  The loop then goes on without the screen: alarms and :meth:`~urwid.MainLoop.call_from_thread` run, but no input
+  is read, no resize is reported and nothing is drawn.
+- Without the handler and with no way to hand it over, such as a read in another thread without
+  ``suspend_dispatch``, the request is dropped with a warning.
+
+The main thread claims the request with a ``with`` block at a point where its own work may stop,
+puts the terminal back as the process found it, and stops the process with
+:meth:`~urwid.display.raw.SuspendRequest.stop_process`, which returns once the process is continued.
+The screen starts again once the block ends, runs the restart callbacks, and draws the whole screen.
+A block that raises, or calls :meth:`~urwid.display.raw.SuspendRequest.keep_stopped`, leaves the screen stopped,
+so it does not draw on a terminal that was not given back whole.
+The loop keeps running without input.
+The application takes the terminal back once it is whole by calling the screen's
+:meth:`~urwid.display.raw.Screen.start` in the loop's thread, for example through
+:meth:`~urwid.MainLoop.call_from_thread`.
+A request that is not claimed within five seconds expires, and the screen takes the terminal back by itself::
+
+    pending: collections.deque[urwid.display.raw.SuspendRequest] = collections.deque()
+
+    wake_r, wake_w = os.pipe()  # the main thread's blocking waits select on wake_r
+    os.set_blocking(wake_r, False)
+    os.set_blocking(wake_w, False)
+
+
+    def dispatch(request: urwid.display.raw.SuspendRequest) -> None:  # screen's thread; must not block
+        request.add_restart_callback(apply_tty_key_policy)
+        pending.append(request)
+        with contextlib.suppress(BlockingIOError):  # a full pipe already holds a wake-up
+            os.write(wake_w, b"\0")
+
+
+    screen = urwid.display.raw.Screen(install_signal_handlers=False, suspend_dispatch=dispatch)
+    signal.signal(signal.SIGTSTP, lambda _signum, _frame: screen.request_suspend())
+
+
+    def at_safe_point() -> None:  # main thread, between operations
+        with contextlib.suppress(BlockingIOError):  # drained before the deque is read: a later request writes again
+            while os.read(wake_r, 4096):
+                pass
+        while pending:
+            request = pending.popleft()
+            with request as claimed:
+                if claimed:
+                    try:
+                        put_descriptors_back()  # inside the block: a partial restore is undone too
+                        request.stop_process()
+                    finally:
+                        redirect_descriptors()
+
+Nothing is claimed in a signal handler, because a handler interrupts the main thread in the middle of an
+operation.
+The example uses ``collections.deque`` to avoid taking a ``queue.Queue`` lock the interrupted thread may hold.
+A handler that only sets a flag does not end a blocking call, which Python retries, so the main thread's blocking
+waits include the wake-up descriptor when the process has to stop promptly.
+A key binding can ask for the suspend too: with the suspend key turned off, Ctrl+Z arrives as ``'ctrl z'``,
+and the application's ``unhandled_input`` calls :meth:`~urwid.display.raw.Screen.request_suspend` for it.
 
 
 Other Display Modules
@@ -124,8 +335,9 @@ WebSocket Display Module ``display.websocket``
 ----------------------------------------------
 
 The :mod:`urwid.display.websocket` module draws your application into a web
-browser page over a WebSocket. It does not depend on an HTTP or WebSocket
-library: a small adapter written for the server library you use connects one
+browser page over a WebSocket.
+It does not depend on an HTTP or WebSocket library.
+Instead, a small adapter written for the server library you use connects one
 :class:`display.websocket.Screen` to each WebSocket connection.
 
 * The adapter serves the page from :func:`display.websocket.html_page` and the
@@ -149,9 +361,10 @@ uses that size and leaves the rest of the window empty. For a taller or wider
 screen, give the same ``max_cols`` and ``max_rows`` to the
 :class:`display.websocket.Screen` and to :func:`display.websocket.html_page`.
 
-Every session is a live connection: there are no files, pipes or session tokens on
-the server. The screen accepts only the messages its page script sends: a known key
-name, a window size, or a mouse event, in a message of limited length.
+Every session is a live connection.
+There are no files, pipes or session tokens on the server.
+The screen accepts only the messages its page script sends: a known key name, a window size, or a mouse event,
+in a message of limited length.
 :exc:`ExitMainLoop` raised by an input handler ends only the session it was raised in.
 
 The page reports mouse presses, releases and drags on the screen, and the scroll
@@ -161,22 +374,26 @@ selected with the mouse, and the right button does not open the browser's menu.
 The wheel turned with :kbd:`Ctrl` held is left to the browser, which zooms the
 page with it.
 
-The page has no inline script or style, so it works under a strict
-``Content-Security-Policy``. The screen itself does no access control: the adapter
-checks the ``Origin`` of each WebSocket handshake, limits the message size and the
-number of sessions, and authenticates users, also on a loopback address, which every
-user of the host can reach.
+The page has no inline script or style, so it works under a strict ``Content-Security-Policy``.
+The screen itself does no access control.
+The adapter checks the ``Origin`` of each WebSocket handshake, limits the message size and the number of sessions,
+and authenticates users.
+It does so on a loopback address as well, because every user of the host can reach that address.
 
 The websocket_tornado.py_ example is such an adapter for Tornado, with these checks
 in place, a limit on failed logins, and a :class:`GuardedEventLoop` per session.
 
 .. warning::
-    The example shows how to connect the screen to a server library; it is not a
-    production server. Its TLS support only loads a given certificate and key, and it
-    was not tested against real clients. Whoever builds a production service is
-    responsible for its TLS: the certificates and their renewal, the protocol versions
-    and ciphers, and usually a reverse proxy or load balancer that terminates TLS. The
-    same holds for authentication beyond the single shared token of the example.
+    The example shows how to connect the screen to a server library.
+    It is not a production server.
+    Its TLS support only loads a given certificate and key, and it was not tested against real clients.
+    Whoever builds a production service is responsible for its TLS, which covers:
+
+    - the certificates and their renewal
+    - the protocol versions and ciphers
+    - usually, a reverse proxy or load balancer that terminates TLS
+
+    The same holds for authentication beyond the single shared token of the example.
 
 .. _websocket_tornado.py: https://github.com/urwid/urwid/blob/master/examples/websocket_tornado.py
 
@@ -190,7 +407,7 @@ script under Apache instead of running it in a terminal.
 This module is a proof of concept. There are security and responsiveness issues
 that need to be resolved before this module is recommended for production use.
 
-The tour.py_ example program demonstrates use of this module.
+The tour.py_ example program shows how to use this module.
 
 .. _tour.py: https://github.com/urwid/urwid/blob/master/examples/tour.py
 
@@ -198,21 +415,18 @@ The tour.py_ example program demonstrates use of this module.
 Screenshot Display Module ``html_fragment``
 -------------------------------------------
 
-Screenshots of Urwid interfaces can be rendered in plain HTML. The
-:class:`display.html_fragment.HtmlGenerator` display module lets you do this by simulating user input
-and capturing the screen as fragments of HTML each time
-:meth:`display.html_fragment.HtmlGenerator.draw_screen` is
-called.
+Screenshots of Urwid interfaces can be rendered in plain HTML.
+The :class:`display.html_fragment.HtmlGenerator` display module does this by simulating user input
+and capturing the screen as fragments of HTML each time :meth:`display.html_fragment.HtmlGenerator.draw_screen`
+is called.
 
-These fragments may be included in HTML documents. They will be rendered
-properly by any browser that uses a monospaced font for text that appears in
-``<pre>`` tags. HTML screenshots have text that is searchable and selectable in
-a web browser, and they will shrink and grow when a user changes their
-browser's text size.
+These fragments can be included in HTML documents.
+They render properly in any browser that uses a monospaced font for text in ``<pre>`` tags.
+The text of an HTML screenshot is searchable and selectable in a web browser,
+and the screenshot shrinks and grows when the user changes the browser's text size.
 
-The `example screenshots`_ are generated with this display module.
-
-.. _`example screenshots`: http://urwid.org/examples/index.html
+The screenshots in this documentation are not made with this module.
+They are taken from xterm, driven by xdotool.
 
 
 LCD Display Module ``display.lcd``
@@ -221,98 +435,97 @@ LCD Display Module ``display.lcd``
 .. deprecated:: 5.1.0
     The LCD display module will be removed in version 6.0, with no replacement.
 
-Almost any device that displays characters in a grid can be used as a
-screen.  The :mod:`display.lcd` module has some base classes for simple
-LCD character display devices and a complete implementation of a
-:class:`display.lcd.CF635Screen` for Crystal Fontz 635 USB displays with
-6 buttons.
+Almost any device that displays characters in a grid can be used as a screen.
+The :mod:`urwid.display.lcd` module has some base classes for simple LCD character display devices,
+and a complete implementation, :class:`display.lcd.CF635Screen`, for Crystalfontz 635 USB displays with six buttons.
 
-The lcd_cf635.py_ example program demonstrates use of this module.
+The lcd_cf635.py_ example program shows how to use this module.
 
 .. _lcd_cf635.py: https://github.com/urwid/urwid/blob/master/examples/lcd_cf635.py
 
 .. seealso:: `Urwid on a Crystalfontz 635 LCD <http://excess.org/article/2010/03/urwid-crystalfontz-635-lcd/>`_
 
 
-.. _setting-a-palette:
+.. _writing-display-modules:
 
-Setting a Palette
-=================
+Writing a Display Module
+========================
 
-The :class:`MainLoop` constructor takes a *palette* parameter that it passes
-to the :meth:`register_palette() <BaseScreen.register_palette>` method of your display module.
+A display module is a subclass of :class:`BaseScreen`.
+It overrides the methods below, and :class:`MainLoop` calls them as described for each:
 
-A palette is a list of :ref:`display attribute <display-attributes>` names and foreground
-and background settings. Display modules may be run in monochrome, normal or
-high color modes and you can set different foregrounds and backgrounds for each
-mode as part of your palette. eg:
+- :meth:`~BaseScreen.draw_screen` draws a canvas of the given size.
+  It is the only abstract method.
+  :class:`MainLoop` calls it with the size and the canvas of the topmost widget each time it draws.
+- :meth:`~BaseScreen.get_cols_rows` returns the screen size as ``(columns, rows)``, 80 by 24 by default.
+  :class:`MainLoop` calls it before the first draw and after each ``'window resize'`` in the input.
+  A screen reports a resize by passing ``'window resize'`` among its keys.
+- ``_start()`` and ``_stop()`` set the screen up and tear it down.
+  A subclass overrides these, not :meth:`~BaseScreen.start` and :meth:`~BaseScreen.stop`, which keep
+  :attr:`~BaseScreen.started` up to date and call ``_stop()`` when ``_start()`` raises.
+  :class:`MainLoop` starts the screen when it starts, stops it when it stops, and stops and starts it around
+  :meth:`MainLoop.paused`.
+- ``hook_event_loop(event_loop, callback)`` registers watches on the event loop, which call ``callback`` with the
+  list of keys and the list of raw input codes whenever input arrives.
+  ``unhook_event_loop(event_loop)`` removes them.
+  :class:`MainLoop` calls both when it starts and stops, and again each time the screen emits the
+  ``INPUT_DESCRIPTORS_CHANGED`` signal.
+- :meth:`~BaseScreen.set_mouse_tracking` turns mouse input on or off, and does nothing by default.
+  :class:`MainLoop` calls it after each start when ``handle_mouse`` is ``True``.
+- :meth:`~BaseScreen.clear` makes the next draw repaint the whole screen, and does nothing by default.
+  :class:`MainLoop` calls it for the ``'redraw screen'`` command and after :meth:`MainLoop.paused`.
 
-::
+The palette methods, :meth:`~BaseScreen.register_palette` and :meth:`~BaseScreen.register_palette_entry`,
+and the attribute lookup with :meth:`~BaseScreen.resolve_attr` are inherited.
+:class:`MainLoop` passes its ``palette`` argument to :meth:`~BaseScreen.register_palette`.
 
-    loop = MainLoop(widget, palette=[
-        ('headings', 'white,underline', 'black', 'bold,underline'), # bold text in monochrome mode
-        ('body_text', 'dark cyan', 'light gray'),
-        ('buttons', 'yellow', 'dark green', 'standout'),
-        ('section_text', 'body_text'), # alias to body_text
-        ])
+A screen without ``hook_event_loop()`` cannot share an event loop.
+:class:`MainLoop` then reads its input in a loop of its own, through ``set_input_timeouts(max_wait)`` and
+``get_input(True)``, which returns the keys and the raw codes.
+Passing ``event_loop`` to :class:`MainLoop` together with such a screen raises :exc:`NotImplementedError`.
+See :ref:`screens-without-event-loop-support`.
+:meth:`display.raw.Screen.get_input_descriptors` is a helper that the raw screen's own
+:meth:`~display.raw.Screen.hook_event_loop` uses, and :class:`MainLoop` does not call it.
 
-The :ref:`display-attributes` section of this manual describes all the options
-available.
+A screen that draws on a terminal reached in another way can subclass :class:`display.raw.Screen` instead.
+The twisted_serve_ssh.py_ example does this for an SSH session.
+It overrides :meth:`~display.raw.Screen.get_cols_rows`, :meth:`~display.raw.Screen.draw_screen` and
+:meth:`~display.raw.Screen.hook_event_loop`, and passes the bytes it receives to the inherited ``parse_input()``,
+which decodes them into keys.
 
-.. _themes:
+A minimal screen that keeps the text of the last canvas, with its input passed in by the caller:
 
-Themes
-------
+>>> import urwid
+>>> class TextScreen(urwid.BaseScreen):
+...     def __init__(self, size):
+...         super().__init__()
+...         self.size = size
+...         self.lines = []
+...         self.callback = None
+...
+...     def get_cols_rows(self):
+...         return self.size
+...
+...     def draw_screen(self, size, canvas):
+...         self.lines = [line.decode() for line in canvas.text]
+...
+...     def hook_event_loop(self, event_loop, callback):
+...         self.callback = callback
+...
+...     def unhook_event_loop(self, event_loop):
+...         self.callback = None
+...
+...     def feed(self, keys):
+...         self.callback(keys, [])
+>>> screen = TextScreen((10, 1))
+>>> loop = urwid.MainLoop(urwid.Filler(urwid.Edit("> ")), screen=screen)
+>>> _ = loop.start()
+>>> screen.feed(["h", "i"])
+>>> loop.draw_screen()
+>>> screen.lines
+['> hi      ']
+>>> loop.stop()
+>>> screen.started
+False
 
-A theme gives a color to each of a fixed set of roles, such as ``"background"``, ``"panel"`` or ``"cyan"``
-(see :data:`~urwid.display.theming.ROLES`).
-A palette entry can name roles in its high-color fields instead of colors,
-and :meth:`Theme.palette() <urwid.display.theming.Theme.palette>` replaces them with the colors of the theme.
-The 16-color and monochrome fields are written out, as in any palette entry,
-so one list of entries draws the program in every theme::
-
-    from urwid.display.themes import monokai_dark
-
-    palette = monokai_dark.THEME.palette([
-        ('body', 'light gray', 'black', '', 'text', 'background'),
-        ('status', 'black', 'dark green', 'standout', 'background,bold', 'green'),
-    ])
-
-Each theme is a module of its own in the namespace package ``urwid.display.themes``,
-and ``import urwid`` loads none of them.
-A program imports the theme it uses, or loads one by its module name with
-:func:`~urwid.display.theming.load`, for example from a configuration file.
-:func:`~urwid.display.theming.available` lists the names without importing any theme.
-
-urwid ships these themes:
-
-* ``catppuccin_mocha`` and ``catppuccin_latte``: the dark and the light flavor of the Catppuccin color scheme,
-  with the code colors of its style guide.
-* ``monokai_dark``: the colors of the Monokai color scheme by Wimer Hazenberg.
-* ``monokai_light``: a light theme derived from it.
-* ``linux``: the 16 basic colors only, such as the Linux console has.
-  A theme without high colors puts the 16-color fields of each palette entry in its high-color fields,
-  so the program draws with the terminal's own 16 colors on every terminal.
-
-Another distribution adds a theme by installing a module, ``urwid/display/themes/<name>.py``,
-with a :class:`~urwid.display.theming.Theme` named ``THEME``, and no ``__init__.py`` in that directory.
-:func:`~urwid.display.theming.available` then lists it and :func:`~urwid.display.theming.load` loads it.
-The distribution is installed where urwid is, such as the same virtual environment,
-because the package directory of urwid is where the theme modules are looked for.
-
-A theme also styles syntax tokens.
-:meth:`Theme.syntax_palette() <urwid.display.theming.Theme.syntax_palette>` returns a palette entry
-for each token type it styles, named by the ``pygments`` token type tuple, such as ``("Literal", "String")``,
-and :class:`~urwid.display.theming.Highlighter` colors the text of an :class:`Edit` with a ``pygments`` lexer
-in those entries::
-
-    from pygments.lexers import PythonLexer
-    from urwid.display import theming
-    from urwid.display.themes import monokai_dark
-
-    palette = [*monokai_dark.THEME.palette(entries), *monokai_dark.THEME.syntax_palette()]
-    edit = urwid.Edit(multiline=True, highlighter=theming.Highlighter(PythonLexer(), monokai_dark.THEME))
-
-A token type that the theme does not style takes the style of its nearest parent,
-so every ``pygments`` token type is drawn in a style of the theme or as plain text.
-The themes do not import ``pygments`` themselves.
+.. _twisted_serve_ssh.py: https://github.com/urwid/urwid/blob/master/examples/twisted_serve_ssh.py

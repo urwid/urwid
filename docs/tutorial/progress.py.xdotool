@@ -1,0 +1,2 @@
+windowsize --usehints $TERMWINDOWID 40 7
+key --window $TERMWINDOWID Return sleep 2.5
