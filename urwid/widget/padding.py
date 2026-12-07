@@ -354,7 +354,7 @@ class Padding(WidgetDecoration[WrappedWidget], typing.Generic[WrappedWidget]):
         Render the Padding and return the resulting canvas.
 
         :raises ValueError: the Padding is empty and no *size* was given.
-        :warns PaddingWarning: the width is GIVEN and *size* is too narrow for it.
+        :warns PaddingWarning: the width is GIVEN and *size* is too narrow for that width widened to ``min_width``.
         """
         left, right = self.padding_values(size, focus)
 
@@ -362,9 +362,11 @@ class Padding(WidgetDecoration[WrappedWidget], typing.Generic[WrappedWidget]):
             canv = self._original_widget.render((), focus)
         elif size:
             maxcol = size[0] - (left + right)
-            if self._width_type == WHSettings.GIVEN and maxcol < self._width_amount:  # type: ignore[operator]
+            if self._width_type == WHSettings.GIVEN and maxcol < (
+                width_amount := max(typing.cast("int", self._width_amount), self.min_width or 0)
+            ):
                 warnings.warn(
-                    f"{self}.render(size={size}, focus={focus}): too narrow size ({maxcol!r} < {self._width_amount!r})",
+                    f"{self}.render(size={size}, focus={focus}): too narrow size ({maxcol!r} < {width_amount!r})",
                     PaddingWarning,
                     stacklevel=3,
                 )
