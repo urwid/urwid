@@ -187,7 +187,7 @@ A display draws a run in three steps:
 #. It chooses one field of every palette entry for its number of colors.
    The raw display uses the 16-color field with 16 colors, the monochrome field with 1 color, and the high-color
    fields with 88, 256 and 24-bit colors (see :ref:`setting-a-palette`).
-   The curses display always uses the 16-color field.
+   The curses display uses the 16-color field when the terminal has color, and the monochrome field when it has not.
 #. It starts from the ``None`` entry and places each attribute of the run over it, outermost first, as
    :ref:`inherit-foreground-background` describes.
    A name contributes the chosen field of its palette entry.
