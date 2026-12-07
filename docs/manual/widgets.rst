@@ -206,7 +206,7 @@ Included Widgets
          BigText draws large characters from a font.
          Spinner shows its frames in turn while work runs.
          Terminal widgets:
-         Terminal shows the output of a child process on a pty.
+         Terminal shows the output of a child process.
          TerminalOutput shows output the application writes, with no process.
 
 Basic widgets, controls and graphic widgets are the content with which users

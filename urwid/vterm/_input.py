@@ -47,6 +47,7 @@ from urwid.vterm._keys import (
     _xterm_key_sequence,
 )
 from urwid.vterm._view import _TerminalView
+from urwid.vterm._win32_keys import _win32_key_records
 from urwid.widget import MouseButton
 
 #: the tracking modes a Terminal recognises and sends no reports for
@@ -306,16 +307,21 @@ class _TerminalInput(_TerminalView):
 
         While the flags the child set with the kitty keyboard protocol change key reports, the keys are sent in that
         protocol, except for pasted text, which is sent as a legacy terminal sends it.
+        Otherwise, while a pseudoconsole has win32-input-mode set, the named keys and the modifier combinations no
+        legacy key carries are sent as console input records, and pasted text again as a legacy terminal sends it.
         """
         name = key.removeprefix("meta ")
         if name in _C1_KEYS:
             key = key[: len(key) - len(name)] + _C1_KEYS[name]
 
         flags = self.term_modes.keyboard_flags[-1] if self.term_modes.keyboard_flags else 0
-        if flags & _KITTY_KEYBOARD_REPORTING_FLAGS and not self._pasting and key not in _PASTE_KEYS:
+        typed = not self._pasting and key not in _PASTE_KEYS
+        if flags & _KITTY_KEYBOARD_REPORTING_FLAGS and typed:
             sent = _kitty_key_report(key, flags)
         else:
             sent = self._legacy_key_sequence(key)
+            if self.term_modes.win32_input and typed:
+                sent = _win32_key_records(key, sent)
 
         # ENTER transmits both a carriage return and linefeed in LF/NL mode.
         if self.term_modes.lfnl and sent is not None and sent.endswith("\r"):

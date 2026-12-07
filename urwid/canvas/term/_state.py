@@ -105,6 +105,8 @@ class TermModes:
     alternate_scroll: bool = False
     # DECLRMM: CSI Pl ; Pr s sets the left and right margins (DECSLRM) rather than saving the cursor (SCOSC)
     left_right_margins: bool = False
+    # win32-input-mode (9001), which only the "conpty" terminal type sets: keys are sent as console input records
+    win32_input: bool = False
 
     def reset(self) -> None:
         """Reset every mode flag to its terminal-startup default."""
@@ -130,6 +132,7 @@ class TermModes:
         self.cursor_style = None
         self.iso_protection = False
         self.left_right_margins = False
+        self.win32_input = False
 
         self.keyboard_flags = []
 

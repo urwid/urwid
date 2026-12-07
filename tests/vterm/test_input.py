@@ -503,6 +503,114 @@ class TermKeysTest(TermTestBase):
         self.assertEqual(bytes(self.pty.from_widget), b"\x1b[200~a\r\x1b[201~\x1b[97u")
 
 
+class TermWin32InputTest(TermTestBase):
+    """win32-input-mode (9001), which a Windows pseudoconsole sets under the ``"conpty"`` terminal type."""
+
+    def start_conpty(self, modes: str = "") -> None:
+        """Restart under the conpty terminal type with win32-input-mode and *modes* set, and grab the keys."""
+        self.restart(term="conpty")
+        self.write(rf"\e[?9001h{modes}")
+        self.read()
+        self.pty.from_widget.clear()
+        self.term.keygrab = True
+
+    def test_mode_is_recognised_under_conpty_only(self) -> None:
+        """Set the mode and report it to DECRQM under conpty; under the other types it is not recognised."""
+        for term, after_set, after_reset in (
+            ("conpty", b"\x1b[?9001;1$y", b"\x1b[?9001;2$y"),
+            ("linux", b"\x1b[?9001;0$y", b"\x1b[?9001;0$y"),
+            ("xterm-256color", b"\x1b[?9001;0$y", b"\x1b[?9001;0$y"),
+        ):
+            with self.subTest(term=term):
+                self.restart(term=term)
+                self.write(r"\e[?9001h\e[?9001$p")
+                self.read()
+                self.assertEqual(bytes(self.pty.from_widget), after_set)
+                self.assertEqual(self.term.term_modes.win32_input, term == "conpty")
+                self.pty.from_widget.clear()
+                self.write(r"\e[?9001l\e[?9001$p")
+                self.read()
+                self.assertEqual(bytes(self.pty.from_widget), after_reset)
+                self.assertFalse(self.term.term_modes.win32_input)
+
+    def test_reset_ends_the_mode_and_soft_reset_keeps_it(self) -> None:
+        """End the mode on RIS, which resets every input mode, and keep it on DECSTR."""
+        for reset, kept in ((r"\ec", False), (r"\e[!p", True)):
+            with self.subTest(reset=reset):
+                self.start_conpty(reset)
+                self.assertEqual(self.term.term_modes.win32_input, kept)
+
+    def test_every_named_key_is_sent_as_a_press_and_a_release(self) -> None:
+        """Send each key of the table as a key press record and a key release record with the table's fields."""
+        for name, row in urwid.vterm._win32_keys._NAMED_KEYS.items():
+            with self.subTest(key=name):
+                self.start_conpty()
+                self.assertIsNone(self.term.keypress(self.termsize, name))
+                fields = f"{row.virtual_key};{row.scan_code};{row.char}"
+                released = row.state & urwid.vterm._win32_keys.ControlKeyState.ENHANCED_KEY
+                self.assertEqual(
+                    bytes(self.pty.from_widget),
+                    f"\x1b[{fields};1;{row.state:d}_\x1b[{fields};0;{released:d}_".encode(),
+                )
+
+    def test_keys_with_modifiers(self) -> None:
+        """Send named keys with modifiers, and the letter and digit combinations no legacy key carries, as records.
+
+        Text, and ctrl or meta with a letter, are sent as legacy keys; a key with super or with a letter outside ASCII
+        is not handled, as without the mode.
+        """
+        for key, sent in (
+            ("shift enter", b"\x1b[13;28;13;1;16_\x1b[13;28;13;0;16_"),
+            ("ctrl enter", b"\x1b[13;28;10;1;8_\x1b[13;28;10;0;8_"),
+            ("ctrl backspace", b"\x1b[8;14;127;1;8_\x1b[8;14;127;0;8_"),
+            ("shift ctrl tab", b"\x1b[9;15;0;1;24_\x1b[9;15;0;0;24_"),
+            ("meta up", b"\x1b[38;72;0;1;258_\x1b[38;72;0;0;258_"),
+            ("shift meta ctrl f3", b"\x1b[114;61;0;1;26_\x1b[114;61;0;0;26_"),
+            ("shift caps lock", b"\x1b[20;58;0;1;16_\x1b[20;58;0;0;16_"),
+            ("shift ctrl enter", b"\x1b[13;28;0;1;24_\x1b[13;28;0;0;24_"),
+            # the right key gives its modifier with its own bit, which its release clears
+            ("ctrl right ctrl", b"\x1b[17;29;0;1;260_\x1b[17;29;0;0;256_"),
+            ("meta right alt", b"\x1b[18;56;0;1;257_\x1b[18;56;0;0;256_"),
+            ("ctrl left ctrl", b"\x1b[17;29;0;1;8_\x1b[17;29;0;0;0_"),
+            ("ctrl 1", b"\x1b[49;2;0;1;8_\x1b[49;2;0;0;8_"),
+            ("shift ctrl a", b"\x1b[65;30;1;1;24_\x1b[65;30;1;0;24_"),
+            ("shift ctrl 6", b"\x1b[54;7;30;1;24_\x1b[54;7;30;0;24_"),
+            ("meta ctrl 0", b"\x1b[48;11;0;1;10_\x1b[48;11;0;0;10_"),
+            ("shift z", b"\x1b[90;44;90;1;16_\x1b[90;44;90;0;16_"),
+            ("shift  ", b"\x1b[32;57;32;1;16_\x1b[32;57;32;0;16_"),
+            ("a", b"a"),
+            ("1", b"1"),
+            ("ж", "ж".encode()),
+            ("ctrl b", b"\x02"),
+            ("meta x", b"\x1bx"),
+            ("meta ctrl b", b"\x1b\x02"),
+            ("ctrl  ", b"\x00"),
+            ("<133>", "\x85".encode()),
+            ("super up", None),
+            ("ctrl ж", None),
+            # KELVIN SIGN, whose lower case is the ASCII letter k
+            ("ctrl \u212a", None),
+        ):
+            with self.subTest(key=key):
+                self.start_conpty()
+                self.assertEqual(self.term.keypress(self.termsize, key), None if sent else key)
+                self.assertEqual(bytes(self.pty.from_widget), sent or b"")
+
+    def test_paste_mouse_and_focus_are_sent_as_without_the_mode(self) -> None:
+        """Send pasted text and its markers, mouse reports and focus reports as without the mode."""
+        self.start_conpty(r"\e[?2004h\e[?1004h\e[?1000h\e[?1006h")
+        for key in ("begin paste", "a", "enter", "end paste", "focus in"):
+            self.term.keypress(self.termsize, key)
+        self.assertTrue(self.term.mouse_event(self.termsize, "mouse press", 1, 0, 0, focus=True))
+        self.assertEqual(bytes(self.pty.from_widget), b"\x1b[200~a\r\x1b[201~\x1b[I\x1b[<0;1;1M")
+
+    def test_kitty_keyboard_flags_take_precedence(self) -> None:
+        """Send keys in the kitty keyboard protocol while its flags change key reports, as Windows Terminal does."""
+        self.start_conpty(r"\e[=1u")
+        self.term.keypress(self.termsize, "ctrl up")
+        self.assertEqual(bytes(self.pty.from_widget), b"\x1b[1;5A")
+
+
 class TermMouseTest(TermTestBase):
     def test_mouse_events_reported_as_xterm_does(self) -> None:
         """Report mouse events to a child that tracks the mouse, in its tracking mode and encoding."""
