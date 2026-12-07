@@ -337,8 +337,8 @@ class TermCanvas(_ReportsCanvas, _RectanglesCanvas, _ModesCanvas, _VTParser[byte
             return
 
         if char == b"c" and self._escbuf in {b"=", b"=0"}:
-            # Tertiary DA: CSI = c, a DCS reply, which a VT100 (level 61) does not send
-            if self.conformance_level > 61:
+            # Tertiary DA: CSI = c, a DCS reply, answered at the VT420 level (64) only, as in xterm
+            if self.conformance_level > 63:
                 self.widget.respond(_TERTIARY_DEVICE_ATTRIBUTES)
             return
 

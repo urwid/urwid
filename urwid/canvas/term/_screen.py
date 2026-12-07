@@ -270,7 +270,7 @@ class _ScreenCanvas(Canvas):
         self.margin_right = self.width - 1
 
         #: the conformance level DECSCL selected, 61 to 64: at 61 the VT300 reports are not answered, and below 64 the
-        #: left and right margins cannot be set
+        #: left and right margins cannot be set and DECRQCRA and the tertiary device attributes are not answered
         self.conformance_level = _CONFORMANCE_LEVELS[-1]
 
         self.tabstops: list[int] = []

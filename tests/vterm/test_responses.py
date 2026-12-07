@@ -53,7 +53,11 @@ class TermResponsesTest(TermTestBase):
             ("Secondary DA with a parameter other than 0 is not answered", r"\e[>1c", b""),
             ("Tertiary DA reports unit ID zero", r"\e[=c\e[=0c", b"\x1bP!|00000000\x1b\\" * 2),
             ("Tertiary DA with a parameter other than 0 is not answered", r"\e[=1c", b""),
-            ("Tertiary DA is not answered at the VT100 level", r'\e[61"p\e[=c', b""),
+            (
+                "Tertiary DA is answered at the VT420 level only, as in xterm",
+                r'\e[63;1"p\e[=c\e[62;1"p\e[=c\e[61"p\e[=c\e[64;1"p\e[=c',
+                b"\x1bP!|00000000\x1b\\",
+            ),
             ("DECRQCRA counts a blank cell 0", r"\e[5;1;1;1;1;1*y", b"\x1bP5!~0000\x1b\\"),
             (
                 "DECRQCRA adds bold, blink, reverse and underline to the character, not faint or colours",
@@ -73,7 +77,11 @@ class TermResponsesTest(TermTestBase):
                 r"\e[*y\e[;*y\e[7*y",
                 b"\x1bP65535!~0000\x1b\\\x1bP7!~0000\x1b\\",
             ),
-            ("DECRQCRA is not answered at the VT100 level", r'\e[61"p\e[1;1;1;1;1;1*y', b""),
+            (
+                "DECRQCRA is answered at the VT420 level only, as in xterm",
+                "".join(rf'\e[{level}"p\e[1;1;1;1;1;1*y' for level in ("63;1", "62;1", "61", "64;1")),
+                b"\x1bP1!~0000\x1b\\",
+            ),
             (
                 "DECFRA fills in the current attributes, and DECERA erases",
                 r"\e[1m\e[88;1;1;2;3$x\e[0m\e[1;1;1;1;2;3*y\e[1;1;1;1$z\e[1;1;1;1;1;1*y\e[1;1;1;2;1;2*y",
