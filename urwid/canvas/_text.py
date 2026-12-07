@@ -424,7 +424,7 @@ def apply_text_layout(
                 line.append(tseg)
                 attrrange(typing.cast("int", s.offs), typing.cast("int", s.offs), len(tseg))  # s.text is set
                 rle_join_modify(linec, cs)
-            elif s.offs:
+            elif s.offs is not None:
                 if s.sc:
                     line.append(b"".rjust(s.sc))
                     attrrange(s.offs, s.offs, s.sc)

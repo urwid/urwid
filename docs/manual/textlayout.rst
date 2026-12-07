@@ -222,7 +222,7 @@ The canvas row is built from the line layout this way:
 * Tuple A copies the text, encoded for the display, with the attributes of that range of the text.
   Control characters that the layout measured as zero columns are left out.
 * Tuple B draws spaces in the attribute of the text at its offset.
-  With an offset of ``None`` or ``0`` it draws them in the default attribute.
+  With an offset of ``None`` it draws them in the default attribute.
 * Tuple C draws its text in the attribute of the text at its offset.
 * The rest of the row up to the width is filled with spaces in the default attribute.
 
