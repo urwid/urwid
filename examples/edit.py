@@ -30,7 +30,10 @@
 """Example: a text editor with a menu bar, Open and Save As dialogs, syntax highlighting and text selection.
 
 The screen has a menu bar on the top row, the text in the middle and a status line on the bottom row.
-The menus open with :kbd:`meta f` and :kbd:`meta e`, with :kbd:`f10`, or from the focused bar with :kbd:`enter`.
+The menus open with :kbd:`meta f`, :kbd:`meta e` and :kbd:`meta t`, with :kbd:`f10`, or from the focused bar with
+:kbd:`enter`.
+:menuselection:`Theme` lists the themes of :mod:`urwid.display.themes` and redraws the screen in the one chosen;
+``--theme`` chooses the first one.
 The whole file is read into one multiline :class:`urwid.Edit`, in a :class:`urwid.Scrollable` with
 ``natural_width=True``, so long lines are kept whole and scroll sideways instead of wrapping.
 A :class:`urwid.ScrollBar` on the right and a :class:`urwid.HorizontalScrollBar` at the bottom show where the view is,
@@ -51,69 +54,65 @@ A file with mixed line endings is written with its first one; the status line sa
 Highlighting needs ``pygments``; without it the Highlight item is disabled.
 It exits with status 0 from :menuselection:`File --> Exit`, and with status 2 when the file given cannot be read.
 
-Usage: ``edit.py [FILE]``
+Usage: ``edit.py [--theme THEME] [FILE]``
 """
 
 from __future__ import annotations
 
 import argparse
 import dataclasses
-import functools
 import pathlib
 import re
 import sys
 import typing
 
 import urwid
+from urwid.display import theming
 
 if typing.TYPE_CHECKING:
     from collections.abc import Callable, Sequence
 
     from pygments.lexer import Lexer
 
-    from urwid.util import _TagMarkup
 
 NEWLINE: typing.Final = re.compile(r"\r\n|\n|\r")
 NEWLINE_NAMES: typing.Final = {"\n": "LF", "\r\n": "CRLF", "\r": "CR"}
-# token types, most specific first, and the palette entry each one is drawn with
-TOKEN_STYLES: typing.Final = (
-    ("Comment", "comment"),
-    ("Keyword", "keyword"),
-    ("Name.Builtin", "builtin"),
-    ("Literal.String", "string"),
-    ("Literal.Number", "number"),
-    ("Operator", "operator"),
-    ("Error", "syntax error"),
-)
-# Dark Monokai: (name, 16-color fg, 16-color bg, monochrome settings, high-color fg, high-color bg).
-PALETTE: typing.Final = [
-    ("menu", "light gray", "black", "standout", "#f8f8f2", "#3e3d32"),
-    ("menu focus", "black", "dark cyan", "bold,standout", "#272822", "#66d9ef"),
-    ("menu key", "brown", "black", "underline", "#fd971f", "#3e3d32"),
-    ("menu key focus", "black,underline", "dark cyan", "bold,underline,standout", "#272822,underline", "#66d9ef"),
-    ("menu disabled", "dark gray", "black", "", "#75715e", "#3e3d32"),
-    ("text", "light gray", "black", "", "#f8f8f2", "#272822"),
-    ("selected", "inherit", "dark blue", "standout", "inherit", "#49483e"),
-    ("status", "black", "dark green", "standout", "#272822", "#a6e22e"),
-    ("dialog", "light gray", "black", "", "#f8f8f2", "#3e3d32"),
+#: the theme module the editor starts with
+DEFAULT_THEME: typing.Final = "monokai_dark"
+#: palette entries: (name, 16-color fg, 16-color bg, monochrome settings, foreground role, background role)
+ENTRIES: typing.Final = (
+    ("menu", "light gray", "black", "standout", "text", "panel"),
+    ("menu focus", "black", "dark cyan", "bold,standout", "background", "cyan"),
+    ("menu key", "brown", "black", "underline", "orange", "panel"),
+    (
+        "menu key focus",
+        "black,underline",
+        "dark cyan",
+        "bold,underline,standout",
+        "background,underline",
+        "cyan",
+    ),
+    ("menu disabled", "dark gray", "black", "", "comment", "panel"),
+    ("text", "light gray", "black", "", "text", "background"),
+    ("selected", "inherit", "dark blue", "standout", "inherit", "selection"),
+    ("status", "black", "dark green", "standout", "background", "green"),
+    ("dialog", "light gray", "black", "", "text", "panel"),
     ("dialog shadow", "black", "black", "", "black", "black"),
-    ("button", "light gray", "black", "", "#f8f8f2", "#49483e"),
-    ("button focus", "black", "dark cyan", "standout", "#272822", "#66d9ef"),
-    ("row focus", "black", "dark cyan", "standout", "#272822", "#66d9ef"),
-    ("row marked", "black", "light gray", "underline", "#f8f8f2", "#75715e"),
-    ("field", "black", "light gray", "underline", "#f8f8f2", "#272822"),
-    ("field focus", "black", "dark cyan", "underline,bold", "#272822", "#66d9ef"),
-    ("dim", "dark gray", "black", "", "#75715e", "#3e3d32"),
-    ("mark", "brown", "black", "bold", "#fd971f,bold", "#3e3d32"),
-    ("error", "light red", "black", "bold", "#f92672,bold", "#3e3d32"),
-    ("keyword", "light red", "black", "bold", "#f92672", "#272822"),
-    ("builtin", "light cyan", "black", "", "#66d9ef", "#272822"),
-    ("string", "yellow", "black", "", "#e6db74", "#272822"),
-    ("number", "light magenta", "black", "", "#ae81ff", "#272822"),
-    ("comment", "dark gray", "black", "", "#75715e", "#272822"),
-    ("operator", "light red", "black", "", "#f92672", "#272822"),
-    ("syntax error", "white", "dark red", "bold", "#f8f8f2", "#f92672"),
-]
+    ("button", "light gray", "black", "", "text", "selection"),
+    ("button focus", "black", "dark cyan", "standout", "background", "cyan"),
+    ("row focus", "black", "dark cyan", "standout", "background", "cyan"),
+    ("row marked", "black", "light gray", "underline", "text", "comment"),
+    ("field", "black", "light gray", "underline", "text", "background"),
+    ("field focus", "black", "dark cyan", "underline,bold", "background", "cyan"),
+    ("dim", "dark gray", "black", "", "comment", "panel"),
+    ("mark", "brown", "black", "bold", "orange,bold", "panel"),
+    ("error", "light red", "black", "bold", "red,bold", "panel"),
+)
+
+
+def palette(theme: theming.Theme) -> list[theming.PaletteEntry]:
+    """Return the palette of the editor in *theme*, with the entries of the syntax tokens."""
+    return [*theme.palette(ENTRIES), *theme.syntax_palette()]
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -155,47 +154,6 @@ def write_document(path: pathlib.Path, text: str, newline: str, *, exclusive: bo
         stream.write(text.replace("\n", newline))
 
 
-@functools.lru_cache(maxsize=256)  # pygments has a few hundred token types
-def token_style(token: tuple[str, ...]) -> str | None:
-    """Return the palette entry of the pygments *token* type, ``None`` for text drawn plain."""
-    dotted = ".".join(token)
-    return next((name for prefix, name in TOKEN_STYLES if dotted == prefix or dotted.startswith(prefix + ".")), None)
-
-
-class Highlighter:
-    """Highlighter for :attr:`urwid.Edit.highlighter` that colours text with a ``pygments`` lexer.
-
-    The markup is built from slices of the text itself, between the offsets the lexer reports,
-    so it always joins back to exactly the text it was given.
-    """
-
-    __slots__ = ("lexer",)
-
-    def __init__(self, lexer: Lexer) -> None:
-        """Highlight with *lexer*."""
-        self.lexer = lexer
-
-    def __call__(self, text: str) -> _TagMarkup:
-        """Return *text* as markup, coloured by token type, with adjacent runs of one colour joined."""
-        runs: list[tuple[str | None, int, int]] = []  # (palette entry or None, start, end) of each run
-        done = 0
-        for offset, token, value in self.lexer.get_tokens_unprocessed(text):
-            if offset < done:  # an offset the lexer reports out of order is left uncoloured
-                continue
-            end = min(offset + len(value), len(text))
-            for style, start, stop in ((None, done, offset), (token_style(token), offset, end)):
-                if start == stop:
-                    continue
-                if runs and runs[-1][0] == style:
-                    runs[-1] = (style, runs[-1][1], stop)
-                else:
-                    runs.append((style, start, stop))
-            done = end
-        if done < len(text):
-            runs.append((None, done, len(text)))
-        return [text[start:stop] if style is None else (style, text[start:stop]) for style, start, stop in runs] or ""
-
-
 def lexer_for(path: pathlib.Path | None) -> Lexer | None:
     """Return the ``pygments`` lexer for the name of *path*, plain text when none fits; ``None`` without pygments."""
     try:
@@ -208,6 +166,9 @@ def lexer_for(path: pathlib.Path | None) -> Lexer | None:
         except util.ClassNotFound:
             pass
     return lexers.get_lexer_by_name("text")
+
+
+# BarMenu and MenuBar are the same as in calc.py: a change to one is made in both.
 
 
 class BarMenu(urwid.ActionMenu):
@@ -307,14 +268,25 @@ class Dialog(urwid.WidgetWrap[urwid.AttrMap[urwid.LineBox[urwid.Pile]]]):
 class EditorApp:
     """The editor: its widgets, the open file and the actions of its menus."""
 
-    def __init__(self, path: pathlib.Path | None = None, *, screen: urwid.display.raw.Screen) -> None:
-        """Build the widgets for *screen*, then open *path* when given.
+    def __init__(
+        self,
+        path: pathlib.Path | None = None,
+        *,
+        screen: urwid.display.raw.Screen,
+        theme: str = DEFAULT_THEME,
+    ) -> None:
+        """Build the widgets for *screen* in the theme module *theme*, then open *path* when given.
 
+        :raises ValueError: *theme* is not one of :func:`urwid.display.theming.available`.
         :raises OSError: *path* exists and cannot be read.
         :raises UnicodeDecodeError: *path* is not valid UTF-8.
         """
         #: The screen whose clipboard Copy and Cut write to.
         self.screen = screen
+        #: The name of the theme module the screen is drawn in.
+        self.theme_name = theme
+        #: The theme the screen is drawn in.
+        self.theme = theming.load(theme)
         self.path: pathlib.Path | None = None
         #: Whether :attr:`path` was read from or written to; a new name is created exclusively on its first save.
         self.on_disk = False
@@ -358,10 +330,11 @@ class EditorApp:
                 highlight,
             ],
         )
-        for menu in (file_menu, edit_menu):
+        self.theme_menu = BarMenu("Theme", self.theme_items())
+        for menu in (file_menu, edit_menu, self.theme_menu):
             urwid.connect_signal(menu, "action", self.on_action)
         self.edit_menu = edit_menu
-        self.menu_bar = MenuBar([file_menu, edit_menu])
+        self.menu_bar = MenuBar([file_menu, edit_menu, self.theme_menu])
         body = urwid.AttrMap(
             urwid.ScrollBar(urwid.HorizontalScrollBar(urwid.Scrollable(self.edit, natural_width=True))),
             "text",
@@ -405,7 +378,7 @@ class EditorApp:
         """Pick the lexer for the file name, and re-apply highlighting when it is on."""
         self.lexer = lexer_for(self.path)
         if self.edit.highlighter is not None and self.lexer is not None:
-            self.edit.highlighter = Highlighter(self.lexer)
+            self.edit.highlighter = theming.Highlighter(self.lexer, self.theme)
 
     def on_text_changed(self, _edit: urwid.Edit, _old: str) -> None:
         """Mark the buffer as modified."""
@@ -473,6 +446,8 @@ class EditorApp:
                     self.edit.insert_text("")
             case "highlight":
                 self.toggle_highlight()
+            case ("theme", str() as name):
+                self.set_theme(name)
             case _:
                 raise ValueError(f"unknown menu action {item.value!r}")
 
@@ -487,16 +462,36 @@ class EditorApp:
             case "meta e":
                 self.frame.focus_position = "header"
                 self.menu_bar.open_menu(1)
+            case "meta t":
+                self.frame.focus_position = "header"
+                self.menu_bar.open_menu(2)
             case "esc" if self.menu_bar.open_owner is None:
                 self.frame.focus_position = "body"
             case _:
                 return None
         return True
 
+    def theme_items(self) -> list[urwid.MenuItem]:
+        """Return an item for each theme module, with the current one marked."""
+        return [
+            urwid.MenuItem(
+                ("* " if name == self.theme_name else "  ") + name.replace("_", " ").title(), ("theme", name)
+            )
+            for name in theming.available()
+        ]
+
+    def set_theme(self, name: str) -> None:
+        """Draw the screen in the theme module *name*, highlighting included."""
+        self.theme_name, self.theme = name, theming.load(name)
+        self.screen.register_palette(palette(self.theme), replace=True)
+        if self.edit.highlighter is not None and self.lexer is not None:
+            self.edit.highlighter = theming.Highlighter(self.lexer, self.theme)
+        self.theme_menu.items = self.theme_items()
+
     def toggle_highlight(self) -> None:
         """Switch highlighting on or off."""
         if self.edit.highlighter is None and self.lexer is not None:
-            self.edit.highlighter = Highlighter(self.lexer)
+            self.edit.highlighter = theming.Highlighter(self.lexer, self.theme)
         else:
             self.edit.highlighter = None
         self.update_status()
@@ -647,6 +642,12 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     """Parse the command line."""
     parser = argparse.ArgumentParser(description="Edit a text file.")
     parser.add_argument("file", nargs="?", type=pathlib.Path, help="the file to edit; a missing one is created on save")
+    parser.add_argument(
+        "--theme",
+        choices=theming.available(),
+        default=DEFAULT_THEME,
+        help=f"the theme to start with (default: {DEFAULT_THEME}); the Theme menu changes it",
+    )
     return parser.parse_args(argv)
 
 
@@ -655,11 +656,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parse_args(argv)
     screen = urwid.display.raw.Screen()
     try:
-        app = EditorApp(args.file, screen=screen)
+        app = EditorApp(args.file, screen=screen, theme=args.theme)
     except (OSError, UnicodeDecodeError) as exc:
         print(f"Cannot open {args.file}: {exc}", file=sys.stderr)
         return 2
-    urwid.MainLoop(app.stack, PALETTE, screen, pop_ups=True, unhandled_input=app.unhandled_input).run()
+    urwid.MainLoop(app.stack, palette(app.theme), screen, pop_ups=True, unhandled_input=app.unhandled_input).run()
     return 0
 
 

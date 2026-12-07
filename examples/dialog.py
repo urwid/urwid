@@ -22,7 +22,7 @@
 # /// script
 # requires-python = ">=3.11"
 # dependencies = [
-#     "urwid>=5.2",
+#     "urwid>=5.3",
 # ]
 # ///
 """Urwid example similar to dialog(1) program.
@@ -42,6 +42,7 @@ import typing
 
 import urwid
 from urwid.command_map import Command
+from urwid.display.themes import linux
 
 if typing.TYPE_CHECKING:
     from collections.abc import Callable, Hashable, Sequence
@@ -113,14 +114,18 @@ class DialogDisplay:
     #: The Frame that holds the header, the body and the buttons.
     frame_class: typing.ClassVar[type[urwid.Frame[urwid.Widget, urwid.Pile | None, urwid.Pile | None]]] = urwid.Frame
 
-    palette: typing.ClassVar[list[tuple[str, str, str] | tuple[str, str, str, str]]] = [
-        ("body", "black", "light gray", "standout"),
-        ("border", "black", "dark blue"),
-        ("shadow", "white", "black"),
-        ("selectable", "black", "dark cyan"),
-        ("focus", "white", "dark blue", "bold"),
-        ("focustext", "light gray", "dark blue"),
-    ]
+    # The 16-color theme: (name, 16-color fg, 16-color bg, monochrome settings, foreground role, background role).
+    # It draws the 16-color fields on every terminal, as dialog(1) does; the roles serve a theme with high colors.
+    palette: typing.ClassVar = linux.THEME.palette(
+        [
+            ("body", "black", "light gray", "standout", "background", "text"),
+            ("border", "black", "dark blue", "", "background", "blue"),
+            ("shadow", "white", "black", "", "text", "shadow"),
+            ("selectable", "black", "dark cyan", "", "background", "cyan"),
+            ("focus", "white", "dark blue", "bold", "text,bold", "blue"),
+            ("focustext", "light gray", "dark blue", "", "text", "blue"),
+        ]
+    )
 
     def __init__(
         self,

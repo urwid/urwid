@@ -50,14 +50,17 @@ import sys
 import typing
 
 import urwid
+from urwid.display.themes import monokai_dark
 
 if typing.TYPE_CHECKING:
     from collections.abc import Sequence
 
-# Dark Monokai: (name, 16-color fg, 16-color bg, monochrome settings, high-color fg, high-color bg).
-PALETTE: typing.Final = (
-    ("body", "light gray", "black", None, "#f8f8f2", "#272822"),
-    ("status", "black", "dark green", "standout", "#272822", "#a6e22e"),
+# The dark Monokai theme: (name, 16-color fg, 16-color bg, monochrome settings, foreground role, background role).
+PALETTE: typing.Final = monokai_dark.THEME.palette(
+    [
+        ("body", "light gray", "black", None, "text", "background"),
+        ("status", "black", "dark green", "standout", "background", "green"),
+    ]
 )
 # Most digits a line number may have; more are ignored.
 MAX_DIGITS: typing.Final = 12

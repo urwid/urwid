@@ -22,7 +22,7 @@
 # /// script
 # requires-python = ">=3.11"
 # dependencies = [
-#     "urwid>=5.2",
+#     "urwid>=5.3",
 # ]
 # ///
 """Example: a list that narrows as a filter query is typed.
@@ -39,6 +39,7 @@ from __future__ import annotations
 import typing
 
 import urwid
+from urwid.display.themes import monokai_dark
 
 if typing.TYPE_CHECKING:
     from collections.abc import Callable
@@ -47,11 +48,13 @@ if typing.TYPE_CHECKING:
 SYLLABLES = ("ba", "ce", "di", "fo", "gu", "ka", "le", "mi", "no", "pu", "ra", "se", "ti", "vo", "ya", "zu", "xe")
 LIST_KEYS = frozenset({"up", "down", "page up", "page down", "home", "end", "enter"})
 HELP = "arrows, page up/down, home/end: move  enter: pick  esc: quit"
-# Dark Monokai: (name, 16-color fg, 16-color bg, monochrome settings, high-color fg, high-color bg).
-PALETTE: typing.Final = (
-    ("body", "light gray", "black", None, "#f8f8f2", "#272822"),
-    ("query", "yellow", "black", "bold", "#e6db74", "#3e3d32"),
-    ("status", "black", "dark green", "standout", "#272822", "#a6e22e"),
+# The dark Monokai theme: (name, 16-color fg, 16-color bg, monochrome settings, foreground role, background role).
+PALETTE: typing.Final = monokai_dark.THEME.palette(
+    [
+        ("body", "light gray", "black", None, "text", "background"),
+        ("query", "yellow", "black", "bold", "yellow", "panel"),
+        ("status", "black", "dark green", "standout", "background", "green"),
+    ]
 )
 
 

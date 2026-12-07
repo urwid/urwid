@@ -13,6 +13,8 @@ from unittest import mock
 
 import urwid
 import urwid.testing
+from urwid.display import theming
+from urwid.display.themes import monokai_dark
 
 if typing.TYPE_CHECKING:
     import types
@@ -117,7 +119,7 @@ class TestHighlighter(unittest.TestCase):
     def test_markup_joins_back_to_the_text(self) -> None:
         """The markup holds exactly the text it highlights."""
         lexer = edit.lexer_for(pathlib.Path("sample.py"))
-        highlighter = edit.Highlighter(lexer)
+        highlighter = theming.Highlighter(lexer, monokai_dark.THEME)
         for label, text in TEXTS.items():
             with self.subTest(label=label):
                 markup = highlighter(text)
@@ -125,7 +127,7 @@ class TestHighlighter(unittest.TestCase):
 
     def test_edit_accepts_the_markup(self) -> None:
         """Edit renders with the highlighter's markup."""
-        highlighter = edit.Highlighter(edit.lexer_for(pathlib.Path("sample.py")))
+        highlighter = theming.Highlighter(edit.lexer_for(pathlib.Path("sample.py")), monokai_dark.THEME)
         for label, text in TEXTS.items():
             with self.subTest(label=label):
                 widget = urwid.Edit(multiline=True, highlighter=highlighter)
@@ -134,9 +136,11 @@ class TestHighlighter(unittest.TestCase):
 
     def test_keywords_are_coloured(self) -> None:
         """Keywords and strings get their palette entries."""
-        markup = edit.Highlighter(edit.lexer_for(pathlib.Path("sample.py")))("def f(): return 'x'")
-        self.assertIn(("keyword", "def"), markup)
-        self.assertIn(("string", "'x'"), markup)
+        markup = theming.Highlighter(edit.lexer_for(pathlib.Path("sample.py")), monokai_dark.THEME)(
+            "def f(): return 'x'"
+        )
+        self.assertIn((("Keyword",), "def"), markup)
+        self.assertIn((("Literal", "String"), "'x'"), markup)
 
 
 class TestMenuRouting(unittest.TestCase):
@@ -147,7 +151,7 @@ class TestMenuRouting(unittest.TestCase):
         self.app = edit.EditorApp(screen=mock.Mock(spec=urwid.display.raw.Screen))
         self.top = urwid.PopUpTarget(self.app.stack)
         self.top.render(SIZE, focus=True)
-        self.file_menu, self.edit_menu = self.app.menu_bar.menus
+        self.file_menu, self.edit_menu, self.theme_menu = self.app.menu_bar.menus
 
     def send(self, key: str) -> None:
         """Send *key* as MainLoop does: to the top widget, then what comes back to unhandled_input."""
@@ -165,9 +169,11 @@ class TestMenuRouting(unittest.TestCase):
         self.assertEqual([] if owner is None else [owner], self.open_menus())
 
     def test_alt_shortcuts_and_f10(self) -> None:
-        """Meta f, meta e and f10 open their menu, and esc closes it."""
+        """Meta f, meta e, meta t and f10 open their menu, and esc closes it."""
         self.send("meta e")
         self.check(self.edit_menu)
+        self.send("meta t")
+        self.check(self.theme_menu)
         self.send("meta f")
         self.check(self.file_menu)
         self.send("esc")
@@ -213,6 +219,52 @@ class TestMenuRouting(unittest.TestCase):
         self.send("meta e")
         self.send("u")
         self.assertEqual("body", self.app.frame.focus_position)
+
+
+class TestThemeMenu(unittest.TestCase):
+    """The Theme menu and the --theme option."""
+
+    def test_choosing_a_theme_redraws_the_screen_in_it(self) -> None:
+        """The chosen theme's palette replaces the screen's, and the menu marks it."""
+        screen = mock.Mock(spec=urwid.display.raw.Screen)
+        app = edit.EditorApp(screen=screen)
+        top = urwid.PopUpTarget(app.stack)
+        names = theming.available()
+        self.assertEqual([f"{'*' if name == 'monokai_dark' else ' '} " for name in names], marks(app))
+        for key in ("meta t", *["down"] * names.index("linux"), "enter"):
+            if top.keypress(SIZE, key) is not None:
+                app.unhandled_input(key)
+            top.render(SIZE, focus=True)
+        self.assertEqual("linux", app.theme_name)
+        screen.register_palette.assert_called_once_with(edit.palette(theming.load("linux")), replace=True)
+        self.assertEqual([f"{'*' if name == 'linux' else ' '} " for name in names], marks(app))
+        self.assertEqual("body", app.frame.focus_position)
+
+    def test_highlighter_follows_the_theme(self) -> None:
+        """With highlighting on, a new theme gets a highlighter of its own."""
+        app = edit.EditorApp(screen=mock.Mock(spec=urwid.display.raw.Screen))
+        app.lexer = edit.lexer_for(pathlib.Path("sample.py"))
+        if app.lexer is None:
+            self.skipTest("pygments is not installed")
+        app.toggle_highlight()
+        before = app.edit.highlighter
+        app.set_theme("catppuccin_mocha")
+        self.assertIsInstance(app.edit.highlighter, theming.Highlighter)
+        self.assertIsNot(before, app.edit.highlighter)
+
+    def test_theme_option(self) -> None:
+        """--theme names the theme to start with, and only an available one."""
+        self.assertEqual("monokai_dark", edit.parse_args([]).theme)
+        self.assertEqual("linux", edit.parse_args(["--theme", "linux"]).theme)
+        with mock.patch("sys.stderr"), self.assertRaises(SystemExit):
+            edit.parse_args(["--theme", "missing"])
+        app = edit.EditorApp(screen=mock.Mock(spec=urwid.display.raw.Screen), theme="catppuccin_latte")
+        self.assertEqual("Catppuccin Latte", app.theme.name)
+
+
+def marks(app: typing.Any) -> list[str]:
+    """Return the mark before the label of each item of the Theme menu."""
+    return [str(item.label)[:2] for item in app.theme_menu.items]
 
 
 class TestDialogs(unittest.TestCase):
@@ -323,7 +375,7 @@ class TestSelection(unittest.TestCase):
         self.app.edit.undo_limit = 10
         self.top = urwid.PopUpTarget(self.app.stack)
         self.top.render(SIZE, focus=True)
-        _file_menu, self.edit_menu = self.app.menu_bar.menus
+        _file_menu, self.edit_menu, _theme_menu = self.app.menu_bar.menus
 
     def send(self, *keys: str) -> None:
         """Send *keys* as MainLoop does: to the top widget, then what comes back to unhandled_input."""

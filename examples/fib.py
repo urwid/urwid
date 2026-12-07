@@ -22,7 +22,7 @@
 # /// script
 # requires-python = ">=3.11"
 # dependencies = [
-#     "urwid>=5.2",
+#     "urwid>=5.3",
 # ]
 # ///
 """
@@ -40,6 +40,7 @@ from __future__ import annotations
 import typing
 
 import urwid
+from urwid.display.themes import monokai_dark
 
 if typing.TYPE_CHECKING:
     from typing import Literal
@@ -84,13 +85,15 @@ class FibonacciWalker(urwid.ListWalker[tuple[int, int], urwid.Text]):
 
 def main() -> None:
     """Run the fibonacci sequence viewer application."""
-    # Dark Monokai: (name, 16-color fg, 16-color bg, monochrome settings, high-color fg, high-color bg).
-    palette: list[tuple[str, str, str, str | None, str, str]] = [
-        ("body", "light magenta", "black", None, "#ae81ff", "#272822"),
-        ("foot", "black", "dark green", "standout", "#272822", "#a6e22e"),
-        ("key", "black,underline", "dark green", "standout,underline", "#272822,underline", "#a6e22e"),
-        ("title", "black,bold", "dark green", "standout,bold", "#272822,bold", "#a6e22e"),
-    ]
+    # The dark Monokai theme: (name, 16-color fg, 16-color bg, monochrome settings, foreground role, background role).
+    palette = monokai_dark.THEME.palette(
+        [
+            ("body", "light magenta", "black", None, "purple", "background"),
+            ("foot", "black", "dark green", "standout", "background", "green"),
+            ("key", "black,underline", "dark green", "standout,underline", "background,underline", "green"),
+            ("title", "black,bold", "dark green", "standout,bold", "background,bold", "green"),
+        ]
+    )
 
     footer_text: list[tuple[str, str] | str] = [
         ("title", "Fibonacci Set Viewer"),

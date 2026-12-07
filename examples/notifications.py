@@ -22,7 +22,7 @@
 # /// script
 # requires-python = ">=3.11"
 # dependencies = [
-#     "urwid>=5.2",
+#     "urwid>=5.3",
 # ]
 # ///
 """Example: messages of each severity in the footer of a window, each shown for five seconds.
@@ -39,6 +39,7 @@ from __future__ import annotations
 import itertools
 
 import urwid
+from urwid.display.themes import monokai_dark
 
 
 def main() -> None:
@@ -83,16 +84,18 @@ def main() -> None:
 
     body = urwid.Filler(urwid.Text("Messages appear in the footer, oldest at the top.", align="center"))
     frame: urwid.Frame[urwid.Filler[urwid.Text], None, urwid.Notifications] = urwid.Frame(body, footer=notifications)
-    # Dark Monokai: (name, 16-color fg, 16-color bg, monochrome settings, high-color fg, high-color bg).
-    palette: list[tuple[str, str, str, str | None, str, str]] = [
-        ("body", "light gray", "black", None, "#f8f8f2", "#272822"),
-        ("help", "black", "dark green", "standout", "#272822", "#a6e22e"),
-        ("debug", "dark gray", "black", None, "#75715e", "#3e3d32"),
-        ("info", "light cyan", "black", None, "#66d9ef", "#3e3d32"),
-        ("warning", "yellow", "black", "bold", "#fd971f", "#3e3d32"),
-        ("error", "light red", "black", "bold", "#f92672", "#3e3d32"),
-        ("critical", "white,bold", "dark red", "bold,standout", "#272822,bold", "#f92672"),
-    ]
+    # The dark Monokai theme: (name, 16-color fg, 16-color bg, monochrome settings, foreground role, background role).
+    palette = monokai_dark.THEME.palette(
+        [
+            ("body", "light gray", "black", None, "text", "background"),
+            ("help", "black", "dark green", "standout", "background", "green"),
+            ("debug", "dark gray", "black", None, "comment", "panel"),
+            ("info", "light cyan", "black", None, "cyan", "panel"),
+            ("warning", "yellow", "black", "bold", "orange", "panel"),
+            ("error", "light red", "black", "bold", "red", "panel"),
+            ("critical", "white,bold", "dark red", "bold,standout", "background,bold", "red"),
+        ]
+    )
     urwid.MainLoop(urwid.AttrMap(frame, "body"), palette, unhandled_input=unhandled).run()
 
 

@@ -98,3 +98,59 @@ LCD display
 .. autoclass:: CF635Screen
 
 .. autoclass:: KeyRepeatSimulator
+
+Themes
+------
+
+.. automodule:: urwid.display.theming
+   :no-members:
+
+.. autodata:: PACKAGE
+
+.. autodata:: ROLES
+
+.. autodata:: PaletteEntry
+
+.. autoclass:: Theme
+   :members: name, colors, basic, syntax, color, palette, syntax_palette, token_attr
+
+.. autoclass:: BasicColors
+
+.. autoclass:: SyntaxStyle
+
+.. autoclass:: Highlighter
+   :special-members: __call__
+
+.. autoclass:: Lexer
+   :members:
+
+.. autofunction:: available
+
+.. autofunction:: load
+
+The themes urwid ships:
+
+.. module:: urwid.display.themes.catppuccin_mocha
+
+.. autodata:: THEME
+   :no-value:
+
+.. module:: urwid.display.themes.catppuccin_latte
+
+.. autodata:: THEME
+   :no-value:
+
+.. module:: urwid.display.themes.monokai_dark
+
+.. autodata:: THEME
+   :no-value:
+
+.. module:: urwid.display.themes.monokai_light
+
+.. autodata:: THEME
+   :no-value:
+
+.. module:: urwid.display.themes.linux
+
+.. autodata:: THEME
+   :no-value:

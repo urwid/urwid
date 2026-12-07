@@ -22,7 +22,7 @@
 # /// script
 # requires-python = ">=3.11"
 # dependencies = [
-#     "urwid>=5.2",
+#     "urwid>=5.3",
 # ]
 # ///
 """Example: monitor and display the output of a subprocess while accepting input.
@@ -42,13 +42,16 @@ import sys
 import typing
 
 import urwid
+from urwid.display.themes import monokai_dark
 
 FACTOR_ME: typing.Final = 362923067964327863989661926737477737673859044111968554257667
 RUN_ME: typing.Final = os.path.join(os.path.dirname(os.path.abspath(__file__)), "subproc2.py")
-# Dark Monokai: (name, 16-color fg, 16-color bg, monochrome settings, high-color fg, high-color bg).
-PALETTE: typing.Final = (
-    ("body", "light gray", "black", None, "#f8f8f2", "#272822"),
-    ("header", "black", "dark green", "standout", "#272822", "#a6e22e"),
+# The dark Monokai theme: (name, 16-color fg, 16-color bg, monochrome settings, foreground role, background role).
+PALETTE: typing.Final = monokai_dark.THEME.palette(
+    [
+        ("body", "light gray", "black", None, "text", "background"),
+        ("header", "black", "dark green", "standout", "background", "green"),
+    ]
 )
 
 
