@@ -1,3 +1,3 @@
-windowsize --usehints $TERMWINDOWID 24 11
+windowsize --usehints $TERMWINDOWID 26 13
 key --window $TERMWINDOWID Down Down Down
 key --window $TERMWINDOWID Return
