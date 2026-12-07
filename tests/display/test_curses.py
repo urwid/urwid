@@ -74,6 +74,13 @@ class CursesSetAttrTest(unittest.TestCase):
         self.screen.register_palette([("alias", "default", "inherit")])
         self.assertEqual(4 * 8 << 8, self.attr_of("alias"))
 
+    def test_without_color_the_mono_field_is_drawn(self) -> None:
+        self.screen.has_color = False
+        self.screen.register_palette([("entry", "dark red,underline", "dark blue", "bold,standout")])
+        curses = curses_display.curses
+
+        self.assertEqual(curses.A_BOLD | curses.A_STANDOUT, self.attr_of("entry"))
+
     def test_hyperlink_is_ignored(self) -> None:
         linked = urwid.AttrSpec("dark red,bold", "dark blue", hyperlink="https://urwid.org")
 

@@ -749,8 +749,11 @@ class Screen(BaseScreen, RealTerminal):
 
     def _setattr(self, a: Hashable) -> None:
         # curses cannot draw hyperlinks, so attributes differing only by one share a cache entry;
-        # it draws the 8 colors of the pairs _setup_colour_pairs() initialised
-        a = self._drawn_attr(a, 0, 8 if self.has_color else 1).style_only()
+        # it draws the 8 colors of the pairs _setup_colour_pairs() initialised, or the monochrome field without color
+        if self.has_color:
+            a = self._drawn_attr(a, 0, 8).style_only()
+        else:
+            a = self._drawn_attr(a, 1, 1).style_only()
 
         try:
             attr = self._curses_attr_cache[a]
