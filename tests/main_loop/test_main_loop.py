@@ -81,27 +81,42 @@ class TestMainLoop(unittest.TestCase):
         self.assertFalse(loop.remove_watch_pipe(pipe_wr))
 
     @unittest.skipIf(IS_WINDOWS, "selectors for pipe are not supported on Windows")
-    def test_watch_pipe_callback_raising_at_end_of_file_closes_read_end(self):
-        """A callback that raises on b"" still leaves the watch removed and the read end closed."""
-        loop = urwid.MainLoop(
-            urwid.SolidFill(),
-            screen=unittest.mock.Mock(spec=urwid.display.raw.Screen),
-            event_loop=urwid.SelectEventLoop(),
-        )
+    def test_watch_pipe_callback_raising_closes_read_end(self):
+        """A callback that raises leaves the watch removed and the read end closed, on data and at end of file."""
+        for use_async, at_end in ((False, True), (False, False), (True, True), (True, False)):
+            with self.subTest(use_async=use_async, at_end=at_end):
+                if use_async:
+                    asyncio_loop = asyncio.new_event_loop()
+                    self.addCleanup(asyncio_loop.close)
+                    event_loop: urwid.EventLoop = urwid.AsyncioEventLoop(loop=asyncio_loop)
+                else:
+                    event_loop = urwid.SelectEventLoop()
+                loop = urwid.MainLoop(
+                    urwid.SolidFill(),
+                    screen=unittest.mock.Mock(spec=urwid.display.raw.Screen),
+                    event_loop=event_loop,
+                )
 
-        def stop(_data: bytes = b"") -> typing.NoReturn:
-            raise urwid.ExitMainLoop
+                def stop(_data: bytes = b"") -> typing.NoReturn:
+                    raise urwid.ExitMainLoop
 
-        pipe_wr = loop.watch_pipe(stop)
-        self.addCleanup(loop.remove_watch_pipe, pipe_wr)  # closes the read end the defect leaves open
-        _handle, pipe_rd = loop._watch_pipes[pipe_wr]
-        os.close(pipe_wr)
-        loop.event_loop.alarm(5, stop)  # guard: end of file never reported
-        loop.event_loop.run()
+                async def stop_async(data: bytes) -> typing.NoReturn:
+                    stop(data)
 
-        self.assertFalse(loop.remove_watch_pipe(pipe_wr))
-        with self.assertRaises(OSError):
-            os.fstat(pipe_rd)
+                pipe_wr = loop.watch_pipe(stop_async if use_async else stop)
+                self.addCleanup(loop.remove_watch_pipe, pipe_wr)  # closes the read end the defect leaves open
+                _handle, pipe_rd = loop._watch_pipes[pipe_wr]
+                if at_end:
+                    os.close(pipe_wr)
+                else:
+                    self.addCleanup(os.close, pipe_wr)
+                    os.write(pipe_wr, b"data")
+                loop.event_loop.alarm(5, stop)  # guard: the callback never runs
+                loop.event_loop.run()
+
+                self.assertFalse(loop.remove_watch_pipe(pipe_wr))
+                with self.assertRaises(OSError):
+                    os.fstat(pipe_rd)
 
     @unittest.skipIf(IS_WINDOWS, "AsyncioEventLoop is not supported on Windows here")
     def test_watch_pipe_async_callback_reads_each_write_once(self):

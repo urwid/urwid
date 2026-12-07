@@ -208,6 +208,7 @@ class _MainLoopAlarms:
             If the callback returns ``False`` then the watch will be removed from :attr:`event_loop`
             and the read end of the pipe will be closed.
             The same happens once every write end is closed: the callback then receives ``b""`` one last time.
+            A callback that raises also removes the watch, and the exception propagates unchanged.
             You are responsible for closing the write end of the pipe with ``os.close(fd)``.
 
             .. note::
@@ -236,8 +237,13 @@ class _MainLoopAlarms:
                             # Removed before awaiting: the pipe stays readable at its end, starting a task per pass.
                             self.remove_watch_pipe(pipe_wr)
                             await callback(data)
-                        elif await callback(data) is False and self._watch_pipes.get(pipe_wr) is entry:
-                            self.remove_watch_pipe(pipe_wr)
+                        else:
+                            keep = False  # stays False when the callback raises
+                            try:
+                                keep = await callback(data) is not False
+                            finally:
+                                if not keep and self._watch_pipes.get(pipe_wr) is entry:
+                                    self.remove_watch_pipe(pipe_wr)
 
             else:
 
@@ -246,13 +252,12 @@ class _MainLoopAlarms:
                         return
                     data = os.read(pipe_rd, PIPE_BUFFER_READ_SIZE)
                     with self._as_running():
-                        if not data:
-                            # Removed before the call: a callback that raises, such as with ExitMainLoop,
-                            # would otherwise leave the read end open and the watch firing on every pass.
-                            self.remove_watch_pipe(pipe_wr)
-                            callback(data)
-                        elif callback(data) is False and self._watch_pipes.get(pipe_wr) is entry:
-                            self.remove_watch_pipe(pipe_wr)
+                        keep = False  # stays False when the callback raises
+                        try:
+                            keep = callback(data) is not False and bool(data)
+                        finally:
+                            if not keep and self._watch_pipes.get(pipe_wr) is entry:
+                                self.remove_watch_pipe(pipe_wr)
 
             # An entry left under this number belongs to a write end the caller has closed since.
             self.remove_watch_pipe(pipe_wr)
