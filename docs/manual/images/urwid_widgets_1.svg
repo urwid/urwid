@@ -344,7 +344,7 @@
           <text x="8" y="50" style="fill:#000000;stroke:none;font-size:10px;font-weight:normal;font-family:'Noto Sans Mono', monospace" xml:space="preserve">$ ls</text>
           <text x="8" y="63" style="fill:#000000;stroke:none;font-size:10px;font-weight:normal;font-family:'Noto Sans Mono', monospace" xml:space="preserve">docs  urwid</text>
           <text x="8" y="76" style="fill:#000000;stroke:none;font-size:10px;font-weight:normal;font-family:'Noto Sans Mono', monospace" xml:space="preserve">$ _</text>
-          <text x="8" y="92" style="fill:#000000;stroke:none;font-size:10px;font-weight:normal;font-family:'Noto Sans', sans-serif" xml:space="preserve"><tspan x="8" y="92" sodipodi:role="line">output of a child</tspan><tspan x="8" y="104.5" sodipodi:role="line">process on a pty</tspan></text>
+          <text x="8" y="92" style="fill:#000000;stroke:none;font-size:10px;font-weight:normal;font-family:'Noto Sans', sans-serif" xml:space="preserve"><tspan x="8" y="92" sodipodi:role="line">output of a child</tspan><tspan x="8" y="104.5" sodipodi:role="line">process</tspan></text>
         </g>
       </g>
       <g id="terminaloutput" inkscape:label="TerminalOutput" transform="translate(152,576)">
