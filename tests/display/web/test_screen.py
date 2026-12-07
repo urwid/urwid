@@ -565,6 +565,18 @@ class ScreenPaletteTest(unittest.TestCase):
             with self.subTest(label):
                 self.assertIn(span, output)
 
+    def test_dec_special_graphics_draw_as_box_characters(self) -> None:
+        """Send a DEC row as box characters, and a plain row with the same bytes after it as its own text."""
+        dec = urwid.TextCanvas(text=[b"lqk"], cs=[[("0", 3)]], maxcol=3)
+        plain = urwid.TextCanvas(text=[b"lqk"], maxcol=3)
+
+        for label, canvas, span in (
+            ("DEC row", dec, "\x01\u250c\u2500\u2510\n"),
+            ("plain row drawn next", plain, "\x01lqk\n"),
+        ):
+            with self.subTest(label):
+                self.assertIn(span, self._draw(canvas))
+
     def test_palette_change_resends_only_changed_lines(self) -> None:
         self.screen.register_palette_entry("focus", "white", "black")
         canvas = urwid.Pile([urwid.AttrMap(urwid.Text("hi"), "focus"), urwid.Text("other")]).render((5,))
