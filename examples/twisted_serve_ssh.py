@@ -183,7 +183,8 @@ class UrwidMind(Adapter):
     cred_checkers: typing.ClassVar[list[ICredentialsChecker]] = []
     ui: UrwidUi | None = None
 
-    ui_factory: type[UrwidUi] | None = None
+    #: the UI class a subclass builds for each session
+    ui_factory: typing.ClassVar[type[UrwidUi]]
     unhandled_key_factory = UnhandledKeyHandler
 
     def __init__(self, original: Componentized) -> None:
@@ -207,10 +208,12 @@ class UrwidMind(Adapter):
         """
         self.terminalProtocol = terminalProtocol
         self.terminal = terminalProtocol.terminal
-        if self.ui_factory is None:
+        try:
+            ui_factory = self.ui_factory
+        except AttributeError:
             msg = "ui_factory must be set by a subclass"
-            raise RuntimeError(msg)
-        self.ui = self.ui_factory(self)
+            raise RuntimeError(msg) from None
+        self.ui = ui_factory(self)
 
     def push(self, data: bytes) -> None:
         """Push data received from the terminal protocol into the UI screen.
