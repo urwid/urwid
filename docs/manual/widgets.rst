@@ -1876,6 +1876,9 @@ an :class:`Edit` is a flow widget only, so the container cannot measure it with 
 :meth:`Edit.pack` leaves a column for the cursor after the text, so the cursor at the end of the text has a cell.
 Right-aligned text gets no such column, because it would be on the left of the text.
 While the placeholder is drawn, :meth:`Edit.pack` measures it as well.
+:kbd:`Page up` and :kbd:`page down` scroll the view by a page.
+With ``page_keys="cursor"`` they move the cursor of a wrapped :class:`Edit` by a page instead, as a text editor does,
+and the view moves with it, so the cursor keeps its row on the screen (see :attr:`Scrollable.page_keys`).
 
 .. note::
     :class:`Scrollable` do not recognize if selectable wrapped widget part visible or not

@@ -452,6 +452,103 @@ class TestScrollable(unittest.TestCase):
                 self.assertEqual([(0, 1)], content.seen)
 
 
+class TestScrollablePageCursor(unittest.TestCase):
+    """page_keys="cursor": the page keys move the cursor by a page, and the view with it."""
+
+    SIZE: typing.ClassVar[tuple[int, int]] = (10, 4)  # a page is 3 rows
+
+    def make(self, text: str, edit_pos: int) -> tuple[urwid.Edit, urwid.Scrollable]:
+        edit = urwid.Edit("", text, multiline=True, edit_pos=edit_pos)
+        widget = urwid.Scrollable(edit, page_keys="cursor")
+        widget.render(self.SIZE, True)
+        return edit, widget
+
+    def test_cursor_and_view_move_by_a_page(self) -> None:
+        edit, widget = self.make("\n".join(f"line{index:02}" for index in range(20)), 10)  # row 1, column 3
+        for key, cursor, scrollpos in (
+            ("page down", (3, 4), 3),
+            ("page down", (3, 7), 6),
+            ("page up", (3, 4), 3),
+            ("page up", (3, 1), 0),
+            ("page up", (3, 0), 0),  # less than a page above: the first row
+        ):
+            with self.subTest(key=key, cursor=cursor):
+                self.assertIsNone(widget.keypress(self.SIZE, key))
+                canv = widget.render(self.SIZE, True)
+                self.assertEqual(cursor, edit.get_cursor_coords((10,)))
+                self.assertEqual(scrollpos, widget.get_scrollpos())
+                self.assertEqual((3, cursor[1] - scrollpos), canv.cursor)
+        self.assertEqual(["page up"], urwid.testing.press(widget, self.SIZE, "page up"))
+
+    def test_last_row_returns_the_key(self) -> None:
+        edit, widget = self.make("\n".join(f"line{index:02}" for index in range(8)), 0)
+        self.assertEqual([], urwid.testing.press(widget, self.SIZE, "page down", "page down"))
+        widget.render(self.SIZE, True)
+        self.assertEqual((0, 6), edit.get_cursor_coords((10,)))
+        self.assertIsNone(widget.keypress(self.SIZE, "page down"))
+        widget.render(self.SIZE, True)
+        self.assertEqual((0, 7), edit.get_cursor_coords((10,)))
+        self.assertEqual(4, widget.get_scrollpos())
+        self.assertEqual(["page down"], urwid.testing.press(widget, self.SIZE, "page down"))
+
+    def test_preferred_column_survives_a_short_line(self) -> None:
+        lines = ["abcdefgh"] * 10
+        lines[3] = "ab"
+        edit, widget = self.make("\n".join(lines), 6)
+        self.assertIsNone(widget.keypress(self.SIZE, "page down"))
+        widget.render(self.SIZE, True)
+        self.assertEqual((2, 3), edit.get_cursor_coords((10,)))
+        self.assertIsNone(widget.keypress(self.SIZE, "page down"))
+        widget.render(self.SIZE, True)
+        self.assertEqual((6, 6), edit.get_cursor_coords((10,)))
+
+    def test_widget_without_a_cursor_scrolls_the_view(self) -> None:
+        widget = urwid.Scrollable(urwid.Text("\n".join("abcdefghij")), page_keys="cursor")
+        widget.render(self.SIZE, True)
+        self.assertIsNone(widget.keypress(self.SIZE, "page down"))
+        widget.render(self.SIZE, True)
+        self.assertEqual(3, widget.get_scrollpos())
+
+    def test_refused_row_scrolls_the_view(self) -> None:
+        for label, widget_cursor in (
+            # the row above the text is the caption's, which the Edit does not take
+            (
+                "caption",
+                lambda: urwid.Edit("Title:\n", "\n".join(f"line{index:02}" for index in range(20)), True, edit_pos=14),
+            ),
+            # a page down lands on the Text, which the Pile cannot focus
+            ("pile", lambda: urwid.Pile([urwid.Edit(), urwid.Text("\n" * 30), urwid.Edit()])),
+        ):
+            with self.subTest(label):
+                content = widget_cursor()
+                widget = urwid.Scrollable(content, page_keys="cursor")
+                widget.set_scrollpos(3 if label == "caption" else 0)
+                widget.render(self.SIZE, True)
+                key = "page up" if label == "caption" else "page down"
+                before = widget.get_scrollpos()
+                self.assertIsNone(widget.keypress(self.SIZE, key))
+                widget.render(self.SIZE, True)
+                self.assertNotEqual(before, widget.get_scrollpos())
+
+    def test_view_is_the_default(self) -> None:
+        edit = urwid.Edit("", "\n".join(f"line{index:02}" for index in range(20)), multiline=True, edit_pos=0)
+        widget = urwid.Scrollable(edit)
+        self.assertEqual("view", widget.page_keys)
+        widget.render(self.SIZE, True)
+        self.assertIsNone(widget.keypress(self.SIZE, "page down"))
+        widget.render(self.SIZE, True)
+        self.assertEqual((0, 0), edit.get_cursor_coords((10,)))
+        self.assertEqual(3, widget.get_scrollpos())
+
+    def test_invalid_value(self) -> None:
+        with self.assertRaises(ValueError):
+            urwid.Scrollable(urwid.Edit(), page_keys="focus")  # type: ignore[arg-type]
+        widget = urwid.Scrollable(urwid.Edit())
+        with self.assertRaises(ValueError):
+            widget.page_keys = "focus"  # type: ignore[assignment]
+        self.assertEqual("view", widget.page_keys)
+
+
 class TestScrollableFlow(unittest.TestCase):
     """Scrollable at a flow size, and its FLOW sizing with flow set."""
 

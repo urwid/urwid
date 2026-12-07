@@ -391,6 +391,20 @@ class TestScrolling(unittest.TestCase):
         self.assertIn("END", rows[2])
         self.assertNotIn("short", rows[1])
 
+    def test_page_keys_move_the_cursor_with_the_view(self) -> None:
+        """Page down and page up move the cursor by a page, and the view by the same rows."""
+        app = edit.EditorApp(screen=mock.Mock(spec=urwid.display.raw.Screen))
+        size = (20, 8)  # the menu bar, 5 rows of text, the horizontal bar row and the status row
+        app.edit.set_edit_text("\n".join(f"row {index}" for index in range(30)))
+        app.edit.edit_pos = len("row 0\nro")  # row 1, column 2
+        urwid.testing.render_text(app.frame, size, focus=True)
+        for key, line in (("page down", 5), ("page down", 9), ("page up", 5)):
+            with self.subTest(key=key, line=line):
+                self.assertIsNone(app.frame.keypress(size, key))
+                rows = urwid.testing.render_text(app.frame, size, focus=True)
+                self.assertEqual((2, line), app.edit.get_cursor_coords((20,)))
+                self.assertEqual(f"row {line}", rows[2][: len(f"row {line}")])
+
 
 class TestStatus(unittest.TestCase):
     """The status line."""
