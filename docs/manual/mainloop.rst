@@ -135,12 +135,15 @@ A subprocess that writes to that descriptor makes the loop call the function wit
 
 The function runs on the loop's thread, and the screen is drawn after it returns.
 Each call gets at most 4096 bytes, so a long write arrives in several calls, and short writes can arrive in one.
-What the function returns decides whether the watch stays:
+What the function returns or raises decides whether the watch stays:
 
 - ``False`` removes the watch and closes the read end.
 - Any other value, ``None`` included, keeps the watch.
 - When every write end has been closed, the function gets ``b""`` once, and the watch is removed whatever it
   returns.
+- An exception the function raises is not caught by :class:`MainLoop`.
+  The watch stays when the function raised on data, and is removed, with the read end closed, when it raised on
+  the final ``b""``.
 
 The application closes the write end itself with ``os.close``.
 :meth:`MainLoop.remove_watch_pipe` takes the write end, removes the watch and closes the read end, but not the
