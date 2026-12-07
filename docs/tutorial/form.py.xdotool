@@ -1,0 +1,5 @@
+windowsize --usehints $TERMWINDOWID 50 14
+key --window $TERMWINDOWID Tab Tab Tab Tab Tab Tab Return
+key --window $TERMWINDOWID shift+Tab shift+Tab shift+Tab shift+Tab shift+Tab shift+Tab w e b Tab BackSpace BackSpace BackSpace BackSpace 8 0
+key --window $TERMWINDOWID Tab Tab space Tab Return
+key --window $TERMWINDOWID Down Down Return Tab space Tab Return

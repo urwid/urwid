@@ -330,8 +330,9 @@ class Columns(
 
         Widgets not in a tuple are the same as (``'weight'``, ``1``, *widget*)
 
-        If the Columns widget is treated as a box widget then all children
-        are treated as box widgets, and *box_columns* is ignored.
+        If the Columns widget is treated as a box widget then every child that supports box sizing is rendered
+        at the full height, and *box_columns* is ignored.
+        A flow-only child is rendered at the rows it needs, and the rows below it are left blank.
 
         If the Columns widget is treated as a flow widget then the rows
         are calculated as the largest rows() returned from all columns

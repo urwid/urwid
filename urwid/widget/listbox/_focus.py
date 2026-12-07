@@ -304,7 +304,7 @@ class _ListBoxFocus(Widget, SelectNavigationMixin[_K], _UnfocusedFocusAttrMixin)
 
         if not isinstance(self._body, (Sized, EstimatedSized, TreeWalker)):
             raise ListBoxError(
-                f"{self} body is not a Sized, can not estimate it's size and not a TreeWalker."
+                f"{self} body is not a Sized, can not estimate it's size and not a TreeWalker. "
                 f"Scroll is not allowed due to risk of infinite cycle of widgets load."
             )
 

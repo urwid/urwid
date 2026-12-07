@@ -1,36 +1,37 @@
 from __future__ import annotations
 
 import urwid
+from urwid.display.themes import monokai_dark
 
 
 def question() -> urwid.Pile:
-    return urwid.Pile([urwid.Edit(("I say", "What is your name?\n"))])
+    edit = urwid.Edit(("I say", "What is your name?\n"))
+    pile = urwid.Pile([edit])
+    urwid.connect_signal(edit, "submit", on_submit, pile)
+    return pile
 
 
-def answer(name: str) -> urwid.Text:
-    return urwid.Text(("I say", f"Nice to meet you, {name}\n"))
+def on_submit(_edit: urwid.Edit, name: str, pile: urwid.Pile) -> None:
+    if not name:
+        raise urwid.ExitMainLoop
+    # replace or add the response
+    pile.contents[1:] = [(urwid.Text(("answer", f"Nice to meet you, {name}\n")), pile.options())]
+    # add a new question after this one
+    position = walker.index(pile) + 1
+    walker.insert(position, question())
+    walker.set_focus(position)
 
 
-class ConversationListBox(urwid.ListBox):
-    def __init__(self) -> None:
-        body = urwid.SimpleFocusListWalker([question()])
-        super().__init__(body)
+# The dark Monokai theme: (name, 16-color fg, 16-color bg, monochrome settings, foreground role, background role).
+PALETTE = monokai_dark.THEME.palette(
+    [
+        (None, "light gray", "black", "", "text", "background"),
+        ("I say", "light cyan", "black", "bold", "cyan,bold", "background"),
+        ("answer", "light green", "black", "", "green", "background"),
+        ("thumb", "dark gray", "black", "", "comment", "background"),
+    ]
+)
 
-    def keypress(self, size: tuple[int, int], key: str) -> str | None:
-        key = super().keypress(size, key)
-        if key != "enter":
-            return key
-        name = self.focus[0].edit_text
-        if not name:
-            raise urwid.ExitMainLoop
-        # replace or add response
-        self.focus.contents[1:] = [(answer(name), self.focus.options())]
-        pos = self.focus_position
-        # add a new question
-        self.body.insert(pos + 1, question())
-        self.focus_position = pos + 1
-        return None
-
-
-palette = [("I say", "default,bold", "default")]
-urwid.MainLoop(ConversationListBox(), palette).run()
+walker = urwid.SimpleFocusListWalker([question()])
+listbox = urwid.ListBox(walker)
+urwid.MainLoop(urwid.ScrollBar(listbox, thumb_attr="thumb"), PALETTE).run()

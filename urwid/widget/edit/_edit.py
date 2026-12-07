@@ -38,10 +38,11 @@ class Edit(_EditKeys):
     Users of this class may listen for ``"change"`` or ``"postchange"``
     events.  See :func:``connect_signal``.
 
-    * ``"change"`` is sent just before the value of edit_text changes.
+    * ``"change"`` is sent by every :meth:`set_edit_text` call that sets the text, just before edit_text is set,
+      also when the new text is the same as the old one.
       It receives the new text as an argument.  Note that ``"change"`` cannot
       change the text in question as edit_text changes the text afterwards.
-    * ``"postchange"`` is sent after the value of edit_text changes.
+    * ``"postchange"`` is sent by every :meth:`set_edit_text` call that sets the text, after edit_text is set.
       It receives the old value of the text as an argument and thus is
       appropriate for changing the text.  It is possible for a ``"postchange"``
       event handler to get into a loop of changing the text and then being

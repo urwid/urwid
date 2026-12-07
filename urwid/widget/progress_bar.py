@@ -44,8 +44,8 @@ class ProgressBar(Widget):
         :param current: current progress
         :param done: progress amount at 100%
         :param satt: display attribute for smoothed part of bar where the
-                     foreground of satt corresponds to the normal part and the
-                     background corresponds to the complete part.
+                     foreground of satt corresponds to the complete part and the
+                     background corresponds to the normal part.
                      Smoothing requires UTF-8 encoding. If satt is ``None`` then no smoothing will be done.
 
         >>> from urwid import LineBox
