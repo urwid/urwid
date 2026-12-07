@@ -23,7 +23,7 @@
 # requires-python = ">=3.11"
 # dependencies = [
 #     "tornado>=6.5.8",
-#     "urwid>=5.1",
+#     "urwid>=5.3",
 # ]
 # ///
 """Show the input urwid receives for each key press and mouse event, to debug terminals and displays.
@@ -82,6 +82,7 @@ import urwid.display.websocket as websocket_display
 
 # by name: the package's command_map attribute is the shared command map, not this module
 from urwid.command_map import Command
+from urwid.display.themes import monokai_dark
 
 if typing.TYPE_CHECKING:
     from collections.abc import Sequence
@@ -96,14 +97,16 @@ TITLE: typing.Final = "Input Test"
 HEADER: typing.Final = "Values from get_input(). Q asks to exit."
 EXIT_QUESTION: typing.Final = "Exit the input test? Y exits, any other input goes on."
 
-# Dark Monokai: (name, 16-color fg, 16-color bg, monochrome settings, high-color fg, high-color bg).
+# The dark Monokai theme: (name, 16-color fg, 16-color bg, monochrome settings, foreground role, background role).
 # "key" and "mouse" set a foreground only and inherit the background of the list box around them.
-PALETTE: typing.Final = (
-    ("header", "black", "dark green", "standout", "#272822", "#a6e22e"),
-    ("listbox", "light gray", "black", None, "#f8f8f2", "#272822"),
-    ("key", "yellow,bold", "inherit", "bold", "#e6db74,bold", "inherit"),
-    ("mouse", "light cyan,bold", "inherit", "bold,underline", "#66d9ef,bold", "inherit"),
-    ("command", "light magenta", "inherit", None, "#ae81ff", "inherit"),
+PALETTE: typing.Final = monokai_dark.THEME.palette(
+    [
+        ("header", "black", "dark green", "standout", "background", "green"),
+        ("listbox", "light gray", "black", None, "text", "background"),
+        ("key", "yellow,bold", "inherit", "bold", "yellow,bold", "inherit"),
+        ("mouse", "light cyan,bold", "inherit", "bold,underline", "cyan,bold", "inherit"),
+        ("command", "light magenta", "inherit", None, "purple", "inherit"),
+    ]
 )
 
 # the event loops offered besides "select" and "asyncio", when this installation has them

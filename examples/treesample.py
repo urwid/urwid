@@ -25,7 +25,7 @@
 # /// script
 # requires-python = ">=3.11"
 # dependencies = [
-#     "urwid>=5.2",
+#     "urwid>=5.3",
 # ]
 # ///
 """
@@ -43,6 +43,7 @@ from __future__ import annotations
 import typing
 
 import urwid
+from urwid.display.themes import monokai_dark
 
 if typing.TYPE_CHECKING:
     from collections.abc import Hashable
@@ -112,18 +113,20 @@ class ExampleParentNode(urwid.ParentNode[SampleTree]):
 class ExampleTreeBrowser:
     """Interactive browser for the example tree."""
 
-    # Dark Monokai: (name, 16-color fg, 16-color bg, monochrome settings, high-color fg, high-color bg).
-    palette: typing.ClassVar[list[tuple[str, str, str, str | None, str, str]]] = [
-        ("body", "light gray", "black", None, "#f8f8f2", "#272822"),
-        ("line", "dark gray", "black", None, "#75715e", "#272822"),
-        ("focus", "black", "dark cyan", "standout", "#272822", "#66d9ef"),
-        ("head", "black", "dark green", "standout", "#272822", "#a6e22e"),
-        ("foot", "light gray", "black", None, "#f8f8f2", "#3e3d32"),
-        ("key", "light cyan", "black", "underline", "#66d9ef", "#3e3d32"),
-        ("title", "yellow,bold", "black", "bold", "#e6db74,bold", "#3e3d32"),
-        ("flag", "dark gray", "black", None, "#75715e", "#272822"),
-        ("error", "light red", "black", None, "#f92672", "#272822"),
-    ]
+    # The dark Monokai theme: (name, 16-color fg, 16-color bg, monochrome settings, foreground role, background role).
+    palette: typing.ClassVar = monokai_dark.THEME.palette(
+        [
+            ("body", "light gray", "black", None, "text", "background"),
+            ("line", "dark gray", "black", None, "comment", "background"),
+            ("focus", "black", "dark cyan", "standout", "background", "cyan"),
+            ("head", "black", "dark green", "standout", "background", "green"),
+            ("foot", "light gray", "black", None, "text", "panel"),
+            ("key", "light cyan", "black", "underline", "cyan", "panel"),
+            ("title", "yellow,bold", "black", "bold", "yellow,bold", "panel"),
+            ("flag", "dark gray", "black", None, "comment", "background"),
+            ("error", "light red", "black", None, "red", "background"),
+        ]
+    )
 
     footer_text: typing.ClassVar[list[tuple[str, str] | str]] = [
         ("title", "Example Data Browser"),

@@ -22,7 +22,7 @@
 # /// script
 # requires-python = ">=3.11"
 # dependencies = [
-#     "urwid>=5.0.0",
+#     "urwid>=5.3",
 # ]
 # ///
 """Show a text in a BigText font chosen from a list, to compare the fonts and check how a terminal draws them.
@@ -47,6 +47,7 @@ import sys
 import typing
 
 import urwid
+from urwid.display.themes import monokai_dark
 
 if typing.TYPE_CHECKING:
     from collections.abc import Callable, Sequence
@@ -82,17 +83,19 @@ class SwitchingPadding(urwid.Padding[urwid.BigText]):
 class BigTextDisplay:
     """Interactive demo application for the :class:`urwid.BigText` widget."""
 
-    # Dark Monokai: (name, 16-color fg, 16-color bg, monochrome settings, high-color fg, high-color bg).
-    palette: typing.ClassVar[tuple[tuple[str, str, str, str | None, str, str], ...]] = (
-        ("body", "light gray", "black", "standout", "#f8f8f2", "#272822"),
-        ("header", "black", "dark green", "bold", "#272822", "#a6e22e"),
-        ("button normal", "light gray", "black", "standout", "#f8f8f2", "#3e3d32"),
-        ("button select", "black", "dark cyan", None, "#272822", "#66d9ef"),
-        ("button disabled", "dark gray", "black", None, "#75715e", "#3e3d32"),
-        ("edit", "yellow", "black", None, "#e6db74", "#3e3d32"),
-        ("bigtext", "light red", "black", None, "#f92672", "#272822"),
-        ("chars", "light gray", "black", None, "#f8f8f2", "#272822"),
-        ("exit", "black", "brown", None, "#272822", "#fd971f"),
+    # The dark Monokai theme: (name, 16-color fg, 16-color bg, monochrome settings, foreground role, background role).
+    palette: typing.ClassVar = monokai_dark.THEME.palette(
+        [
+            ("body", "light gray", "black", "standout", "text", "background"),
+            ("header", "black", "dark green", "bold", "background", "green"),
+            ("button normal", "light gray", "black", "standout", "text", "panel"),
+            ("button select", "black", "dark cyan", None, "background", "cyan"),
+            ("button disabled", "dark gray", "black", None, "comment", "panel"),
+            ("edit", "yellow", "black", None, "yellow", "panel"),
+            ("bigtext", "light red", "black", None, "red", "background"),
+            ("chars", "light gray", "black", None, "text", "background"),
+            ("exit", "black", "brown", None, "background", "orange"),
+        ]
     )
 
     def __init__(self, *, font: str = DEFAULT_FONT, text: str = DEFAULT_TEXT) -> None:

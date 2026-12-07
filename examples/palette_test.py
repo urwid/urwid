@@ -22,7 +22,7 @@
 # /// script
 # requires-python = ">=3.11"
 # dependencies = [
-#     "urwid>=5.0.0",
+#     "urwid>=5.3",
 # ]
 # ///
 """Show the foreground and background colours the raw display can set, to check how a terminal draws them.
@@ -48,6 +48,7 @@ import sys
 import typing
 
 import urwid
+from urwid.display.themes import monokai_dark
 
 _Widget = typing.TypeVar("_Widget", bound=urwid.AbstractWidget)
 
@@ -398,13 +399,15 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parse_args(argv)
     first_colors: Literal[1, 16, 88, 256, 16777216] = args.colors
     first_foreground = args.chart == "foreground"
-    # Dark Monokai: (name, 16-color fg, 16-color bg, monochrome settings, high-color fg, high-color bg).
-    palette = [
-        ("body", "light gray", "black", "", "#f8f8f2", "#272822"),
-        ("header", "black,underline", "dark green", "standout,underline", "#272822,underline", "#a6e22e"),
-        ("panel", "light gray", "black", "", "#f8f8f2", "#3e3d32"),
-        ("focus", "black", "dark cyan", "standout", "#272822", "#66d9ef"),
-    ]
+    # The dark Monokai theme: (name, 16-color fg, 16-color bg, monochrome settings, foreground role, background role).
+    palette = monokai_dark.THEME.palette(
+        [
+            ("body", "light gray", "black", "", "text", "background"),
+            ("header", "black,underline", "dark green", "standout,underline", "background,underline", "green"),
+            ("panel", "light gray", "black", "", "text", "panel"),
+            ("focus", "black", "dark cyan", "standout", "background", "cyan"),
+        ]
+    )
 
     screen = urwid.display.raw.Screen()
     screen.register_palette(palette)

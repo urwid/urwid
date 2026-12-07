@@ -1,0 +1,211 @@
+from __future__ import annotations
+
+import contextlib
+import importlib
+import pathlib
+import sys
+import tempfile
+import typing
+import unittest
+from unittest import mock
+
+import urwid
+from urwid.display import theming
+from urwid.display.themes import linux, monokai_dark
+
+if typing.TYPE_CHECKING:
+    from collections.abc import Iterator
+
+try:
+    from pygments import token as pygments_token
+except ImportError:
+    pygments_token = None  # type: ignore[assignment]
+
+THEME_MODULES = (
+    "urwid.display.themes.catppuccin_latte",
+    "urwid.display.themes.catppuccin_mocha",
+    "urwid.display.themes.linux",
+    "urwid.display.themes.monokai_dark",
+    "urwid.display.themes.monokai_light",
+)
+EXTRA_THEME = """\
+from urwid.display import theming
+from urwid.display.themes import linux
+
+THEME = theming.Theme(name="Extra", colors=None, basic=linux.THEME.basic, syntax={})
+"""
+
+
+class ScriptedLexer:
+    """Lexer that reports the tokens it was given, for :class:`theming.Highlighter`."""
+
+    def __init__(self, *tokens: tuple[int, tuple[str, ...], str]) -> None:
+        self.tokens = tokens
+
+    def get_tokens_unprocessed(self, _text: str) -> Iterator[tuple[int, tuple[str, ...], str]]:
+        yield from self.tokens
+
+
+@contextlib.contextmanager
+def isolated_themes() -> Iterator[None]:
+    """Let a test import theme modules, and restore the modules and the attributes of the themes package after it."""
+    package = importlib.import_module(theming.PACKAGE)
+    attributes = dict(vars(package))
+    with mock.patch.dict(sys.modules):
+        try:
+            yield
+        finally:
+            for name in set(vars(package)) - set(attributes):
+                delattr(package, name)
+            for name, value in attributes.items():
+                setattr(package, name, value)
+
+
+class LoadingTest(unittest.TestCase):
+    def test_available_imports_no_theme(self) -> None:
+        with isolated_themes():
+            for name in THEME_MODULES:
+                sys.modules.pop(name, None)
+            self.assertEqual(
+                ("catppuccin_latte", "catppuccin_mocha", "linux", "monokai_dark", "monokai_light"), theming.available()
+            )
+            self.assertFalse(set(THEME_MODULES) & set(sys.modules))
+
+    def test_load_imports_only_the_theme_asked_for(self) -> None:
+        with isolated_themes():
+            for name in THEME_MODULES:
+                sys.modules.pop(name, None)
+            theme = theming.load("monokai_light")
+            self.assertEqual("Monokai light", theme.name)
+            self.assertIn("urwid.display.themes.monokai_light", sys.modules)
+            self.assertNotIn("urwid.display.themes.monokai_dark", sys.modules)
+
+    def test_theme_of_another_distribution(self) -> None:
+        # another distribution installs urwid/display/themes/extra.py; here a second urwid/display directory has it
+        with tempfile.TemporaryDirectory() as root, isolated_themes():
+            themes = pathlib.Path(root, "themes")
+            themes.mkdir()
+            (themes / "extra.py").write_text(EXTRA_THEME, encoding="utf-8")
+            with mock.patch.object(urwid.display, "__path__", [*urwid.display.__path__, root]):
+                self.assertEqual(
+                    ("catppuccin_latte", "catppuccin_mocha", "extra", "linux", "monokai_dark", "monokai_light"),
+                    theming.available(),
+                )
+                self.assertEqual("Extra", theming.load("extra").name)
+
+    def test_load_rejects_what_is_not_a_theme(self) -> None:
+        for name in ("_syntax", "_basic", "_catppuccin", "missing", "../linux", "linux.THEME"):
+            with self.subTest(name=name), self.assertRaises(ValueError):
+                theming.load(name)
+
+
+class ThemeTest(unittest.TestCase):
+    def test_every_entry_is_a_valid_attribute(self) -> None:
+        entries = [("body", "light gray", "black", None, "text", "background")]
+        for name in theming.available():
+            theme = theming.load(name)
+            for entry in (*theme.palette(entries), *theme.syntax_palette(), *theme.syntax_palette(background="panel")):
+                with self.subTest(theme=name, entry=entry[0]):
+                    _name, foreground, background, mono, high_foreground, high_background = entry
+                    urwid.AttrSpec(foreground, background, colors=16)
+                    urwid.AttrSpec(high_foreground, high_background, colors=256)
+                    urwid.AttrSpec(high_foreground, high_background, colors=16777216)
+                    urwid.AttrSpec(mono or "default", "default", colors=1)
+
+    def test_palette_replaces_roles_only(self) -> None:
+        self.assertEqual(
+            [("a", "black", "light gray", None, "#66d9ef,bold", "inherit")],
+            monokai_dark.THEME.palette([("a", "black", "light gray", None, "cyan,bold", "inherit")]),
+        )
+
+    def test_syntax_palette_background(self) -> None:
+        entries = {entry[0]: entry for entry in monokai_dark.THEME.syntax_palette(background="panel")}
+        self.assertEqual((("Comment",), "dark gray", "black", "", "#75715e", "#3e3d32"), entries[("Comment",)])
+        self.assertEqual((("Error",), "light gray", "dark red", "standout", "#f8f8f2", "#f92672"), entries[("Error",)])
+        with self.assertRaises(ValueError):
+            monokai_dark.THEME.syntax_palette(background="#000000")
+
+    def test_invalid_theme(self) -> None:
+        colors = dict(monokai_dark.THEME.colors or {})
+        basic = dict(monokai_dark.THEME.basic)
+        cases = {
+            "missing role": ({k: v for k, v in colors.items() if k != "red"}, basic, {}),
+            "upper case color": ({**colors, "red": "#F92672"}, basic, {}),
+            "named color": ({**colors, "red": "light red"}, basic, {}),
+            "bright 16-color background": (colors, {**basic, "red": ("light red", "light red")}, {}),
+            "unknown syntax role": (colors, basic, {("Keyword",): theming.SyntaxStyle("magenta")}),
+            "unknown syntax background": (colors, basic, {("Error",): theming.SyntaxStyle("text", "magenta")}),
+        }
+        for label, (theme_colors, theme_basic, syntax) in cases.items():
+            with self.subTest(label), self.assertRaises(ValueError):
+                theming.Theme(name="test", colors=theme_colors, basic=theme_basic, syntax=syntax)
+
+    def test_theme_without_high_colors(self) -> None:
+        entry = ("status", "black", "dark green", "standout", "background,bold", "green")
+        self.assertEqual(
+            [("status", "black", "dark green", "standout", "black", "dark green")], linux.THEME.palette([entry])
+        )
+        self.assertEqual("light red,bold", linux.THEME.color("red,bold"))
+        self.assertEqual("dark red", linux.THEME.color("red", background=True))
+        entries = {entry[0]: entry for entry in linux.THEME.syntax_palette()}
+        self.assertEqual(
+            (("Error",), "light gray", "dark red", "standout", "light gray", "dark red"), entries[("Error",)]
+        )
+        with self.assertRaises(ValueError):
+            theming.Theme(name="test", colors=None, basic={**linux.THEME.basic, "red": ("pink", "dark red")}, syntax={})
+
+    def test_theme_is_hashable(self) -> None:
+        self.assertEqual({monokai_dark.THEME}, {monokai_dark.THEME, monokai_dark.THEME})
+
+    def test_theme_mappings_are_read_only(self) -> None:
+        with self.assertRaises(TypeError):
+            monokai_dark.THEME.colors["red"] = "#000000"  # type: ignore[index]
+
+    def test_token_attr(self) -> None:
+        for token, expected in (
+            (("Literal", "String", "Double"), ("Literal", "String")),
+            (("Literal", "String", "Escape"), ("Literal", "String", "Escape")),
+            (("Keyword", "Namespace"), ("Keyword",)),
+            (("Text",), None),
+            ((), None),
+        ):
+            with self.subTest(token=token):
+                self.assertEqual(expected, monokai_dark.THEME.token_attr(token))
+
+    @unittest.skipIf(pygments_token is None, "needs pygments")
+    def test_pygments_token_types(self) -> None:
+        plain = {
+            str(token_type)
+            for token_type in pygments_token.STANDARD_TYPES
+            if monokai_dark.THEME.token_attr(token_type) is None
+        }
+        # identifiers, punctuation and plain text keep the text color
+        self.assertTrue(
+            all(
+                name.startswith(("Token.Name", "Token.Punctuation", "Token.Text"))
+                for name in plain - {"Token", "Token.Escape", "Token.Other", "Token.Generic"}
+            ),
+            plain,
+        )
+        self.assertEqual(("Keyword",), monokai_dark.THEME.token_attr(pygments_token.Keyword.Reserved))
+
+
+class HighlighterTest(unittest.TestCase):
+    def test_runs_join_back_to_the_text(self) -> None:
+        lexer = ScriptedLexer(
+            (0, ("Keyword",), "def"),
+            (3, ("Text",), " "),
+            (4, ("Name", "Function"), "f"),
+            (5, ("Name", "Function"), "g"),
+            (3, ("Keyword",), "x"),  # out of order: left uncolored
+        )
+        markup = theming.Highlighter(lexer, monokai_dark.THEME)("def fg()")
+        self.assertEqual([(("Keyword",), "def"), " ", (("Name", "Function"), "fg"), "()"], markup)
+
+    def test_markup_renders_with_the_syntax_palette(self) -> None:
+        highlighter = theming.Highlighter(ScriptedLexer((0, ("Keyword",), "if")), monokai_dark.THEME)
+        canvas = urwid.Text(highlighter("if")).render((2,))
+        self.assertEqual([[(("Keyword",), None, b"if")]], list(canvas.content()))
+
+    def test_empty_text(self) -> None:
+        self.assertEqual("", theming.Highlighter(ScriptedLexer(), monokai_dark.THEME)(""))

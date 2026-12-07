@@ -57,25 +57,28 @@ import locale
 import typing
 
 import urwid
+from urwid.display.themes import monokai_dark
 
 if typing.TYPE_CHECKING:
     from collections.abc import Callable, Sequence
 
-# Dark Monokai: (name, 16-color fg, 16-color bg, monochrome settings, high-color fg, high-color bg).
-PALETTE: typing.Final = (
-    ("body", "light gray", "black", None, "#f8f8f2", "#272822"),
-    ("title", "yellow,bold", "black", "bold", "#e6db74,bold", "#272822"),
-    ("header", "black", "dark green", "standout", "#272822", "#a6e22e"),
-    ("week", "light cyan", "black", None, "#66d9ef", "#272822"),
-    ("past", "dark gray", "black", None, "#75715e", "#272822"),
-    ("past focus", "black", "dark cyan", "standout", "#272822", "#66d9ef"),
-    ("today", "white,bold", "dark red", "bold", "#272822,bold", "#f92672"),
-    ("today focus", "dark red,bold", "dark cyan", "bold,standout", "#f92672,bold", "#66d9ef"),
-    ("future", "light gray", "black", None, "#f8f8f2", "#272822"),
-    ("future focus", "black,bold", "dark cyan", "bold,standout", "#272822,bold", "#66d9ef"),
-    ("clock", "light green,bold", "black", "bold", "#a6e22e,bold", "#272822"),
-    ("button", "light gray", "black", None, "#f8f8f2", "#3e3d32"),
-    ("button focus", "black", "dark cyan", "standout", "#272822", "#66d9ef"),
+# The dark Monokai theme: (name, 16-color fg, 16-color bg, monochrome settings, foreground role, background role).
+PALETTE: typing.Final = monokai_dark.THEME.palette(
+    [
+        ("body", "light gray", "black", None, "text", "background"),
+        ("title", "yellow,bold", "black", "bold", "yellow,bold", "background"),
+        ("header", "black", "dark green", "standout", "background", "green"),
+        ("week", "light cyan", "black", None, "cyan", "background"),
+        ("past", "dark gray", "black", None, "comment", "background"),
+        ("past focus", "black", "dark cyan", "standout", "background", "cyan"),
+        ("today", "white,bold", "dark red", "bold", "background,bold", "red"),
+        ("today focus", "dark red,bold", "dark cyan", "bold,standout", "red,bold", "cyan"),
+        ("future", "light gray", "black", None, "text", "background"),
+        ("future focus", "black,bold", "dark cyan", "bold,standout", "background,bold", "cyan"),
+        ("clock", "light green,bold", "black", "bold", "green,bold", "background"),
+        ("button", "light gray", "black", None, "text", "panel"),
+        ("button focus", "black", "dark cyan", "standout", "background", "cyan"),
+    ]
 )
 #: The width of the panel on the right of the table.
 PANEL_WIDTH: typing.Final = 18

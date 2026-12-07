@@ -23,7 +23,7 @@
 # requires-python = ">=3.11"
 # dependencies = [
 #     "tornado>=6.5.8",
-#     "urwid>=5.1.0",
+#     "urwid>=5.3",
 # ]
 # ///
 """Serve an urwid application to web browsers over a WebSocket, with Tornado.
@@ -112,6 +112,7 @@ import tornado.websocket
 
 import urwid
 import urwid.display.websocket as urwid_websocket
+from urwid.display.themes import monokai_dark
 
 if typing.TYPE_CHECKING:
     from collections.abc import Sequence
@@ -141,13 +142,15 @@ MAX_FAILURES_TOTAL: typing.Final = 100
 # Tornado caps the timeout at the interval
 PING_TIMEOUT: typing.Final = 20.0
 
-# Dark Monokai: (name, 16-color fg, 16-color bg, monochrome settings, high-color fg, high-color bg).
-PALETTE: typing.Final = [
-    ("body", "light gray", "black", None, "#f8f8f2", "#272822"),
-    ("header", "black", "dark green", "standout", "#272822", "#a6e22e"),
-    ("button", "light gray", "black", None, "#f8f8f2", "#3e3d32"),
-    ("button focus", "black", "dark cyan", "standout", "#272822", "#66d9ef"),
-]
+# The dark Monokai theme: (name, 16-color fg, 16-color bg, monochrome settings, foreground role, background role).
+PALETTE: typing.Final = monokai_dark.THEME.palette(
+    [
+        ("body", "light gray", "black", None, "text", "background"),
+        ("header", "black", "dark green", "standout", "background", "green"),
+        ("button", "light gray", "black", None, "text", "panel"),
+        ("button focus", "black", "dark cyan", "standout", "background", "cyan"),
+    ]
+)
 
 
 @dataclasses.dataclass(frozen=True, slots=True, weakref_slot=True)

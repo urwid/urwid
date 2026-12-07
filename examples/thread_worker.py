@@ -22,7 +22,7 @@
 # /// script
 # requires-python = ">=3.11"
 # dependencies = [
-#     "urwid>=5.1",
+#     "urwid>=5.3",
 # ]
 # ///
 """Example: run a slow computation on a worker thread and show its progress, its log and its result.
@@ -42,18 +42,22 @@ import logging
 import sys
 import threading
 import time
+import typing
 
 import urwid
 import urwid.log_handler
+from urwid.display.themes import monokai_dark
 
 STEPS = 20
-# Dark Monokai: (name, 16-color fg, 16-color bg, monochrome settings, high-color fg, high-color bg).
-PALETTE: tuple[tuple[str, str, str, str | None, str, str], ...] = (
-    ("body", "light gray", "black", None, "#f8f8f2", "#272822"),
-    ("button normal", "light gray", "black", "standout", "#f8f8f2", "#3e3d32"),
-    ("button select", "black", "dark cyan", None, "#272822", "#66d9ef"),
-    ("pg normal", "light gray", "black", "standout", "#f8f8f2", "#3e3d32"),
-    ("pg complete", "black", "dark green", None, "#272822", "#a6e22e"),
+# The dark Monokai theme: (name, 16-color fg, 16-color bg, monochrome settings, foreground role, background role).
+PALETTE: typing.Final = monokai_dark.THEME.palette(
+    [
+        ("body", "light gray", "black", None, "text", "background"),
+        ("button normal", "light gray", "black", "standout", "text", "panel"),
+        ("button select", "black", "dark cyan", None, "background", "cyan"),
+        ("pg normal", "light gray", "black", "standout", "text", "panel"),
+        ("pg complete", "black", "dark green", None, "background", "green"),
+    ]
 )
 
 

@@ -120,7 +120,7 @@ include = [
   "urwid",
   "urwid.*",
 ]
-namespaces = false
+namespaces = true
 [tool.setuptools.package-data]
 urwid = [ "py.typed" ]
 [tool.setuptools.dynamic]

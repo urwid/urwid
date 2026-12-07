@@ -22,7 +22,7 @@
 # /// script
 # requires-python = ">=3.11"
 # dependencies = [
-#     "urwid>=5.2",
+#     "urwid>=5.3",
 # ]
 # ///
 """Urwid example demonstrating use of the BarGraph widget and creating a floating-window appearance.
@@ -40,6 +40,7 @@ import time
 import typing
 
 import urwid
+from urwid.display.themes import monokai_dark
 
 if typing.TYPE_CHECKING:
     from collections.abc import Callable, Sequence
@@ -109,22 +110,24 @@ class GraphModel:
 class GraphView(urwid.WidgetWrap[urwid.Widget]):
     """Provide the application's interface and graph display."""
 
-    # Dark Monokai: (name, 16-color fg, 16-color bg, monochrome settings, high-color fg, high-color bg).
-    palette: typing.ClassVar[tuple[tuple[str, str, str, str | None, str, str], ...]] = (
-        ("body", "light gray", "black", "standout", "#f8f8f2", "#272822"),
-        ("screen edge", "dark gray", "black", None, "#49483e", "#3e3d32"),
-        ("main shadow", "black", "black", None, "#1e1f1c", "#1e1f1c"),
-        ("line", "dark gray", "black", "standout", "#75715e", "#272822"),
-        ("bg background", "light gray", "black", None, "#f8f8f2", "#272822"),
-        ("bg 1", "black", "dark green", "standout", "#272822", "#a6e22e"),
-        ("bg 1 smooth", "dark green", "black", None, "#a6e22e", "#272822"),
-        ("bg 2", "black", "dark magenta", "standout", "#272822", "#ae81ff"),
-        ("bg 2 smooth", "dark magenta", "black", None, "#ae81ff", "#272822"),
-        ("button normal", "light gray", "black", "standout", "#f8f8f2", "#3e3d32"),
-        ("button select", "black", "dark cyan", None, "#272822", "#66d9ef"),
-        ("pg normal", "light gray", "black", "standout", "#f8f8f2", "#3e3d32"),
-        ("pg complete", "black", "brown", None, "#272822", "#fd971f"),
-        ("pg smooth", "brown", "black", None, "#fd971f", "#3e3d32"),
+    # The dark Monokai theme: (name, 16-color fg, 16-color bg, monochrome settings, foreground role, background role).
+    palette: typing.ClassVar = monokai_dark.THEME.palette(
+        [
+            ("body", "light gray", "black", "standout", "text", "background"),
+            ("screen edge", "dark gray", "black", None, "selection", "panel"),
+            ("main shadow", "black", "black", None, "shadow", "shadow"),
+            ("line", "dark gray", "black", "standout", "comment", "background"),
+            ("bg background", "light gray", "black", None, "text", "background"),
+            ("bg 1", "black", "dark green", "standout", "background", "green"),
+            ("bg 1 smooth", "dark green", "black", None, "green", "background"),
+            ("bg 2", "black", "dark magenta", "standout", "background", "purple"),
+            ("bg 2 smooth", "dark magenta", "black", None, "purple", "background"),
+            ("button normal", "light gray", "black", "standout", "text", "panel"),
+            ("button select", "black", "dark cyan", None, "background", "cyan"),
+            ("pg normal", "light gray", "black", "standout", "text", "panel"),
+            ("pg complete", "black", "brown", None, "background", "orange"),
+            ("pg smooth", "brown", "black", None, "orange", "panel"),
+        ]
     )
 
     graph_samples_per_bar: typing.ClassVar[int] = 10

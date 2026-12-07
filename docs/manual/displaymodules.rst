@@ -258,3 +258,61 @@ mode as part of your palette. eg:
 
 The :ref:`display-attributes` section of this manual describes all the options
 available.
+
+.. _themes:
+
+Themes
+------
+
+A theme gives a color to each of a fixed set of roles, such as ``"background"``, ``"panel"`` or ``"cyan"``
+(see :data:`~urwid.display.theming.ROLES`).
+A palette entry can name roles in its high-color fields instead of colors,
+and :meth:`Theme.palette() <urwid.display.theming.Theme.palette>` replaces them with the colors of the theme.
+The 16-color and monochrome fields are written out, as in any palette entry,
+so one list of entries draws the program in every theme::
+
+    from urwid.display.themes import monokai_dark
+
+    palette = monokai_dark.THEME.palette([
+        ('body', 'light gray', 'black', '', 'text', 'background'),
+        ('status', 'black', 'dark green', 'standout', 'background,bold', 'green'),
+    ])
+
+Each theme is a module of its own in the namespace package ``urwid.display.themes``,
+and ``import urwid`` loads none of them.
+A program imports the theme it uses, or loads one by its module name with
+:func:`~urwid.display.theming.load`, for example from a configuration file.
+:func:`~urwid.display.theming.available` lists the names without importing any theme.
+
+urwid ships these themes:
+
+* ``catppuccin_mocha`` and ``catppuccin_latte``: the dark and the light flavor of the Catppuccin color scheme,
+  with the code colors of its style guide.
+* ``monokai_dark``: the colors of the Monokai color scheme by Wimer Hazenberg.
+* ``monokai_light``: a light theme derived from it.
+* ``linux``: the 16 basic colors only, such as the Linux console has.
+  A theme without high colors puts the 16-color fields of each palette entry in its high-color fields,
+  so the program draws with the terminal's own 16 colors on every terminal.
+
+Another distribution adds a theme by installing a module, ``urwid/display/themes/<name>.py``,
+with a :class:`~urwid.display.theming.Theme` named ``THEME``, and no ``__init__.py`` in that directory.
+:func:`~urwid.display.theming.available` then lists it and :func:`~urwid.display.theming.load` loads it.
+The distribution is installed where urwid is, such as the same virtual environment,
+because the package directory of urwid is where the theme modules are looked for.
+
+A theme also styles syntax tokens.
+:meth:`Theme.syntax_palette() <urwid.display.theming.Theme.syntax_palette>` returns a palette entry
+for each token type it styles, named by the ``pygments`` token type tuple, such as ``("Literal", "String")``,
+and :class:`~urwid.display.theming.Highlighter` colors the text of an :class:`Edit` with a ``pygments`` lexer
+in those entries::
+
+    from pygments.lexers import PythonLexer
+    from urwid.display import theming
+    from urwid.display.themes import monokai_dark
+
+    palette = [*monokai_dark.THEME.palette(entries), *monokai_dark.THEME.syntax_palette()]
+    edit = urwid.Edit(multiline=True, highlighter=theming.Highlighter(PythonLexer(), monokai_dark.THEME))
+
+A token type that the theme does not style takes the style of its nearest parent,
+so every ``pygments`` token type is drawn in a style of the theme or as plain text.
+The themes do not import ``pygments`` themselves.

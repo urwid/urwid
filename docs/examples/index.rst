@@ -50,7 +50,8 @@ Source: :doc:`code/edit`
 
 A file editor with syntax highlighting through the highlighter of Edit, Open and Save As dialogs built on
 FileChooser that veto ``"accept"`` to stay open while the choice is checked, a question before Save As replaces a
-file, and a classic menu bar of ActionMenu launchers.
+file, and a classic menu bar of ActionMenu launchers whose Theme menu redraws the editor, highlighting included,
+in any theme of ``urwid.display.themes``.
 A mouse drag selects text and draws the selection; Cut and Copy put it on the terminal's clipboard,
 on terminals that accept OSC 52 clipboard writes.
 
@@ -126,8 +127,8 @@ Source: :doc:`code/calc`
 
 A calculator with a decimal and a programmer tab over one display of big
 digits, which carries the number shown to the selected tab. It takes numeric
-keypad input, and has a theme pop-up that previews the palette until OK or
-Cancel, and a help dialog. The calculator logic is plain Python, kept apart
+keypad input, and has a menu bar like the editor's, whose Theme menu redraws it
+in any theme of ``urwid.display.themes``, and a help dialog. The calculator logic is plain Python, kept apart
 from the user interface in the same file
 
 

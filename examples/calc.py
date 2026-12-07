@@ -22,7 +22,7 @@
 # /// script
 # requires-python = ">=3.11"
 # dependencies = [
-#     "urwid>=5.1",
+#     "urwid>=5.3",
 # ]
 # ///
 """Example: a calculator with a Normal and a Programmer tab, showing its numbers in big digits.
@@ -32,14 +32,16 @@ The module has two parts, so that the user interface can be read on its own:
 - The calculator logic: :class:`Calculator` and its two subclasses, plain Python with no urwid in them.
 - The user interface: urwid widgets that show a calculator and send it the keys and the button presses.
 
+A menu bar opens with :kbd:`F10` or :kbd:`meta f`, :kbd:`meta t` and :kbd:`meta h`.
+:menuselection:`Theme`, or ``--theme`` at start, picks one of the themes of :mod:`urwid.display.themes`.
 The program reads only the keyboard and the mouse, and writes only to the terminal.
-It exits on :kbd:`F8` or the :guilabel:`Exit` button, with status 0.
+It exits on :kbd:`F8` or :menuselection:`File --> Exit`, with status 0.
 """
 
 from __future__ import annotations
 
 import abc
-import dataclasses
+import argparse
 import decimal
 import operator
 import string
@@ -48,11 +50,11 @@ import typing
 
 import urwid
 from urwid.command_map import Command
+from urwid.display import theming
 
 if typing.TYPE_CHECKING:
     from collections.abc import Callable, Hashable, Sequence
 
-    from urwid.widget.popup import PopUpParametersModel
 
 # Calculator logic: plain Python, no urwid.
 
@@ -416,71 +418,33 @@ PAD_WIDTH: typing.Final = 39
 OPERATOR_KEYS: typing.Final = frozenset("+-*/")
 
 
-@dataclasses.dataclass(frozen=True, slots=True, weakref_slot=True)
-class Theme:
-    """The colors of a theme, named after their role in the Monokai color scheme."""
-
-    background: str
-    panel: str  # buttons, bars and dialogs
-    text: str
-    comment: str
-    pink: str
-    orange: str
-    yellow: str
-    green: str
-    blue: str
-    purple: str
-
-
-#: the themes, from the Monokai color scheme and a light variant of it
-THEMES: typing.Final = {
-    "Monokai dark": Theme(
-        background="#272822",
-        panel="#3e3d32",
-        text="#f8f8f2",
-        comment="#75715e",
-        pink="#f92672",
-        orange="#fd971f",
-        yellow="#e6db74",
-        green="#a6e22e",
-        blue="#66d9ef",
-        purple="#ae81ff",
-    ),
-    "Monokai bright": Theme(
-        background="#fafafa",
-        panel="#e6e6dc",
-        text="#272822",
-        comment="#8a8670",
-        pink="#e0115f",
-        orange="#d75f00",
-        yellow="#998f00",
-        green="#5f8700",
-        blue="#0087af",
-        purple="#7a4ec4",
-    ),
-}
-
-#: palette entries: name, foreground and background field of :class:`Theme`, then the 16-color foreground, background
-#: and the monochrome setting, which are the same for every theme
+#: the theme module shown at start when ``--theme`` names no other
+DEFAULT_THEME: typing.Final = "monokai_dark"
+#: palette entries: name, 16-color foreground, background and monochrome setting, which are the same for every theme,
+#: then the roles of the theme's foreground and background
 ENTRIES: typing.Final = (
-    ("body", "text", "background", "light gray", "black", None),
-    ("header", "text", "panel", "white", "dark blue", None),
-    ("footer", "comment", "panel", "light gray", "dark blue", None),
-    ("key", "orange", "panel", "yellow", "dark blue", "bold"),
-    ("expression", "comment", "background", "dark gray", "black", None),
-    ("display", "purple", "background", "light magenta", "black", None),
-    ("error", "pink", "background", "light red", "black", None),
-    ("button", "text", "panel", "black", "light gray", None),
-    ("button focus", "background", "orange", "white", "brown", "standout"),
-    ("operator", "pink", "panel", "dark red", "light gray", None),
-    ("operator focus", "background", "pink", "white", "dark red", "standout"),
-    ("control", "blue", "panel", "dark blue", "light gray", None),
-    ("control focus", "background", "blue", "white", "dark blue", "standout"),
-    ("tab", "comment", "panel", "black", "light gray", None),
-    ("tab selected", "green", "background", "light green", "black", "bold"),
-    ("tab cursor", "background", "green", "black", "light green", "standout"),
-    ("disabled", "comment", "panel", "dark gray", "light gray", None),
-    ("dialog", "text", "panel", "black", "light gray", None),
+    ("body", "light gray", "black", None, "text", "background"),
+    ("footer", "light gray", "dark blue", None, "comment", "panel"),
+    ("key", "yellow", "dark blue", "bold", "orange", "panel"),
+    ("expression", "dark gray", "black", None, "comment", "background"),
+    ("display", "light magenta", "black", None, "purple", "background"),
+    ("error", "light red", "black", None, "red", "background"),
+    ("button", "black", "light gray", None, "text", "panel"),
+    ("button focus", "white", "brown", "standout", "background", "orange"),
+    ("operator", "dark red", "light gray", None, "red", "panel"),
+    ("operator focus", "white", "dark red", "standout", "background", "red"),
+    ("control", "dark blue", "light gray", None, "cyan", "panel"),
+    ("control focus", "white", "dark blue", "standout", "background", "cyan"),
+    ("tab", "black", "light gray", None, "comment", "panel"),
+    ("tab selected", "light green", "black", "bold", "green", "background"),
+    ("tab cursor", "black", "light green", "standout", "background", "green"),
+    ("disabled", "dark gray", "light gray", None, "comment", "panel"),
+    ("dialog", "black", "light gray", None, "text", "panel"),
+    ("menu", "white", "dark blue", None, "text", "panel"),
+    ("menu focus", "white", "brown", "standout", "background", "orange"),
+    ("menu key", "yellow", "dark blue", "bold", "orange,bold", "panel"),
+    ("menu key focus", "white,underline", "brown", "standout,underline", "background,underline", "orange"),
+    ("menu disabled", "dark gray", "dark blue", None, "comment", "panel"),
 )
 
 HELP: typing.Final = """\
@@ -494,21 +458,18 @@ Type on the keyboard or on the numeric keypad, or press the buttons with the mou
   Esc, Delete  clear
   F9           change the sign
   Alt+Left/Right  switch between the tabs
-  F1 help, F2 theme, F8 exit
+  F1 help, F2 theme menu, F8 exit
+  Alt+F, Alt+T, Alt+H or F10  open the menus
 
 The Programmer tab calculates with 32-bit integers and a sign."""
 
 
-def palette(theme: str) -> list[tuple[Hashable, str, str, str | None, str, str]]:
-    """Return the palette of *theme*.
+def palette(theme: str) -> list[theming.PaletteEntry]:
+    """Return the palette of the theme module *theme*, which is loaded the first time it is shown.
 
     Terminals with 256 colors or more get the colors of the theme, others get the same basic colors for every theme.
     """
-    colors = THEMES[theme]
-    return [
-        (name, foreground, background, mono, getattr(colors, foreground_role), getattr(colors, background_role))
-        for name, foreground_role, background_role, foreground, background, mono in ENTRIES
-    ]
+    return theming.load(theme).palette(ENTRIES)
 
 
 class Display(urwid.WidgetWrap[urwid.LineBox[urwid.AttrMap[urwid.Pile]]]):
@@ -709,90 +670,114 @@ class ProgrammerPane(CalculatorPane):
             self.display.show(self._integer)
 
 
-class ThemeButton(urwid.PopUpLauncher[urwid.Button]):
-    """A button that opens a pop-up with a radio button per theme.
+# BarMenu and MenuBar are the same as in edit.py: a change to one is made in both.
 
-    Selecting a radio button shows its theme at once.
-    :guilabel:`OK` keeps it; :guilabel:`Cancel`, :kbd:`Esc` and a click outside the pop-up show the saved theme again.
+
+class BarMenu(urwid.ActionMenu):
+    """A menu of the menu bar: its launcher is the bare label, with no indicator after it."""
+
+    menu_indicator = urwid.Text("")
+
+    def __init__(self, name: str, items: Sequence[urwid.MenuItem | None]) -> None:
+        """Make the menu *name*, whose first letter is its Alt shortcut, with the list *items*."""
+        super().__init__(
+            [" ", ("menu key", name[0]), name[1:] + " "],
+            items,
+            open_keys=("enter", " ", "down"),
+            pass_arrows_below=True,
+            show_keys=True,
+            attr_map="menu",
+            focus_map="menu focus",
+            disabled_map="menu disabled",
+            launcher_focus_map={None: "menu focus", "menu key": "menu key focus"},
+        )
+
+
+class MenuBar(urwid.WidgetWrap[urwid.Columns]):
+    """A row of :class:`urwid.ActionMenu` launchers that keeps exactly one list open while the user moves along it.
+
+    :kbd:`left` and :kbd:`right` in an open list move to the neighbouring menu and open it.
     """
 
-    def __init__(self, screen: urwid.BaseScreen) -> None:
-        """Wrap a :guilabel:`Theme` button that changes the palette of *screen*.
+    def __init__(self, menus: Sequence[urwid.ActionMenu]) -> None:
+        """Lay out *menus* left to right."""
+        self.menus = tuple(menus)
+        #: The launcher whose list is open, or ``None``.
+        self.open_owner: urwid.ActionMenu | None = None
+        for menu in self.menus:
+            urwid.connect_signal(menu, "open", MenuBar._opened, weak_args=[self])
+            urwid.connect_signal(menu, "close", MenuBar._closed, weak_args=[self])
+        super().__init__(urwid.Columns([(urwid.PACK, menu) for menu in self.menus]))
 
-        The first theme is the saved one.
-        """
-        super().__init__(urwid.Button("Theme", on_press=self._on_open), close_on_menu=True, close_on_click_outside=True)
+    def _opened(self, menu: urwid.ActionMenu) -> None:
+        """Record *menu* as the owner of the open list."""
+        self.open_owner = menu
+
+    def _closed(self, menu: urwid.ActionMenu) -> None:
+        """Clear the owner, unless a newer list opened before *menu* sent its late close."""
+        if self.open_owner is menu:
+            self.open_owner = None
+
+    def open_menu(self, index: int) -> None:
+        """Focus the menu at *index* and open its list, closing any other open list first."""
+        menu = self.menus[index]
+        if self.open_owner is not None and self.open_owner is not menu:
+            self.open_owner.close_pop_up()
+        self._w.focus_position = index
+        menu.open_pop_up()
+
+    def keypress(self, size: tuple[int], key: str) -> str | None:  # type: ignore[override]
+        """Move between menus; reopen the list on the newly focused menu when one was open."""
+        owner = self.open_owner
+        before = self._w.focus_position
+        result = super().keypress(size, key)
+        if owner is not None and self._w.focus_position != before:
+            self.menus[self._w.focus_position].open_pop_up()
+        return result
+
+
+class ThemeChoice:
+    """The theme the screen is drawn in, and the :guilabel:`Theme` menu that changes it."""
+
+    def __init__(self, screen: urwid.BaseScreen, name: str) -> None:
+        """Mark the theme module *name* as the one *screen* starts in; :meth:`choose` draws another one."""
         self._screen = screen
-        self.theme = next(iter(THEMES))  # the saved theme
-        self._shown = self.theme
+        #: The name of the theme module the screen is drawn in.
+        self.name = name
+        #: The :guilabel:`Theme` menu of the menu bar.
+        self.menu = BarMenu("Theme", self.items())
 
-    def create_pop_up(self) -> urwid.AttrMap[urwid.LineBox[urwid.Pile]]:
-        """Return the theme radio buttons over :guilabel:`OK` and :guilabel:`Cancel`."""
-        group: list[urwid.RadioButton] = []
-        radios = [
-            urwid.AttrMap(
-                urwid.RadioButton(
-                    group, name, state=name == self.theme, on_state_change=self._on_select, user_data=name
-                ),
-                None,
-                "button focus",
-            )
-            for name in THEMES
+    def items(self) -> list[urwid.MenuItem]:
+        """Return an item for each theme module, with the current one marked."""
+        return [
+            urwid.MenuItem(("* " if name == self.name else "  ") + name.replace("_", " ").title(), ("theme", name))
+            for name in theming.available()
         ]
-        buttons = urwid.Columns(
-            [
-                urwid.AttrMap(urwid.Button(label, on_press=callback, align=urwid.CENTER), None, "button focus")
-                for label, callback in (("OK", self._on_ok), ("Cancel", self._on_cancel))
-            ],
-            dividechars=2,
-        )
-        body = urwid.Pile([*radios, urwid.Divider(), buttons])
-        return urwid.AttrMap(urwid.LineBox(body, title="Theme"), "dialog")
 
-    def get_pop_up_parameters(self) -> PopUpParametersModel:
-        """Place the pop-up under the button.
-
-        It goes over the button when there is no room below, and it is as tall as its content.
-        """
-        return {"left": 0, "top": 1, "overlay_width": 26, "overlay_height": urwid.PACK, "anchor_height": 1}
-
-    def close_pop_up(self) -> None:
-        """Close the pop-up and show the saved theme.
-
-        :guilabel:`OK` saves the shown theme before it closes the pop-up.
-        """
-        self._show(self.theme)
-        super().close_pop_up()
-
-    def _show(self, theme: str) -> None:
-        """Draw the screen in *theme*."""
-        if theme != self._shown:
-            self._screen.register_palette(palette(theme), replace=True)
-            self._shown = theme
-
-    def _on_open(self, _button: urwid.Button) -> None:
-        """Open the pop-up when the button is pressed."""
-        self.open_pop_up()
-
-    def _on_select(self, _radio: urwid.RadioButton, state: bool, theme: str) -> None:
-        """Show the theme of a radio button that was selected."""
-        if state:
-            self._show(theme)
-
-    def _on_ok(self, _button: urwid.Button) -> None:
-        """Save the shown theme and close the pop-up."""
-        self.theme = self._shown
-        self.close_pop_up()
-
-    def _on_cancel(self, _button: urwid.Button) -> None:
-        """Close the pop-up, which shows the saved theme again."""
-        self.close_pop_up()
+    def choose(self, name: str) -> None:
+        """Draw the screen in the theme module *name*, and mark it in the menu."""
+        self.name = name
+        self._screen.register_palette(palette(name), replace=True)
+        self.menu.items = self.items()
 
 
-def main() -> int:
-    """Build the window, run the main loop until F8 or the Exit button, and return the exit status."""
+def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
+    """Parse the command line."""
+    parser = argparse.ArgumentParser(description="A calculator with a Normal and a Programmer tab.")
+    parser.add_argument(
+        "--theme",
+        choices=theming.available(),
+        default=DEFAULT_THEME,
+        help=f"the theme to start with (default: {DEFAULT_THEME}); the Theme menu changes it",
+    )
+    return parser.parse_args(argv)
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    """Build the window, run the main loop until F8 or :menuselection:`File --> Exit`, and return the exit status."""
+    args = parse_args(argv)
     screen = urwid.display.raw.Screen()
-    theme_button = ThemeButton(screen)
+    themes = ThemeChoice(screen, args.theme)
     display = Display()
     panes = (NormalPane(display), ProgrammerPane(display))
     tabs = urwid.Tabs(
@@ -814,30 +799,41 @@ def main() -> int:
 
     urwid.connect_signal(tabs, "focus changed", on_tab_changed)
 
-    def show_help(_button: urwid.Button | None = None) -> None:
-        if stack.depth == 0 and theme_button.pop_up_widget is None:
+    def show_help() -> None:
+        if stack.depth == 0:
             stack.open(help_dialog)
 
-    def exit_program(_button: urwid.Button | None = None) -> typing.NoReturn:
-        raise urwid.ExitMainLoop
+    def on_action(_menu: urwid.ActionMenu, item: urwid.MenuItem) -> None:
+        """Give the focus back to the calculator, then run the menu action *item*."""
+        body.focus_position = 2
+        match item.value:
+            case "exit":
+                raise urwid.ExitMainLoop
+            case "help":
+                show_help()
+            case ("theme", str() as name):
+                themes.choose(name)
+            case _:
+                raise ValueError(f"unknown menu action {item.value!r}")
 
-    header = urwid.Columns(
-        [
-            *(
-                (urwid.PACK, urwid.AttrMap(widget, None, "button focus"))
-                for widget in (
-                    urwid.Button("Help", on_press=show_help),
-                    theme_button,
-                    urwid.Button("Exit", on_press=exit_program),
-                )
-            ),
-            urwid.Text("Calculator ", align=urwid.RIGHT),
-        ],
-        dividechars=1,
+    menus = (
+        BarMenu("File", [urwid.MenuItem("Exit", "exit", key="x")]),
+        themes.menu,
+        BarMenu("Help", [urwid.MenuItem("Keys", "help", key="k")]),
     )
-    body = urwid.Pile([(urwid.PACK, urwid.AttrMap(header, "header")), (urwid.PACK, display), tabs])
+    for menu in menus:
+        urwid.connect_signal(menu, "action", on_action)
+    menu_bar = MenuBar(menus)
+    header = urwid.Columns([menu_bar, (urwid.PACK, urwid.Text("Calculator "))])
+    body = urwid.Pile([(urwid.PACK, urwid.AttrMap(header, "menu")), (urwid.PACK, display), tabs])
     body.focus_position = 2
-    keys = (("F1", "help"), ("F2", "theme"), ("F8", "exit"), ("Esc", "clear"), ("Alt+←/→", "tabs"))
+
+    def open_menu(index: int) -> None:
+        body.focus_position = 0
+        header.focus_position = 0
+        menu_bar.open_menu(index)
+
+    keys = (("F1", "help"), ("F2", "theme"), ("F10", "menu"), ("F8", "exit"), ("Esc", "clear"), ("Alt+←/→", "tabs"))
     footer = urwid.Text([part for key, action in keys for part in (("key", f" {key}"), f" {action} ")])
     frame: urwid.Frame[urwid.AttrMap[urwid.Pile], None, urwid.AttrMap[urwid.Text]] = urwid.Frame(
         urwid.AttrMap(body, "body"), footer=urwid.AttrMap(footer, "footer")
@@ -864,21 +860,29 @@ def main() -> int:
 
     def unhandled_input(key: str | tuple[str, int, int, int]) -> None:
         if key == "f8":
-            exit_program()
-        elif key == "f1":
-            show_help()
-        elif stack.depth == 0 and theme_button.pop_up_widget is None:
-            if key == "f2":
-                theme_button.open_pop_up()
-            # the keys the tab bar and the header leave unhandled go to the calculator of the selected tab
-            elif isinstance(key, str) and isinstance(tabs.focus, CalculatorPane):
+            raise urwid.ExitMainLoop
+        if stack.depth > 0 or not isinstance(key, str):
+            return
+        match key:
+            case "f1":
+                show_help()
+            case "meta f" | "f10":
+                open_menu(0)
+            case "meta t" | "f2":
+                open_menu(1)
+            case "meta h":
+                open_menu(2)
+            case "esc" if body.focus_position == 0 and menu_bar.open_owner is None:
+                body.focus_position = 2
+            # the keys the tab bar and the menu bar leave unhandled go to the calculator of the selected tab
+            case _ if isinstance(tabs.focus, CalculatorPane):
                 tabs.focus.press(key)
 
     urwid.command_map.bind(Command.NEXT_TAB, "meta right")
     urwid.command_map.bind(Command.PREVIOUS_TAB, "meta left")
     loop = urwid.MainLoop(
         stack,
-        palette(theme_button.theme),
+        palette(themes.name),
         screen=screen,
         unhandled_input=unhandled_input,
         pop_ups=True,

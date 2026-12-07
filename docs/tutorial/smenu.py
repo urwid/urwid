@@ -3,49 +3,51 @@ from __future__ import annotations
 import typing
 
 import urwid
+from urwid.display.themes import monokai_dark
 
 if typing.TYPE_CHECKING:
     from collections.abc import Iterable
 
-choices = ["Chapman", "Cleese", "Gilliam", "Idle", "Jones", "Palin"]
+CHOICES = ["Chapman", "Cleese", "Gilliam", "Idle", "Jones", "Palin"]
 
 
-def menu(title: str, choices_: Iterable[str]) -> urwid.ListBox:
-    body = [urwid.Text(title), urwid.Divider()]
-    for c in choices_:
-        button = urwid.Button(c)
-        urwid.connect_signal(button, "click", item_chosen, c)
-        body.append(urwid.AttrMap(button, None, focus_map="reversed"))
+def menu(title: str, choices: Iterable[str]) -> urwid.ListBox:
+    body: list[urwid.Widget] = [urwid.Text(("title", title)), urwid.Divider()]
+    for choice in choices:
+        button = urwid.Button(choice, on_press=item_chosen, user_data=choice)
+        body.append(urwid.AttrMap(button, None, focus_map="focus"))
     return urwid.ListBox(urwid.SimpleFocusListWalker(body))
 
 
-def item_chosen(button: urwid.Button, choice: str) -> None:
-    response = urwid.Text(["You chose ", choice, "\n"])
-    done = urwid.Button("Ok")
-    urwid.connect_signal(done, "click", exit_program)
-    main.original_widget = urwid.Filler(
-        urwid.Pile(
-            [
-                response,
-                urwid.AttrMap(done, None, focus_map="reversed"),
-            ]
-        )
-    )
+def item_chosen(_button: urwid.Button, choice: str) -> None:
+    response = urwid.Text(["You chose ", ("title", choice), "\n"])
+    done = urwid.Button("Ok", on_press=exit_program)
+    main.original_widget = urwid.Filler(urwid.Pile([response, urwid.AttrMap(done, None, focus_map="focus")]))
 
 
-def exit_program(button: urwid.Button) -> None:
+def exit_program(_button: urwid.Button) -> typing.NoReturn:
     raise urwid.ExitMainLoop
 
 
-main = urwid.Padding(menu("Pythons", choices), left=2, right=2)
+# The dark Monokai theme: (name, 16-color fg, 16-color bg, monochrome settings, foreground role, background role).
+PALETTE = monokai_dark.THEME.palette(
+    [
+        (None, "light gray", "black", "", "text", "panel"),
+        ("title", "yellow", "black", "bold", "yellow,bold", "panel"),
+        ("focus", "black", "dark cyan", "standout", "background", "cyan"),
+        ("shade", "dark gray", "black", "", "selection", "background"),
+    ]
+)
+
+main = urwid.Padding(menu("Pythons", CHOICES), left=1, right=1)
 top = urwid.Overlay(
-    main,
-    urwid.SolidFill("\N{MEDIUM SHADE}"),
+    urwid.LineBox(main),
+    urwid.AttrMap(urwid.SolidFill("\N{MEDIUM SHADE}"), "shade"),
     align=urwid.CENTER,
     width=(urwid.RELATIVE, 60),
     valign=urwid.MIDDLE,
     height=(urwid.RELATIVE, 60),
     min_width=20,
-    min_height=9,
+    min_height=11,
 )
-urwid.MainLoop(top, palette=[("reversed", "standout", "")]).run()
+urwid.MainLoop(top, PALETTE).run()
