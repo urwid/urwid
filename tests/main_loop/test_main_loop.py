@@ -60,6 +60,7 @@ class TestMainLoop(unittest.TestCase):
             event_loop=urwid.SelectEventLoop(),
         )
         received: list[bytes] = []
+        removed_by_callback: list[bool] = []
 
         def stop() -> typing.NoReturn:
             raise urwid.ExitMainLoop
@@ -69,6 +70,7 @@ class TestMainLoop(unittest.TestCase):
             if len(received) > 2:
                 stop()  # caps the b"" calls a watch left on the closed pipe makes on every pass
             if not data:
+                removed_by_callback.append(loop.remove_watch_pipe(pipe_wr))  # the watch is still there during the call
                 loop.event_loop.alarm(0.1, stop)  # time for a second b"" to arrive, counted from the first
 
         pipe_wr = loop.watch_pipe(on_data)
@@ -78,11 +80,12 @@ class TestMainLoop(unittest.TestCase):
         loop.event_loop.run()
 
         self.assertEqual([b"data", b""], received)
+        self.assertEqual([True], removed_by_callback)
         self.assertFalse(loop.remove_watch_pipe(pipe_wr))
 
     @unittest.skipIf(IS_WINDOWS, "selectors for pipe are not supported on Windows")
-    def test_watch_pipe_callback_raising_closes_read_end(self):
-        """A callback that raises leaves the watch removed and the read end closed, on data and at end of file."""
+    def test_watch_pipe_callback_raising(self):
+        """A callback that raises keeps the watch on data, and at end of file it removes it and closes the read end."""
         for use_async, at_end in ((False, True), (False, False), (True, True), (True, False)):
             with self.subTest(use_async=use_async, at_end=at_end):
                 if use_async:
@@ -104,7 +107,7 @@ class TestMainLoop(unittest.TestCase):
                     stop(data)
 
                 pipe_wr = loop.watch_pipe(stop_async if use_async else stop)
-                self.addCleanup(loop.remove_watch_pipe, pipe_wr)  # closes the read end the defect leaves open
+                self.addCleanup(loop.remove_watch_pipe, pipe_wr)  # closes a read end the test leaves open
                 _handle, pipe_rd = loop._watch_pipes[pipe_wr]
                 if at_end:
                     os.close(pipe_wr)
@@ -114,9 +117,14 @@ class TestMainLoop(unittest.TestCase):
                 loop.event_loop.alarm(5, stop)  # guard: the callback never runs
                 loop.event_loop.run()
 
-                self.assertFalse(loop.remove_watch_pipe(pipe_wr))
-                with self.assertRaises(OSError):
+                if at_end:
+                    self.assertFalse(loop.remove_watch_pipe(pipe_wr))
+                    with self.assertRaises(OSError):
+                        os.fstat(pipe_rd)
+                else:
+                    # A program may raise ExitMainLoop from the callback and keep writing to the pipe afterwards.
                     os.fstat(pipe_rd)
+                    self.assertTrue(loop.remove_watch_pipe(pipe_wr))
 
     @unittest.skipIf(IS_WINDOWS, "AsyncioEventLoop is not supported on Windows here")
     def test_watch_pipe_async_callback_reads_each_write_once(self):
