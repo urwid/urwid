@@ -1096,12 +1096,15 @@ or at ``("relative", percentage)``, where 0 is the left edge and 100 the right e
     >>> render_text(urwid.Padding(urwid.Text("Hi"), left=2, right=2), (10,))
     ['  Hi      ']
 
-``min_width`` is the smallest width a relative width shrinks to:
+``min_width`` is the smallest number of columns the widget gets, whichever ``width`` is used except ``'clip'``.
+A relative width shrinks no further than it, and a number or ``'pack'`` below it is raised to it:
 
     >>> render_text(urwid.Padding(urwid.Divider("-"), width=("relative", 50)), (10,))
     ['-----     ']
     >>> render_text(urwid.Padding(urwid.Divider("-"), width=("relative", 50), min_width=8), (10,))
     ['--------  ']
+    >>> render_text(urwid.Padding(urwid.Text("Hi", align="right"), width="pack", min_width=5), (10,))
+    ['   Hi     ']
 
 A widget that gets more columns than are available is given the available columns,
 A ``'clip'`` widget aligned left is cut on the right, one aligned right is cut on the left,

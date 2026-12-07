@@ -257,6 +257,11 @@ class PaddingTest(unittest.TestCase):
         self.assertEqual("Some text", str(canvas))
         self.assertEqual(width - 1, canvas.cols())
 
+        widget = urwid.Padding(urwid.Text("ab"), width=3, min_width=5)
+        with self.assertWarns(urwid.widget.PaddingWarning):
+            canvas = widget.render((4,))
+        self.assertEqual(4, canvas.cols())
+
     def ptest(self, desc, align, width, maxcol, left, right, min_width=None):
         p = urwid.Padding(urwid.Text(""), align, width, min_width)
         l, r = p.padding_values((maxcol,), False)
@@ -424,6 +429,33 @@ class PaddingTest(unittest.TestCase):
     def test_padding_values_pack_no_size(self) -> None:
         widget = urwid.Padding(urwid.Text("hi"), width=urwid.PACK)
         self.assertEqual((0, 0), widget.padding_values((), False))
+
+    def test_min_width_pack_and_given(self) -> None:
+        """min_width widens a pack and a given width the same way in pack(), render(), rows() and the cursor."""
+        for desc, widget, flow_text in (
+            (
+                "pack",
+                urwid.Padding(urwid.Text("Hi", align=urwid.RIGHT), width=urwid.PACK, min_width=5),
+                ["   Hi     "],
+            ),
+            (
+                "given",
+                urwid.Padding(urwid.Text("ab cd", align=urwid.RIGHT), width=3, min_width=5),
+                ["ab cd     "],
+            ),
+            (
+                "pack cursor",
+                urwid.Padding(urwid.SelectableIcon("hi", 1, align=urwid.RIGHT), width=urwid.PACK, min_width=6),
+                ["    hi    "],
+            ),
+        ):
+            with self.subTest(desc):
+                canvas = widget.render((), focus=True)
+                self.assertEqual(canvas.cursor, widget.get_cursor_coords(()))
+                self.assertEqual(widget.pack(()), (canvas.cols(), canvas.rows()))
+                self.assertEqual(widget.render((canvas.cols(),)).text, canvas.text)
+                self.assertEqual(flow_text, [line.decode("utf-8") for line in widget.render((10,)).text])
+                self.assertEqual(len(flow_text), widget.rows((10,)))
 
     def test_rows_clip(self) -> None:
         widget = urwid.Padding(urwid.Text("hi"), width="clip")

@@ -96,7 +96,8 @@ class Padding(WidgetDecoration[WrappedWidget], typing.Generic[WrappedWidget]):
             ``'clip'``
               to enable clipping mode for a fixed widget
 
-        :param min_width: the minimum number of columns for self.original_widget or ``None``
+        :param min_width: the minimum number of columns for self.original_widget or ``None``.
+            It widens a given, ``'pack'`` or relative width that is smaller, and does not apply to ``'clip'``.
 
         :param left: a fixed number of columns to pad on the left
 
@@ -284,7 +285,8 @@ class Padding(WidgetDecoration[WrappedWidget], typing.Generic[WrappedWidget]):
         """
         Return the size the widget would render as, for FIXED sizing.
 
-        A GIVEN width over a FIXED widget that is not FLOW takes the given width and the wrapped widget's rows.
+        A GIVEN width over a FIXED widget that is not FLOW takes the given width, widened to ``min_width``,
+        and the wrapped widget's rows.
 
         :raises PaddingError: this Padding uses ``CLIP``, which makes it FLOW-only.
             Its width type does not resolve to a fixed size.
@@ -302,9 +304,10 @@ class Padding(WidgetDecoration[WrappedWidget], typing.Generic[WrappedWidget]):
         w_sizing = self.original_widget.sizing()
 
         if self._width_type == WHSettings.GIVEN:
+            width_amount = max(typing.cast("int", self._width_amount), self.min_width or 1)
             if Sizing.FLOW not in w_sizing and Sizing.FIXED in w_sizing:
                 _cols, rows = self.original_widget.pack((), focus)
-                return max(typing.cast("int", self._width_amount), self.min_width or 1) + expand, rows
+                return width_amount + expand, rows
 
             if Sizing.FLOW not in w_sizing:
                 warnings.warn(
@@ -320,10 +323,8 @@ class Padding(WidgetDecoration[WrappedWidget], typing.Generic[WrappedWidget]):
                         obj=self.original_widget,
                     )
 
-            width_amount = typing.cast("int", self._width_amount)
-
             return (
-                max(width_amount, self.min_width or 1) + expand,
+                width_amount + expand,
                 typing.cast("AbstractFlowWidget", self.original_widget).rows((width_amount,), focus),
             )
 
@@ -333,7 +334,7 @@ class Padding(WidgetDecoration[WrappedWidget], typing.Generic[WrappedWidget]):
                 PaddingWarning,
                 stacklevel=3,
             )
-        width, height = self.original_widget.pack(size, focus)
+        width, height = self.original_widget.pack(self._original_fixed_render_size(focus=focus), focus)
 
         if self._width_type == WHSettings.PACK:
             return max(width, self.min_width or 1) + expand, height
@@ -353,7 +354,7 @@ class Padding(WidgetDecoration[WrappedWidget], typing.Generic[WrappedWidget]):
         Render the Padding and return the resulting canvas.
 
         :raises ValueError: the Padding is empty and no *size* was given.
-        :warns PaddingWarning: the width is GIVEN and *size* is too narrow for it.
+        :warns PaddingWarning: the width is GIVEN and *size* is too narrow for that width widened to ``min_width``.
         """
         left, right = self.padding_values(size, focus)
 
@@ -361,22 +362,17 @@ class Padding(WidgetDecoration[WrappedWidget], typing.Generic[WrappedWidget]):
             canv = self._original_widget.render((), focus)
         elif size:
             maxcol = size[0] - (left + right)
-            if self._width_type == WHSettings.GIVEN and maxcol < self._width_amount:  # type: ignore[operator]
+            if self._width_type == WHSettings.GIVEN and maxcol < (
+                width_amount := max(typing.cast("int", self._width_amount), self.min_width or 0)
+            ):
                 warnings.warn(
-                    f"{self}.render(size={size}, focus={focus}): too narrow size ({maxcol!r} < {self._width_amount!r})",
+                    f"{self}.render(size={size}, focus={focus}): too narrow size ({maxcol!r} < {width_amount!r})",
                     PaddingWarning,
                     stacklevel=3,
                 )
             canv = self._original_widget.render((maxcol, *size[1:]), focus)
-        elif self._width_type == WHSettings.GIVEN:
-            w_sizing = self._original_widget.sizing()
-            if Sizing.FLOW not in w_sizing and Sizing.FIXED in w_sizing:
-                # padding_values() clips or pads the widget's own width to the given width.
-                canv = self._original_widget.render((), focus)
-            else:
-                canv = self._original_widget.render((typing.cast("int", self._width_amount),), focus)
         else:
-            canv = self._original_widget.render((), focus)
+            canv = self._original_widget.render(self._original_fixed_render_size(focus=focus), focus)
 
         if canv.cols() == 0:
             if not size:
@@ -392,6 +388,24 @@ class Padding(WidgetDecoration[WrappedWidget], typing.Generic[WrappedWidget]):
             canv.pad_trim_left_right(left, right)
 
         return canv
+
+    def _original_fixed_render_size(self, *, focus: bool) -> tuple[()] | tuple[int]:
+        """Return the size the original widget is rendered at when this Padding renders without a size.
+
+        A widget that is not FIXED-only is rendered at a GIVEN width widened to ``min_width``.
+        A FLOW widget under a ``'pack'`` width is rendered at ``min_width`` when that is wider than its own width.
+        Any other widget is rendered at its own fixed size, and padding_values() pads or clips it.
+        """
+        w_sizing = self._original_widget.sizing()
+        if self._width_type == WHSettings.GIVEN:
+            if Sizing.FLOW in w_sizing or Sizing.FIXED not in w_sizing:
+                return (max(typing.cast("int", self._width_amount), self.min_width or 0),)
+            return ()
+        if self._width_type == WHSettings.PACK and self.min_width is not None and Sizing.FLOW in w_sizing:
+            width, _rows = self._original_widget.pack((), focus)
+            if self.min_width > width:
+                return (self.min_width,)
+        return ()
 
     def padding_values(
         self,
@@ -425,9 +439,13 @@ class Padding(WidgetDecoration[WrappedWidget], typing.Generic[WrappedWidget]):
                 maxcol = size[0]
                 maxwidth = max(maxcol - self.left - self.right, self.min_width or 0)
                 (width, _ignore) = self._original_widget.pack((maxwidth,), focus=focus)
+                width = max(width, self.min_width or 0)
             else:
                 (width, _ignore) = self._original_widget.pack((), focus=focus)
-                maxcol = width + self.left + self.right
+                maxcol = max(width, self.min_width or 0) + self.left + self.right
+                if Sizing.FLOW in self._original_widget.sizing():
+                    # render() draws a FLOW widget at the widened width, so no padding is added for min_width.
+                    width = maxcol - self.left - self.right
 
             return calculate_left_right_padding(
                 maxcol,
@@ -439,6 +457,10 @@ class Padding(WidgetDecoration[WrappedWidget], typing.Generic[WrappedWidget]):
                 self.left,
                 self.right,
             )
+
+        width_amount = typing.cast("int", self._width_amount)
+        if self._width_type == WHSettings.GIVEN:
+            width_amount = max(width_amount, self.min_width or 0)
 
         if size:
             maxcol = size[0]
@@ -457,7 +479,7 @@ class Padding(WidgetDecoration[WrappedWidget], typing.Generic[WrappedWidget]):
                     self.left,
                     self.right,
                 )
-            maxcol = typing.cast("int", self._width_amount) + self.left + self.right
+            maxcol = width_amount + self.left + self.right
         else:
             maxcol = (
                 max(
@@ -473,7 +495,7 @@ class Padding(WidgetDecoration[WrappedWidget], typing.Generic[WrappedWidget]):
             self._align_type,
             self._align_amount,
             self._width_type,
-            typing.cast("int", self._width_amount),
+            width_amount,
             self.min_width,
             self.left,
             self.right,
@@ -500,7 +522,7 @@ class Padding(WidgetDecoration[WrappedWidget], typing.Generic[WrappedWidget]):
         if size:
             maxvals = (size[0] - left - right, *size[1:])
             return self._original_widget.keypress(maxvals, key)
-        return self._original_widget.keypress((), key)
+        return self._original_widget.keypress(self._original_fixed_render_size(focus=True), key)
 
     def get_cursor_coords(self, size: tuple[()] | tuple[int] | tuple[int, int]) -> tuple[int, int] | None:
         """Return the (x,y) coordinates of cursor within self._original_widget."""
@@ -513,7 +535,7 @@ class Padding(WidgetDecoration[WrappedWidget], typing.Generic[WrappedWidget]):
             if maxvals[0] == 0:
                 return None
         else:
-            maxvals = ()
+            maxvals = self._original_fixed_render_size(focus=True)
 
         if (coords := self._original_widget.get_cursor_coords(maxvals)) is not None:
             x, y = coords
@@ -540,7 +562,7 @@ class Padding(WidgetDecoration[WrappedWidget], typing.Generic[WrappedWidget]):
             maxvals = (maxcol - left - right, *size[1:])
         else:
             maxcol = self.pack((), True)[0]
-            maxvals = ()
+            maxvals = self._original_fixed_render_size(focus=True)
 
         if isinstance(x, int):
             if x < left:
@@ -571,7 +593,7 @@ class Padding(WidgetDecoration[WrappedWidget], typing.Generic[WrappedWidget]):
                 return False
             maxvals = (maxcol - left - right, *size[1:])
         else:
-            maxvals = ()
+            maxvals = self._original_fixed_render_size(focus=focus)
 
         return self._original_widget.mouse_event(maxvals, event, button, col - left, row, focus)
 
@@ -587,7 +609,7 @@ class Padding(WidgetDecoration[WrappedWidget], typing.Generic[WrappedWidget]):
         if size:
             maxvals = (size[0] - left - right, *size[1:])
         else:
-            maxvals = ()
+            maxvals = self._original_fixed_render_size(focus=True)
 
         x: int | Literal["left", "right", Align.LEFT, Align.RIGHT] | None = self._original_widget.get_pref_col(maxvals)
         if isinstance(x, int):
