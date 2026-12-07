@@ -102,6 +102,11 @@ ANSI text
 
 .. autofunction:: canvas_to_ansi
 
+HTML text
+---------
+
+.. autofunction:: canvas_to_html
+
 HTML fragment
 -------------
 

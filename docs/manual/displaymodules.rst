@@ -424,6 +424,7 @@ These fragments can be included in HTML documents.
 They render properly in any browser that uses a monospaced font for text in ``<pre>`` tags.
 The text of an HTML screenshot is searchable and selectable in a web browser,
 and the screenshot shrinks and grows when the user changes the browser's text size.
+:func:`display.canvas_to_html` writes one rendered canvas the same way, without simulated input.
 
 The screenshots in this documentation are not made with this module.
 They are taken from xterm, driven by xdotool.

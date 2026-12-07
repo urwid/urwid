@@ -22,15 +22,16 @@
 
 from __future__ import annotations
 
-import html
-import pathlib
 import typing
 
-from urwid import _deprecation, str_util
+from urwid import _deprecation
 from urwid.event_loop import ExitMainLoop
-from urwid.util import get_encoding
 
-from .common import AttrSpec, BaseScreen, _browser_href, attr_spec_to_css
+from ._html import (  # pylint: disable=unused-import  # html_span is a public name of this module
+    canvas_to_html,
+    html_span,  # noqa: F401  # a public name of this module
+)
+from .common import BaseScreen
 
 if typing.TYPE_CHECKING:
     from typing import Literal
@@ -44,16 +45,6 @@ if typing.TYPE_CHECKING:
     from typing_extensions import deprecated
 else:
     from urwid._deprecation import deprecated
-
-# replace control characters with ?'s
-_trans_table = str.maketrans(dict.fromkeys(range(32), "?"))
-
-# The animation a blinking span names, from the web display's style sheet so both pages blink alike.
-_BLINK_KEYFRAMES: typing.Final = next(
-    line
-    for line in pathlib.Path(__file__).with_name("_web.css").read_text("utf-8").splitlines()
-    if line.startswith("@keyframes urwid-blink ")
-)
 
 _default_foreground = "black"
 _default_background = "light gray"
@@ -110,46 +101,12 @@ class HtmlGenerator(BaseScreen):
         Append it to HtmlGenerator.fragments list.
         A fragment with blinking text starts with the ``<style>`` element that defines its animation.
 
-        :raises ValueError: *canvas* does not have the number of rows given by *size*.
+        :raises ValueError: *canvas* does not have the number of rows given by *size*,
+            or :attr:`colors` is not 1, 16, 88, 256 or 2**24.
         """
-        # collect output in l
-        lines = []
-        blinks = False
-
-        _cols, rows = size
-
-        if canvas.rows() != rows:
-            raise ValueError(rows)
-
-        if canvas.cursor is not None:
-            cx, cy = canvas.cursor
-        else:
-            cx = cy = -1  # no cursor: matches no row
-
-        for y, row in enumerate(canvas.content()):
-            col = 0
-
-            for a, _cs, run in row:
-                t_run = run.decode(get_encoding(), "replace").translate(_trans_table)
-                # the page draws any RGB color, so every color is kept as it is
-                aspec = self._drawn_attr(a, {1: 1, 16: 0, 88: 2, 256: 3, 2**24: 4}[self.colors], 16777216)
-                blinks = blinks or aspec.blink
-
-                if y == cy and col <= cx:
-                    run_width = str_util.calc_width(t_run, 0, len(t_run))
-                    if col + run_width > cx:
-                        lines.append(html_span(t_run, aspec, cx - col))
-                    else:
-                        lines.append(html_span(t_run, aspec))
-                    col += run_width
-                else:
-                    lines.append(html_span(t_run, aspec))
-
-            lines.append("\n")
-
-        # add the fragment to the list
-        style = f"<style>{_BLINK_KEYFRAMES}</style>" if blinks else ""
-        self.fragments.append(f"{style}<pre>{''.join(lines)}</pre>")
+        if canvas.rows() != size[1]:
+            raise ValueError(size[1])
+        self.fragments.append(canvas_to_html(canvas, screen=self, colors=self.colors))  # type: ignore[arg-type]
 
     def get_cols_rows(self) -> tuple[int, int]:
         """Return the next screen size in HtmlGenerator.sizes.
@@ -176,35 +133,6 @@ class HtmlGenerator(BaseScreen):
         if raw_keys:
             return (self.keys.pop(0), [])
         return self.keys.pop(0)
-
-
-def html_span(s: str, aspec: AttrSpec, cursor: int = -1) -> str:
-    """Wrap *s* in an HTML ``<span>`` styled from *aspec*, splitting it around *cursor* when given a valid index.
-
-    Each non-empty piece is also wrapped in an ``<a>`` element when *aspec* has a hyperlink
-    with a scheme a browser may follow (see :ref:`hyperlinks`).
-    """
-    html_fg, html_bg, extra = attr_spec_to_css(aspec)
-    href = _browser_href(aspec.hyperlink) if aspec.hyperlink is not None else None
-
-    def _span(fg: str, bg: str, string: str) -> str:
-        if not s:
-            return ""
-        span = f'<span style="color:{fg};background:{bg}{extra}">{html.escape(string)}</span>'
-        if href is None or not string:
-            return span
-        return f'<a href="{html.escape(href, quote=True)}">{span}</a>'
-
-    if cursor >= 0:
-        c_off, _ign = str_util.calc_text_pos(s, 0, len(s), cursor)
-        c2_off = str_util.move_next_char(s, c_off, len(s))
-        return (
-            _span(html_fg, html_bg, s[:c_off])
-            + _span(html_bg, html_fg, s[c_off:c2_off])
-            + _span(html_fg, html_bg, s[c2_off:])
-        )
-
-    return _span(html_fg, html_bg, s)
 
 
 @deprecated(
