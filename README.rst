@@ -57,8 +57,9 @@ Windows support is limited to the Windows 10+ due to ANSI support requirement.
 2. ZMQEventLoop.
 
 * Supported from the terminal emulation: ``Terminal`` with a child process on a Windows pseudoconsole
-  (``ConPtyTransport``), ``Terminal`` over a ``TerminalTransport``, such as a ``ThreadedTransport`` over a socket or
-  an SSH channel, and ``TerminalOutput``, ``TermCanvas``, ``TermCharset`` and ``TermModes``.
+  (``ConPtyTransport``), which takes keys as Windows console input records (win32-input-mode), ``Terminal`` over a
+  ``TerminalTransport``, such as a ``ThreadedTransport`` over a socket or an SSH channel, and ``TerminalOutput``,
+  ``TermCanvas``, ``TermCharset`` and ``TermModes``.
 
 * Special requirements:
 

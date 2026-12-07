@@ -1,13 +1,48 @@
 from __future__ import annotations
 
+import json
 import os
+import pathlib
 import selectors
 import sys
+import tempfile
 import time
 import unittest
 
 import urwid
 from tests.vterm.test_threaded_transport import WAIT, read_until_eof
+from urwid.vterm._keys import KEY_TRANSLATIONS, _xterm_key_sequence
+from urwid.vterm._win32_keys import _win32_key_records
+
+#: a child that reads console input records with no VT input mode, so the pseudoconsole translates what it is sent,
+#: and writes each key record to the file named by its argument, until it reads "q"; its first line says it is ready
+_KEY_RECORD_DUMP = """
+import ctypes, json, sys
+from ctypes import wintypes
+
+class KeyEvent(ctypes.Structure):
+    _fields_ = [("down", wintypes.BOOL), ("repeat", wintypes.WORD), ("vk", wintypes.WORD), ("scan", wintypes.WORD),
+                ("char", wintypes.WCHAR), ("state", wintypes.DWORD)]
+
+class InputRecord(ctypes.Structure):
+    _fields_ = [("type", wintypes.WORD), ("key", KeyEvent)]
+
+kernel32 = ctypes.windll.kernel32
+handle = kernel32.GetStdHandle(-10)
+kernel32.SetConsoleMode(handle, 0)
+print("ready", flush=True)
+record, read, events = InputRecord(), wintypes.DWORD(), []
+while kernel32.ReadConsoleInputW(handle, ctypes.byref(record), 1, ctypes.byref(read)):
+    if record.type != 1:
+        continue
+    key = record.key
+    if key.char == "q":
+        break
+    # the modifier and enhanced-key bits; the lock bits follow the host's keyboard
+    events.append([key.vk, key.scan, ord(key.char), int(bool(key.down)), key.state & 0x11F])
+with open(sys.argv[1], "w", encoding="ascii") as dump:
+    json.dump(events, dump)
+"""
 
 
 @unittest.skipUnless(sys.platform == "win32", "the pseudoconsole exists on Windows only")
@@ -19,8 +54,14 @@ class ConPtyWindowsTest(unittest.TestCase):
         # closing a pseudoconsole changed in build 26100, so a result means something only with the build
         print(f"Windows build {sys.getwindowsversion().build}")  # noqa: T201
 
-    def started(self, code: str, env: dict[str, str] | None = None) -> urwid.ConPtyTransport:
-        transport = urwid.ConPtyTransport([sys.executable, "-c", code], env)
+    def started(
+        self,
+        code: str,
+        env: dict[str, str] | None = None,
+        *,
+        args: tuple[str, ...] = (),
+    ) -> urwid.ConPtyTransport:
+        transport = urwid.ConPtyTransport([sys.executable, "-c", code, *args], env)
         transport.start(80, 24)
         self.addCleanup(transport.close)
         return transport
@@ -80,3 +121,39 @@ class ConPtyWindowsTest(unittest.TestCase):
         transport.close()
         self.assertLess(time.monotonic() - started, 3.0)
         self.assertIsNotNone(transport.exit_status)
+
+    def test_win32_input_records_match_the_xterm_keys(self) -> None:
+        """Give a program the same key records for a key sent as win32 input records as for its xterm form.
+
+        The pseudoconsole's own translation of the xterm form is the reference for the keys xterm can carry.
+        The xterm forms go first, because after the first record the pseudoconsole reads CSI 1 ; m R as a cursor
+        position report rather than as F3.
+        """
+        keys = (
+            "up",
+            "ctrl home",
+            "shift end",
+            "page down",
+            "delete",
+            "f1",
+            "meta f4",
+            "shift f5",
+            "ctrl f12",
+            "enter",
+            "tab",
+        )
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        dump = pathlib.Path(directory.name) / "records.json"
+        transport = self.started(_KEY_RECORD_DUMP, args=(str(dump),))
+        self.read_until(transport, b"ready")
+        for key in keys:
+            transport.write((_xterm_key_sequence(key, cursor_keys_application=False) or KEY_TRANSLATIONS[key]).encode())
+        for key in keys:
+            transport.write(_win32_key_records(key, None).encode())  # type: ignore[union-attr]
+        transport.write(b"q")
+        read_until_eof(transport)
+        # the pseudoconsole wraps a modified key of the xterm form in presses of Shift, Ctrl and Alt of its own
+        events = [event for event in json.loads(dump.read_text(encoding="ascii")) if event[0] not in {0x10, 0x11, 0x12}]
+        self.assertEqual(len(events), 4 * len(keys), events)
+        self.assertEqual(events[: 2 * len(keys)], events[2 * len(keys) :])

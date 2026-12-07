@@ -226,3 +226,41 @@ Without these flags, the Terminal passes ENTER, TAB, BACKSPACE and ESC with modi
 It does the same for ``xterm-256color``, except for Shift+TAB, which is sent as ``CSI Z``.
 So ``'ctrl enter'`` arrives as ENTER.
 It returns the other keys that have no legacy encoding, such as ``'super a'``.
+
+.. _terminal-win32-input:
+
+win32-input-mode on Windows
+---------------------------
+
+A Windows pseudoconsole sets win32-input-mode (DEC private mode 9001) when it starts.
+Under the ``"conpty"`` terminal type the Terminal then sends keys as Windows console input records,
+``CSI Vk ; Sc ; Uc ; Kd ; Cs ; Rc _``, so a console program reads them with the virtual key, the scan code and the
+modifiers a Windows keyboard gives:
+
+* The named keys are sent as records with any modifiers: ENTER, TAB, BACKSPACE, ESC, the cursor and editing keys,
+  F1 to F24, the lock keys, PRINT SCREEN, PAUSE, MENU, the media and volume keys, and the left and right SHIFT, CTRL
+  and ALT keys.
+  So ``'shift enter'``, ``'ctrl backspace'`` and ``'ctrl f3'`` reach the program as they were pressed.
+* A letter, a digit or SPACE is sent as records only with modifiers the legacy keys cannot carry, such as
+  ``'ctrl 1'`` or ``'shift ctrl a'``.
+* Text, CTRL or META with a letter, pasted text, and mouse, focus and query reports are sent as without the mode;
+  the pseudoconsole turns text into key events with the keyboard layout of the host.
+* Each key is sent as a key press record followed by a key release record, because urwid reports no key releases.
+  The repeat count is always 1.
+* The kitty keyboard protocol takes precedence while the child has set its flags, as in Windows Terminal.
+* RIS ends the mode and DECSTR keeps it.
+  The other terminal types do not recognise the mode, and DECRQM reports it as not recognised under them.
+* ``term="xterm-256color"`` keeps xterm's keys for a child on a pseudoconsole.
+
+Known gaps:
+
+* CTRL with punctuation that has no control character, such as ``'ctrl .'``, is not sent, because the virtual key of
+  a punctuation key depends on the keyboard layout.
+  CTRL with ``@``, ``[``, ``\``, ``]``, ``^`` or ``_`` is sent as its control character.
+* CTRL or SHIFT with a letter outside ASCII, such as CTRL with a Cyrillic letter, is not sent.
+  META with such a letter is sent as ESC and the letter.
+* ``super`` and ``hyper`` have no bit in a record, so such keys are not sent, as without the mode.
+* The keypad keys are sent as the main keys, because urwid gives them the names of the main keys, and Alt with
+  keypad digits cannot be sent.
+* The records follow Microsoft's documentation of virtual keys and scan codes.
+  The scan codes of the letters and digits are those of their place on the US layout.

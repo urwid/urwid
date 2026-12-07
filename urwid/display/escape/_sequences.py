@@ -113,6 +113,9 @@ class PrivateMode(enum.StrEnum):
     # A Terminal always sends Meta and Alt as ESC and the key, so it recognises these and does not track them.
     META_SENDS_ESCAPE = "1036"
     ALT_SENDS_ESCAPE = "1039"
+    # Keys as Windows console input records, CSI Vk ; Sc ; Uc ; Kd ; Cs ; Rc _; a Windows pseudoconsole sets it, and a
+    # Terminal acts on it only under the "conpty" terminal type.
+    WIN32_INPUT = "9001"
 
     # Alternate screen
     # The alternate screen (47, 1047, 1049) and the cursor saved as DECSC saves it (1048); a Terminal implements them

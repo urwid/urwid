@@ -193,6 +193,10 @@ class _ModesCanvas(_EditingCanvas):
                 self.modes.focus_reporting = flag
             elif private_mode == PrivateMode.ALTERNATE_SCROLL:
                 self.modes.alternate_scroll = flag
+            elif private_mode == PrivateMode.WIN32_INPUT:
+                # a Windows pseudoconsole asks for the mode; the other terminal types do not recognise it
+                if self.term_type == "conpty":
+                    self.modes.win32_input = flag
             elif private_mode == PrivateMode.IN_BAND_RESIZE:
                 self.modes.in_band_resize = flag
                 # the mode asks for a report of the current size on each set, also when it was already set
@@ -248,6 +252,8 @@ class _ModesCanvas(_EditingCanvas):
                 return modes.synchronized_output
             case PrivateMode.IN_BAND_RESIZE:
                 return modes.in_band_resize
+            case PrivateMode.WIN32_INPUT:
+                return modes.win32_input if self.term_type == "conpty" else None
             case _ if mode == PrivateMode.MOUSE_X10 or mode in _MOUSE_TRACKING_MODES:
                 return modes.mouse_tracking == mode
             case _ if mode in _MOUSE_ENCODING_MODES:

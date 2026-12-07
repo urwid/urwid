@@ -141,7 +141,8 @@ class Terminal(_TerminalInput):
         and ``"xterm-256color"`` follows xterm, in the keys sent and in the control functions read,
         as :ref:`the manual <basic-grafic-widgets>` describes.
         ``"conpty"`` is the type of a Windows pseudoconsole, which writes xterm's control functions and takes
-        xterm's keys.
+        xterm's keys, or Windows console input records once it sets win32-input-mode (9001), as
+        :ref:`the manual <terminal-win32-input>` describes.
         ``None`` means ``"conpty"`` for a child on a pseudoconsole, and ``"linux"`` otherwise.
         A child on a pty is given it as ``TERM``; what the peer of another transport takes the terminal to be is
         that transport's business.
