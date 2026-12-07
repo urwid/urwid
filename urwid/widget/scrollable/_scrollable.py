@@ -69,6 +69,10 @@ class Scrollable(WidgetDecoration[WrappedScrollWidget]):
     - A notch of the horizontal mouse wheel, or of the vertical wheel with :kbd:`shift`, scrolls by a column.
     - A cursor of the wrapped widget that moved is scrolled into view, as it is vertically.
 
+    :kbd:`page up` and :kbd:`page down` that the wrapped widget returns scroll the view by a page.
+    With :attr:`page_keys` set to ``"cursor"`` they move the cursor of the wrapped widget by a page instead,
+    as a text editor does, and the view moves by the same rows, so the cursor keeps its row on the screen.
+
     .. deprecated:: 5.3.0
         Setting ``automove_cursor_on_scroll`` on the wrapped container is deprecated.
         With it set, :meth:`render` moves the focus of the container to the first selectable child in view
@@ -124,6 +128,7 @@ class Scrollable(WidgetDecoration[WrappedScrollWidget]):
         delegate_selectable: bool = False,
         flow: bool = False,
         natural_width: bool = False,
+        page_keys: Literal["view", "cursor"] = "view",
     ) -> None:
         """Make a fixed or flow widget scrollable.
 
@@ -146,9 +151,12 @@ class Scrollable(WidgetDecoration[WrappedScrollWidget]):
         :param natural_width: render a FLOW *widget* at its natural width, so that long lines scroll sideways;
             see :attr:`natural_width`.
             A FIXED-only *widget* is always rendered at its natural width.
+        :param page_keys: what :kbd:`page up` and :kbd:`page down` move, the view or the cursor;
+            see :attr:`page_keys`.
 
         :raises ValueError: *widget* is neither a FIXED nor a FLOW widget.
         :raises ValueError: *flow* is set and *widget* is not a FLOW widget.
+        :raises ValueError: *page_keys* is neither ``"view"`` nor ``"cursor"``.
         """
         widget_sizing = widget.sizing()
         if not widget_sizing & frozenset((Sizing.FIXED, Sizing.FLOW)):
@@ -167,11 +175,36 @@ class Scrollable(WidgetDecoration[WrappedScrollWidget]):
         # whether render() has warned that the wrapped widget sets automove_cursor_on_scroll
         self._automove_warned = False
         self.force_forward_keypress = force_forward_keypress
+        self._page_keys: Literal["view", "cursor"] = "view"
+        self.page_keys = page_keys
         # whether selectable() asks the wrapped widget instead of reporting True
         self.delegate_selectable = delegate_selectable
         super().__init__(widget)
         self.flow = flow
         self.natural_width = natural_width
+
+    @property
+    def page_keys(self) -> Literal["view", "cursor"]:
+        """What :kbd:`page up` and :kbd:`page down` move.
+
+        ``"view"`` scrolls the view by a page.
+        ``"cursor"`` moves the cursor of the wrapped widget by a page, to the row a page up or down,
+        or to the first or the last row when that is closer, at the column a vertical move keeps.
+        The view moves by the same rows, within the content.
+        A key with the cursor already on that first or last row is returned.
+        A wrapped widget that shows no cursor, or has no ``get_pref_col`` and ``move_cursor_to_coords``,
+        scrolls the view as with ``"view"``, and so does one that refuses the row, such as an :class:`Edit`
+        for a row of its caption or a :class:`Pile` for a row of a widget that is not selectable.
+
+        :raises ValueError: on assignment, the value is neither ``"view"`` nor ``"cursor"``.
+        """
+        return self._page_keys
+
+    @page_keys.setter
+    def page_keys(self, value: Literal["view", "cursor"]) -> None:
+        if value not in {"view", "cursor"}:
+            raise ValueError(f"page_keys must be 'view' or 'cursor', not {value!r}")
+        self._page_keys = value
 
     def render(
         self,
@@ -329,6 +362,8 @@ class Scrollable(WidgetDecoration[WrappedScrollWidget]):
         A scrolling key that would not move the view is returned, so that a container can move the focus instead.
         That is a key towards an end the view already shows, or any scrolling key while the content fits,
         which is always the case at a flow *size*.
+        With :attr:`page_keys` set to ``"cursor"``, :kbd:`page up` and :kbd:`page down` move the cursor instead,
+        and are returned when the cursor is already on the first or the last row.
         :kbd:`left` and :kbd:`right` scroll the columns, as the class documentation describes.
         """
         from urwid.command_map import Command
@@ -370,6 +405,10 @@ class Scrollable(WidgetDecoration[WrappedScrollWidget]):
 
         if len(size) == 1:
             return key
+        if self._page_keys == "cursor" and action in {SCROLL_PAGE_UP, SCROLL_PAGE_DOWN}:
+            moved = self._page_cursor(size, -1 if action == SCROLL_PAGE_UP else 1)
+            if moved is not None:
+                return None if moved else key
         cursor = self._ow_cursor(size)
         rows = self.rows_max(size, True)
         # The key replaces a scroll still pending from an earlier key, so it is taken when it moves the view
@@ -429,6 +468,33 @@ class Scrollable(WidgetDecoration[WrappedScrollWidget]):
             )
 
         return False
+
+    def _page_cursor(self, size: tuple[int, int], step: int) -> bool | None:
+        """Move the cursor of the wrapped widget, and the view with it, by a page in the direction of *step*.
+
+        :returns: whether the cursor moved, ``False`` when it is already on the first or the last row,
+            or ``None`` when the wrapped widget shows no cursor, cannot move it or refuses the row,
+            and the view scrolls instead.
+        """
+        ow = self._original_widget
+        cursor = self._ow_cursor(size)
+        if cursor is None or not hasattr(ow, "move_cursor_to_coords") or not hasattr(ow, "get_pref_col"):
+            return None
+        maxrow = size[1]
+        rows = self.rows_max(size, True)
+        col, row = cursor
+        target = min(max(row + step * max(1, maxrow - 1), 0), rows - 1)
+        if target == row:
+            return False
+        ow_size = self._get_original_widget_size(size, True)
+        pref_col = ow.get_pref_col(ow_size)
+        trim_top = self._resolve_trim_top(maxrow, rows, cursor)
+        if not ow.move_cursor_to_coords(ow_size, col if pref_col is None else pref_col, target):
+            return None
+        self._trim_top = max(0, min(rows - maxrow, trim_top + target - row))
+        self._scroll_action = None
+        self._invalidate()
+        return True
 
     def _resolve_trim_top(self, maxrow: int, rows: int, cursor: tuple[int, int] | None) -> int:
         """Return the rows to hide above the view, with the pending scroll action and a moved cursor applied.
