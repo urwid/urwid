@@ -466,3 +466,29 @@ class ApplyTextLayoutTest(unittest.TestCase):
         result = list(canvas.apply_text_layout(text, attr, ls, 4).content())
 
         self.assertEqual([[("a", None, b"\xa4\xa2"), ("b", None, b"\xa4\xa2")]], result)
+
+    def test_inserted_spaces_take_the_attribute_at_their_offset(self) -> None:
+        # Offset 0 is a text offset like any other: only an offset of None
+        # draws the inserted spaces in the default attribute.
+        text = b"abc"
+        attr = [("x", 3)]
+        for offs in (0, 1):
+            with self.subTest(offs=offs):
+                ls = [[(3, offs), (2, 0, 2)]]
+
+                result = list(canvas.apply_text_layout(text, attr, ls, 5).content())
+
+                self.assertEqual([[("x", None, b"   ab")]], result)
+
+        with self.subTest(offs=None):
+            ls = [[(3, None), (2, 0, 2)]]
+
+            result = list(canvas.apply_text_layout(text, attr, ls, 5).content())
+
+            self.assertEqual([[(None, None, b"   "), ("x", None, b"ab")]], result)
+
+        with self.subTest("clipped wide character at offset 0"):
+            # Clipping cuts the wide character in half and inserts a space at its offset.
+            widget = urwid.Text(("x", "\N{CJK UNIFIED IDEOGRAPH-4E2D}ab"), align="right", wrap="clip")
+
+            self.assertEqual([[("x", None, b" ab")]], list(widget.render((3,)).content()))
