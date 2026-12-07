@@ -246,7 +246,12 @@ class _MainLoopAlarms:
                         return
                     data = os.read(pipe_rd, PIPE_BUFFER_READ_SIZE)
                     with self._as_running():
-                        if (callback(data) is False or not data) and self._watch_pipes.get(pipe_wr) is entry:
+                        if not data:
+                            # Removed before the call: a callback that raises, such as with ExitMainLoop,
+                            # would otherwise leave the read end open and the watch firing on every pass.
+                            self.remove_watch_pipe(pipe_wr)
+                            callback(data)
+                        elif callback(data) is False and self._watch_pipes.get(pipe_wr) is entry:
                             self.remove_watch_pipe(pipe_wr)
 
             # An entry left under this number belongs to a write end the caller has closed since.

@@ -80,6 +80,29 @@ class TestMainLoop(unittest.TestCase):
         self.assertEqual([b"data", b""], received)
         self.assertFalse(loop.remove_watch_pipe(pipe_wr))
 
+    @unittest.skipIf(IS_WINDOWS, "selectors for pipe are not supported on Windows")
+    def test_watch_pipe_callback_raising_at_end_of_file_closes_read_end(self):
+        """A callback that raises on b"" still leaves the watch removed and the read end closed."""
+        loop = urwid.MainLoop(
+            urwid.SolidFill(),
+            screen=unittest.mock.Mock(spec=urwid.display.raw.Screen),
+            event_loop=urwid.SelectEventLoop(),
+        )
+
+        def stop(_data: bytes = b"") -> typing.NoReturn:
+            raise urwid.ExitMainLoop
+
+        pipe_wr = loop.watch_pipe(stop)
+        self.addCleanup(loop.remove_watch_pipe, pipe_wr)  # closes the read end the defect leaves open
+        _handle, pipe_rd = loop._watch_pipes[pipe_wr]
+        os.close(pipe_wr)
+        loop.event_loop.alarm(5, stop)  # guard: end of file never reported
+        loop.event_loop.run()
+
+        self.assertFalse(loop.remove_watch_pipe(pipe_wr))
+        with self.assertRaises(OSError):
+            os.fstat(pipe_rd)
+
     @unittest.skipIf(IS_WINDOWS, "AsyncioEventLoop is not supported on Windows here")
     def test_watch_pipe_async_callback_reads_each_write_once(self):
         """Wake-ups queued before the first task read the pipe do not fail on the drained descriptor."""
