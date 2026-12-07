@@ -310,9 +310,9 @@ class _RectanglesCanvas(_EditingCanvas):
         character, valued as one.
 
         Without parameters it is not answered, and an empty Pid is 65535, as in xterm.
-        It is not answered at the VT100 level (61).
+        It is answered at the VT420 level (64) only, as in xterm.
         """
-        if self.conformance_level == 61 or params == [None]:
+        if self.conformance_level < 64 or params == [None]:
             return
         request = 0xFFFF if params[0] is None else params[0]
         if (area := self._rectangle(params[2:])) is None:

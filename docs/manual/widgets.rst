@@ -197,10 +197,9 @@ It emulates a VT420 as xterm does, and answers a device attributes query as
 one with selective erase, horizontal scrolling, ANSI colour and rectangular
 editing.  It starts at the VT420 level, and DECSCL selects the VT100, VT200,
 VT300 or VT420 level, which RIS and DECSTR keep.  A control function xterm
-takes only from some level on is taken from that level here too, except the
-rectangular area operations, DECIC, DECDC, DECBI and DECFI, which work at every
-level, and DECRQCRA and the tertiary device attributes query, which are
-answered from the VT200 level on.
+takes only from some level on is taken from that level here too, except DECFRA,
+DECERA, DECSERA, DECCRA, DECCARA, DECRARA, DECSACE, DECIC, DECDC, DECBI and DECFI,
+which work at every level.
 
 The child's output is read as UTF-8, or in urwid's encoding while it has not
 selected UTF-8.  An encoding that switches character sets with escape
