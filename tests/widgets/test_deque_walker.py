@@ -175,6 +175,17 @@ class DequeWalkerCopyTest(unittest.TestCase):
                 self.assertIsNot(item, result[0])
                 self.assertEqual(item, result[0])
 
+    def test_copy_retains_focus(self) -> None:
+        operations = {"copy": lambda items: items.copy(), "shallow": copy.copy, "deep": copy.deepcopy}
+        for container in (urwid.SimpleDequeWalker, urwid.SimpleFocusDequeWalker):
+            for limit in (None, 4):
+                for name, operation in operations.items():
+                    with self.subTest(container=container.__name__, maxlen=limit, operation=name):
+                        original = container([1, 2, 3], maxlen=limit)
+                        original.set_focus(2)
+                        self.assertEqual(2, operation(original).focus)
+                        self.assertEqual(2, original.focus)
+
     def test_pickle_retains_configuration(self) -> None:
         for container in (urwid.SimpleDequeWalker, urwid.SimpleFocusDequeWalker):
             for limit in (None, 0, 2, 4):
