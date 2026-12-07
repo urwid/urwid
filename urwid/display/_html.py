@@ -29,6 +29,7 @@ import pathlib
 import typing
 
 from urwid import str_util, util
+from urwid.display import escape
 from urwid.display._raw_display_base._attributes import _ATTRSPEC_INDEX_BY_COLORS
 from urwid.display.common import AttrSpec, _browser_href, _layered, attr_spec_to_css
 
@@ -99,6 +100,7 @@ def canvas_to_html(
     Every color is written exactly, since a browser draws any RGB color.
     The cursor of the canvas is drawn with the foreground and background swapped.
     When text blinks, the element is preceded by the ``<style>`` element that defines its animation.
+    DEC special graphics runs are written as the Unicode characters they draw.
     The C0 control characters, 0x00 to 0x1F, are replaced with ``?``.
 
     :param canvas: the canvas to write, as rendered by a widget.
@@ -130,8 +132,10 @@ def canvas_to_html(
     blinks = False
     for y, row in enumerate(canvas.content()):
         col = 0
-        for attr, _cs, run in row:
+        for attr, charset, run in row:
             text = run.decode(encoding, "replace").translate(_TRANS_TABLE)
+            if charset == escape.DEC_TAG:
+                text = text.translate(escape._DEC_SPECIAL_GRAPHICS)  # pylint: disable=protected-access
             aspec = drawn(attr)
             blinks = blinks or aspec.blink
             if y == cy and col <= cx:

@@ -136,6 +136,14 @@ class CanvasToHtmlTest(unittest.TestCase):
             urwid.display.canvas_to_html(canvas),
         )
 
+    def test_dec_special_graphics_draw_as_box_characters(self) -> None:
+        canvas = TextCanvas(text=[b"lqk"], cs=[[("0", 3)]], maxcol=3)
+
+        self.assertEqual(
+            '<pre><span style="color:#000000;background:#e5e5e5">\u250c\u2500\u2510</span>\n</pre>',
+            urwid.display.canvas_to_html(canvas),
+        )
+
     def test_rejects_an_unknown_color_count(self) -> None:
         with self.assertRaises(ValueError):
             urwid.display.canvas_to_html(urwid.Text("a").render((1,)), colors=8)  # type: ignore[arg-type]
