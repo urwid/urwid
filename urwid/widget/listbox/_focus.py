@@ -371,8 +371,21 @@ class _ListBoxFocus(Widget, SelectNavigationMixin[_K], _UnfocusedFocusAttrMixin)
         if focus_widget is None:
             raise IndexError("Can't set focus, ListBox is empty")
 
-        self.set_focus_pending = coming_from, focus_widget, focus_pos
-        self._body.set_focus(position)
+        pending = self.set_focus_pending
+        stored = (coming_from, focus_widget, focus_pos)
+        self.set_focus_pending = stored
+        returned = False
+        try:
+            self._body.set_focus(position)
+            returned = True
+        finally:
+            # A body that raised without moving its focus leaves a move set before, and not yet rendered,
+            # as the one to finish; a render or another set_focus meanwhile replaced the value and is kept.
+            # A body that also fails this check keeps the error it raised first.
+            if not returned:
+                with suppress(Exception):
+                    if self.set_focus_pending is stored and self._body.get_focus()[1] == focus_pos:
+                        self.set_focus_pending = pending
 
     @property
     def focus(self) -> AbstractFlowWidget | None:
