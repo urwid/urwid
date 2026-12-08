@@ -89,6 +89,8 @@ class Table(_TableInput):
       :kbd:`down`, and :kbd:`tab` with *select_navigation*, go back to the rows.
       Every other key is returned, so :kbd:`up` and :kbd:`shift tab` leave the table.
     - The label of the sorted column carries a mark from *sort_marks*.
+      A column too narrow for the label and the mark cuts or wraps the label before the mark.
+      A column too narrow for the mark alone cuts the mark.
 
     A parent that moves its own focus away and back without the entry hook :meth:`enter_selectable`
     finds the header focus as it left it.

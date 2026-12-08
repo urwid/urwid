@@ -17,7 +17,7 @@ if typing.TYPE_CHECKING:
     from _typeshed import SupportsRichComparison
 
     from ._layout import TableLayout
-    from ._row import TableRow, _TableText
+    from ._row import TableRow, _TableLabel
 
 
 # render is implemented by _TableInput
@@ -131,12 +131,11 @@ class _TableSort(_TableHorizontalScroll):  # pylint: disable=abstract-method
         self._sort_column = column
         self._sort_reverse = reverse
         if self._sortable and self._header is not None and self._sort_marks is not None:
-            labels = self._layout.columns
             if previous is not None and previous != column:
-                typing.cast("_TableText", self._header.cells[previous]).set_text(labels[previous].label)
+                typing.cast("_TableLabel", self._header.cells[previous]).set_mark("")
             if column is not None:
                 mark = self._sort_marks[1] if reverse else self._sort_marks[0]
-                typing.cast("_TableText", self._header.cells[column]).set_text([labels[column].label, mark])
+                typing.cast("_TableLabel", self._header.cells[column]).set_mark(mark)
 
     @staticmethod
     def _text_key(column: int) -> Callable[[TableRow], str | bytes]:

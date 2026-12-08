@@ -10,6 +10,8 @@ import typing
 import weakref
 
 from urwid.canvas import CompositeCanvas
+from urwid.str_util import calc_width
+from urwid.text_layout import line_width, trim_line
 
 from ..attr_map import AttrMap, _attr_map_dict
 from ..columns import Columns
@@ -47,6 +49,50 @@ class _TableText(Text):
         super()._invalidate()
         for row in list(self._rows):
             row._cell_changed(self)
+
+
+class _TableLabel(_TableText):
+    """Header label made by a table, which keeps its sort mark in view when the column is too narrow for both.
+
+    Its text is the label followed by the mark, so the label and the mark are measured together.
+    """
+
+    def __init__(self, markup: _TagMarkup, align: Align, wrap: WrapMode) -> None:
+        self._label = markup
+        self._mark = ""
+        super().__init__(markup, align, wrap)
+
+    def set_mark(self, mark: str) -> None:
+        """Show *mark* after the label, or no mark for an empty string."""
+        self._mark = mark
+        self.set_text([self._label, mark] if mark else self._label)
+
+    def get_line_translation(
+        self,
+        maxcol: int,
+        ta: tuple[str | bytes, list[tuple[Hashable, int]]] | None = None,
+    ) -> list[list[tuple[int, int, int | bytes] | tuple[int, int | None]]]:
+        """Lay out the label and keep the sort mark in view.
+
+        When the label and the mark do not fit together, the label is laid out in the room the mark leaves,
+        and the mark follows its first line.
+        A column too narrow for the mark alone cuts the mark as it cuts any text.
+        """
+        text, _attrib = self.get_text()
+        mark_start = len(text) - len(self._mark)
+        mark_width = calc_width(text, mark_start, len(text))
+        if not self._mark or mark_width >= maxcol or self.pack((), False)[0] <= maxcol:
+            return super().get_line_translation(maxcol, ta)
+        room = maxcol - mark_width
+        # a clipped line is laid out whole, for the canvas to cut: cut it to the room here
+        lines = [
+            trim_line(line, text, 0, room) if line_width(line) > room else line
+            for line in self.layout.layout(text[:mark_start], room, self.align, self.wrap) or [[]]
+        ]
+        # the drawn width counts the leading shift of a right or center aligned line, which line_width() leaves out
+        drawn = sum(segment[0] for segment in lines[0])
+        first = [*lines[0], (room - drawn, None), (mark_width, mark_start, len(text))]
+        return [first, *lines[1:]]
 
 
 class _TableColumns(Columns):
@@ -169,6 +215,8 @@ class TableRow(WidgetWrap[_TableColumns], WidgetContainerMixin[int]):
 
     #: whether the ``attr`` of each :class:`TableColumn` maps the cells of the row
     _column_attrs: typing.ClassVar[bool] = True
+    # the class of the text cells made from text markup
+    _text_cell: typing.ClassVar[type[_TableText]] = _TableText
 
     def __init__(
         self,
@@ -212,9 +260,9 @@ class TableRow(WidgetWrap[_TableColumns], WidgetContainerMixin[int]):
                 widgets.append(cell)
             else:
                 column = columns[0] if span else columns[index]
-                widgets.append(_TableText(cell, column.align, column.wrap))
+                widgets.append(self._text_cell(cell, column.align, column.wrap))
         if not span:
-            widgets.extend(_TableText("", column.align, column.wrap) for column in columns[len(widgets) :])
+            widgets.extend(self._text_cell("", column.align, column.wrap) for column in columns[len(widgets) :])
 
         self._layout = layout
         self._cells = tuple(widgets)
@@ -414,6 +462,8 @@ class _TableEdgeRow(TableRow):
 
 class _TableHeaderRow(_TableEdgeRow):
     """Header row built by a table, whose focused cell a focus map can mark."""
+
+    _text_cell = _TableLabel
 
     def __init__(
         self,
