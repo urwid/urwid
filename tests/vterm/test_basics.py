@@ -6,7 +6,7 @@ import unittest
 import urwid
 import urwid.ansi_parser
 import urwid.vterm
-from tests.vterm.util import TermTestBase
+from tests.vterm.util import DEFAULT, TermTestBase
 from urwid.util import set_temporary_encoding
 
 
@@ -380,7 +380,7 @@ class TermBasicsTest(TermTestBase):
         with self.subTest("a DEC special graphics character"), set_temporary_encoding("ascii"):
             self.restart()
             self.write(r"\e(0q\e[2b")
-            self.expect([[(None, "0", b"q")] * 3], raw=True)
+            self.expect([[(DEFAULT, "0", b"q")] * 3], raw=True)
 
     def test_repeat_count_far_larger_than_the_screen(self) -> None:
         """Leave the screen and the cursor as the same characters written one by one would.
@@ -443,7 +443,7 @@ class TermBasicsTest(TermTestBase):
             for select_utf8 in ("\\e%G", ""):
                 with self.subTest(encoding=encoding, select_utf8=select_utf8), set_temporary_encoding(encoding):
                     self.write(f"\\ec{select_utf8}\xe2\x80\x94")
-                    self.expect([[(None, None, b"\xe2\x80\x94")]], raw=True)
+                    self.expect([[(DEFAULT, None, b"\xe2\x80\x94")]], raw=True)
 
     def test_encoding_unicode_ascii(self):
         with set_temporary_encoding("ascii"):
@@ -456,7 +456,7 @@ class TermBasicsTest(TermTestBase):
         with set_temporary_encoding("cp1252"):
             # U+203A is 0x9B in cp1252.
             self.write("\\e%Ga\xe2\x80\xba1m")
-            self.expect([[(None, None, char) for char in (b"a", b"\x9b", b"1", b"m")]], raw=True)
+            self.expect([[(DEFAULT, None, char) for char in (b"a", b"\x9b", b"1", b"m")]], raw=True)
             # In an OSC string the character is part of the title.
             self.write("\\e]2;a\xe2\x80\xbab\a")
             self.read()
@@ -471,11 +471,11 @@ class TermBasicsTest(TermTestBase):
         """A DEC drawing character, or a fallback to one, from a UTF-8 child is one cell in the DEC character set."""
         self.addCleanup(urwid.set_ascii_fallbacks, urwid.get_ascii_fallbacks())
         urwid.set_ascii_fallbacks({"\N{EM DASH}": "-", "\N{FULL BLOCK}": "\N{BOX DRAWINGS LIGHT VERTICAL}"})
-        dec_q, dec_x = (None, "0", b"q"), (None, "0", b"x")
+        dec_q, dec_x = (DEFAULT, "0", b"q"), (DEFAULT, "0", b"x")
         with set_temporary_encoding("ascii"):
             # U+2500, U+2014 and U+2588 in UTF-8, then an ASCII "q" in the active character set
             self.write("\\e%G\xe2\x94\x80\xe2\x80\x94\xe2\x96\x88q")
-            self.expect([[dec_q, (None, None, b"-"), dec_x, (None, None, b"q")]], raw=True)
+            self.expect([[dec_q, (DEFAULT, None, b"-"), dec_x, (DEFAULT, None, b"q")]], raw=True)
 
             # the IBM PC mapping does not remap a cell that is already in the DEC character set
             self.write("\\ec\\e%G\\e[11m\xe2\x94\x80\\e[10m")
@@ -483,7 +483,7 @@ class TermBasicsTest(TermTestBase):
 
             # insert mode stores the cell in the DEC character set as well
             self.write("\\ec\\e%Ga\\e[4h\\e[D\xe2\x94\x80")
-            self.expect([[dec_q, (None, None, b"a")]], raw=True)
+            self.expect([[dec_q, (DEFAULT, None, b"a")]], raw=True)
 
     def test_encoding_wrong_unicode(self):
         with set_temporary_encoding("utf-8"):
@@ -494,38 +494,46 @@ class TermBasicsTest(TermTestBase):
         with set_temporary_encoding("ascii"):
             self.write("\\e)0\\e(0\x0fg\x0eg\\e)Bn\\e)0g\\e)B\\e(B\x0fn")
             self.expect(
-                [[(None, "0", b"g"), (None, "0", b"g"), (None, None, b"n"), (None, "0", b"g"), (None, None, b"n")]],
+                [
+                    [
+                        (DEFAULT, "0", b"g"),
+                        (DEFAULT, "0", b"g"),
+                        (DEFAULT, None, b"n"),
+                        (DEFAULT, "0", b"g"),
+                        (DEFAULT, None, b"n"),
+                    ]
+                ],
                 raw=True,
             )
 
     def test_ibmpc_mapping(self):
         with set_temporary_encoding("ascii"):
             self.write("\\e[11m\x18\\e[10m\x18")
-            self.expect([[(None, "U", b"\x18")]], raw=True)
+            self.expect([[(DEFAULT, "U", b"\x18")]], raw=True)
 
             # SO turns display control mode on, as on the Linux console, so CAN is drawn from G1; SI turns it off
             self.write("\\ec\\e)U\x0e\x18\x0f\\e[3h\x18\\e[3l\x18")
-            self.expect([[(None, "U", b"\x18"), (None, None, b"\x18")]], raw=True)
+            self.expect([[(DEFAULT, "U", b"\x18"), (DEFAULT, None, b"\x18")]], raw=True)
 
             # SI, SO and DECRC end the IBM PC mapping of SGR 11, as on the Linux console
             for shift in ("\x0f", "\x0e", "\\e7\\e8", "\\e[s\\e[u"):
                 self.write(f"\\ec\\e)B\\e[11m{shift}\xdb")
-                self.expect([[(None, None, b"\xdb")]], raw=True)
+                self.expect([[(DEFAULT, None, b"\xdb")]], raw=True)
 
             # a slot designated as the IBM PC set stays one across DECRC
             self.write("\\ec\\e)U\x0e\\e7\\e8\xdb")
-            self.expect([[(None, "U", b"\xdb")]], raw=True)
+            self.expect([[(DEFAULT, "U", b"\xdb")]], raw=True)
 
             self.write("\\ec\\e[11m\xdb\x18\\e[10m\xdb")
             self.expect(
-                [[(None, "U", b"\xdb"), (None, "U", b"\x18"), (None, None, b"\xdb")]],
+                [[(DEFAULT, "U", b"\xdb"), (DEFAULT, "U", b"\x18"), (DEFAULT, None, b"\xdb")]],
                 raw=True,
             )
 
         with set_temporary_encoding("utf-8"):
             # a display writes "U" cells unchanged, so the C0 CAN and the C1 OSC must not reach a UTF-8 host terminal
             self.write("\\ec\\e%G\\e[11m\x18\xc2\x9d\xc3\xa9\\e[10m")
-            self.expect([[(None, "U", b"?"), (None, "U", b"?"), (None, "U", b"\xc3\xa9")]], raw=True)
+            self.expect([[(DEFAULT, "U", b"?"), (DEFAULT, "U", b"?"), (DEFAULT, "U", b"\xc3\xa9")]], raw=True)
 
 
 if __name__ == "__main__":

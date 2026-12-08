@@ -7,7 +7,7 @@ from unittest import mock
 import urwid
 import urwid.ansi_parser
 import urwid.vterm
-from tests.vterm.util import ST, TermTestBase
+from tests.vterm.util import DEFAULT, ST, TermTestBase
 from urwid.util import set_temporary_encoding
 
 try:
@@ -20,12 +20,12 @@ class TermCharsetsAndCellsTest(TermTestBase):
     def test_charset_designation(self) -> None:
         """Draw with the DEC special graphics set while it is designated as G0."""
         self.write(r"\e(0q\e(Bq")
-        self.expect([[(None, "0", b"q"), (None, None, b"q")]], raw=True)
+        self.expect([[(DEFAULT, "0", b"q"), (DEFAULT, None, b"q")]], raw=True)
 
     def test_g2_and_g3_shifts(self) -> None:
         """Draw from G2 and G3 with the locking shifts LS2 and LS3, and for one character with SS2 and SS3."""
-        dec = (None, "0", b"q")
-        ascii_q = (None, None, b"q")
+        dec = (DEFAULT, "0", b"q")
+        ascii_q = (DEFAULT, None, b"q")
         for label, data, line in (
             ("SS2 shifts one character", r"\e*0q\eNqq", [ascii_q, dec, ascii_q]),
             ("SS3 shifts one character", r"\e+0q\eOqq", [ascii_q, dec, ascii_q]),
@@ -51,7 +51,7 @@ class TermCharsetsAndCellsTest(TermTestBase):
     def test_designation_after_decsc_does_not_change_the_saved_charsets(self) -> None:
         """Restore the character sets DECSC saved, also after a designation made between DECSC and DECRC."""
         self.write("\\e7\\e(0\\e8\x0fq")
-        self.expect([[(None, None, b"q")]], raw=True)
+        self.expect([[(DEFAULT, None, b"q")]], raw=True)
 
     def test_cursor_style_is_drawn_after_decscusr(self) -> None:
         """Draw the cursor cell in the style DECSCUSR set instead of the display's cursor, until DECSTR or RIS."""
@@ -59,7 +59,7 @@ class TermCharsetsAndCellsTest(TermTestBase):
         underline = urwid.AttrSpec("default,underline", "default")
         red_reverse = urwid.AttrSpec("dark red,standout", "default")
         for label, data, cell, cursor in (
-            ("the display's cursor before a DECSCUSR", r"AB\e[1;1H", (None, None, b"A"), (0, 0)),
+            ("the display's cursor before a DECSCUSR", r"AB\e[1;1H", (DEFAULT, None, b"A"), (0, 0)),
             ("a block in reverse video", r"AB\e[1;1H\e[2 q", (reverse, None, b"A"), None),
             ("a blinking underline drawn steady", r"AB\e[1;1H\e[3 q", (underline, None, b"A"), None),
             ("a bar in reverse video", r"AB\e[1;1H\e[6 q", (reverse, None, b"A"), None),
@@ -76,9 +76,9 @@ class TermCharsetsAndCellsTest(TermTestBase):
                 None,
             ),
             ("the cell keeps its colour", r"\e[31mA\e[0mB\e[1;1H\e[2 q", (red_reverse, None, b"A"), None),
-            ("a hidden cursor is not drawn", r"AB\e[1;1H\e[2 q\e[?25l", (None, None, b"A"), None),
-            ("DECSTR returns to the display's cursor", r"AB\e[1;1H\e[2 q\e[!p", (None, None, b"A"), (0, 0)),
-            ("RIS returns to the display's cursor", r"\e[2 q\ecAB\e[1;1H", (None, None, b"A"), (0, 0)),
+            ("a hidden cursor is not drawn", r"AB\e[1;1H\e[2 q\e[?25l", (DEFAULT, None, b"A"), None),
+            ("DECSTR returns to the display's cursor", r"AB\e[1;1H\e[2 q\e[!p", (DEFAULT, None, b"A"), (0, 0)),
+            ("RIS returns to the display's cursor", r"\e[2 q\ecAB\e[1;1H", (DEFAULT, None, b"A"), (0, 0)),
         ):
             with self.subTest(label):
                 self.restart(10, 3)
@@ -91,7 +91,7 @@ class TermCharsetsAndCellsTest(TermTestBase):
         self.restart(10, 3)
         self.write(r"AB\e[1;1H\e[2 q")
         self.term.wait_and_feed()
-        self.assertEqual(next(iter(self.term.render(self.termsize, focus=False).content()))[0], (None, None, b"A"))
+        self.assertEqual(next(iter(self.term.render(self.termsize, focus=False).content()))[0], (DEFAULT, None, b"A"))
 
     def test_redefined_entries_keep_the_other_slots(self) -> None:
         """A palette entry beside a 24-bit color keeps its slot, and becomes the exact value OSC 4 gives it."""
@@ -530,7 +530,7 @@ class TermCharsetsAndCellsTest(TermTestBase):
         self.write(r"\e[41m")
         self.read()
         self.term.term.scroll_buffer(up=True, lines=2)
-        self.assertEqual({cell for line in self.term.term.content() for cell in line[10:]}, {(None, None, b" ")})
+        self.assertEqual({cell for line in self.term.term.content() for cell in line[10:]}, {(DEFAULT, None, b" ")})
         self.term.term.scroll_buffer(reset=True)
         self.resize(14, 5)
         self.assertEqual({cell for line in self.term.term.term[:2] for cell in line[10:]}, {(None, None, b" ")})

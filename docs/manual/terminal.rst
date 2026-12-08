@@ -138,6 +138,10 @@ Features Shared by Both Modes
 * SGR reads the colors and the underline style given with sub-parameters, such as ``38:2::r:g:b`` and ``4:3``.
   It reads SGR 21 as a double underline, and reads the underline color of SGR 58 and 59.
   The display draws these as :ref:`underline-styles` describes.
+* Cells in the default colors are drawn in the terminal's own default colors, the outer terminal's unless the child
+  set them.
+  An :class:`AttrMap` around the widget and the application's palette entry for ``None`` do not change their colors.
+  So a query of the default colors answers the colors drawn.
 * After the child sets a cursor style with DECSCUSR, the widget draws the cursor cell itself instead of using the
   display's cursor.
   It draws a block or a bar in reverse video, and an underline cursor underlined.

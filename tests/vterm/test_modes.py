@@ -6,7 +6,7 @@ import unittest
 import urwid
 import urwid.ansi_parser
 import urwid.vterm
-from tests.vterm.util import TermTestBase
+from tests.vterm.util import DEFAULT, TermTestBase
 from urwid.util import set_temporary_encoding
 
 
@@ -236,7 +236,7 @@ class TermCsiTest(TermTestBase):
                 self.connect_signal("title")
                 self.write(output)
                 self.drain()
-                self.expect([[(None, None, b"a"), (None, None, b"b")]], raw=True)
+                self.expect([[(DEFAULT, None, b"a"), (DEFAULT, None, b"b")]], raw=True)
                 self.assertIsNone(self._sig_response)
                 self.disconnect_signal("title")
         for label, output, limit in (

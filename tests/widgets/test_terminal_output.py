@@ -81,7 +81,7 @@ class TerminalOutputTest(unittest.TestCase):
             ],
             first[:3],
         )
-        self.assertEqual((None, None, b"x"), second[2])
+        self.assertEqual((urwid.AttrSpec("default", "default"), None, b"x"), second[2])
         self.assertEqual([("beep",), ("leds", "scroll_lock"), ("title", "title")], events)
 
     def test_queries_are_not_answered(self) -> None:

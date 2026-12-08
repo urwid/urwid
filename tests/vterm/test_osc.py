@@ -7,7 +7,7 @@ from unittest import mock
 import urwid
 import urwid.ansi_parser
 import urwid.vterm
-from tests.vterm.util import TermTestBase
+from tests.vterm.util import DEFAULT, TermTestBase
 from urwid.util import set_temporary_encoding
 
 
@@ -49,11 +49,11 @@ class TermOscTest(TermTestBase):
                             (urwid.AttrSpec("default,bold", "default", hyperlink=link), None, b"a"),
                             (urwid.AttrSpec("default,bold", "default", hyperlink=link), None, b"b"),
                             (urwid.AttrSpec("default", "default", hyperlink=link), None, b"c"),
-                            (None, None, b"d"),
+                            (DEFAULT, None, b"d"),
                             (urwid.AttrSpec("default", "default", hyperlink="https://b.org"), None, b"e"),
                             (urwid.AttrSpec("default", "default", hyperlink="https://b.org"), None, b"f"),
                             (urwid.AttrSpec("default", "default", hyperlink="https://b.org"), None, b"g"),
-                            (None, None, b"h"),
+                            (DEFAULT, None, b"h"),
                         ]
                     ],
                     raw=True,
@@ -85,9 +85,9 @@ class TermOscTest(TermTestBase):
         self.expect(
             [
                 [
-                    (None, None, b"a"),
+                    (DEFAULT, None, b"a"),
                     (urwid.AttrSpec("default", "default", hyperlink="https://urwid.org"), None, b"L"),
-                    (None, None, b"c"),
+                    (DEFAULT, None, b"c"),
                 ]
             ],
             raw=True,
@@ -293,6 +293,28 @@ class TermOscTest(TermTestBase):
         self.term.wait_and_feed()
         self.assertEqual(bytes(self.pty.from_widget), b"\x1b]11;rgb:0101/0202/0303\x07")
 
+    def test_default_cells_keep_the_terminal_default_colors(self) -> None:
+        """Draw the default cells in the terminal's own default colors, under an attribute map or a None palette entry.
+
+        So the colors a query of OSC 10 and OSC 11 answers are the ones drawn.
+        """
+        self.restart(term="xterm-256color")
+        self.write("a\\e[31mb")
+        self.term.wait_and_feed()
+        screen = urwid.display.raw.Screen()
+        screen.register_palette([(None, "light gray", "dark green"), ("body", "white", "dark blue")])
+        for label, widget in (
+            ("attribute map of a palette name", urwid.AttrMap(self.term, "body")),
+            ("attribute map of an AttrSpec", urwid.AttrMap(self.term, urwid.AttrSpec("white", "dark blue"))),
+            ("palette entry for None", self.term),
+        ):
+            with self.subTest(label):
+                cells = next(iter(widget.render(self.termsize).content()))[:3]
+                self.assertEqual(
+                    [DEFAULT, urwid.AttrSpec("dark red", "default"), DEFAULT],
+                    [screen._drawn_attr(attr, 3, 256) for attr, _charset, _text in cells],
+                )
+
     def test_xterm_dynamic_colors_draw_the_default_colors(self) -> None:
         """Draw the default foreground and background with the colors OSC 10 and OSC 11 set, under xterm-256color."""
         self.restart(term="xterm-256color")
@@ -406,7 +428,9 @@ class TermOscTest(TermTestBase):
         """Ignore C0 control characters a terminal ignores, in text and inside an escape sequence, which continues."""
         self.write("a\x01b\\e[3\x011mR\\e\x01[0mc")
         red = urwid.AttrSpec("dark red", "default")
-        self.expect([[(None, None, b"a"), (None, None, b"b"), (red, None, b"R"), (None, None, b"c")]], raw=True)
+        self.expect(
+            [[(DEFAULT, None, b"a"), (DEFAULT, None, b"b"), (red, None, b"R"), (DEFAULT, None, b"c")]], raw=True
+        )
 
     def test_title_in_output_encoding(self):
         """Decode a title from the encoding UTF-8 input is converted to, so it survives a non-UTF-8 locale."""
@@ -443,7 +467,7 @@ class TermOscTest(TermTestBase):
                 self.expect(
                     [
                         [
-                            (None, None, b"a"),
+                            (DEFAULT, None, b"a"),
                             *[(urwid.AttrSpec("dark red", "default"), None, c) for c in (b"r", b"e", b"d")],
                         ]
                     ],
@@ -498,23 +522,23 @@ class TermOscTest(TermTestBase):
         urwid.connect_signal(self.term, "beep", self.caught_beep)
         red = urwid.AttrSpec("dark red", "default")
         for label, chunks, line in (
-            ("DCS", [r"a\eP1;1|17/ab\e\b"], [(None, None, b"a"), (None, None, b"b")]),
-            ("SOS", [r"a\eXsos\e\b"], [(None, None, b"a"), (None, None, b"b")]),
-            ("PM", [r"a\e^pm\e\b"], [(None, None, b"a"), (None, None, b"b")]),
+            ("DCS", [r"a\eP1;1|17/ab\e\b"], [(DEFAULT, None, b"a"), (DEFAULT, None, b"b")]),
+            ("SOS", [r"a\eXsos\e\b"], [(DEFAULT, None, b"a"), (DEFAULT, None, b"b")]),
+            ("PM", [r"a\e^pm\e\b"], [(DEFAULT, None, b"a"), (DEFAULT, None, b"b")]),
             (
                 "APC, as in the kitty graphics protocol",
                 [r"a\e_Gf=24;AAAA\e\b"],
-                [(None, None, b"a"), (None, None, b"b")],
+                [(DEFAULT, None, b"a"), (DEFAULT, None, b"b")],
             ),
-            ("ST across reads", [r"a\ePx\e", r"\b"], [(None, None, b"a"), (None, None, b"b")]),
-            ("BEL inside", ["a\\ePx\x07y\\e\\b"], [(None, None, b"a"), (None, None, b"b")]),
-            ("CAN aborts the string", ["a\\ePx\x18b"], [(None, None, b"a"), (None, None, b"b")]),
+            ("ST across reads", [r"a\ePx\e", r"\b"], [(DEFAULT, None, b"a"), (DEFAULT, None, b"b")]),
+            ("BEL inside", ["a\\ePx\x07y\\e\\b"], [(DEFAULT, None, b"a"), (DEFAULT, None, b"b")]),
+            ("CAN aborts the string", ["a\\ePx\x18b"], [(DEFAULT, None, b"a"), (DEFAULT, None, b"b")]),
             (
                 "an ESC ends the string and starts a sequence",
                 [r"a\ePx\e[31mb"],
-                [(None, None, b"a"), (red, None, b"b")],
+                [(DEFAULT, None, b"a"), (red, None, b"b")],
             ),
-            ("a control after an ESC inside is executed", ["a\\ePx\\e\b\\b"], [(None, None, b"b")]),
+            ("a control after an ESC inside is executed", ["a\\ePx\\e\b\\b"], [(DEFAULT, None, b"b")]),
         ):
             with self.subTest(label):
                 self.restart()
