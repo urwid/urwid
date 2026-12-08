@@ -685,6 +685,35 @@ class TableRowsTest(TableTestBase):
         table.body.append(row)
         self.assertEqual(2, row.index)
 
+    def test_index_after_changes(self) -> None:
+        """Every row's index is its position after each kind of removal and insertion."""
+        for label, change in (
+            ("removed at the top", lambda body: body.__delitem__(slice(0, 2))),
+            ("every other row", lambda body: body.__delitem__(slice(None, None, 2))),
+            ("the top rows in reverse order", lambda body: body.__delitem__(slice(1, None, -1))),
+            ("from the middle", lambda body: body.__delitem__(slice(2, 4))),
+            ("inserted at the top", lambda body: body.insert(0, ["new", "9"])),
+            ("top, then appended", lambda body: (body.pop(0), body.append(["new", "9"]))),
+            ("reversed", lambda body: body.reverse()),
+        ):
+            with self.subTest(label):
+                table = self.make(6)
+                change(table.body)
+                self.assertEqual(list(range(len(table.body))), [row.index for row in table.body])
+
+    def test_row_attr_index_after_window_drops(self) -> None:
+        """row_attr gets each row's current position after a full maxlen window drops rows at the top."""
+        seen: dict[str, int] = {}
+
+        def record(index: int, data: typing.Any) -> None:
+            seen[data] = index
+
+        table = urwid.Table(self.columns, maxlen=3, row_attr=record, header=False)
+        for number in range(5):
+            table.body.append(table.layout.row([f"r{number}", str(number)], data=f"r{number}"))
+        render_text(table, (10, 3))
+        self.assertEqual({"r2": 0, "r3": 1, "r4": 2}, {key: seen[key] for key in ("r2", "r3", "r4")})
+
     def test_removed_row_widths(self) -> None:
         """A removed row stops counting; a removed row that held a column's maximum narrows it."""
         table = self.make()

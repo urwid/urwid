@@ -148,6 +148,10 @@ class _TableArrange(Widget, WidgetContainerMixin[int]):  # pylint: disable=abstr
     def _rows_modified(self) -> None:
         """Register the rows a change added, release those it removed, and number the rows from the change on."""
         first, removed, added = (0, (), ()) if (change := self._rows._change) is None else change
+        # the removed rows are the first ones in order, so every other row moves up by as many
+        top_removal = (
+            first == 0 and bool(removed) and not added and all(row.index == i for i, row in enumerate(removed))
+        )
         added_ids = {id(row) for row in added}
         removed_ids = {id(row) for row in removed}
         released = [row for row in removed if id(row) not in added_ids]
@@ -162,11 +166,17 @@ class _TableArrange(Widget, WidgetContainerMixin[int]):  # pylint: disable=abstr
                 row._rows = rows_ref
                 row._w.select_navigation = self._select_navigation
                 self._layout._adopt(row)
-        for index in range(first, len(self._rows)):
-            row = self._rows[index]
-            row._index = index
-            if self._row_attr is not None:
-                row._invalidate()
+        if top_removal:
+            self._rows._offset -= len(removed)
+            renumbered = range(0)
+        else:
+            renumbered = range(first, len(self._rows))
+        for index in renumbered:
+            self._rows[index]._index = index - self._rows._offset
+        if self._row_attr is not None:
+            # a row_attr result can depend on the index, which changed for each row from the change on
+            for index in range(first, len(self._rows)):
+                self._rows[index]._invalidate()
         if not self._rows:
             self._header_focused = False
         self._invalidate()

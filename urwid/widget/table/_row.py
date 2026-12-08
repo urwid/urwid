@@ -223,6 +223,7 @@ class TableRow(WidgetWrap[_TableColumns], WidgetContainerMixin[int]):
         self._attr = None if attr is None else _attr_map_dict(attr)
         self._focus_attr = None if focus_attr is None else _attr_map_dict(focus_attr)
         self._selectable = selectable
+        # the position in the rows less their offset, so that removing rows at the top renumbers none
         self._index: int | None = None
         # the rows of the table the row is in, which also reach the table
         self._rows: weakref.ref[_TableRows] | None = None
@@ -253,7 +254,8 @@ class TableRow(WidgetWrap[_TableColumns], WidgetContainerMixin[int]):
     @property
     def index(self) -> int | None:
         """The position of the row in its table's rows, or ``None`` outside a table."""
-        return self._index
+        rows = None if self._rows is None else self._rows()
+        return None if self._index is None or rows is None else self._index + rows._offset
 
     @property
     def attr(self) -> dict[Hashable, Hashable] | None:
@@ -365,7 +367,7 @@ class TableRow(WidgetWrap[_TableColumns], WidgetContainerMixin[int]):
             if focus_attr is not None:
                 return focus_attr
         if table is not None and table._row_attr is not None:
-            computed = table._row_attr(typing.cast("int", self._index), self.data)
+            computed = table._row_attr(typing.cast("int", self.index), self.data)
             if computed is not None:
                 return _attr_map_dict(computed)
         return self._attr if self._attr is not None or table is None else table._attr
@@ -443,6 +445,8 @@ class _TableRows(SimpleFocusListWalker[TableRow]):  # pylint: disable=abstract-m
     ) -> None:
         self._layout = layout
         self._maxlen = maxlen
+        # added to each row's stored index to give its position; lowered when rows are removed at the top
+        self._offset = 0
         self._table: Callable[[], Table | None] = lambda: None
         # (first changed position, rows removed, rows added) of the change being applied; None for a reordering
         self._change: tuple[int, tuple[TableRow, ...], tuple[TableRow, ...]] | None = None

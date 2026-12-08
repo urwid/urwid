@@ -23,7 +23,7 @@ from ._common import TableError
 from ._row import TableRow, _TableColumns, _TableRows
 
 if typing.TYPE_CHECKING:
-    from collections.abc import Callable, Hashable, Iterable, Iterator, Sequence
+    from collections.abc import Callable, Hashable, Iterable, Iterator, Mapping, Sequence
 
     from urwid.util import _TagMarkup
 
@@ -411,11 +411,46 @@ class TableLayout:
 
         Call it after a cell widget given by the caller changed its packed width.
         Text cells the layout made from text markup do not need it.
-        With :attr:`keep_widest`, the widths of cells that are gone stop counting.
+        With :attr:`keep_widest`, the widths of cells that are gone, and those given to :meth:`widen`, stop counting.
         """
         for row in self._iter_rows():
             row._measure()
         self._recompute_maxima(range(len(self._columns)), keep=False)
+        self._update_natural()
+
+    def widen(self, widths: Mapping[int | Hashable, int]) -> None:
+        """Make PACK columns at least as wide as given.
+
+        It is for widths the application knows without a row, such as the longest value its data holds,
+        or the digits of the largest number a column can show.
+        A column is named by its index or its key, see :meth:`column_index`.
+        A width counts as a measured cell does, so a column already wider keeps its width.
+        A column named twice, by its index and its key, takes the larger width.
+        It needs :attr:`keep_widest`.
+        The widths last until :meth:`invalidate_widths`.
+
+        >>> layout = TableLayout([TableColumn("PID", key="pid"), TableColumn("Command")], keep_widest=True)
+        >>> layout.widen({"pid": 7})
+        >>> layout.widths(30)
+        (7, 7)
+
+        :param widths: screen columns per column, each an int of at least 0
+        :raises TableError: the layout does not keep the widest widths, a column is not PACK,
+            or a width is not an int of at least 0.
+        :raises IndexError: a column index or key names no column.
+        """
+        if not self._keep_widest:
+            raise TableError("widen() needs a layout built with keep_widest=True")
+        resolved: dict[int, int] = {}
+        for column, width in widths.items():
+            index = self.column_index(column)
+            if self._kinds[index] != WHSettings.PACK:
+                raise TableError(f"column {column!r} is not a PACK column")
+            if not isinstance(width, int) or isinstance(width, bool) or width < 0:
+                raise TableError(f"the width of column {column!r} must be an int >= 0, not {width!r}")
+            resolved[index] = max(resolved.get(index, 0), width)
+        for index, width in resolved.items():
+            self._pack_max[index] = max(self._pack_max[index], width)
         self._update_natural()
 
     def _natural_from_maxima(self) -> tuple[int, ...]:
@@ -545,6 +580,9 @@ class TableLayout:
         """Recompute the maxima when a row built through the layout was collected since the last check."""
         if len(self._free_rows) != self._free_count:
             self._free_count = len(self._free_rows)
+            if self._keep_widest and not any(self._pack_unmeasured):
+                # the maxima never fall, and no column counts an unmeasured cell, so the collection changes nothing
+                return
             self._recompute_maxima(range(len(self._columns)))
             self._update_natural()
 

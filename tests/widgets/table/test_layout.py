@@ -7,6 +7,7 @@ import math
 import sys
 import typing
 import unittest
+from unittest import mock
 import weakref
 
 import urwid
@@ -499,6 +500,72 @@ class TableLayoutTest(unittest.TestCase):
         self.assertEqual(13, layout.natural_width())
         layout.invalidate_widths()
         self.assertEqual(5, layout.natural_width())
+
+    def test_keep_widest_collection_skips_the_recount(self) -> None:
+        """With keep_widest, a collected free row starts no recount unless a column counts an unmeasured cell."""
+        for label, cell, recounts in (
+            ("measured cells", "text", 0),
+            ("an unmeasured cell", urwid.Filler(urwid.Text("x")), 1),
+        ):
+            with self.subTest(label):
+                layout = TableLayout([Column("label")], keep_widest=True)
+                row = layout.row([cell])
+                with mock.patch.object(layout, "_recompute_maxima", wraps=layout._recompute_maxima) as recount:
+                    del row
+                    gc.collect()
+                    layout.natural_width()
+                self.assertEqual(recounts, recount.call_count)
+
+    def test_widen(self) -> None:
+        """widen() raises PACK widths by index or key, keeps wider ones, and invalidate_widths drops it."""
+        layout = TableLayout([Column("PID", key="pid"), Column("Command")], keep_widest=True)
+        layout.widen({"pid": 7, 0: 5, 1: 2})
+        self.assertEqual((7, 7), layout.widths(30))
+        row = layout.row(["1", "a very long command"])
+        layout.widen({1: 3})
+        self.assertEqual((7, 19), layout.widths(30))
+        layout.invalidate_widths()
+        self.assertEqual((3, 19), layout.widths(30))
+        self.assertIsNotNone(row)
+
+    def test_widen_survives_rows_going(self) -> None:
+        """A widened width stays when a free row is collected and when a row leaves the table."""
+        table = urwid.Table([Column("A")], [["x"]], keep_widest=True, header=False)
+        table.layout.widen({0: 6})
+        free = table.layout.row(["y"])
+        del free
+        gc.collect()
+        del table.body[0]
+        self.assertEqual((6,), table.layout.widths(10))
+
+    def test_widen_hidden_column_and_redraw(self) -> None:
+        """A hidden column keeps a widened width for when it is shown, and a drawn table is laid out again."""
+        table = urwid.Table([Column("A"), Column("B")], [["a", "b"]], keep_widest=True, header=False)
+        self.assertEqual(["a b"], [line.rstrip() for line in render_text(table, (10, 1))])
+        table.layout.widen({0: 4})
+        self.assertEqual(["a    b"], [line.rstrip() for line in render_text(table, (10, 1))])
+        table.layout.column_order = (1,)
+        table.layout.widen({0: 6})
+        self.assertEqual((0, 1), table.layout.widths(10))
+        table.layout.column_order = (0, 1)
+        self.assertEqual((6, 1), table.layout.widths(10))
+
+    def test_widen_refused(self) -> None:
+        """widen() changes nothing and raises for a layout without keep_widest, a column not PACK, or a bad width."""
+        columns = [Column("PID"), Column("Fixed", width=5), Column("W", width=(WEIGHT, 1))]
+        for label, keep_widest, widths, error in (
+            ("without keep_widest", False, {0: 7}, urwid.TableError),
+            ("a given width", True, {0: 7, 1: 9}, urwid.TableError),
+            ("a weighted column", True, {0: 7, 2: 9}, urwid.TableError),
+            ("negative", True, {0: -1}, urwid.TableError),
+            ("bool", True, {0: True}, urwid.TableError),
+            ("unknown column", True, {0: 7, "nope": 3}, IndexError),
+        ):
+            with self.subTest(label):
+                layout = TableLayout(columns, keep_widest=keep_widest)
+                with self.assertRaises(error):
+                    layout.widen(widths)
+                self.assertEqual((3, 5, 20), layout.widths(30))
 
     def test_focused_edit_does_not_widen(self) -> None:
         """Focusing an Edit cell does not change the width of its column."""
