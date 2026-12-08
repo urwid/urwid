@@ -252,7 +252,13 @@ class _ListBoxScroll(_ListBoxFocus[_K]):  # pylint: disable=abstract-method
         return isinstance(self._body, (Sized, EstimatedSized)) and (size[1] * 3 < operator.length_hint(self.body))
 
     def get_first_visible_pos(self, size: tuple[int, int], focus: bool = False) -> int:
-        """Return the index of the first visible item."""
+        """Return the index of the first visible item.
+
+        A body with a ``position_index(position)`` method gives it, see :ref:`list-walker-interface`.
+        For any other body the positions above the view are walked, one call per position.
+
+        :raises TypeError: the body's ``position_index`` returns no integer.
+        """
         self._check_support_scrolling()
 
         if not self._body:
@@ -264,6 +270,8 @@ class _ListBoxScroll(_ListBoxFocus[_K]):  # pylint: disable=abstract-method
         else:
             first_pos = self.focus_position
 
+        if position_index := getattr(self._body, "position_index", None):
+            return operator.index(position_index(first_pos))
         return sum(1 for _ in self._walk_body(first_pos, forward=False))
 
     def get_visible_amount(self, size: tuple[int, int], focus: bool = False) -> int:

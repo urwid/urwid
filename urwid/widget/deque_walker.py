@@ -213,6 +213,17 @@ class SimpleDequeWalker(
             return range(len(self) - 1, -1, -1)
         return range(len(self))
 
+    def position_index(self, position: int) -> int:
+        """Return the number of positions before *position*.
+
+        A position is an index, so it is *position* itself.
+        See :ref:`list-walker-interface`.
+
+        >>> SimpleDequeWalker([]).position_index(3)
+        3
+        """
+        return position
+
 
 class SimpleFocusDequeWalker(
     _DequeWalker[_T],
@@ -345,3 +356,14 @@ class SimpleFocusDequeWalker(
         if _positions_reverse(args, reverse=reverse):
             return range(len(self) - 1, -1, -1)
         return range(len(self))
+
+    def position_index(self, position: int) -> int:
+        """Return the number of positions before *position*.
+
+        A position is an index, so it is *position* itself.
+        See :ref:`list-walker-interface`.
+
+        >>> SimpleFocusDequeWalker([]).position_index(3)
+        3
+        """
+        return position
