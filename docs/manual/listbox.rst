@@ -239,6 +239,7 @@ This allows the directories to be read only when they are needed.
 The custom list walker also allows directories to be hidden from view when they are "collapsed".
 
 .. _fib.py: https://github.com/urwid/urwid/blob/master/examples/fib.py
+.. _less.py: https://github.com/urwid/urwid/blob/master/examples/less.py
 .. _browse.py: https://github.com/urwid/urwid/blob/master/examples/browse.py
 .. _filter_list.py: https://github.com/urwid/urwid/blob/master/examples/filter_list.py
 .. _thread_worker.py: https://github.com/urwid/urwid/blob/master/examples/thread_worker.py
@@ -495,6 +496,12 @@ A record of a log file can carry the offset its line starts at, which is where t
   so a click on a :class:`ScrollBar` with ``scroll_by_focus=True`` shows that place at once.
   Without ``locate``, the click moves through the source one record at a time and reads everything up to that place.
   Without ``estimate``, the scroll bar measures every record of the source, and its first render loads them all.
+
+The less.py_ example program pages through a text file this way.
+Each line is keyed by the offset it starts at in the file, which is known whichever way the file is read,
+and a line number followed by ``g`` reads the file up to that line and shows it with ``load_at()``.
+Its scroll bar estimates a line's number from the average length of the lines read so far,
+so on a file of uneven lines a click lands near the place rather than on an exact line.
 
 .. _monitored-list:
 

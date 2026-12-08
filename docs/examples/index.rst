@@ -82,8 +82,9 @@ Source: :doc:`code/less`
 .. image:: less2.png
    :scale: 50%
 
-A pager with a custom list walker that reads a text file only as far as it is shown, so even a huge file opens at
-once; a line number followed by ``g`` goes to that line
+A pager over a ``RecordListWalker`` that reads a text file in chunks as it is shown and keeps a bounded number of
+lines, so even a huge file opens at once and paging through it uses little memory; a line number followed by ``g``
+goes to that line, and a click on the scroll bar goes to that place in the file without reading up to it
 
 
 browse.py
