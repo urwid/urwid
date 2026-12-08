@@ -764,12 +764,13 @@ class Widget(AbstractWidget, metaclass=WidgetMeta):
         """Mark cached canvases rendered by this widget as dirty so that they will not be used again."""
         CanvasCache.invalidate(self)
 
+    @property
     def cached_size(self) -> tuple[int, int] | None:
-        """Return the size the widget was rendered at, read from the canvas cache.
+        """The ``(cols, rows)`` the widget was rendered at, read from the canvas cache.
 
         The cache keeps a canvas while something holds it, normally the display,
         which holds the canvas of the screen it shows.
-        Nothing else is kept, so the result is ``None``:
+        Nothing else is kept, so it is ``None``:
 
         - before the widget is first rendered;
         - after any change to the widget or to a widget inside it, until it is rendered again;
@@ -782,14 +783,12 @@ class Widget(AbstractWidget, metaclass=WidgetMeta):
         :class:`MainLoop` draws the screen before it calls its resize handler, unless *resize_delay* is 0.
         A widget shown more than once gives the size of its canvas stored last.
 
-        :returns: ``(cols, rows)``, or ``None`` when no canvas of the widget is in the cache.
-
         >>> from urwid import Text
         >>> text = Text("hello world")
-        >>> print(text.cached_size())
+        >>> print(text.cached_size)
         None
         >>> canvas = text.render((5,))
-        >>> text.cached_size()
+        >>> text.cached_size
         (5, 2)
         """
         return CanvasCache.cached_size(self)

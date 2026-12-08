@@ -35,7 +35,7 @@ It also has disadvantages:
 * methods take more parameters
 * methods repeat the same size calculations
 
-To find the size a widget was rendered at, :meth:`Widget.cached_size` reads it from the
+To find the size a widget was rendered at, :attr:`Widget.cached_size` reads it from the
 :ref:`canvas cache <canvas-cache>`, while that canvas is still cached.
 
 A widget does not store its focus state either, so the focus state is also passed to the methods that need it.

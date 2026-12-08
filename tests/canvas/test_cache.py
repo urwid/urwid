@@ -141,7 +141,7 @@ class CanvasCacheTest(unittest.TestCase):
 
 
 class CachedSizeTest(unittest.TestCase):
-    """Widget.cached_size() reads the size of the newest cached canvas of a widget."""
+    """Widget.cached_size reads the size of the newest cached canvas of a widget."""
 
     def setUp(self) -> None:
         """Start and end with an empty cache, so canvases of other tests do not count."""
@@ -156,9 +156,9 @@ class CachedSizeTest(unittest.TestCase):
             ("fixed", urwid.Text("abc"), (), (3, 1)),
         ):
             with self.subTest(label):
-                self.assertIsNone(widget.cached_size())
+                self.assertIsNone(widget.cached_size)
                 canvas = widget.render(size)
-                self.assertEqual(expected, widget.cached_size())
+                self.assertEqual(expected, widget.cached_size)
                 del canvas
 
     def test_change_inside_clears_the_size(self) -> None:
@@ -166,22 +166,22 @@ class CachedSizeTest(unittest.TestCase):
         text = urwid.Text("a")
         pile = urwid.Pile([text])
         canvas = pile.render((4,))
-        self.assertEqual((4, 1), text.cached_size())
+        self.assertEqual((4, 1), text.cached_size)
         text.set_text("b")
-        self.assertIsNone(text.cached_size())
-        self.assertIsNone(pile.cached_size())
+        self.assertIsNone(text.cached_size)
+        self.assertIsNone(pile.cached_size)
         canvas = pile.render((4,))
-        self.assertEqual((4, 1), pile.cached_size())
+        self.assertEqual((4, 1), pile.cached_size)
         del canvas
 
     def test_several_live_canvases(self) -> None:
         """Of several live canvases, the one stored last gives the size, and measuring the rows changes nothing."""
         text = urwid.Text("hello world")
         canvases = [text.render((5,)), text.render((20,))]
-        self.assertEqual((20, 1), text.cached_size())
+        self.assertEqual((20, 1), text.cached_size)
         text.rows((5,))
         self.assertIs(canvases[0], text.render((5,)))
-        self.assertEqual((20, 1), text.cached_size())
+        self.assertEqual((20, 1), text.cached_size)
         del canvases
 
     @unittest.skipUnless(sys.implementation.name == "cpython", "relies on reference counting to free the canvas")
@@ -189,7 +189,7 @@ class CachedSizeTest(unittest.TestCase):
         """Once nothing holds the canvas, as with a display that keeps none between frames, there is no size."""
         text = urwid.Text("a")
         text.render((3,))
-        self.assertIsNone(text.cached_size())
+        self.assertIsNone(text.cached_size)
 
 
 class CanvasCacheDependencyLeakTest(unittest.TestCase):
