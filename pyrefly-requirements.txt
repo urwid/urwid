@@ -1,5 +1,6 @@
 babel==2.19.0
 pyrefly==1.5.0
 types-paramiko==5.1.0.20261125
+types-psutil==7.2.2.20261206
 types-Pygments==2.21.0.20261122
 types-pyserial==3.5.0.20261122

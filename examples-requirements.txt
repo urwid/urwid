@@ -1,3 +1,4 @@
 babel==2.19.0
 paramiko==5.1.0
+psutil==7.2.2
 pygments==2.21.0

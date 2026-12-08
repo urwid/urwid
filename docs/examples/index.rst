@@ -87,6 +87,17 @@ lines, so even a huge file opens at once and paging through it uses little memor
 goes to that line, and a click on the scroll bar goes to that place in the file without reading up to it
 
 
+ps.py
+-----
+
+Source: :doc:`code/ps`
+
+The processes of the current user, read once with ``psutil`` when the program starts, in a ``Table`` over a
+``RecordListWalker`` that builds a row only for the processes on screen; the arrow keys, the page keys, Home, End,
+the mouse wheel and the scroll bar scroll, a click on a column label sorts by it, and ``q``, ``Q`` or Esc quit.
+It runs on Linux, the BSDs, macOS and Windows.
+
+
 browse.py
 ---------
 
@@ -224,6 +235,7 @@ demonstrate the BigText widget
    code/edit
    code/month_calendar
    code/less
+   code/ps
    code/browse
    code/subproc
    code/calc

@@ -62,6 +62,7 @@ documentation = [
 examples = [
   "babel",
   "paramiko",
+  "psutil",
   "pygments",
   { include-group = "pytest" },
 ]
@@ -74,6 +75,7 @@ mypy = [
   "babel",
   "mypy[faster-cache,reports]",
   "types-paramiko",
+  "types-psutil",
   "types-pygments",
   "types-pyserial",
 ]
@@ -84,6 +86,7 @@ pre-commit = [
 pylint = [
   "babel",
   "paramiko",
+  "psutil",
   "pygments",
   "pylint",
 ]
@@ -91,6 +94,7 @@ pyrefly = [
   "babel",
   "pyrefly",
   "types-paramiko",
+  "types-psutil",
   "types-pygments",
   "types-pyserial",
 ]
@@ -98,6 +102,7 @@ pyright = [
   "babel",
   "pyright[nodejs]",
   "types-paramiko",
+  "types-psutil",
   "types-pygments",
   "types-pyserial",
 ]
