@@ -822,6 +822,35 @@ class MonitoredFocusList(MonitoredList[_T], typing.Generic[_T]):
         self[:] = items
 
 
+def _trim_to_maxlen(
+    items: MonitoredFocusList[typing.Any],
+    maxlen: int,
+    change: tuple[int, int] | None,
+) -> tuple[int, int]:
+    """Delete the items past *maxlen* after a change, at the end farther from the change.
+
+    The top end is used when both ends are as far: an append drops the first items,
+    and an insert at position 0 drops the last ones.
+
+    :param items: the list just changed.
+    :param maxlen: the most items *items* keeps.
+    :param change: the first changed position and the number of items added, or ``None`` for a reordering.
+    :returns: the number of items deleted at the top and at the bottom.
+    :raises RuntimeError: a reordering left more than *maxlen* items, which only a change that adds items can do.
+    """
+    excess = len(items) - maxlen
+    if excess <= 0:
+        return 0, 0
+    if change is None:
+        raise RuntimeError("a reordering of the items changed their number")
+    first, added = change
+    if first < len(items) - first - added:
+        del items[maxlen:]
+        return 0, excess
+    del items[:excess]
+    return excess, 0
+
+
 def _test() -> None:
     import doctest
 

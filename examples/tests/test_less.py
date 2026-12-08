@@ -32,14 +32,20 @@ def load_example() -> types.ModuleType:
 less = load_example()
 
 
-def pager(text: str) -> typing.Any:
-    """Return a pager over *text*."""
-    return less.Pager(less.LineWalker(io.StringIO(text)), "sample.txt")
+def numbered(count: int) -> bytes:
+    """Return a file of *count* lines, "line 1" to "line <count>"."""
+    return "".join(f"line {number}\n" for number in range(1, count + 1)).encode()
+
+
+def pager(data: bytes) -> typing.Any:
+    """Return a pager over the file *data*."""
+    return less.Pager(less.LineSource(io.BytesIO(data)), "sample.txt")
 
 
 def screen(shown: typing.Any) -> list[str]:
-    """Return the rows of the pager as drawn at SIZE, the status line included."""
-    return [row.decode() for row in shown.frame.render(SIZE).text]
+    """Return the rows of the pager as drawn at SIZE, the lines without the scroll bar column and the status line."""
+    *lines, status = (row.decode() for row in shown.frame.render(SIZE).text)
+    return [*(line[:-1] for line in lines), status]
 
 
 def press(shown: typing.Any, *keys: str) -> None:
@@ -49,58 +55,121 @@ def press(shown: typing.Any, *keys: str) -> None:
             shown.unhandled_input(key)
 
 
-class TestLineWalker(unittest.TestCase):
-    """The walker reads the file lazily and finds a line by its number."""
+class TestLineSource(unittest.TestCase):
+    """The source reads lines after or before a line, and finds a line by its number."""
+
+    def setUp(self) -> None:
+        """Read backwards in blocks of 7 bytes, so lines cross the blocks."""
+        block = less.LineSource.BLOCK
+        less.LineSource.BLOCK = 7
+        self.addCleanup(setattr, less.LineSource, "BLOCK", block)
+
+    def test_both_directions_agree(self) -> None:
+        """Reading forward, backward from the end, and backward in small steps gives the same lines."""
+        cases: tuple[tuple[str, bytes, list[str]], ...] = (
+            ("empty file", b"", []),
+            ("no final newline", b"a\nb", ["a", "b"]),
+            ("empty lines", b"\n\n\n", ["", "", ""]),
+            ("line ends", b"one\r\ntwo\nlonger than a block\nlast", ["one", "two", "longer than a block", "last"]),
+            ("tabs and bad bytes", b"a\tb\n\xff\n", ["a       b", "\N{REPLACEMENT CHARACTER}"]),
+        )
+        for name, data, texts in cases:
+            with self.subTest(name):
+                source = less.LineSource(io.BytesIO(data))
+                forward = source.load(None, 100, before=False)
+                self.assertEqual(texts, [line.text for line in forward])
+                self.assertEqual(forward, source.load(None, 100, before=True))
+                stepped = forward[-1:]
+                while stepped and (earlier := source.load(stepped[0], 2, before=True)):
+                    stepped[:0] = earlier
+                self.assertEqual(forward, stepped)
+
+    def test_line(self) -> None:
+        """A line number finds its line, capped at the last line."""
+        for name, data, number, expected in (
+            ("first line", b"a\nb\nc\n", 1, "a"),
+            ("a middle line", b"a\nb\nc\n", 2, "b"),
+            ("past the end", b"a\nb\nc\n", 10, "c"),
+            ("zero", b"a\nb\n", 0, "a"),
+        ):
+            with self.subTest(name):
+                line = less.LineSource(io.BytesIO(data)).line(number)
+                self.assertEqual(expected, None if line is None else line.text)
+        self.assertIsNone(less.LineSource(io.BytesIO(b"")).line(5))
+
+    def test_locate(self) -> None:
+        """An estimated line number finds a whole line at or after its offset, and the last line past the end."""
+        source = less.LineSource(io.BytesIO(b"aaaa\nbbbb\ncccc\ndddd\n"))
+        source.load(None, 4, before=False)
+        for index, expected in ((0, "aaaa"), (1, "bbbb"), (3, "dddd"), (10, "dddd"), (-2, "aaaa")):
+            with self.subTest(index=index):
+                line = source.locate(index)
+                self.assertEqual(expected, None if line is None else line.text)
+        self.assertEqual((2, 4), source.estimate(source.line(3)))
+        uneven = less.LineSource(io.BytesIO(b"a\n" + b"b" * 40 + b"\nc\n"))
+        uneven.load(None, 3, before=False)
+        # the average line is 15 bytes long, so index 1 falls inside the long line, and the next whole line is shown
+        self.assertEqual(["a", "c", "c"], [uneven.locate(index).text for index in (0, 1, 2)])
+        self.assertIsNone(less.LineSource(io.BytesIO(b"")).locate(0))
+
+
+class TestPagerReading(unittest.TestCase):
+    """The pager reads the file in chunks as it is shown, and keeps a bounded number of lines."""
 
     def test_reads_only_the_lines_shown(self) -> None:
-        """Read at most the focus line before the first render, and about as many lines as a render shows.
+        """At most one chunk is read before the first render, and one chunk after it.
 
-        On Python 3.11 an ``isinstance`` check against a protocol reads ``ListBox.focus``, which reads the first line.
+        On Python 3.11 an ``isinstance`` check against a protocol reads ``ListBox.focus``, which reads the first chunk.
         """
-        shown = pager("".join(f"line {number}\n" for number in range(1, 1001)))
-        self.assertLessEqual(len(shown.walker.lines), 1)
+        shown = pager(numbered(10_000))
+        self.assertLessEqual(len(shown.walker.records), less.CHUNK)
         self.assertEqual(["line 1", "line 2", "line 3", "line 4"], [row.rstrip() for row in screen(shown)[:4]])
-        self.assertLessEqual(len(shown.walker.lines), 5)
+        self.assertEqual(less.CHUNK, len(shown.walker.records))
 
-    def test_lines_have_tabs_expanded_and_no_newline(self) -> None:
-        """Tabs are expanded, and the last line needs no newline."""
-        shown = pager("a\tb\nlast line without newline")
-        self.assertEqual(["a       b", "last line without newline"], [row.rstrip() for row in screen(shown)[:2]])
+    def test_paging_keeps_a_bounded_number_of_lines(self) -> None:
+        """Paging through a long file shows consecutive lines and keeps at most MAXLEN of them."""
+        shown = pager(numbered(10_000))
+        for _ in range(2000):
+            press(shown, "page down")
+            rows = [row.rstrip() for row in screen(shown)[:4]]
+            first = int(rows[0].split()[1])
+            self.assertEqual([f"line {number}" for number in range(first, first + 4)], rows)
+            self.assertLessEqual(len(shown.walker.records), less.MAXLEN)
+        self.assertGreater(first, 7000)
 
-    def test_position_of(self) -> None:
-        """A line number maps to its position, capped at the last line."""
-        for name, text, number, expected in (
-            ("first line", "a\nb\nc\n", 1, 0),
-            ("a middle line", "a\nb\nc\n", 2, 1),
-            ("past the end", "a\nb\nc\n", 10, 2),
-            ("zero", "a\nb\n", 0, 0),
-            ("empty file", "", 5, None),
-        ):
-            with self.subTest(name):
-                self.assertEqual(expected, less.LineWalker(io.StringIO(text)).position_of(number))
+    def test_scroll_bar_click_jumps(self) -> None:
+        """A click on the scroll bar shows that place in the file without reading the file up to it."""
+        data = numbered(100_000)
+        file = io.BytesIO(data)
+        shown = less.Pager(less.LineSource(file), "sample.txt")
+        screen(shown)
+        reads = 0
+        read = file.read
+        readline = file.readline
 
-    def test_positions(self) -> None:
-        """Positions go forward from the first line and backward from the last."""
-        for name, text, forward, backward in (
-            ("lines", "a\nb\nc\n", (0, 1, 2), (2, 1, 0)),
-            ("no final newline", "a\nb\nc", (0, 1, 2), (2, 1, 0)),
-            ("empty file", "", (), ()),
-        ):
-            with self.subTest(name):
-                self.assertEqual(forward, tuple(less.LineWalker(io.StringIO(text)).positions()))
-                self.assertEqual(backward, tuple(less.LineWalker(io.StringIO(text)).positions(reverse=True)))
+        def counted_read(size: int | None = -1, /) -> bytes:
+            nonlocal reads
+            chunk = read(size)
+            reads += len(chunk)
+            return chunk
 
-    def test_positions_read_as_they_go(self) -> None:
-        """Going forward reads a line only when its position is reached."""
-        walker = less.LineWalker(io.StringIO("a\nb\nc\n"))
-        self.assertEqual(0, next(walker.positions()))
-        self.assertEqual(1, len(walker.lines))
+        def counted_readline(size: int | None = -1, /) -> bytes:
+            nonlocal reads
+            chunk = readline(size)
+            reads += len(chunk)
+            return chunk
 
-    def test_position_of_reads_up_to_the_line(self) -> None:
-        """Going to a line reads the file up to it and no further."""
-        walker = less.LineWalker(io.StringIO("".join(f"{number}\n" for number in range(100))))
-        walker.position_of(10)
-        self.assertEqual(10, len(walker.lines))
+        # count the bytes the click reads, whichever way the source reads them
+        file.read = counted_read  # type: ignore[method-assign]
+        file.readline = counted_readline  # type: ignore[method-assign]
+        bar = SIZE[0] - 1
+        self.assertTrue(shown.frame.mouse_event(SIZE, "mouse press", 1, bar, 2, True))
+        shown.frame.mouse_event(SIZE, "mouse release", 0, bar, 2, True)
+        rows = screen(shown)[:4]
+        first = int(rows[0].split()[1])
+        self.assertGreater(first, 40_000)
+        self.assertEqual([f"line {number}" for number in range(first, first + 4)], [row.rstrip() for row in rows])
+        self.assertLess(reads, len(data) // 20)
 
 
 class TestPagerKeys(unittest.TestCase):
@@ -108,7 +177,7 @@ class TestPagerKeys(unittest.TestCase):
 
     def setUp(self) -> None:
         """Make a pager over 100 numbered lines."""
-        self.shown = pager("".join(f"line {number}\n" for number in range(1, 101)))
+        self.shown = pager(numbered(100))
 
     def test_number_and_g_show_the_line_at_the_top(self) -> None:
         """The typed number shows in the status line, and g puts that line at the top."""
@@ -117,6 +186,8 @@ class TestPagerKeys(unittest.TestCase):
         press(self.shown, "g")
         self.assertEqual("line 42", screen(self.shown)[0].rstrip())
         self.assertNotIn("42g", screen(self.shown)[-1])
+        press(self.shown, "up")
+        self.assertEqual("line 41", screen(self.shown)[0].rstrip())
 
     def test_g_alone_goes_to_the_first_line(self) -> None:
         """Without a number, g goes to the first line."""
@@ -136,16 +207,20 @@ class TestPagerKeys(unittest.TestCase):
         self.assertEqual("line 100", screen(self.shown)[-2].rstrip())
 
     def test_home_and_end(self) -> None:
-        """End reads the rest of the file and shows the last line; home goes back to the first line."""
-        press(self.shown, "end")
-        self.assertEqual("line 100", screen(self.shown)[-2].rstrip())
-        self.assertEqual(100, len(self.shown.walker.lines))
-        press(self.shown, "home")
-        self.assertEqual("line 1", screen(self.shown)[0].rstrip())
+        """End reads the last lines from the end of the file; home goes back to the first line."""
+        shown = pager(numbered(10_000))
+        screen(shown)
+        press(shown, "end")
+        self.assertEqual("line 10000", screen(shown)[-2].rstrip())
+        self.assertEqual(less.CHUNK, len(shown.walker.records))
+        press(shown, "page up")
+        self.assertEqual("line 9993", screen(shown)[0].rstrip())
+        press(shown, "home")
+        self.assertEqual("line 1", screen(shown)[0].rstrip())
 
     def test_g_on_an_empty_file(self) -> None:
         """G, home and end on an empty file leave the empty screen as it is."""
-        shown = pager("")
+        shown = pager(b"")
         press(shown, "5", "g")
         self.assertEqual("", screen(shown)[0].strip())
         self.assertEqual("", shown.number)

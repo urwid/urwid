@@ -18,6 +18,7 @@ from ..columns import Columns
 from ..constants import Align, Sizing, WHSettings, WrapMode
 from ..container import WidgetContainerMixin, _WeakCallback
 from ..list_walker import SimpleFocusListWalker
+from ..monitored_list import _trim_to_maxlen
 from ..padding import Padding
 from ..text import Text
 from ..widget import Widget, WidgetWrap
@@ -547,17 +548,9 @@ class _TableRows(SimpleFocusListWalker[TableRow]):  # pylint: disable=abstract-m
         finally:
             self._change = None
             # also when a callback raised: the change is applied by then, and the rows must not stay past maxlen
-            if self._maxlen is not None and (excess := len(self) - self._maxlen) > 0:
+            if self._maxlen is not None:
                 # Only a change that adds rows goes past maxlen, and every such change is recorded before it applies.
-                if applied is None:
-                    raise RuntimeError("a reordering of the rows changed their number")
-                # The rows past maxlen go at the end farther from the change, the top when both are as far:
-                # an append drops the first rows, and an insert at position 0 drops the last ones.
-                first, _removed, added = applied
-                if first < len(self) - first - len(added):
-                    del self[self._maxlen :]
-                else:
-                    del self[:excess]
+                _trim_to_maxlen(self, self._maxlen, None if applied is None else (applied[0], len(applied[2])))
 
     def append(self, item: Sequence[_Cell] | TableRow) -> None:
         """Append a row; a sequence becomes a row of the layout."""

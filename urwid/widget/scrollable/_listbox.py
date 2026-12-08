@@ -76,6 +76,8 @@ def _scroll_listbox_to(listbox: ListBox[typing.Any], layout: _ScrollbarLayout, n
     """Scroll *listbox* so *newpos*, in the units of *layout*, is at its top.
 
     A ListBox view always contains its focus, so the focus moves to the widget that ends up at the top.
+    When the layout counts widgets, a body with ``position_at_index()`` gives the position of the widget at *newpos*.
+    Any other body is walked from the top of the view, one position per widget.
     """
     if newpos == layout.pos:
         return  # the view stays, so the focus it already contains stays too
@@ -93,6 +95,11 @@ def _scroll_listbox_to(listbox: ListBox[typing.Any], layout: _ScrollbarLayout, n
     maxcol = layout.ow_size[0]
 
     if layout.relative:
+        position_at_index = getattr(body, "position_at_index", None)
+        target = None if position_at_index is None else position_at_index(newpos)
+        if target is not None:
+            listbox.change_focus(layout.ow_size, target, 0)
+            return
         step = newpos - layout.pos
         while step:
             candidate, candidate_pos = body.get_next(position) if step > 0 else body.get_prev(position)

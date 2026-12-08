@@ -219,6 +219,11 @@ There are three ways to show and hide rows:
   as it does for any list walker.
 - :class:`TreeListBox` shows nested levels through a :class:`TreeWalker`.
 
+The :class:`RecordListWalker` holds records, plain data such as dictionaries or data classes,
+and builds the widget of a record only when the :class:`ListBox` asks for its position.
+Each record has a key, so the focus stays on the same record when the records are replaced by new objects,
+sorted or filtered, see :ref:`record-list-walker`.
+
 A custom list walker object may be passed to the :class:`ListBox` constructor instead of a plain list of widgets.
 List walker objects must implement the :ref:`list-walker-interface`.
 
@@ -234,6 +239,7 @@ This allows the directories to be read only when they are needed.
 The custom list walker also allows directories to be hidden from view when they are "collapsed".
 
 .. _fib.py: https://github.com/urwid/urwid/blob/master/examples/fib.py
+.. _less.py: https://github.com/urwid/urwid/blob/master/examples/less.py
 .. _browse.py: https://github.com/urwid/urwid/blob/master/examples/browse.py
 .. _filter_list.py: https://github.com/urwid/urwid/blob/master/examples/filter_list.py
 .. _thread_worker.py: https://github.com/urwid/urwid/blob/master/examples/thread_worker.py
@@ -346,6 +352,13 @@ Urwid provides these list walkers:
      - Groups of rows, with ``(group, row_number)`` and ``(group, None)`` as positions.
      - The focus stays on its row.
      - ``maxlen``, ``group_maxlen``, ``follow_end``
+   * - :class:`RecordListWalker`
+     - A list of records, with integer indexes as positions.
+       A widget is built for a record when its position is asked for.
+     - The focus stays on its record, and on its key when the record is replaced.
+       When the key is gone, the focus moves as in :class:`SimpleFocusListWalker`.
+     - ``wrap_around``, ``maxlen``, ``follow_end``, ``key``, ``cache``, ``load``, ``chunk``, ``estimate``,
+       ``locate``
    * - :class:`TreeWalker`
      - A tree of :class:`TreeNode` objects, with the nodes as positions.
      - The focus is a node.
@@ -364,6 +377,131 @@ SimpleFocusListWalker(['z', 'a', 'b', 'c', 'd'], focus=3)
 >>> del walker[3]
 >>> walker
 SimpleFocusListWalker(['z', 'a', 'b', 'd'], focus=3)
+
+.. _record-list-walker:
+
+Records with a Key
+~~~~~~~~~~~~~~~~~~
+
+A :class:`RecordListWalker` keeps the records, not the widgets.
+It takes the records, a function that builds the widget of one record, and a function that returns its key:
+
+>>> import urwid
+>>> fruit = [{"name": "apple", "price": 3}, {"name": "pear", "price": 4}]
+>>> walker = urwid.RecordListWalker(
+...     fruit,
+...     lambda item: urwid.Text(f"{item['name']} {item['price']}"),
+...     key=lambda item: item["name"],
+... )
+>>> listbox = urwid.ListBox(walker)
+>>> walker.focus_key = "pear"
+
+The key is a hashable value that is unique among the records and does not change while the record is in the walker,
+such as a product code or a file path.
+Without ``key`` a record is identified by the object itself.
+
+The widgets are views of the records, and the walker drops a widget at any time while it is off screen.
+So what the user changes in a widget, such as the state of a check box,
+is written to the record, or to application state by key, by the widget itself,
+for example in a ``"postchange"`` handler.
+Only the widget in focus is never dropped.
+
+The records are a list the walker owns, :attr:`RecordListWalker.records`.
+The program changes them with the usual list operations,
+and the :class:`ListBox` shows the change after the walker's ``"modified"`` signal, sent once per change:
+
+>>> walker.records[:] = [{"name": "apricot", "price": 5}, *({**item, "price": 2} for item in fruit)]
+>>> walker.get_focus()[1], walker.focus_key
+(2, 'pear')
+>>> walker.records.sort(key=lambda item: item["name"], reverse=True)
+>>> walker.get_focus()[1]
+0
+
+- A change that would give two records one key raises :exc:`ListWalkerError` and changes nothing.
+- A filter is a change of the records: ``walker.records[:] = [record for record in every_record if ...]``.
+  The widgets of the records that come back are taken from the cache.
+- The focus stays on its record object, and on its key when the record is replaced by a new object with that key.
+  When the key is gone, the last position keeps the focus when it had it.
+  Otherwise a removal of some records gives the focus to the record after them, or the last record,
+  and a replacement of every record keeps the focus at its position, limited to the new length.
+- ``maxlen`` and ``follow_end`` make a log view, as :class:`SimpleFocusListWalker` and :class:`~urwid.widget.Table` do.
+- Changes come from the loop thread.
+  Data from another thread arrives through :meth:`MainLoop.call_from_thread`.
+
+The widgets are kept in a cache by key, at most ``cache`` of them, and the least recently used one goes first.
+The walker keeps at least four times the widgets a recent render asked for,
+so a body that a :class:`ScrollBar` measures whole is not built again at each render.
+A render that measures a long body once, such as a flow size, raises that floor until a few renders have not done it.
+A cached widget is used again only while the record at its key is the same object:
+
+- A record replaced by a new object gets a new widget when it is next shown.
+- :meth:`RecordListWalker.refresh` with keys builds the widgets of records changed in place again;
+  without keys it builds every widget again, for a widget that depends on something outside its record.
+- A container widget built again takes the focus position of the widget it replaces,
+  so a table row keeps the cell that had the focus.
+
+A widget the function builds can be any widget.
+Rows built with :meth:`~urwid.widget.TableLayout.row` share their column widths in a plain :class:`ListBox`.
+
+A source too large to read at once, such as a log file of several gigabytes, is read as it is shown.
+``load(anchor, count, before=False)`` returns up to ``count`` records after the record ``anchor``,
+and with ``before=True`` the records before it.
+``anchor`` is ``None`` for the first records of the source, or its last ones with ``before=True``,
+and fewer than ``count`` records mean that end is reached.
+A record of a log file can carry the offset its line starts at, which is where the next read starts:
+
+>>> lines = ["first line", "second line", "third line", "fourth line"]
+>>> def load(anchor, count, *, before):
+...     start = (len(lines) if before else -1) if anchor is None else anchor[0]
+...     if before:
+...         numbers = range(max(0, start - count), start)
+...     else:
+...         numbers = range(start + 1, min(start + 1 + count, len(lines)))
+...     return [(number, lines[number]) for number in numbers]
+>>> log = urwid.RecordListWalker(
+...     (),
+...     lambda record: urwid.Text(record[1]),
+...     key=lambda record: record[0],
+...     load=load,
+...     chunk=2,
+...     maxlen=4,
+...     follow_end=True,
+... )
+>>> log.get_focus()[0].text, log.focus_key
+('fourth line', 3)
+>>> lines.append("fifth line")
+>>> log.load_more(), log.get_focus()[0].text
+(True, 'fifth line')
+
+- Nothing is read before the walker is shown, and with ``follow_end`` the source is first read from its end.
+- :attr:`RecordListWalker.records` holds the records loaded so far.
+  Moving past either end of them loads ``chunk`` records there,
+  and ``maxlen``, at least twice ``chunk``, drops the records at the other end.
+  A load keeps the record in focus and the records on screen,
+  so the loaded records can pass ``maxlen`` by two views.
+  The walker learns the height of the view from recent renders,
+  so after the list box grows taller, the focus can move during the next renders.
+- :kbd:`Home` and :kbd:`End` load the first or the last records of the source in place of the loaded ones,
+  and :meth:`RecordListWalker.load_at` loads the records around one record of the source,
+  such as a line found by its number.
+- A position counts from the first record loaded, so a load never moves a record still loaded,
+  and the positions of records loaded before it are negative.
+- :meth:`RecordListWalker.load_more` loads the records the source added at its end,
+  when the loaded records reach it, and the focus follows them with ``follow_end``.
+- ``load`` runs on the loop thread while the list box renders, so it suits a local file.
+  A source across the network delivers its records through :meth:`MainLoop.call_from_thread` instead.
+- A :class:`ScrollBar` needs ``estimate(record)``, which returns the estimated index of the record in the source
+  and the estimated number of records, for a file from its size and the average length of the lines read.
+  ``locate(index)``, the reverse, returns the record at an estimated index,
+  so a click on a :class:`ScrollBar` with ``scroll_by_focus=True`` shows that place at once.
+  Without ``locate``, the click moves through the source one record at a time and reads everything up to that place.
+  Without ``estimate``, the scroll bar measures every record of the source, and its first render loads them all.
+
+The less.py_ example program pages through a text file this way.
+Each line is keyed by the offset it starts at in the file, which is known whichever way the file is read,
+and a line number followed by ``g`` reads the file up to that line and shows it with ``load_at()``.
+Its scroll bar estimates a line's number from the average length of the lines read so far,
+so on a file of uneven lines a click lands near the place rather than on an exact line.
 
 .. _monitored-list:
 
@@ -416,7 +554,7 @@ Wrapping Around
 ~~~~~~~~~~~~~~~
 
 :class:`SimpleListWalker`, :class:`SimpleFocusListWalker`, :class:`SimpleDequeWalker`,
-:class:`SimpleFocusDequeWalker` and :class:`FilteredListWalker` take ``wrap_around=True``,
+:class:`SimpleFocusDequeWalker`, :class:`FilteredListWalker` and :class:`RecordListWalker` take ``wrap_around=True``,
 and have a ``wrap_around`` attribute that can be changed later.
 With it, the position after the last widget is the first widget, and the position before the first is the last.
 In a :class:`ListBox` this changes the keys:
@@ -467,7 +605,7 @@ A :class:`ScrollBar` sizes its thumb in one of two ways:
 
 Measured in widgets, the thumb needs the number of widgets above the view.
 A walker with :meth:`~MyV2ListWalker.position_index` gives that number directly,
-as the list and deque walkers and :class:`FilteredListWalker` do.
+as the list and deque walkers, :class:`FilteredListWalker` and :class:`RecordListWalker` do.
 For any other walker the :class:`ListBox` walks the positions above the view on each render,
 one call per position, which a long lazy walker should avoid.
 
@@ -548,12 +686,22 @@ When it is defined, ``iter(list_box)`` and ``reversed(list_box)`` use it:
    either positionally or as keyword-only.
    :kbd:`home` and :kbd:`end` in a :class:`~urwid.ListBox` need it.
 
-A list walker may also define an optional method that a :class:`ScrollBar` uses:
+A list walker may also define optional methods that a :class:`ScrollBar` uses:
 
 .. method:: position_index(position)
 
    Return the number of positions before *position*.
    For positions that are indexes from 0, it is *position* itself.
+
+.. method:: position_at_index(index)
+
+   Return the position that has *index* positions before it, the reverse of :meth:`position_index`.
+   For an index past either end, return the nearest position.
+   Return ``None`` when the walker cannot tell without walking.
+   On a list long enough for the scroll bar to count widgets rather than rows,
+   a click or a drag on a :class:`ScrollBar` with ``scroll_by_focus=True`` then moves to that position at once.
+   Without the method, or with ``None``, the scroll bar walks from the top of the view to the position,
+   one call of ``get_next()`` or ``get_prev()`` per position.
 
 .. currentmodule:: urwid
 
