@@ -785,7 +785,9 @@ an append removes the first rows, and an insert at position 0 removes the last o
 A ``PACK`` column normally follows its widest cell, so it narrows when the row holding that cell leaves the window,
 and every column to its right moves.
 ``keep_widest=True`` keeps each ``PACK`` column as wide as its widest cell so far,
-until :meth:`~urwid.widget.TableLayout.invalidate_widths` measures the rows again::
+until :meth:`~urwid.widget.TableLayout.invalidate_widths` measures the rows again.
+With it, :meth:`~urwid.widget.TableLayout.widen` gives a column a width the application knows without a row,
+such as the longest value its data holds or the digits of the largest number the column shows::
 
     log = urwid.Table(
         [
@@ -797,6 +799,7 @@ until :meth:`~urwid.widget.TableLayout.invalidate_widths` measures the rows agai
         keep_widest=True,
     )
     log.body.follow_end = True
+    log.layout.widen({0: 8, 1: 7})  # "12:00:01" and "WARNING"
     log.body.append(["12:00:01", "INFO", "service started"])
 
 The table sends ``"focus changed"`` like the other containers.
