@@ -777,6 +777,28 @@ Cells are measured once, when their row is built.
 A text cell that the table made measures itself again when its text changes.
 A widget passed as a cell whose width changes later needs :meth:`~urwid.widget.TableLayout.invalidate_widths`.
 
+A table that only ever grows, such as a log of structured records or a view of metrics, keeps a moving window
+of rows with ``maxlen``, as ``collections.deque`` does.
+Rows added past it remove as many rows at the end of :attr:`Table.body` farther from where they were added:
+an append removes the first rows, and an insert at position 0 removes the last ones.
+``body.follow_end = True`` keeps the focus on the newest row while the focus is on the last row.
+A ``PACK`` column normally follows its widest cell, so it narrows when the row holding that cell leaves the window,
+and every column to its right moves.
+``keep_widest=True`` keeps each ``PACK`` column as wide as its widest cell so far,
+until :meth:`~urwid.widget.TableLayout.invalidate_widths` measures the rows again::
+
+    log = urwid.Table(
+        [
+            urwid.TableColumn("Time"),
+            urwid.TableColumn("Level"),
+            urwid.TableColumn("Message", width=(urwid.WEIGHT, 1)),
+        ],
+        maxlen=1000,
+        keep_widest=True,
+    )
+    log.body.follow_end = True
+    log.body.append(["12:00:01", "INFO", "service started"])
+
 The table sends ``"focus changed"`` like the other containers.
 It sends ``"activate"`` with the focus position when the focused row leaves the ``activate`` command
 (:kbd:`enter` or :kbd:`space`) unhandled.

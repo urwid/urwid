@@ -82,6 +82,7 @@ class TableLayout:
     Cells are measured once, when their row is built.
     A text cell the layout made measures itself again when its text changes.
     Another widget whose width changed needs :meth:`invalidate_widths`.
+    A PACK column follows its widest cell, so it narrows when that row goes, unless :attr:`keep_widest` is set.
 
     :attr:`column_order` shows, hides and reorders the columns.
     The cells of a row and every column index keep the order of :attr:`columns` whatever it is.
@@ -93,11 +94,12 @@ class TableLayout:
     ['name  1   ', 'n    22   ']
     """
 
-    def __init__(self, columns: Sequence[TableColumn], *, dividechars: int = 1) -> None:
+    def __init__(self, columns: Sequence[TableColumn], *, dividechars: int = 1, keep_widest: bool = False) -> None:
         """Validate the column specifications.
 
         :param columns: one specification per column
         :param dividechars: blank screen columns between two visible columns
+        :param keep_widest: see :attr:`keep_widest`
         :raises TableError: a specification or *dividechars* is invalid, or two columns have the same key;
             the message names the column index.
         """
@@ -105,6 +107,7 @@ class TableLayout:
             raise TableError(f"dividechars must be an int >= 0, not {dividechars!r}")
         self._columns = tuple(columns)
         self._dividechars = dividechars
+        self._keep_widest = keep_widest
         # per column: the kind of width, the given width or the weight, and the attribute map of its cells
         self._kinds: tuple[WHSettings, ...] = ()
         self._amounts: tuple[int | float, ...] = ()
@@ -314,6 +317,16 @@ class TableLayout:
         )
 
     @property
+    def keep_widest(self) -> bool:
+        """Whether each PACK column stays as wide as the widest cell it held since the last :meth:`invalidate_widths`.
+
+        A row that goes, or a cell that narrows, then leaves the column as it was.
+        So the columns of a moving window of rows, such as a log, keep their places on screen.
+        :meth:`invalidate_widths` measures the rows again and lets the columns narrow to their widest cell now.
+        """
+        return self._keep_widest
+
+    @property
     def dividechars(self) -> int:
         """Blank screen columns between two visible columns."""
         return self._dividechars
@@ -398,10 +411,11 @@ class TableLayout:
 
         Call it after a cell widget given by the caller changed its packed width.
         Text cells the layout made from text markup do not need it.
+        With :attr:`keep_widest`, the widths of cells that are gone stop counting.
         """
         for row in self._iter_rows():
             row._measure()
-        self._recompute_maxima(range(len(self._columns)))
+        self._recompute_maxima(range(len(self._columns)), keep=False)
         self._update_natural()
 
     def _natural_from_maxima(self) -> tuple[int, ...]:
@@ -484,8 +498,11 @@ class TableLayout:
         owner = None if self._owner_rows is None else self._owner_rows()
         return itertools.chain(list(self._free_rows), () if owner is None else owner)
 
-    def _recompute_maxima(self, indices: Iterable[int]) -> None:
-        """Set the maxima of the PACK columns among *indices* from the stored widths, in one pass over the rows."""
+    def _recompute_maxima(self, indices: Iterable[int], *, keep: bool = True) -> None:
+        """Set the maxima of the PACK columns among *indices* from the stored widths, in one pass over the rows.
+
+        :param keep: with :attr:`keep_widest`, never lower a maximum
+        """
         columns = [index for index in indices if self._kinds[index] == WHSettings.PACK]
         if not columns:
             return
@@ -499,7 +516,7 @@ class TableLayout:
                 elif width > maxima[index]:
                     maxima[index] = width
         for index, width in maxima.items():
-            self._pack_max[index] = width
+            self._pack_max[index] = max(width, self._pack_max[index]) if keep and self._keep_widest else width
             self._pack_unmeasured[index] = unmeasured[index]
 
     def _update_natural(self) -> None:
@@ -552,7 +569,7 @@ class TableLayout:
             return
         if new is not None and new > self._pack_max[index]:
             self._pack_max[index] = new
-        elif old is not None and old >= self._pack_max[index]:
+        elif old is not None and old >= self._pack_max[index] and not self._keep_widest:
             self._recompute_maxima((index,))
         self._update_natural()
 
@@ -585,7 +602,7 @@ class TableLayout:
                 continue
             for index, width in enumerate(row._cell_widths):
                 # an unmeasured cell leaves the count of its column, a measured one may have been its maximum
-                if width is None or width >= self._pack_max[index]:
+                if width is None or (not self._keep_widest and width >= self._pack_max[index]):
                     affected.add(index)
         self._recompute_maxima(sorted(affected))
         self._update_natural()

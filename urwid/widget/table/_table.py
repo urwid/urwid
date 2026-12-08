@@ -115,6 +115,8 @@ class Table(_TableInput):
         unfocused_focus_attr: _AttrMapLike | None = None,
         unfocused_focus_attr_func: Callable[[TableRow], _AttrMapLike | None] | None = None,
         max_rows: int | None = None,
+        maxlen: int | None = None,
+        keep_widest: bool = False,
         row_attr: Callable[[int, typing.Any], _AttrMapLike | None] | None = None,
         select_navigation: bool = False,
         wheel: Literal["focus", "view"] = "focus",
@@ -152,6 +154,8 @@ class Table(_TableInput):
         :param unfocused_focus_attr_func: function that gives that map for the focused row,
             instead of *unfocused_focus_attr*; see :attr:`unfocused_focus_attr_func`
         :param max_rows: the most rows of body a flow size shows; ``None`` shows every row
+        :param maxlen: the most rows :attr:`body` keeps, see :attr:`maxlen`; ``None`` keeps every row
+        :param keep_widest: keep each PACK column as wide as its widest cell so far, see :attr:`TableLayout.keep_widest`
         :param row_attr: ``row_attr(index, data)`` called each time a row renders, see :attr:`row_attr`
         :param select_navigation: let the ``'next selectable'`` and ``'prev selectable'`` commands
             (:kbd:`tab` and :kbd:`shift tab`) move across the cells and then to the next or previous row
@@ -183,8 +187,8 @@ class Table(_TableInput):
             and the :class:`HorizontalScrollBar` parameters with an ``overflow_scrollbar_`` prefix,
             such as ``overflow_scrollbar_side`` and ``overflow_scrollbar_end_markers``,
             ignored while *overflow_scrollbar* is ``False``
-        :raises TableError: a column specification, *dividechars*, *max_rows*, a drop threshold, a row, the footer,
-            *sort_marks*, *header_focus_attr* or *frozen_columns* is invalid.
+        :raises TableError: a column specification, *dividechars*, *max_rows*, *maxlen*, a drop threshold, a row,
+            the footer, *sort_marks*, *header_focus_attr* or *frozen_columns* is invalid.
             *sortable* is set without *header*.
         :raises TypeError: a keyword argument is neither a parameter of the table nor one of *scrollbar_options*,
             also while *scrollbar* is ``False``.
@@ -203,6 +207,8 @@ class Table(_TableInput):
             raise ValueError(f"overflow_wheel_step must be at least 1, not {overflow_wheel_step!r}")
         if max_rows is not None and (not isinstance(max_rows, int) or isinstance(max_rows, bool) or max_rows < 0):
             raise TableError(f"max_rows must be None or an int >= 0, not {max_rows!r}")
+        if maxlen is not None and (not isinstance(maxlen, int) or isinstance(maxlen, bool) or maxlen < 0):
+            raise TableError(f"maxlen must be None or an int >= 0, not {maxlen!r}")
         for name, threshold in (("header_drop", header_drop), ("footer_drop", footer_drop)):
             if threshold is not None and (
                 not isinstance(threshold, int) or isinstance(threshold, bool) or threshold < 1
@@ -222,7 +228,7 @@ class Table(_TableInput):
         super().__init__()
         # the horizontal scroll bar, built by the overflow_scrollbar setter at the end
         self._hbar: _TableScrollBar | None = None
-        self._layout = TableLayout(columns, dividechars=dividechars)
+        self._layout = TableLayout(columns, dividechars=dividechars, keep_widest=keep_widest)
         self._sortable = sortable
         self._header = (
             _TableHeaderRow(self._layout, attr=header_attr, focus_map=header_focus_map if sortable else None)
@@ -254,7 +260,7 @@ class Table(_TableInput):
         self._scroll_offset = 0
         self._scroll_target: Hashable = None
 
-        self._rows = _TableRows(self._layout, rows)
+        self._rows = _TableRows(self._layout, rows, maxlen=maxlen)
         self._rows._table = weakref.ref(self)
         rows_ref = weakref.ref(self._rows)
         self._layout._owner_rows = rows_ref
@@ -381,6 +387,27 @@ class Table(_TableInput):
     def max_rows(self) -> int | None:
         """The most rows of body a flow size shows; ``None`` shows every row."""
         return self._max_rows
+
+    @property
+    def maxlen(self) -> int | None:
+        """The most rows :attr:`body` keeps, as ``collections.deque`` does.
+
+        ``None`` keeps every row.
+        A change that leaves more rows removes the rows past it at the end of :attr:`body` farther from the change.
+        Of two ends as far, it is the top.
+        So :meth:`~list.append` and :meth:`~list.extend` remove the first rows,
+        and an insert at position 0 removes the last ones.
+        The removal is a change of its own, after the one that added the rows.
+        A table built with more rows keeps the last ones, and does not check or measure the others.
+        Together with ``body.follow_end = True`` the table shows the newest rows of a log.
+
+        >>> from urwid import Table, TableColumn
+        >>> table = Table([TableColumn("n")], [["1"], ["2"]], maxlen=2, header=False)
+        >>> table.body.append(["3"])
+        >>> [line.decode() for line in table.render((3,)).text]
+        ['2  ', '3  ']
+        """
+        return self._rows._maxlen
 
     @property
     def unfocused_focus_attr(self) -> dict[Hashable, Hashable] | None:
