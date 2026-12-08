@@ -57,6 +57,7 @@ from urwid.display.escape._mouse import (
 from urwid.display.escape._mouse import _mouse_button as _mouse_button
 from urwid.display.escape._sequences import _C0_CONTROLS as _C0_CONTROLS
 from urwid.display.escape._sequences import _C1_CONTROLS as _C1_CONTROLS
+from urwid.display.escape._sequences import _DEC_SPECIAL_GRAPHICS as _DEC_SPECIAL_GRAPHICS
 from urwid.display.escape._sequences import _MOUSE_MODES as _MOUSE_MODES
 from urwid.display.escape._sequences import _SI_BYTES as _SI_BYTES
 from urwid.display.escape._sequences import _SI_SO as _SI_SO

@@ -40,7 +40,7 @@ from urwid.ansi_parser._resolve import attrspec_with_hyperlink, led_state, resol
 from urwid.ansi_parser._results import _ASCII_SET, CharsetState, ParsedLine, SkippedOp
 from urwid.ansi_parser._vt_parser import _VTParser
 from urwid.display._sgr import parse_sgr_parameters, sgi_params_to_attrspec
-from urwid.display.escape import _C0_CONTROLS, ALT_DEC_SPECIAL_CHARS, BEL, DEC_SPECIAL_CHARS, DEC_TAG, ESC, SI, SO
+from urwid.display.escape import _C0_CONTROLS, _DEC_SPECIAL_GRAPHICS, BEL, DEC_TAG, ESC, SI, SO
 from urwid.str_util import _MAX_CLUSTER_LENGTH, _continues_cluster, _may_continue_cluster
 from urwid.util import rle_append_modify
 
@@ -66,9 +66,6 @@ _TERMINAL_SETTING_CSI = frozenset("hlrJKsu@LMPXcng")
 
 #: CSI final bytes that move the cursor within its row or repeat a character; none of them takes a ``?`` marker.
 _HORIZONTAL_CSI: typing.Final = frozenset("CDGa`IZb")
-
-#: Characters drawn in place of their ASCII counterparts while the DEC Special Graphics character set is shifted in.
-_DEC_SPECIAL_GRAPHICS: typing.Final = str.maketrans(ALT_DEC_SPECIAL_CHARS, DEC_SPECIAL_CHARS)
 
 #: fbterm's ``CSI 1;n }`` and ``CSI 2;n }``: the SGR parameters selecting 256-color palette index n as the
 #: foreground or the background.

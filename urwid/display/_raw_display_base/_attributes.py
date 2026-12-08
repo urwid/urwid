@@ -101,11 +101,12 @@ class _AttributesScreen(_ScreenBase):  # pylint: disable=abstract-method  # a pl
         >>> a2e(s.AttrSpec("default,curly underline", "default", underline_color="#f00"))
         '\x1b[0;39;4:3;58:5:196;49m'
         """
-        st = "".join(
-            self._underline_parameters(a) if name == "underline" else f"{code:d};" * getattr(a, name)
-            for name, code in _sgr.FLAGS
-        )
+        properties = self._terminal_properties
         if self.term.lower() == "fbterm":
+            st = "".join(
+                self._underline_parameters(a) if name == "underline" else f"{code:d};" * getattr(a, name)
+                for name, code in _sgr.FLAGS
+            )
             # fbterm takes a palette color from its own sequences, after SGR for the default colors and the settings;
             # an unset color has no palette entry, as entry 0 is black. Its 39 also ends underline, so it comes first.
             escapes = f"{escape.CSI}0;39;49;{st}".removesuffix(";") + "m"
@@ -115,22 +116,19 @@ class _AttributesScreen(_ScreenBase):  # pylint: disable=abstract-method  # a pl
                 escapes += f"{escape.CSI}2;{a.background_number:d}}}"
             return escapes
 
-        properties = self._terminal_properties
-        fg = _sgr.color_parameters(a, background=False, bright_flag=properties.fg_bright_is_bold) or "39"
-        bg = _sgr.color_parameters(a, background=True, bright_flag=properties.bg_bright_is_blink) or "49"
-        return f"{escape.CSI}0;{fg};{st}{bg}m"
+        return _sgr.sequence(
+            a,
+            fg_bright_flag=properties.fg_bright_is_bold,
+            bg_bright_flag=properties.bg_bright_is_blink,
+            underline=self._underline_parameters(a),
+        )
 
     def _underline_parameters(self, a: AttrSpec) -> str:
         """Return the SGR parameters of the underline of *a*, each followed by ``;``, empty without an underline.
 
         Its style and its color are written only to a terminal that draws them.
         """
-        if not a.underline:
-            return ""
-        if not self._terminal_properties.underline_styles:
-            return "4;"
-        color = _sgr.underline_color_parameter(a)
-        return f"{_sgr.underline_style_parameter(a)};" + (f"{color};" if color is not None else "")
+        return _sgr.underline_parameters(a, styles=self._terminal_properties.underline_styles)
 
     def reset_default_terminal_palette(self) -> None:
         """Attempt to set the terminal palette to default values as taken from xterm.

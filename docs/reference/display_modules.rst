@@ -23,6 +23,13 @@ RAW display
    .. automethod:: notify_resize
    .. automethod:: tty_signal_keys
 
+The terminal the screen draws for, which the ANSI text writers below take as well:
+
+.. autoclass:: TerminalProperties
+   :members:
+
+.. autofunction:: detect_terminal_properties
+
 On POSIX systems, the suspend that the screen hands to the application (see :ref:`suspend-off-main-thread`):
 
 .. autoclass:: SuspendRequest
@@ -83,6 +90,22 @@ WebSocket display
 .. autodata:: MAX_MESSAGE_LENGTH
 
 .. autodata:: MAX_PENDING_INPUT
+
+ANSI text
+---------
+
+.. currentmodule:: urwid.display
+
+.. autofunction:: attr_spec_to_sgr
+
+.. autofunction:: markup_to_ansi
+
+.. autofunction:: canvas_to_ansi
+
+HTML text
+---------
+
+.. autofunction:: canvas_to_html
 
 HTML fragment
 -------------

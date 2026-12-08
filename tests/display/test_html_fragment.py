@@ -98,6 +98,57 @@ class HtmlSpanTest(unittest.TestCase):
         )
 
 
+class CanvasToHtmlTest(unittest.TestCase):
+    """Tests for canvas_to_html, which HtmlGenerator.draw_screen writes its fragments with."""
+
+    def test_without_a_screen_names_draw_in_the_default_colors(self) -> None:
+        canvas = urwid.Text([("unknown", "a"), (AttrSpec("dark red", "black"), "b")]).render((2,))
+
+        self.assertEqual(
+            (
+                '<pre><span style="color:#000000;background:#e5e5e5">a</span>'
+                '<span style="color:#cd0000;background:#000000">b</span>\n</pre>'
+            ),
+            urwid.display.canvas_to_html(canvas),
+        )
+
+    def test_colors_selects_the_palette_entry_specification(self) -> None:
+        screen = HtmlGenerator()
+        screen.register_palette_entry("green", "dark green", "black", foreground_high="#76b900")
+        canvas = urwid.Text(("green", "a")).render((1,))
+        for colors, expected in ((16, "#00cd00"), (256, "#87af00"), (2**24, "#76b900")):
+            with self.subTest(colors=colors):
+                self.assertEqual(
+                    f'<pre><span style="color:{expected};background:#000000">a</span>\n</pre>',
+                    urwid.display.canvas_to_html(canvas, screen=screen, colors=colors),
+                )
+
+    def test_cursor_in_a_later_run_swaps_its_colors(self) -> None:
+        canvas = TextCanvas(text=[b"abc"], attr=[[(None, 1), ("x", 2)]], cs=[[(None, 3)]], cursor=(2, 0))
+
+        self.assertEqual(
+            (
+                '<pre><span style="color:#000000;background:#e5e5e5">a</span>'
+                '<span style="color:#000000;background:#e5e5e5">b</span>'
+                '<span style="color:#e5e5e5;background:#000000">c</span>'
+                '<span style="color:#000000;background:#e5e5e5"></span>\n</pre>'
+            ),
+            urwid.display.canvas_to_html(canvas),
+        )
+
+    def test_dec_special_graphics_draw_as_box_characters(self) -> None:
+        canvas = TextCanvas(text=[b"lqk"], cs=[[("0", 3)]], maxcol=3)
+
+        self.assertEqual(
+            '<pre><span style="color:#000000;background:#e5e5e5">\u250c\u2500\u2510</span>\n</pre>',
+            urwid.display.canvas_to_html(canvas),
+        )
+
+    def test_rejects_an_unknown_color_count(self) -> None:
+        with self.assertRaises(ValueError):
+            urwid.display.canvas_to_html(urwid.Text("a").render((1,)), colors=8)  # type: ignore[arg-type]
+
+
 class HtmlGeneratorTest(unittest.TestCase):
     def setUp(self) -> None:
         self.screen = HtmlGenerator()

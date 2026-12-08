@@ -7,6 +7,7 @@ import sys
 import typing
 
 from . import raw
+from ._ansi import attr_spec_to_sgr, canvas_to_ansi, markup_to_ansi
 from .common import (
     BLACK,
     BROWN,
@@ -41,6 +42,8 @@ from .common import (
 if typing.TYPE_CHECKING:
     import types
 
+    from ._html import canvas_to_html
+
 __all__: tuple[str, ...] = (
     "BLACK",
     "BROWN",
@@ -70,10 +73,14 @@ __all__: tuple[str, ...] = (
     "PaletteEntrySpecs",
     "RealTerminal",
     "ScreenError",
+    "attr_spec_to_sgr",
+    "canvas_to_ansi",
+    "canvas_to_html",
     # Lazy imported
     "curses",
     "html_fragment",
     "lcd",
+    "markup_to_ansi",
     "raw",
     "web",
     "websocket",
@@ -110,13 +117,19 @@ web = lazy_import(".web", "urwid.display")
 websocket = lazy_import(".websocket", "urwid.display")
 
 
-def __getattr__(name: str) -> types.ModuleType:
-    """Lazily import `curses`, the optional stdlib-backed display submodule.
+def __getattr__(name: str) -> typing.Any:
+    """Lazily import `curses`, the optional stdlib-backed display submodule, and :func:`canvas_to_html`.
 
     "curses" module may be present without "_curses" private part, so lazy_import will pass and real usage fail.
 
-    :raises AttributeError: *name* is not ``"curses"``, or the stdlib `curses` module is unavailable.
+    :raises AttributeError: *name* is neither ``"curses"`` nor ``"canvas_to_html"``,
+        or the stdlib `curses` module is unavailable.
     """
+    if name == "canvas_to_html":
+        from ._html import canvas_to_html  # pylint: disable=import-outside-toplevel  # lazy
+
+        globals()[name] = canvas_to_html
+        return canvas_to_html
     if name != "curses":
         raise AttributeError(name)
     try:

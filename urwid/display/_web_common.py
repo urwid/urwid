@@ -30,6 +30,7 @@ import unicodedata
 from urwid.str_util import calc_text_pos, calc_width, move_next_char
 from urwid.util import get_encoding
 
+from . import escape
 from .common import AttrSpec, BaseScreen, _browser_href, attr_spec_to_css
 
 if typing.TYPE_CHECKING:
@@ -190,12 +191,16 @@ class BrowserScreen(BaseScreen):  # pylint: disable=abstract-method  # the subcl
         y = -1
         for row in canvas.content():
             y += 1
-            # resolved, so a row is sent again when a palette change gives it other colors
-            l_row = tuple(
+            # resolved and translated, so a row is sent again when a palette change gives it other colors,
+            # and a DEC special graphics run does not match plain text with the same bytes
+            runs: list[tuple[AttrSpec, str]] = []
+            for attr_, charset, run_bytes in row:
+                text = run_bytes.decode(encoding, "replace")
+                if charset == escape.DEC_TAG:
+                    text = text.translate(escape._DEC_SPECIAL_GRAPHICS)  # pylint: disable=protected-access
                 # the browser draws any RGB color, so every color is kept as it is
-                (self._drawn_attr(attr_, self._colour_index, 16777216), line.decode(encoding, "replace"))
-                for attr_, _, line in row
-            )
+                runs.append((self._drawn_attr(attr_, self._colour_index, 16777216), text))
+            l_row = tuple(runs)
 
             line = []
 

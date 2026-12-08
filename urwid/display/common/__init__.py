@@ -152,6 +152,7 @@ from urwid.display.common._screen import (
     RealTerminal,
     ScreenError,
 )
+from urwid.display.common._screen import _layered as _layered
 
 if typing.TYPE_CHECKING:
     from urwid.display.common._screen import PaletteEntry as PaletteEntry

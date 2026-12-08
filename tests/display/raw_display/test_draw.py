@@ -218,6 +218,36 @@ class TestRawDisplayDraw(unittest.TestCase):
                 with self.subTest(term=term, fg=fg, bg=bg):
                     self.assertEqual(expected, a2e(s.AttrSpec(fg, bg)))
 
+    def test_subclass_attrspec_to_escape_draws(self) -> None:
+        """Draw each attribute with the sequence a subclass's _attrspec_to_escape() returns for it."""
+
+        class MarkedScreen(urwid.display.raw.Screen):
+            def _attrspec_to_escape(self, a: AttrSpec) -> str:
+                return f"<{a.foreground}>"
+
+        s = MarkedScreen()
+        s.set_terminal_properties(colors=16)
+        s.register_palette([("plain", "dark red", "default")])
+        # outside UTF-8 the screen also writes the SI shift before the text
+        with set_temporary_encoding("utf-8"):
+            output = draw(s, runs_canvas([[("plain", None, b"ab")], [(None, None, b"  ")]], 2))
+        self.assertIn("<dark red>ab", output)
+
+    def test_subclass_underline_parameters_draws(self) -> None:
+        """Write the underline parameters a subclass's _underline_parameters() returns, on any terminal."""
+
+        class PlainUnderlineScreen(urwid.display.raw.Screen):
+            def _underline_parameters(self, a: AttrSpec) -> str:
+                return "4;" if a.underline else ""
+
+        aspec = AttrSpec("default,curly underline", "default", underline_color="h196")
+        for term, expected in (("xterm-256color", "\x1b[0;39;4;49m"), ("fbterm", "\x1b[0;39;49;4m")):
+            with self.subTest(term=term):
+                s = PlainUnderlineScreen()
+                s.set_terminal_properties(colors=256, underline_styles=True)
+                s.term = term
+                self.assertEqual(expected, s._attrspec_to_escape(aspec))  # pylint: disable=protected-access
+
     def test_attrspec_truecolor_to_escape(self):
         s = urwid.display.raw.Screen()
         s.set_terminal_properties(colors=16777216)

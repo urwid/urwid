@@ -43,7 +43,7 @@ from urwid.display.common._colors import (
 from urwid.util import LayeredAttr, StoppingContext
 
 if typing.TYPE_CHECKING:
-    from collections.abc import Hashable, Iterable, Mapping
+    from collections.abc import Callable, Hashable, Iterable, Mapping
     from typing import Literal
 
     from urwid import Canvas
@@ -589,25 +589,12 @@ class BaseScreen(abc.ABC, metaclass=signals.MetaSignals):
 
     def __layered(self, attr: Hashable, index: int, *, colors: Literal[88] | None) -> AttrSpec:
         """Return the layers of *attr* placed over each other with :meth:`AttrSpec.layered_over` in *colors*."""
-        if isinstance(attr, LayeredAttr):
-            layers: tuple[Hashable, ...] = (*attr.layers, None)
-        elif attr is None:
-            layers = (None,)
-        else:
-            layers = (attr, None)
-        result: AttrSpec | None = None
-        for layer in reversed(layers):
-            if isinstance(layer, AttrSpec):
-                spec = layer
-            elif (entry := self._palette.get(layer)) is not None:
-                spec = entry[index]
-            elif layer is None:
-                continue
-            else:
-                self.logger.debug(f"Undefined attribute: {layer!r}")
-                spec = AttrSpec(DEFAULT, DEFAULT)
-            result = spec if result is None else spec.layered_over(result, colors=colors)
-        return AttrSpec(DEFAULT, DEFAULT) if result is None else result
+        return _layered(
+            attr,
+            lambda name: entry[index] if (entry := self._palette.get(name)) is not None else None,
+            colors=colors,
+            logger=self.logger,
+        )
 
     def __remember(self, key: tuple[Hashable, ...], result: AttrSpec) -> AttrSpec:
         """Keep *result* in the bounded cache of resolved attributes under *key*, and return it."""
@@ -615,3 +602,42 @@ class BaseScreen(abc.ABC, metaclass=signals.MetaSignals):
             self._resolved_attrs.clear()
         self._resolved_attrs[key] = result
         return result
+
+
+def _layered(
+    attr: Hashable,
+    lookup: Callable[[Hashable], AttrSpec | None],
+    *,
+    colors: Literal[88] | None,
+    logger: logging.Logger,
+) -> AttrSpec:
+    """Return the layers of *attr* placed over each other with :meth:`AttrSpec.layered_over` in *colors*.
+
+    A layer that is a name is replaced by what *lookup* gives for it.
+    The ``None`` layer is under every attribute and is skipped when *lookup* has nothing for it.
+    Any other name *lookup* has nothing for is drawn with 'default' colors, hiding the layers under it.
+
+    :param attr: a name, an :class:`AttrSpec`, a :class:`LayeredAttr` or ``None``.
+    :param lookup: the :class:`AttrSpec` of a name, or ``None`` for a name it does not define.
+    :param colors: the color mode :meth:`AttrSpec.layered_over` places the layers in.
+    :param logger: where an undefined name is reported, at debug level.
+    """
+    if isinstance(attr, LayeredAttr):
+        layers: tuple[Hashable, ...] = (*attr.layers, None)
+    elif attr is None:
+        layers = (None,)
+    else:
+        layers = (attr, None)
+    result: AttrSpec | None = None
+    for layer in reversed(layers):
+        if isinstance(layer, AttrSpec):
+            spec = layer
+        elif (found := lookup(layer)) is not None:
+            spec = found
+        elif layer is None:
+            continue
+        else:
+            logger.debug(f"Undefined attribute: {layer!r}")
+            spec = AttrSpec(DEFAULT, DEFAULT)
+        result = spec if result is None else spec.layered_over(result, colors=colors)
+    return AttrSpec(DEFAULT, DEFAULT) if result is None else result
