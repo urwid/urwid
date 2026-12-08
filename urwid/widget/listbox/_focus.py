@@ -47,6 +47,7 @@ from ._common import (
     VisibleInfoFillItem,
     VisibleInfoMiddle,
     VisibleInfoTopBottom,
+    _body_widget_at,
     _pref_col_of,
     _SeenPositions,
     _snap_offset_inset,
@@ -498,29 +499,12 @@ class _ListBoxFocus(Widget, SelectNavigationMixin[_K], _UnfocusedFocusAttrMixin)
             new_row_offset += rows
 
     def _body_widget_at(self, position: typing.Any) -> AbstractFlowWidget | None:
-        """Return the body's widget at *position* without moving the body's focus.
-
-        It steps from a neighbour back to *position* with ``get_prev()`` and ``get_next()``.
-        A body that has no ``__getitem__`` supports that too.
-        A position with no neighbour on either side is checked against the body's focus, which is where the only
-        position of a one-item body is.
+        """Return the body's widget at *position* without moving the body's focus, see :func:`_body_widget_at`.
 
         :returns: the widget, or ``None`` when *position* is no longer in the body.
         """
-        try:
-            prev_widget, prev_pos = self._body.get_prev(position)
-            if prev_widget is not None:
-                widget, pos = self._body.get_next(prev_pos)
-            else:
-                next_widget, next_pos = self._body.get_next(position)
-                if next_widget is None:
-                    widget, pos = self._body.get_focus()
-                else:
-                    widget, pos = self._body.get_prev(next_pos)
-        except (IndexError, KeyError, ValueError):
-            # A body may reject a position it no longer holds instead of reporting no neighbour.
-            return None
-        return widget if pos == position else None
+        widget: AbstractFlowWidget | None = _body_widget_at(self._body, position)
+        return widget
 
     def _set_focus_complete(self, size: tuple[int, int], focus: bool) -> None:
         """Finish setting the position now that we have maxcol & maxrow.

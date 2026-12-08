@@ -169,8 +169,11 @@ class _TableInput(_TableSort):
             A handler handles the key by returning a true value.
         """
         if (drawn := self._drawn_hbar(size, True)) is not None:
-            return self._keypress(drawn[2].ow_size, key, None)
-        return self._keypress(size, key, self._overflow_markers)
+            unhandled = self._keypress(drawn[2].ow_size, key, None)
+        else:
+            unhandled = self._keypress(size, key, self._overflow_markers)
+        self._rows._focus_settled()
+        return unhandled
 
     def _keypress(
         self,
@@ -255,8 +258,11 @@ class _TableInput(_TableSort):
         """
         if (drawn := self._drawn_hbar(size, focus)) is not None:
             bar, bar_size, layout = drawn
-            return bar._mouse_event_at(layout, bar_size, event, button, col, row, focus)
-        return self._mouse_event(size, event, button, col, row, focus, self._overflow_markers)
+            handled = bar._mouse_event_at(layout, bar_size, event, button, col, row, focus)
+        else:
+            handled = self._mouse_event(size, event, button, col, row, focus, self._overflow_markers)
+        self._rows._focus_settled()
+        return handled
 
     def _mouse_event(
         self,

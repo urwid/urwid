@@ -65,6 +65,10 @@ class _RowStore(typing.Protocol):
         """Return the rows whose canvases may depend on a setting of the table."""
         ...
 
+    def _focus_settled(self) -> None:
+        """Send the table's ``"focus changed"`` if the focus moved without the rows reporting it."""
+        ...
+
 
 class _TableText(Text):
     """Text cell made by a layout from text markup; changing its text re-measures its column."""
@@ -329,7 +333,10 @@ class TableRow(WidgetWrap[_TableColumns], WidgetContainerMixin[int]):
 
     @property
     def index(self) -> int | None:
-        """The position of the row in its table's rows, or ``None`` outside a table."""
+        """The position of the row in its table's rows, or ``None`` outside a table.
+
+        In a table built with a list walker, it is the position the walker last gave the row at.
+        """
         rows = None if self._rows is None else self._rows()
         return None if self._index is None or rows is None else rows._row_position(self._index)
 
@@ -553,6 +560,9 @@ class _TableRows(SimpleFocusListWalker[TableRow]):  # pylint: disable=abstract-m
     def _known_rows(self) -> Iterable[TableRow]:
         """Return every row."""
         return self
+
+    def _focus_settled(self) -> None:
+        """Do nothing: the focus moved callback reports every move."""
 
     def _convert(self, row: Sequence[_Cell] | TableRow) -> TableRow:
         """Return *row* as a row of the layout.

@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import typing
 import weakref
 from typing import Literal
@@ -22,13 +23,14 @@ from ._input import _TableInput
 from ._layout import TableColumn, TableLayout
 from ._row import TableRow, _TableEdgeRow, _TableHeaderRow, _TableRows
 from ._scroll_bar import _TableScrollBar
+from ._walker import _WalkerRows
 
 if typing.TYPE_CHECKING:
     from collections.abc import Callable, Hashable, Iterable, Iterator, Sequence
 
     from ..attr_map import _AttrMapLike
     from ..container import _UnfocusedFocusAttrFunc
-    from ..list_walker import ListBoxContentsProto
+    from ..list_walker import ListBoxContentsProto, ListWalker
     from ._row import _Cell, _RowStore
 
 
@@ -62,6 +64,22 @@ class Table(_TableInput):
     In a sortable table, :kbd:`up` at the first row sends ``"top"`` before the header takes the focus.
 
     :meth:`sort` reorders the rows by a column or a key and records :attr:`sort_column` and :attr:`sort_reverse`.
+
+    A table built with ``body=walker`` shows the rows a list walker gives instead of keeping them in :attr:`body`,
+    see :ref:`table-walker`:
+
+    - The walker's widgets are :class:`TableRow` objects of :attr:`layout`; build them with :meth:`TableLayout.row`,
+      and pass the :class:`TableLayout` as *columns* so they can be built before the table.
+      A widget that is not one raises :exc:`TableError` when the table first asks for it.
+    - :attr:`focus_position`, the positions of ``"focus changed"`` and ``"activate"``, :attr:`TableRow.index`
+      and the index given to *row_attr* are the walker's positions.
+    - ``"focus changed"`` is sent when the walker's focus position differs after the walker's ``"modified"``,
+      or after a key or a mouse event the table took.
+    - The application changes and sorts the rows through its walker:
+      :attr:`body` and :meth:`sort` raise :exc:`TableError`, and :meth:`mark_sorted` draws the sort mark.
+    - The scroll bar needs a walker with ``__len__`` or ``__length_hint__``, and :kbd:`home` and :kbd:`end`
+      need ``positions()``, as in a :class:`ListBox`.
+    - A flow size without *max_rows* asks the walker for every row.
 
     A width too narrow for the columns hides some of them, see :meth:`TableLayout.widths`.
     With ``overflow="scroll"`` the columns keep their natural widths and scroll sideways instead,
@@ -102,23 +120,24 @@ class Table(_TableInput):
 
     def __init__(
         self,
-        columns: Sequence[TableColumn],
+        columns: Sequence[TableColumn] | TableLayout,
         rows: Iterable[Sequence[_Cell] | TableRow] = (),
         *,
+        body: ListWalker[typing.Any, TableRow] | None = None,
         header: bool = True,
         header_attr: _AttrMapLike | None = None,
         footer: Sequence[_Cell] | None = None,
         footer_attr: _AttrMapLike | None = None,
         header_drop: int | None = None,
         footer_drop: int | None = None,
-        dividechars: int = 1,
+        dividechars: int | None = None,
         attr: _AttrMapLike | None = None,
         focus_attr: _AttrMapLike | None = None,
         unfocused_focus_attr: _AttrMapLike | None = None,
         unfocused_focus_attr_func: Callable[[TableRow], _AttrMapLike | None] | None = None,
         max_rows: int | None = None,
         maxlen: int | None = None,
-        keep_widest: bool = False,
+        keep_widest: bool | None = None,
         row_attr: Callable[[int, typing.Any], _AttrMapLike | None] | None = None,
         select_navigation: bool = False,
         wheel: Literal["focus", "view"] = "focus",
@@ -139,8 +158,11 @@ class Table(_TableInput):
     ) -> None:
         """Create the table.
 
-        :param columns: one specification per column; their number is the number of cells of every row
+        :param columns: one specification per column; their number is the number of cells of every row.
+            A :class:`TableLayout` is used as the table's :attr:`layout`, so rows can be built before the table.
         :param rows: the initial rows, as :class:`TableRow` objects of :attr:`layout` or sequences of cells
+        :param body: a list walker whose widgets are :class:`TableRow` objects of :attr:`layout`, shown in place of
+            *rows*; see :ref:`table-walker`
         :param header: draw the column labels above the rows
         :param header_attr: attribute map of the header
         :param footer: the cells of a row drawn below the rows, see :attr:`footer`; ``None`` draws no footer
@@ -148,7 +170,7 @@ class Table(_TableInput):
         :param header_drop: in a box size whose rows do not all fit, drop the header while keeping it
             leaves the body fewer rows than this; ``None`` never drops it
         :param footer_drop: the same threshold for the footer
-        :param dividechars: blank screen columns between two visible columns
+        :param dividechars: blank screen columns between two visible columns; ``None`` gives 1
         :param attr: attribute map of a row without its own :attr:`TableRow.attr`
         :param focus_attr: attribute map of the focused row without its own :attr:`TableRow.focus_attr`
         :param unfocused_focus_attr: attribute map applied to the focused row while the table renders without
@@ -157,7 +179,8 @@ class Table(_TableInput):
             instead of *unfocused_focus_attr*; see :attr:`unfocused_focus_attr_func`
         :param max_rows: the most rows of body a flow size shows; ``None`` shows every row
         :param maxlen: the most rows :attr:`body` keeps, see :attr:`maxlen`; ``None`` keeps every row
-        :param keep_widest: keep each PACK column as wide as its widest cell so far, see :attr:`TableLayout.keep_widest`
+        :param keep_widest: keep each PACK column as wide as its widest cell so far,
+            see :attr:`TableLayout.keep_widest`; ``None`` keeps them with *body* and not with *rows*
         :param row_attr: ``row_attr(index, data)`` called each time a row renders, see :attr:`row_attr`
         :param select_navigation: let the ``'next selectable'`` and ``'prev selectable'`` commands
             (:kbd:`tab` and :kbd:`shift tab`) move across the cells and then to the next or previous row
@@ -192,6 +215,9 @@ class Table(_TableInput):
         :raises TableError: a column specification, *dividechars*, *max_rows*, *maxlen*, a drop threshold, a row,
             the footer, *sort_marks*, *header_focus_attr* or *frozen_columns* is invalid.
             *sortable* is set without *header*.
+            *body* is not a list walker, or comes with *rows* or *maxlen*,
+            or *scrollbar* is not ``False`` while *body* has neither ``__len__`` nor ``__length_hint__``.
+            *columns* is a layout of another table, or comes with *dividechars* or *keep_widest*.
         :raises TypeError: a keyword argument is neither a parameter of the table nor one of *scrollbar_options*,
             also while *scrollbar* is ``False``.
         :raises ValueError: :class:`ScrollBar` rejects the value of a ``scrollbar_`` parameter,
@@ -218,6 +244,10 @@ class Table(_TableInput):
                 raise TableError(f"{name} must be None or an int >= 1, not {threshold!r}")
         if sortable and not header:
             raise TableError("a sortable table needs a header")
+        # any rows given, even none, mean the caller expects a table that owns its rows
+        if body is not None and (not isinstance(rows, tuple) or rows or maxlen is not None):
+            raise TableError("a table with body takes neither rows nor maxlen: they are the walker's")
+        layout = self._layout_for(columns, dividechars=dividechars, keep_widest=keep_widest, walker=body is not None)
         match sort_marks:
             case None | tuple((str(), str())):
                 pass
@@ -230,7 +260,7 @@ class Table(_TableInput):
         super().__init__()
         # the horizontal scroll bar, built by the overflow_scrollbar setter at the end
         self._hbar: _TableScrollBar | None = None
-        self._layout = TableLayout(columns, dividechars=dividechars, keep_widest=keep_widest)
+        self._layout = layout
         self._sortable = sortable
         self._header = (
             _TableHeaderRow(self._layout, attr=header_attr, focus_map=header_focus_map if sortable else None)
@@ -262,20 +292,17 @@ class Table(_TableInput):
         self._scroll_offset = 0
         self._scroll_target: Hashable = None
 
-        table_rows = _TableRows(self._layout, rows, maxlen=maxlen)
-        table_rows._table = weakref.ref(self)
-        self._rows = table_rows
-        self._layout._owner_rows = weakref.ref(table_rows)
-        rows_ref: weakref.ref[_RowStore] = weakref.ref(table_rows)
-        for index, row in enumerate(table_rows):
-            self._layout._adopt(row)
-            row._index = index
-            row._rows = rows_ref
-            row._w.select_navigation = select_navigation
+        store: _TableRows | _WalkerRows = (
+            self._own_rows(rows, maxlen=maxlen, select_navigation=select_navigation)
+            if body is None
+            else _WalkerRows.of(body, self._layout, select_navigation=select_navigation, scrollbar=scrollbar)
+        )
+        store._table = weakref.ref(self)
+        self._rows = store
         self._layout._owner_changed = weakref.WeakMethod(self._widths_changed)
 
         self._listbox: ListBox[int] = ListBox(
-            table_rows,
+            store,
             select_navigation=select_navigation,
             unfocused_focus_attr=unfocused_focus_attr,
             # see the unfocused_focus_attr_func setter
@@ -285,16 +312,72 @@ class Table(_TableInput):
             home_end=home_end,
         )
         self._bar = ScrollBar(self._listbox, visible=True, **bar_options) if scrollbar is not False else None
-        signals.connect_signal(table_rows, "modified", type(self)._rows_modified, weak_args=[self])
         signals.connect_signal(self._listbox, "edge reached", Table._edge_reached, weak_args=[self])
-        # connected last, so that filling the rows during construction sends no signal
-        table_rows.set_focus_moved_callback(_WeakCallback(self, type(self)._focus_moved))
+        if isinstance(store, _TableRows):
+            signals.connect_signal(store, "modified", type(self)._rows_modified, weak_args=[self])
+            # connected last, so that filling the rows during construction sends no signal
+            store.set_focus_moved_callback(_WeakCallback(self, type(self)._focus_moved))
+        else:
+            signals.connect_signal(store, "modified", type(self)._walker_modified, weak_args=[self])
         self._hbar_options = hbar_options
         self._overflow_scrollbar: bool | None = False
         self.overflow_scrollbar = overflow_scrollbar
 
+    @staticmethod
+    def _layout_for(
+        columns: Sequence[TableColumn] | TableLayout,
+        *,
+        dividechars: int | None,
+        keep_widest: bool | None,
+        walker: bool,
+    ) -> TableLayout:
+        """Return *columns* when it is a layout, otherwise a new layout of them.
+
+        :param walker: the table is built with a list walker, so *keep_widest* ``None`` means ``True``
+        :raises TableError: *columns* is a layout given with *dividechars* or *keep_widest*,
+            or the layout of another table; or, as :class:`TableLayout` raises it, a column or *dividechars* is invalid.
+        """
+        if not isinstance(columns, TableLayout):
+            return TableLayout(
+                columns,
+                dividechars=1 if dividechars is None else dividechars,
+                keep_widest=walker if keep_widest is None else keep_widest,
+            )
+        if dividechars is not None or keep_widest is not None:
+            raise TableError("dividechars and keep_widest are given to the TableLayout, not to the table")
+        if columns._owner_changed is not None and columns._owner_changed() is not None:
+            raise TableError("the layout is the layout of another table")
+        return columns
+
+    def _own_rows(
+        self,
+        rows: Iterable[Sequence[_Cell] | TableRow],
+        *,
+        maxlen: int | None,
+        select_navigation: bool,
+    ) -> _TableRows:
+        """Return the rows the table keeps itself, made of *rows* and adopted by its layout.
+
+        :raises TableError: *rows* holds a row that does not fit the layout, see :class:`_TableRows`.
+        """
+        table_rows = _TableRows(self._layout, rows, maxlen=maxlen)
+        self._layout._owner_rows = weakref.ref(table_rows)
+        rows_ref: weakref.ref[_RowStore] = weakref.ref(table_rows)
+        for index, row in enumerate(table_rows):
+            self._layout._adopt(row)
+            row._index = index
+            row._rows = rows_ref
+            row._w.select_navigation = select_navigation
+        return table_rows
+
     def _focus_moved(self, old: int | None, new: int | None) -> None:
         self._emit("focus changed", old, new)
+
+    def _walker_modified(self) -> None:
+        """Redraw after the list walker of :attr:`body` changed."""
+        if not self._rows:
+            self._header_focused = False
+        self._invalidate()
 
     def _edge_reached(self, _listbox: ListBox[int], end: Literal["top", "bottom"]) -> None:
         """Send ``"edge reached"`` from the table for *end*, sent by the rows."""
@@ -335,8 +418,12 @@ class Table(_TableInput):
         A sequence of cells added to it becomes a :class:`TableRow` of :attr:`layout`, so ``body[i]`` is that row.
         A change is validated before it is applied, and a :exc:`TableError` leaves the rows unchanged.
         Replace every row with ``table.body[:] = rows``.
+
+        :raises TableError: the table was built with a list walker as *body*, which the application changes instead.
         """
-        return typing.cast("_TableRows", self._rows)
+        if not isinstance(self._rows, _TableRows):
+            raise TableError("a table built with a list walker as body has no list of rows: change the walker")
+        return self._rows
 
     @property
     def footer(self) -> TableRow | None:
@@ -395,7 +482,7 @@ class Table(_TableInput):
     def maxlen(self) -> int | None:
         """The most rows :attr:`body` keeps, as ``collections.deque`` does.
 
-        ``None`` keeps every row.
+        ``None`` keeps every row; it is always ``None`` in a table built with a list walker.
         A change that leaves more rows removes the rows past it at the end of :attr:`body` farther from the change.
         Of two ends as far, it is the top.
         So :meth:`~list.append` and :meth:`~list.extend` remove the first rows,
@@ -410,7 +497,7 @@ class Table(_TableInput):
         >>> [line.decode() for line in table.render((3,)).text]
         ['2  ', '3  ']
         """
-        return typing.cast("_TableRows", self._rows)._maxlen
+        return self._rows._maxlen if isinstance(self._rows, _TableRows) else None
 
     @property
     def unfocused_focus_attr(self) -> dict[Hashable, Hashable] | None:
@@ -484,7 +571,7 @@ class Table(_TableInput):
 
     @property
     def focus_position(self) -> int:
-        """The index of the row in focus.
+        """The index of the row in focus, or its position in the list walker of a table built with one.
 
         :raises IndexError: the table is empty, or the position set is not an index of a row.
         """
@@ -512,12 +599,33 @@ class Table(_TableInput):
 
         The focus leaves the header of a sortable table.
 
-        :param position: the index of the row
+        :param position: the index of the row, or a position of the list walker of a table built with one
         :param coming_from: ``"above"`` or ``"below"`` when the old focus is on that side of the new one
-        :raises IndexError: *position* is not an index of a row.
+        :raises IndexError: *position* is not an index of a row, the table is empty,
+            or the list walker raises it for *position*.
         :raises ListBoxError: *coming_from* is not ``"above"``, ``"below"`` or ``None``.
         """
-        if not isinstance(position, int) or not 0 <= position < len(typing.cast("_TableRows", self._rows)):
+        if not isinstance(self._rows, _TableRows):
+            header_focused = self._header_focused
+            old = self._rows._focus_row()[1]
+            self._end_header_focus()
+            returned = False
+            try:
+                self._listbox.set_focus(position, coming_from)
+                returned = True
+            finally:
+                # A walker that rejected the position without moving its focus leaves the header its focus,
+                # and one that moved and then raised still reports the move.
+                # A walker that also fails these calls keeps the error it raised first.
+                if not returned:
+                    with contextlib.suppress(Exception):
+                        if header_focused and self._rows._focus_row()[1] == old:
+                            self._header_focused = True
+                            self._invalidate()
+                        self._rows._focus_settled()
+            self._rows._focus_settled()
+            return
+        if not isinstance(position, int) or not 0 <= position < len(self._rows):
             raise IndexError(f"No Table row at position {position!r}")
         self._end_header_focus()
         self._listbox.set_focus(position, coming_from)
@@ -538,6 +646,7 @@ class Table(_TableInput):
         """
         self._end_header_focus()
         self._listbox.enter_selectable(reverse=reverse)
+        self._rows._focus_settled()
 
     def sizing(self) -> frozenset[Sizing]:
         """Return BOX and FLOW, and FIXED as well when no column is weighted.

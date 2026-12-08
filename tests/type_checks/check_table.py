@@ -112,3 +112,14 @@ if typing.TYPE_CHECKING:
         assert_type(table.overflow_scrollbar, bool | None)
         table.overflow_scrollbar = True
         urwid.Table([urwid.TableColumn("Name")], overflow_scrollbar_side="left")  # type: ignore[arg-type]
+
+    def walker_body(names: list[str]) -> None:
+        """Accept a layout as the columns and a list walker of rows as the body."""
+        layout = TableLayout([urwid.TableColumn("Name", key="name")], keep_widest=True)
+        walker = urwid.RecordListWalker(names, lambda name: layout.row([name], data=name), key=lambda name: name)
+        table = urwid.Table(layout, body=walker, sortable=True, max_rows=10)
+        walker.sort(key=lambda name: name)
+        table.mark_sorted("name")
+        assert_type(table.focus_position, int)
+        urwid.Table([urwid.TableColumn("Name")], body=urwid.SimpleFocusListWalker([layout.row(["a"])]))
+        urwid.Table(layout, body=urwid.SimpleFocusListWalker([urwid.Text("a")]))  # type: ignore[list-item]

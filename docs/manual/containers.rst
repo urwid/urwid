@@ -885,6 +885,103 @@ works without a table: rows built with :meth:`~urwid.widget.TableLayout.row` lin
 :class:`Pile` or a :class:`ListBox` of their own, such as the label and value
 columns of a form.
 
+.. _table-walker:
+
+Rows from a List Walker
+~~~~~~~~~~~~~~~~~~~~~~~
+
+``Table(layout, body=walker)`` shows the rows a list walker gives, in place of the rows the table keeps itself.
+It is the form for data that changes as a whole, such as a view refreshed by a timer,
+and for data too long to build a row per record.
+The walker returns a :class:`TableRow` of the table's layout for each position.
+A :class:`RecordListWalker` builds the row of a record only when the table shows it, see :ref:`record-list-walker`.
+The rows are built before the table exists, so the :class:`~urwid.widget.TableLayout` is made first
+and passed as the columns; its ``dividechars`` and ``keep_widest`` are then given to the layout, not to the table:
+
+>>> from urwid.widget import TableLayout
+>>> layout = TableLayout(
+...     [urwid.TableColumn("Name", key="name"), urwid.TableColumn("Price", key="price")],
+...     keep_widest=True,
+... )
+>>> fruit = [{"name": "pear", "price": 4}, {"name": "apple", "price": 3}]
+>>> walker = urwid.RecordListWalker(
+...     fruit,
+...     lambda item: layout.row([item["name"], str(item["price"])], data=item),
+...     key=lambda item: item["name"],
+... )
+>>> table = urwid.Table(layout, body=walker, sortable=True)
+>>> walker.sort(key=lambda item: item["name"])
+>>> table.mark_sorted("name")
+>>> [line.decode() for line in table.render((14,)).text]
+['Name ^ Price  ', 'apple  3      ', 'pear   4      ']
+
+What changes with a walker:
+
+- The application keeps its walker and changes the rows through it.
+  :attr:`Table.body` and :meth:`Table.sort` raise :exc:`TableError`.
+  A header handler sorts the walker and calls :meth:`Table.mark_sorted` to draw the mark.
+- :attr:`Table.focus_position`, the positions of ``"focus changed"`` and ``"activate"``,
+  :attr:`TableRow.index` and the index given to ``row_attr`` are the walker's positions.
+  With a :class:`RecordListWalker` they are indexes of its records, and the focus by key is its ``focus_key``.
+- ``"focus changed"`` is sent when the walker's focus position differs after the walker's ``"modified"``,
+  or after a key or a mouse event the table took.
+  So replacing the records keeps the focus on its record and reports its new position.
+- ``keep_widest`` is on by default, since a ``PACK`` column is measured only from the rows built so far.
+  Without it the columns change width while the rows scroll.
+  A width known from the data is declared with :meth:`~urwid.widget.TableLayout.widen`,
+  which costs one pass over the values instead of a row per record.
+- A widget that is not a row of the layout raises :exc:`TableError` when the table first asks for it.
+- The scroll bar needs a walker with ``__len__`` or ``__length_hint__``,
+  and :kbd:`home` and :kbd:`end` need its ``positions()``, as in a :class:`ListBox`.
+  A ``scrollbar`` other than ``False`` over a walker without a length raises :exc:`TableError`.
+- A flow size shows every row, so it asks the walker for every row.
+  Give ``max_rows``, or a box size, for long data.
+- ``maxlen`` is the walker's: a :class:`RecordListWalker` takes it, and :attr:`Table.maxlen` is ``None``.
+
+A live table refreshed by a timer replaces the records on each poll.
+The new records are new objects, and the focus stays on the record with the same key::
+
+    layout = TableLayout(
+        [
+            urwid.TableColumn("PID", key="pid", align=urwid.RIGHT),
+            urwid.TableColumn("Command", key="command", width=(urwid.WEIGHT, 1)),
+            urwid.TableColumn("CPU", key="cpu", align=urwid.RIGHT),
+        ],
+        keep_widest=True,
+    )
+    layout.widen({"pid": 7, "cpu": 6})
+    processes = urwid.RecordListWalker(
+        (),
+        lambda process: layout.row([str(process.pid), process.command, f"{process.cpu:.1f}%"], data=process),
+        key=lambda process: process.pid,
+    )
+    table = urwid.Table(layout, body=processes, sortable=True, scrollbar=True)
+
+    def poll(loop, _data):
+        processes.records[:] = read_processes()
+        processes.sort(key=lambda process: process.cpu, reverse=True)
+        table.mark_sorted("cpu", reverse=True)
+        loop.set_alarm_in(1.5, poll)
+
+A row is a view of its record that the walker may drop and build again,
+so what the user changes in a row is kept by key, outside the row.
+A check list keeps the checked keys in a set, and the factory draws each check box from it::
+
+    checked: set[str] = set()
+
+    def toggle(name: str) -> None:
+        checked.symmetric_difference_update({name})
+
+    def row(package: Package) -> urwid.TableRow:
+        box = urwid.CheckBox(package.name, state=package.name in checked)
+        urwid.connect_signal(box, "postchange", lambda _box, _old: toggle(package.name))
+        return layout.row([box, package.version], data=package, selectable=not package.locked)
+
+    packages = urwid.RecordListWalker(all_packages, row, key=lambda package: package.name)
+    table = urwid.Table(layout, body=packages)
+
+When a record changes in place, ``packages.refresh(name)`` draws its row again.
+
 
 Tabs Widgets
 ------------

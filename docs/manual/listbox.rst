@@ -441,7 +441,8 @@ A cached widget is used again only while the record at its key is the same objec
   so a table row keeps the cell that had the focus.
 
 A widget the function builds can be any widget.
-Rows built with :meth:`~urwid.widget.TableLayout.row` share their column widths in a plain :class:`ListBox`.
+Rows built with :meth:`~urwid.widget.TableLayout.row` share their column widths in a plain :class:`ListBox`,
+and a :class:`Table` shows them under a header, see :ref:`table-walker`.
 
 A source too large to read at once, such as a log file of several gigabytes, is read as it is shown.
 ``load(anchor, count, before=False)`` returns up to ``count`` records after the record ``anchor``,
