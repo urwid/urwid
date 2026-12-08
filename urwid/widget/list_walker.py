@@ -296,6 +296,17 @@ class SimpleListWalker(
             return range(len(self) - 1, -1, -1)
         return range(len(self))
 
+    def position_index(self, position: int) -> int:
+        """Return the number of positions before *position*.
+
+        A position is an index, so it is *position* itself.
+        See :ref:`list-walker-interface`.
+
+        >>> SimpleListWalker([]).position_index(3)
+        3
+        """
+        return position
+
 
 class SimpleFocusListWalker(
     MonitoredFocusList[_T],
@@ -405,6 +416,17 @@ class SimpleFocusListWalker(
         if _positions_reverse(args, reverse=reverse):
             return range(len(self) - 1, -1, -1)
         return range(len(self))
+
+    def position_index(self, position: int) -> int:
+        """Return the number of positions before *position*.
+
+        A position is an index, so it is *position* itself.
+        See :ref:`list-walker-interface`.
+
+        >>> SimpleFocusListWalker([]).position_index(3)
+        3
+        """
+        return position
 
 
 def _positions_reverse(args: tuple[bool, ...], *, reverse: object) -> bool:

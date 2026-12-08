@@ -833,3 +833,19 @@ class TestScrollBarListBoxAttrMap(unittest.TestCase):
             widget.original_widget.body.requested_numbers,
             "Requested index out of range [0, last shown]. This means not relative scroll bar built.",
         )
+
+        class IndexedWalker(HintedWalker):
+            def position_index(self, position: int) -> int:
+                return position
+
+        indexed = urwid.ScrollBar(urwid.ListBox(IndexedWalker((f"Line {idx:02}") for idx in range(1, 51))))
+        indexed.original_widget.focus_position = 19
+        self.assertEqual(widget.render(size).decoded_text, indexed.render(size).decoded_text)
+        # The first render after a focus move lays out the old focus as well; a later render shows whether the
+        # positions above the view are walked to the top, which position_index avoids.
+        for scroll_bar, walks in ((widget, True), (indexed, False)):
+            listbox = scroll_bar.original_widget
+            listbox.body.requested_numbers.clear()
+            listbox._invalidate()
+            scroll_bar.render(size)
+            self.assertEqual(walks, 0 in listbox.body.requested_numbers)

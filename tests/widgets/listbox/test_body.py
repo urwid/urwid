@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import typing
 import unittest
 import warnings
 import weakref
@@ -542,6 +543,51 @@ class ListBoxScrollProtocolTest(unittest.TestCase):
         self.assertFalse(lbox.require_relative_scroll((4, 10)))
         big_lbox = urwid.ListBox(urwid.SimpleListWalker([urwid.Text(str(i)) for i in range(100)]))
         self.assertTrue(big_lbox.require_relative_scroll((4, 2)))
+
+    def test_position_index(self) -> None:
+        """A walker's position_index gives the index of the first visible position, as walking the body counts it."""
+        texts = [urwid.Text(str(i)) for i in range(40)]
+        full_deque = urwid.SimpleFocusDequeWalker(list(texts), maxlen=30)
+        full_deque.extend([urwid.Text(str(i)) for i in range(40, 45)])
+        for walker in (
+            urwid.SimpleListWalker(list(texts)),
+            urwid.SimpleFocusListWalker(list(texts)),
+            urwid.SimpleDequeWalker(list(texts)),
+            urwid.SimpleFocusDequeWalker(list(texts)),
+            full_deque,
+            urwid.FilteredListWalker(
+                urwid.SimpleFocusListWalker(list(texts)), predicate=lambda w: int(w.text) % 3 == 0
+            ),
+        ):
+            with self.subTest(type(walker).__name__, length=len(walker)):
+                lbox = urwid.ListBox(walker)
+                lbox.set_focus(list(lbox)[-3])
+                size = (4, 5)
+                lbox.render(size)
+                visible = lbox.calculate_visible(size)
+                first = visible.top.fill[-1].position if visible.top.fill else lbox.focus_position
+                walked = sum(1 for _ in lbox._walk_body(first, forward=False))
+                self.assertEqual(walked, lbox.get_first_visible_pos(size))
+                self.assertEqual(walked, walker.position_index(first))
+
+    def test_filtered_position_index_of_hidden_positions(self) -> None:
+        """A hidden position, or one past either end, counts the visible positions before it."""
+        source = urwid.SimpleFocusListWalker([urwid.Text(str(i)) for i in range(10)])
+        walker = urwid.FilteredListWalker(source, predicate=lambda w: int(w.text) % 2 == 0)
+        self.assertEqual([0, 0, 1, 1, 2, 5, 5], [walker.position_index(p) for p in (-1, 0, 1, 2, 3, 9, 11)])
+
+    def test_position_index_must_be_an_integer(self) -> None:
+        """A position_index that returns no integer raises TypeError."""
+
+        class Walker(urwid.SimpleFocusListWalker):
+            def position_index(self, position: int) -> int:
+                return typing.cast("int", str(position))
+
+        lbox = urwid.ListBox(Walker([urwid.Text(str(i)) for i in range(40)]))
+        lbox.set_focus(30)
+        lbox.render((4, 5))
+        with self.assertRaises(TypeError):
+            lbox.get_first_visible_pos((4, 5))
 
 
 class ListBoxBodySignalTest(unittest.TestCase):

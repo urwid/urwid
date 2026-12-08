@@ -274,3 +274,16 @@ class FilteredListWalker(ListWalker[int, _T]):
         :param reverse: return them from the last to the first.
         """
         return reversed(self._visible) if reverse else iter(self._visible)
+
+    def position_index(self, position: int) -> int:
+        """Return the number of visible positions before *position*.
+
+        *position* need not be visible.
+        See :ref:`list-walker-interface`.
+
+        >>> from urwid import SimpleFocusListWalker, Text
+        >>> source = SimpleFocusListWalker([Text(str(i)) for i in range(6)])
+        >>> FilteredListWalker(source, predicate=lambda w: int(w.text) % 2 == 0).position_index(3)
+        2
+        """
+        return bisect.bisect_left(self._visible, position)

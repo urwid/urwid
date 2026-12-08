@@ -79,6 +79,23 @@ class TestLineWalker(unittest.TestCase):
             with self.subTest(name):
                 self.assertEqual(expected, less.LineWalker(io.StringIO(text)).position_of(number))
 
+    def test_positions(self) -> None:
+        """Positions go forward from the first line and backward from the last."""
+        for name, text, forward, backward in (
+            ("lines", "a\nb\nc\n", (0, 1, 2), (2, 1, 0)),
+            ("no final newline", "a\nb\nc", (0, 1, 2), (2, 1, 0)),
+            ("empty file", "", (), ()),
+        ):
+            with self.subTest(name):
+                self.assertEqual(forward, tuple(less.LineWalker(io.StringIO(text)).positions()))
+                self.assertEqual(backward, tuple(less.LineWalker(io.StringIO(text)).positions(reverse=True)))
+
+    def test_positions_read_as_they_go(self) -> None:
+        """Going forward reads a line only when its position is reached."""
+        walker = less.LineWalker(io.StringIO("a\nb\nc\n"))
+        self.assertEqual(0, next(walker.positions()))
+        self.assertEqual(1, len(walker.lines))
+
     def test_position_of_reads_up_to_the_line(self) -> None:
         """Going to a line reads the file up to it and no further."""
         walker = less.LineWalker(io.StringIO("".join(f"{number}\n" for number in range(100))))
@@ -118,12 +135,22 @@ class TestPagerKeys(unittest.TestCase):
         press(self.shown, "g")
         self.assertEqual("line 100", screen(self.shown)[-2].rstrip())
 
+    def test_home_and_end(self) -> None:
+        """End reads the rest of the file and shows the last line; home goes back to the first line."""
+        press(self.shown, "end")
+        self.assertEqual("line 100", screen(self.shown)[-2].rstrip())
+        self.assertEqual(100, len(self.shown.walker.lines))
+        press(self.shown, "home")
+        self.assertEqual("line 1", screen(self.shown)[0].rstrip())
+
     def test_g_on_an_empty_file(self) -> None:
-        """G on an empty file leaves the empty screen as it is."""
+        """G, home and end on an empty file leave the empty screen as it is."""
         shown = pager("")
         press(shown, "5", "g")
         self.assertEqual("", screen(shown)[0].strip())
         self.assertEqual("", shown.number)
+        press(shown, "end", "home")
+        self.assertEqual("", screen(shown)[0].strip())
 
     def test_q_quits(self) -> None:
         """The q key leaves the main loop."""

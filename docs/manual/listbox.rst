@@ -465,7 +465,11 @@ A :class:`ScrollBar` sizes its thumb in one of two ways:
   The :class:`ListBox` measures every widget of the body on each render, so this suits a short list.
   A :class:`TreeWalker` that reports no length is always measured in rows.
 
-Both ways walk the positions before the view on each render, to count the widgets or the rows above it.
+Measured in widgets, the thumb needs the number of widgets above the view.
+A walker with :meth:`~MyV2ListWalker.position_index` gives that number directly,
+as the list and deque walkers and :class:`FilteredListWalker` do.
+For any other walker the :class:`ListBox` walks the positions above the view on each render,
+one call per position, which a long lazy walker should avoid.
 
 
 .. _list-walker-interface:
@@ -542,6 +546,14 @@ When it is defined, ``iter(list_box)`` and ``reversed(list_box)`` use it:
    Return a forward or reverse iterable of positions.
    :class:`~urwid.ListBox` always passes *reverse* by keyword, so a custom walker may accept it
    either positionally or as keyword-only.
+   :kbd:`home` and :kbd:`end` in a :class:`~urwid.ListBox` need it.
+
+A list walker may also define an optional method that a :class:`ScrollBar` uses:
+
+.. method:: position_index(position)
+
+   Return the number of positions before *position*.
+   For positions that are indexes from 0, it is *position* itself.
 
 .. currentmodule:: urwid
 
