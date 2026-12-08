@@ -209,6 +209,43 @@ class TestScrollBarListBox(unittest.TestCase):
             self.assertEqual(top, widget.render(reduced_size).text[0].decode().split()[0])
         widget.mouse_event(reduced_size, "mouse release", 0, scrollbar_col, 0, True)
 
+    def test_mouse_drag_uses_position_at_index(self) -> None:
+        """A click moves to the position position_at_index() gives, and walks to it when that is None."""
+
+        class IndexedWalker(urwid.SimpleFocusListWalker):
+            def __init__(self, contents: Iterable[urwid.Text], answer: bool) -> None:
+                super().__init__(contents)
+                self.answer = answer
+                self.asked: list[int] = []
+                self.steps = 0
+
+            def position_at_index(self, index: int) -> int | None:
+                self.asked.append(index)
+                return index if self.answer else None
+
+            def get_next(self, position: int) -> tuple[typing.Any, typing.Any]:
+                self.steps += 1
+                return super().get_next(position)
+
+        reduced_size = (10, 5)
+        scrollbar_col = reduced_size[0] - 1
+        for answer in (True, False):
+            with self.subTest(answer=answer):
+                walker = IndexedWalker([urwid.Text(f"line{index}") for index in range(100)], answer)
+                widget = urwid.ScrollBar(urwid.ListBox(walker), scroll_by_focus=True)
+                widget.render(reduced_size)
+                walker.steps = 0
+                self.assertTrue(widget.mouse_event(reduced_size, "mouse press", 1, scrollbar_col, 3, True))
+                # the view is laid out a few times either way, and walking adds a step per position
+                steps = walker.steps
+                widget.mouse_event(reduced_size, "mouse release", 0, scrollbar_col, 3, True)
+                self.assertEqual(1, len(walker.asked))
+                self.assertIn(f"line{walker.asked[0]}", widget.render(reduced_size).text[0].decode())
+                if answer:
+                    self.assertLess(steps, walker.asked[0])
+                else:
+                    self.assertGreaterEqual(steps, walker.asked[0])
+
     def test_mouse_scrollbar_keeps_focus(self):
         """The focus moves only when the view does."""
         reduced_size = (10, 5)

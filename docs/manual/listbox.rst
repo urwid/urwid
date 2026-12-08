@@ -548,12 +548,22 @@ When it is defined, ``iter(list_box)`` and ``reversed(list_box)`` use it:
    either positionally or as keyword-only.
    :kbd:`home` and :kbd:`end` in a :class:`~urwid.ListBox` need it.
 
-A list walker may also define an optional method that a :class:`ScrollBar` uses:
+A list walker may also define optional methods that a :class:`ScrollBar` uses:
 
 .. method:: position_index(position)
 
    Return the number of positions before *position*.
    For positions that are indexes from 0, it is *position* itself.
+
+.. method:: position_at_index(index)
+
+   Return the position that has *index* positions before it, the reverse of :meth:`position_index`.
+   For an index past either end, return the nearest position.
+   Return ``None`` when the walker cannot tell without walking.
+   On a list long enough for the scroll bar to count widgets rather than rows,
+   a click or a drag on a :class:`ScrollBar` with ``scroll_by_focus=True`` then moves to that position at once.
+   Without the method, or with ``None``, the scroll bar walks from the top of the view to the position,
+   one call of ``get_next()`` or ``get_prev()`` per position.
 
 .. currentmodule:: urwid
 
