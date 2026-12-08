@@ -187,6 +187,93 @@ class TableSortTest(TableTestBase):
                 marked.sort(1)
                 self.assertEqual(expected, self.labels(marked))
 
+    def test_sort_mark_kept_in_narrow_column(self) -> None:
+        """A label too wide for its column with the sort mark is cut or wrapped before the mark.
+
+        A column narrower than the mark cuts the mark.
+        """
+        for label, column, expected in (
+            ("max_width, clip", Column("Name", max_width=4), "Na ^ B  "),
+            ("max_width, ellipsis", Column("A long label", max_width=5, wrap=urwid.ELLIPSIS), "A … ^ B "),
+            ("max_width, right", Column("Name", max_width=4, align=urwid.RIGHT), "me ^ B  "),
+            ("max_width, wide characters", Column("\u540d\u524d\u3067\u3059", max_width=5), "\u540d  ^ B "),
+            ("too narrow for the mark", Column("Na", max_width=2), "Na B    "),
+        ):
+            with self.subTest(label):
+                table = urwid.Table([column, Column("B")], [["abcdefgh", "1"]], sortable=True)
+                table.sort(0)
+                self.assertEqual(expected, render_text(table, (8,))[0])
+                self.assertEqual(f"{column.label} ^", self.labels(table)[0])
+
+        for label, column, expected in (
+            (
+                "wrapped",
+                Column("A long label", max_width=6, wrap=urwid.SPACE),
+                ["A    ^", "long  ", "labe  ", "l     "],
+            ),
+            (
+                "wrapped, right",
+                Column("A long label", max_width=6, align=urwid.RIGHT, wrap=urwid.SPACE),
+                ["   A ^", "long  ", "labe  ", "   l  "],
+            ),
+            (
+                "wrapped, center",
+                Column("A long label", max_width=6, align=urwid.CENTER, wrap=urwid.SPACE),
+                ["  A  ^", "long  ", "labe  ", "  l   "],
+            ),
+            ("a newline, right", Column("ab\ncdefgh", max_width=4, align=urwid.RIGHT), ["ab ^", "gh  "]),
+        ):
+            with self.subTest(f"{label}: the mark follows the first line"):
+                table = urwid.Table([column], [["x"]], sortable=True)
+                table.sort(0)
+                self.assertEqual(expected, render_text(table, (len(expected[0]),))[: len(expected)])
+
+        with self.subTest("a label with attributes keeps them, the mark has none"):
+            table = urwid.Table([Column([("em", "Name")], max_width=4)], [["x"]], sortable=True)
+            table.sort(0)
+            self.assertEqual([[("em", "Na"), (None, " ^")]], render_runs(table, (4,))[:1])
+
+        with self.subTest("narrowed for lack of room"):
+            table = urwid.Table([Column("Name"), Column("Size")], [["abcdef", "1"]], sortable=True)
+            table.sort(0)
+            self.assertEqual(["Na ^ Size", "abcd 1   "], render_text(table, (9,)))
+
+    def test_mark_sorted(self) -> None:
+        """mark_sorted() records the order and shows its mark without moving a row; None clears it."""
+        table = self.make_unsorted()
+        events: list[str] = []
+        urwid.connect_signal(table.body, "modified", lambda: events.append("modified"))
+        for column, reverse, labels in (
+            ("name", True, ["Name v", "N"]),
+            (1, False, ["Name", "N ^"]),
+            (None, False, ["Name", "N"]),
+        ):
+            with self.subTest(column=column, reverse=reverse):
+                table.mark_sorted(column, reverse=reverse)
+                self.assertEqual(["b", "a", "c"], self.names(table))
+                self.assertEqual(labels, self.labels(table))
+                self.assertEqual(
+                    (None if column is None else table.layout.column_index(column), reverse),
+                    (table.sort_column, table.sort_reverse),
+                )
+        self.assertEqual([], events)
+
+        with self.subTest("an unknown column changes nothing"):
+            table.mark_sorted(0)
+            with self.assertRaises(IndexError):
+                table.mark_sorted("size", reverse=True)
+            self.assertEqual((0, False, ["Name ^", "N"]), (table.sort_column, table.sort_reverse, self.labels(table)))
+
+        with self.subTest("a rendered table draws the mark and widens its column"):
+            self.assertEqual(["Name ^  N  ", "b       2  "], render_text(table, (11,))[:2])
+            table.mark_sorted(1, reverse=True)
+            self.assertEqual(["Name N v   ", "b      2   "], render_text(table, (11,))[:2])
+
+        with self.subTest("a table that is not sortable records the order without a mark"):
+            plain = self.make()
+            plain.mark_sorted(1, reverse=True)
+            self.assertEqual((1, True, ["Name", "N"]), (plain.sort_column, plain.sort_reverse, self.labels(plain)))
+
     def test_forget_header_column(self) -> None:
         """Up returns to the label used last, until forget_header_column() starts over at the first visible one."""
         table = urwid.Table([Column("A", width=3), Column("B", width=2)], [["a", "b"]], sortable=True)

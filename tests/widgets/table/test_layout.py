@@ -43,6 +43,13 @@ class TableLayoutTest(unittest.TestCase):
             ([Column(width=(WEIGHT, 1), min_width=PACK)], {}),
             ([Column(align="justify")], {}),
             ([Column(wrap="any")], {}),
+            ([Column(max_width=0)], {}),
+            ([Column(max_width=2.5)], {}),
+            ([Column(max_width=True)], {}),
+            ([Column(width=4, max_width=4)], {}),
+            ([Column(width=(WEIGHT, 1), max_width=4)], {}),
+            ([Column(min_width=5, max_width=4)], {}),
+            ([Column(min_width=PACK, max_width=4)], {}),
             ([("a", PACK)], {}),
             ([Column()], {"dividechars": -1}),
             ([Column()], {"dividechars": 1.0}),
@@ -211,6 +218,29 @@ class TableLayoutTest(unittest.TestCase):
         self.assertEqual((2, 4), layout.widths(7))
         self.assertEqual((2, 0), layout.widths(6))
         self.assertIsNotNone(rows)
+
+    def test_max_width(self) -> None:
+        """A PACK column with max_width is no wider than it, and still shrinks for lack of room."""
+        layout = TableLayout([Column("Name", max_width=10, wrap=urwid.ELLIPSIS), Column("Size")], keep_widest=True)
+        row = layout.row(["x" * 100, "12"])
+        self.assertEqual(15, layout.natural_width())
+        self.assertEqual(
+            {200: (10, 4), 15: (10, 4), 8: (4, 3)}, {maxcol: layout.widths(maxcol) for maxcol in (200, 15, 8)}
+        )
+        self.assertEqual(["xxxxxxxxx… 12  "], render_text(row, (15,)))
+
+        with self.subTest("a narrower column keeps its widest cell"):
+            row.cells[0].set_text("abc")
+            layout.invalidate_widths()
+            self.assertEqual((4, 4), layout.widths(20))
+
+        with self.subTest("widen() is limited to max_width"):
+            layout.widen({0: 30})
+            self.assertEqual((10, 4), layout.widths(20))
+
+        with self.subTest("a label wider than max_width is cut"):
+            table = urwid.Table([Column("A long label", max_width=5), Column("B")], [["abc", "1"]])
+            self.assertEqual(["A lon B ", "abc   1 "], render_text(table, (8,)))
 
     def test_unmeasurable_cell(self) -> None:
         """A FLOW-only cell is not measured: it counts as min_width in a PACK column while it is there."""

@@ -47,7 +47,7 @@ class TableColumn(typing.NamedTuple):
 
     The width is one of:
 
-    - :attr:`WHSettings.PACK`: as wide as the widest cell that can be measured, and the label;
+    - :attr:`WHSettings.PACK`: as wide as the widest cell that can be measured, and the label, up to *max_width*;
     - a number of screen columns, where 0 hides the column;
     - ``(WHSettings.WEIGHT, weight)``: a share of the room left by the other columns.
 
@@ -74,6 +74,9 @@ class TableColumn(typing.NamedTuple):
     priority: int = 0
     #: A name accepted in place of the column's index: any hashable object except a number, unique in a layout.
     key: Hashable | None = None
+    #: The widest a PACK column becomes, or ``None`` for no limit.
+    #: A wider cell or label is cut or wrapped by *wrap*, as in a column narrowed for lack of room.
+    max_width: int | None = None
 
 
 class TableLayout:
@@ -188,6 +191,17 @@ class TableLayout:
             raise TableError(
                 f"column {index}: min_width must be an int >= 1, or PACK for a PACK width, not {column.min_width!r}"
             )
+        if column.max_width is not None:
+            if kind != WHSettings.PACK:
+                raise TableError(f"column {index}: max_width needs a PACK width, not {width!r}")
+            if not isinstance(column.max_width, int) or isinstance(column.max_width, bool) or column.max_width < 1:
+                raise TableError(f"column {index}: max_width must be an int >= 1 or None, not {column.max_width!r}")
+            if column.min_width == WHSettings.PACK:
+                raise TableError(f"column {index}: min_width PACK keeps the widest cell, so it excludes max_width")
+            if column.min_width > column.max_width:
+                raise TableError(
+                    f"column {index}: min_width {column.min_width!r} is above max_width {column.max_width!r}"
+                )
         if not isinstance(column.priority, int) or isinstance(column.priority, bool):
             raise TableError(f"column {index}: priority must be an int, not {column.priority!r}")
         if column.align not in _TEXT_ALIGNS:
@@ -424,7 +438,8 @@ class TableLayout:
         It is for widths the application knows without a row, such as the longest value its data holds,
         or the digits of the largest number a column can show.
         A column is named by its index or its key, see :meth:`column_index`.
-        A width counts as a measured cell does, so a column already wider keeps its width.
+        A width counts as a measured cell does, so a column already wider keeps its width,
+        and a column with a :attr:`TableColumn.max_width` becomes no wider than that.
         A column named twice, by its index and its key, takes the larger width.
         It needs :attr:`keep_widest`.
         The widths last until :meth:`invalidate_widths`.
@@ -469,7 +484,8 @@ class TableLayout:
                 natural.append(int(amount))
             elif kind == WHSettings.PACK:
                 room = column.min_width if isinstance(column.min_width, int) and unmeasured else 1
-                natural.append(max(room, label, measured))
+                widest = max(room, label, measured)
+                natural.append(widest if column.max_width is None else min(widest, column.max_width))
             else:
                 # The layout accepts min_width PACK on a PACK column only.
                 natural.append(typing.cast("int", column.min_width))
