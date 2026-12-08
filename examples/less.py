@@ -34,6 +34,7 @@ so even a huge file opens at once.
 Keys:
 
 - the arrows, :kbd:`page up` and :kbd:`page down` scroll;
+- :kbd:`home` goes to the first line, and :kbd:`end` reads the rest of the file and goes to the last line;
 - a number followed by :kbd:`g` goes to that line, and :kbd:`g` alone to the first line;
 - :kbd:`esc` forgets a number typed so far;
 - :kbd:`q` or :kbd:`Q` quits.
@@ -53,7 +54,7 @@ import urwid
 from urwid.display.themes import monokai_dark
 
 if typing.TYPE_CHECKING:
-    from collections.abc import Sequence
+    from collections.abc import Iterator, Sequence
 
 # The dark Monokai theme: (name, 16-color fg, 16-color bg, monochrome settings, foreground role, background role).
 PALETTE: typing.Final = monokai_dark.THEME.palette(
@@ -120,6 +121,21 @@ class LineWalker(urwid.ListWalker[int, urwid.Text]):
     def get_prev(self, position: int) -> tuple[urwid.Text, int] | tuple[None, None]:
         """Return the widget and position of the line before *position*."""
         return self._at(position - 1)
+
+    def positions(self, *, reverse: bool = False) -> Iterator[int]:
+        """Return the positions of the lines, from the first or, with *reverse*, from the last.
+
+        Going forward reads each line as its position is reached.
+        Going backward reads the rest of the file first, as the last line is not known before.
+        """
+        if reverse:
+            self._read_to(sys.maxsize)
+            yield from range(len(self.lines) - 1, -1, -1)
+            return
+        position = 0
+        while self._read_to(position):
+            yield position
+            position += 1
 
     def position_of(self, number: int) -> int | None:
         """Return the position of line *number*, counted from 1.
