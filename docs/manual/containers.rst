@@ -873,6 +873,8 @@ A table built with ``sortable=True`` also offers its header for sorting:
   ``header_focus_attr`` marks the focused label while the table is in focus.
 * The label of the sorted column carries a mark, ``" ^"`` or ``" v"`` by default.
   ``sort_marks=`` changes the two marks, and ``None`` draws none.
+  An application that sorts its own data before building the rows shows the mark with
+  :meth:`Table.mark_sorted`, which records the column and the direction without moving a row.
 
 A table built without ``sortable=True`` keeps its header out of the focus and
 returns :kbd:`up` at the first row to its parent, as other lists do.

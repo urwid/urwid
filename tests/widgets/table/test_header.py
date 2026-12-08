@@ -187,6 +187,42 @@ class TableSortTest(TableTestBase):
                 marked.sort(1)
                 self.assertEqual(expected, self.labels(marked))
 
+    def test_mark_sorted(self) -> None:
+        """mark_sorted() records the order and shows its mark without moving a row; None clears it."""
+        table = self.make_unsorted()
+        events: list[str] = []
+        urwid.connect_signal(table.body, "modified", lambda: events.append("modified"))
+        for column, reverse, labels in (
+            ("name", True, ["Name v", "N"]),
+            (1, False, ["Name", "N ^"]),
+            (None, False, ["Name", "N"]),
+        ):
+            with self.subTest(column=column, reverse=reverse):
+                table.mark_sorted(column, reverse=reverse)
+                self.assertEqual(["b", "a", "c"], self.names(table))
+                self.assertEqual(labels, self.labels(table))
+                self.assertEqual(
+                    (None if column is None else table.layout.column_index(column), reverse),
+                    (table.sort_column, table.sort_reverse),
+                )
+        self.assertEqual([], events)
+
+        with self.subTest("an unknown column changes nothing"):
+            table.mark_sorted(0)
+            with self.assertRaises(IndexError):
+                table.mark_sorted("size", reverse=True)
+            self.assertEqual((0, False, ["Name ^", "N"]), (table.sort_column, table.sort_reverse, self.labels(table)))
+
+        with self.subTest("a rendered table draws the mark and widens its column"):
+            self.assertEqual(["Name ^  N  ", "b       2  "], render_text(table, (11,))[:2])
+            table.mark_sorted(1, reverse=True)
+            self.assertEqual(["Name N v   ", "b      2   "], render_text(table, (11,))[:2])
+
+        with self.subTest("a table that is not sortable records the order without a mark"):
+            plain = self.make()
+            plain.mark_sorted(1, reverse=True)
+            self.assertEqual((1, True, ["Name", "N"]), (plain.sort_column, plain.sort_reverse, self.labels(plain)))
+
     def test_forget_header_column(self) -> None:
         """Up returns to the label used last, until forget_header_column() starts over at the first visible one."""
         table = urwid.Table([Column("A", width=3), Column("B", width=2)], [["a", "b"]], sortable=True)

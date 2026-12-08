@@ -41,12 +41,12 @@ class _TableSort(_TableHorizontalScroll):  # pylint: disable=abstract-method
 
     @property
     def sort_column(self) -> int | None:
-        """The index of the column given to the last :meth:`sort`, or ``None``."""
+        """The index of the column given to the last :meth:`sort` or :meth:`mark_sorted`, or ``None``."""
         return self._sort_column
 
     @property
     def sort_reverse(self) -> bool:
-        """The *reverse* given to the last :meth:`sort`."""
+        """The *reverse* given to the last :meth:`sort` or :meth:`mark_sorted`."""
         return self._sort_reverse
 
     @typing.overload
@@ -101,6 +101,32 @@ class _TableSort(_TableHorizontalScroll):  # pylint: disable=abstract-method
                 raise TableError("sort() needs a column or a key")
             key = self._text_key(column)
         ordered = sorted(self._rows, key=key, reverse=reverse)
+        self.mark_sorted(column, reverse=reverse)
+        rank = {id(row): position for position, row in enumerate(ordered)}
+        self._rows.sort(key=lambda row: rank[id(row)])
+
+    def mark_sorted(self, column: int | Hashable | None, *, reverse: bool = False) -> None:
+        """Record the order the rows are in without moving any row.
+
+        It is for rows the application sorted itself, which :meth:`sort` would only sort again.
+        It sets :attr:`sort_column` and :attr:`sort_reverse` as :meth:`sort` does.
+        A sortable table with a header and *sort_marks* shows the mark on the label of *column*.
+
+        >>> from urwid import Table, TableColumn
+        >>> table = Table([TableColumn("Name"), TableColumn("Size")], [["a", "2"], ["b", "1"]], sortable=True)
+        >>> table.mark_sorted("name", reverse=True)
+        >>> table.sort_column, table.sort_reverse
+        (0, True)
+        >>> [line.decode() for line in table.render((12,)).text]
+        ['Name v Size ', 'a      2    ', 'b      1    ']
+
+        :param column: the column the rows are sorted by, as its index or its key
+            (see :meth:`TableLayout.column_index`), or ``None`` to clear the mark
+        :param reverse: the rows are in descending order
+        :raises IndexError: *column* names no column.
+        """
+        if column is not None:
+            column = self._layout.column_index(column)
         previous = self._sort_column
         self._sort_column = column
         self._sort_reverse = reverse
@@ -111,8 +137,6 @@ class _TableSort(_TableHorizontalScroll):  # pylint: disable=abstract-method
             if column is not None:
                 mark = self._sort_marks[1] if reverse else self._sort_marks[0]
                 typing.cast("_TableText", self._header.cells[column]).set_text([labels[column].label, mark])
-        rank = {id(row): position for position, row in enumerate(ordered)}
-        self._rows.sort(key=lambda row: rank[id(row)])
 
     @staticmethod
     def _text_key(column: int) -> Callable[[TableRow], str | bytes]:
