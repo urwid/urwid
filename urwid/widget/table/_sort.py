@@ -10,6 +10,7 @@ import typing
 from ..text import Text
 from ._common import TableError
 from ._hscroll import _TableHorizontalScroll
+from ._row import _TableRows
 
 if typing.TYPE_CHECKING:
     from collections.abc import Callable, Hashable
@@ -92,6 +93,7 @@ class _TableSort(_TableHorizontalScroll):  # pylint: disable=abstract-method
         :param reverse: sort in descending order
         :raises TableError: neither *column* nor *key* is given.
             Without *key*, a row is a span row or its cell in *column* is not a :class:`Text`.
+            The table was built with a list walker, which only the application can sort.
         :raises IndexError: *column* names no column.
         """
         if column is not None:
@@ -100,15 +102,18 @@ class _TableSort(_TableHorizontalScroll):  # pylint: disable=abstract-method
             if column is None:
                 raise TableError("sort() needs a column or a key")
             key = self._text_key(column)
-        ordered = sorted(self._rows, key=key, reverse=reverse)
+        if not isinstance(rows := self._rows, _TableRows):
+            raise TableError("a table built with a list walker is sorted by its walker, then marked by mark_sorted()")
+        ordered = sorted(rows, key=key, reverse=reverse)
         self.mark_sorted(column, reverse=reverse)
         rank = {id(row): position for position, row in enumerate(ordered)}
-        self._rows.sort(key=lambda row: rank[id(row)])
+        rows.sort(key=lambda row: rank[id(row)])
 
     def mark_sorted(self, column: int | Hashable | None, *, reverse: bool = False) -> None:
         """Record the order the rows are in without moving any row.
 
-        It is for rows the application sorted itself, which :meth:`sort` would only sort again.
+        It is for rows the application sorted itself, which :meth:`sort` would only sort again,
+        and for the list walker of a table built with one, which :meth:`sort` cannot sort.
         It sets :attr:`sort_column` and :attr:`sort_reverse` as :meth:`sort` does.
         A sortable table with a header and *sort_marks* shows the mark on the label of *column*.
 

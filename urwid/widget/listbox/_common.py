@@ -28,6 +28,7 @@ from collections.abc import Container, Iterable
 if typing.TYPE_CHECKING:
     from typing import Literal, Self
 
+    from ..list_walker import ListWalker
     from ..widget import AbstractFlowWidget
 
 
@@ -60,6 +61,32 @@ def _snap_offset_inset(
         else:
             offset_inset += snap_rows
     return offset_inset
+
+
+def _body_widget_at(body: ListWalker[typing.Any, typing.Any], position: typing.Any) -> typing.Any:
+    """Return the widget of *body* at *position* without moving the body's focus.
+
+    It steps from a neighbour back to *position* with ``get_prev()`` and ``get_next()``.
+    A body that has no ``__getitem__`` supports that too.
+    A position with no neighbour on either side is checked against the body's focus, which is where the only
+    position of a one-item body is.
+
+    :returns: the widget, or ``None`` when *position* is not in the body.
+    """
+    try:
+        prev_widget, prev_pos = body.get_prev(position)
+        if prev_widget is not None:
+            widget, pos = body.get_next(prev_pos)
+        else:
+            next_widget, next_pos = body.get_next(position)
+            if next_widget is None:
+                widget, pos = body.get_focus()
+            else:
+                widget, pos = body.get_prev(next_pos)
+    except (IndexError, KeyError, ValueError):
+        # A body may reject a position it no longer holds instead of reporting no neighbour.
+        return None
+    return widget if pos == position else None
 
 
 def _pref_col_of(widget: AbstractFlowWidget, maxcol: int) -> int | str | None:

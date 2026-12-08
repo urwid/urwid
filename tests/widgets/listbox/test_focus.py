@@ -93,6 +93,66 @@ class ListBoxSetFocusErrorsTest(unittest.TestCase):
         with self.assertRaises(IndexError):
             lbox.set_focus(0)
 
+    def test_rejected_position_keeps_pending_move(self) -> None:
+        """A position the body rejects leaves a move set before it to be finished as without the rejected call."""
+
+        def listbox() -> urwid.ListBox:
+            lbox = urwid.ListBox(urwid.SimpleFocusListWalker([urwid.Text(f"n{index}") for index in range(30)]))
+            urwid.testing.render_text(lbox, (5, 5))
+            lbox.set_focus(3)
+            return lbox
+
+        expected = urwid.testing.render_text(listbox(), (5, 5))
+        lbox = listbox()
+        with self.assertRaises(IndexError):
+            lbox.set_focus(99)
+        self.assertEqual(expected, urwid.testing.render_text(lbox, (5, 5)))
+        self.assertEqual(3, lbox.focus_position)
+
+    def test_body_that_moves_then_raises_keeps_the_move(self) -> None:
+        """A body that moves its focus and then raises leaves the move to be finished as a plain set_focus does."""
+
+        def listbox() -> tuple[urwid.ListBox, urwid.SimpleFocusListWalker[urwid.Text]]:
+            walker = urwid.SimpleFocusListWalker([urwid.Text(f"n{index}") for index in range(30)])
+            lbox = urwid.ListBox(walker)
+            urwid.testing.render_text(lbox, (5, 5))
+            return lbox, walker
+
+        plain, _walker = listbox()
+        plain.set_focus(20)
+        lbox, walker = listbox()
+
+        def fail(*_positions: object) -> None:
+            raise RuntimeError("callback")
+
+        walker.set_focus_moved_callback(fail)
+        with self.assertRaises(RuntimeError):
+            lbox.set_focus(20)
+        self.assertEqual(urwid.testing.render_text(plain, (5, 5)), urwid.testing.render_text(lbox, (5, 5)))
+
+    def test_failing_check_keeps_the_body_error(self) -> None:
+        """A body whose get_focus fails after its set_focus raised still reports the error set_focus raised."""
+
+        class BrokenWalker(V1ProtocolWalker):
+            """A walker whose set_focus breaks it and raises, so its get_focus raises from then on."""
+
+            broken = False
+
+            def set_focus(self, position: int) -> None:
+                """Break the walker and raise."""
+                self.broken = True
+                raise IndexError(position)
+
+            def get_focus(self) -> tuple[urwid.Widget, int] | tuple[None, None]:
+                """Raise once broken."""
+                if self.broken:
+                    raise RuntimeError("broken")
+                return super().get_focus()
+
+        lbox = urwid.ListBox(BrokenWalker([urwid.Text("a"), urwid.Text("b")]))
+        with self.assertRaises(IndexError):
+            lbox.set_focus(1)
+
     def test_focus_position_empty(self):
         lbox = urwid.ListBox(urwid.SimpleListWalker([]))
         with self.assertRaises(IndexError):

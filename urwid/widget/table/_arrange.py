@@ -24,7 +24,7 @@ if typing.TYPE_CHECKING:
     from ..listbox import ListBox
     from ..scrollable._horizontal_bar import _HorizontalLayout
     from ._layout import TableLayout
-    from ._row import TableRow, _TableHeaderRow, _TableRows
+    from ._row import TableRow, _RowStore, _TableHeaderRow, _TableRows
     from ._scroll_bar import _TableScrollBar
 
 
@@ -33,7 +33,7 @@ class _TableArrange(Widget, WidgetContainerMixin[int]):  # pylint: disable=abstr
     """The arrangement of the rows and the horizontal view of :class:`Table`."""
 
     _layout: TableLayout
-    _rows: _TableRows
+    _rows: _RowStore
     _listbox: ListBox[int]
     _header: _TableHeaderRow | None
     _header_focused: bool
@@ -147,7 +147,9 @@ class _TableArrange(Widget, WidgetContainerMixin[int]):  # pylint: disable=abstr
 
     def _rows_modified(self) -> None:
         """Register the rows a change added, release those it removed, and number the rows from the change on."""
-        first, removed, added = (0, (), ()) if (change := self._rows._change) is None else change
+        # connected for the rows the table keeps itself only
+        rows = typing.cast("_TableRows", self._rows)
+        first, removed, added = (0, (), ()) if (change := rows._change) is None else change
         # the removed rows are the first ones in order, so every other row moves up by as many
         top_removal = (
             first == 0 and bool(removed) and not added and all(row.index == i for i, row in enumerate(removed))
@@ -160,24 +162,24 @@ class _TableArrange(Widget, WidgetContainerMixin[int]):  # pylint: disable=abstr
             row._rows = None
             row._w.select_navigation = False
         self._layout._release(released)
-        rows_ref = weakref.ref(self._rows)
+        rows_ref: weakref.ref[_RowStore] = weakref.ref(rows)
         for row in added:
             if id(row) not in removed_ids:
                 row._rows = rows_ref
                 row._w.select_navigation = self._select_navigation
                 self._layout._adopt(row)
         if top_removal:
-            self._rows._offset -= len(removed)
+            rows._offset -= len(removed)
             renumbered = range(0)
         else:
-            renumbered = range(first, len(self._rows))
+            renumbered = range(first, len(rows))
         for index in renumbered:
-            self._rows[index]._index = index - self._rows._offset
+            rows[index]._index = index - rows._offset
         if self._row_attr is not None:
             # a row_attr result can depend on the index, which changed for each row from the change on
-            for index in range(first, len(self._rows)):
-                self._rows[index]._invalidate()
-        if not self._rows:
+            for index in range(first, len(rows)):
+                rows[index]._invalidate()
+        if not rows:
             self._header_focused = False
         self._invalidate()
 
@@ -192,9 +194,8 @@ class _TableArrange(Widget, WidgetContainerMixin[int]):  # pylint: disable=abstr
     def _body_rows(self, maxcol: int, limit: int) -> int:
         """Return the rows of the body at *maxcol*, counting no further than one past *limit*."""
         total = 0
-        focus = self._rows.focus
-        for index, row in enumerate(self._rows):
-            total += row.rows((maxcol,), index == focus)
+        for row, focus in self._rows._rows_for_height():
+            total += row.rows((maxcol,), focus)
             if total > limit:
                 break
         return total
@@ -375,9 +376,10 @@ class _TableArrange(Widget, WidgetContainerMixin[int]):  # pylint: disable=abstr
         spans = self._layout._column_spans(arrangement.content)
         if self._header_focused and (column := self._header_target(arrangement, markers)) is not None:
             return ("header", column), spans[column]
-        if (position := self._rows.focus) is None:
+        row, position = self._rows._focus_row()
+        if row is None:
             return None, (0, 0)
-        cells = self._rows[position]._w
+        cells = row._w
         if cells._span:
             return None, (0, 0)
         cells._sync()
