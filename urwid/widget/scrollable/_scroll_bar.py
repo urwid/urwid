@@ -570,7 +570,10 @@ class ScrollBar(WidgetDecoration[WrappedScrollableWidget]):
         over the wrapped widget's columns, and a drag started on the wrapped widget stays with it over the scrollbar.
         A drag or release whose press was not seen here, such as the end of a drag and drop started in another
         widget, goes to the wrapped widget.
-        Events outside this widget never reach it, so a release there is not seen; the next press here starts over.
+        Events outside this widget never reach it.
+        While a main loop runs, a release there still ends the press, through :meth:`MainLoop.subscribe_mouse_release`.
+        A later drag that crosses the scrollbar then goes to the wrapped widget.
+        Without a running loop, the next press here starts over.
         """
         flow = len(size) == 1
         no_bar = self._flow_without_bar(size)

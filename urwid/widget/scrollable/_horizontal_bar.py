@@ -420,6 +420,8 @@ class HorizontalScrollBar(WidgetDecoration[WrappedHorizontalWidget]):
 
         A drag or release goes where its press went, so a drag started on the bar keeps moving the thumb
         over the wrapped rows.
+        While a main loop runs, a release outside this widget ends the press too,
+        through :meth:`MainLoop.subscribe_mouse_release`.
         The horizontal wheel on the bar row goes to the wrapped widget, on its row nearest to the bar.
         Other events on the bar row are not handled.
         Events on the wrapped rows go to the wrapped widget.
