@@ -91,6 +91,8 @@ else:
 
 #: the cursor styles drawn underlined; the others, a block or a bar, are drawn in reverse video
 _UNDERLINE_CURSOR_STYLES: typing.Final = frozenset((3, 4))
+#: what content() yields a cell with the default attributes as
+_DEFAULT_ATTR: typing.Final = AttrSpec("default", "default")
 
 
 #: the conformance levels DECSCL selects: VT100 (61), VT200 (62), VT300 (63) and VT400 (64), the highest and the startup
@@ -101,7 +103,7 @@ _CONFORMANCE_LEVELS: typing.Final = range(61, 65)
 _LEFT_RIGHT_MARGIN_LEVEL: typing.Final = 64
 
 
-def _colored_cursor(attr: AttrSpec | None, *, underline: bool, color: tuple[int, int, int]) -> AttrSpec:
+def _colored_cursor(attr: AttrSpec, *, underline: bool, color: tuple[int, int, int]) -> AttrSpec:
     """Return the attribute of the cell *attr* under a cursor of the RGB color *color*, as xterm draws it.
 
     An underline cursor is an underline in *color*.
@@ -111,7 +113,7 @@ def _colored_cursor(attr: AttrSpec | None, *, underline: bool, color: tuple[int,
     cursor = _depth.rgb(*color)
     if underline:
         return _depth.replace_channels(_with_flag(attr, "underline"), underline=cursor)
-    if attr is not None and attr.standout:
+    if attr.standout:
         # the cell shows its foreground color as the background
         return _depth.replace_channels(_with_flag(attr, "standout", remove=True), background=cursor)
     # standout shows the cell's background color, the default one included, as the text color
@@ -256,11 +258,11 @@ class _ScreenCanvas(Canvas):
         # the palette colors the child redefined, with the Linux console's palette sequence or xterm's OSC 4, as red,
         # green and blue
         self._palette: dict[int, tuple[int, int, int]] = {}
-        # xterm's dynamic colors the child set with OSC 10 to 12, by their number, as red, green and blue
+        # xterm's dynamic colors the child set with OSC 10 to 19, by their number, as red, green and blue
         self._dynamic_colors: dict[int, tuple[int, int, int]] = {}
         #: the default foreground and background colors of the display, as X11 color specs such as
-        #: ``rgb:ffff/ffff/ffff``, which the replies to OSC 10 and OSC 11 describe until the child sets them; None while
-        #: unknown. The widget sets it.
+        #: ``rgb:ffff/ffff/ffff``, which the replies to the dynamic colors describe until the child sets them, as
+        #: :meth:`_osc_set_dynamic_colors` says; None while unknown. The widget sets it.
         self.display_default_colors: tuple[str | None, str | None] = (None, None)
 
         self.scrollregion_start = 0
@@ -1016,10 +1018,12 @@ class _ScreenCanvas(Canvas):
         cols: int = 0,
         rows: int = 0,
         attr: Mapping[Hashable, Hashable] | None = None,
-    ) -> Iterator[list[tuple[AttrSpec | None, Literal["0", "U"] | None, bytes]]]:
+    ) -> Iterator[list[tuple[AttrSpec, Literal["0", "U"] | None, bytes]]]:
         """Canvas content.
 
         The cells store the attributes the child set.
+        A cell with the default attributes is yielded as ``AttrSpec("default", "default")``, not as ``None``.
+        So an attribute map around the widget and the application's palette entry for ``None`` do not change its colors.
         The palette colors the child redefined, with the Linux palette sequence or xterm's OSC 4, and the default colors
         it set with OSC 10 and OSC 11, are drawn with their new values as 24-bit colors, which the screen converts to
         the colors it draws; every other color keeps its kind and number.
@@ -1035,7 +1039,10 @@ class _ScreenCanvas(Canvas):
 
         All parameters are ignored.
         """
-        lines = self._screen_lines()
+        lines: Iterable[list[tuple[AttrSpec, Literal["0", "U"] | None, bytes]]] = (
+            [(_DEFAULT_ATTR if cell_attr is None else cell_attr, charset, text) for cell_attr, charset, text in line]
+            for line in self._screen_lines()
+        )
         if self._palette or self._dynamic_colors:
             lines = self._recolored(lines)
         style = self.modes.cursor_style
@@ -1048,8 +1055,7 @@ class _ScreenCanvas(Canvas):
             if row != cursor_y or cursor_x >= len(line):
                 yield line
                 continue
-            # a copy, so the screen's own row is not changed
-            drawn = line.copy()
+            drawn = line  # built for this call, so the screen's own row is not changed
             if not drawn[cursor_x][2] and cursor_x > 0:
                 # the second half of a wide character: its first half draws both
                 cursor_x -= 1
@@ -1060,13 +1066,13 @@ class _ScreenCanvas(Canvas):
             else:
                 # the flag is turned off on a cell that already has it, so the cursor stays visible there
                 flag = "underline" if underline else "standout"
-                cell_attr = _with_flag(cell_attr, flag, remove=cell_attr is not None and getattr(cell_attr, flag))
+                cell_attr = _with_flag(cell_attr, flag, remove=getattr(cell_attr, flag))
             drawn[cursor_x] = (cell_attr, charset, text)
             yield drawn
 
     def _shows_colored_cursor(
         self,
-        attr: AttrSpec | None,
+        attr: AttrSpec,
         color: tuple[int, int, int],
         *,
         underline: bool,
@@ -1078,9 +1084,9 @@ class _ScreenCanvas(Canvas):
         is shown in, as far as that color is known.
         """
         if underline:
-            return attr is None or not attr.underline
-        foreground, background, _line = (_depth.DEFAULT_CHANNEL,) * 3 if attr is None else _depth.channels(attr)
-        standout = attr is not None and attr.standout
+            return not attr.underline
+        foreground, background, _line = _depth.channels(attr)
+        standout = attr.standout
         return self._shown_rgb(foreground if standout else background, background=not standout) != color
 
     def _shown_rgb(self, channel: _depth.Channel, *, background: bool) -> tuple[int, int, int] | None:
@@ -1109,8 +1115,8 @@ class _ScreenCanvas(Canvas):
 
     def _recolored(
         self,
-        lines: Iterable[list[tuple[AttrSpec | None, Literal["0", "U"] | None, bytes]]],
-    ) -> Iterator[list[tuple[AttrSpec | None, Literal["0", "U"] | None, bytes]]]:
+        lines: Iterable[list[tuple[AttrSpec, Literal["0", "U"] | None, bytes]]],
+    ) -> Iterator[list[tuple[AttrSpec, Literal["0", "U"] | None, bytes]]]:
         """Yield *lines* with each palette color the child redefined drawn as its new value.
 
         The palette entries are the colors of their number, 0 to 15 on the Linux console and 0 to 255 in xterm.
@@ -1122,7 +1128,7 @@ class _ScreenCanvas(Canvas):
             if number in self._dynamic_colors:
                 redefined[key] = self._dynamic_colors[number]
         # a screen holds few distinct attributes, so each one is recolored once per call
-        recolored: dict[AttrSpec | None, AttrSpec | None] = {}
+        recolored: dict[AttrSpec, AttrSpec] = {}
         for line in lines:
             new_line = []
             for cell_attr, charset, text in line:
@@ -1133,9 +1139,9 @@ class _ScreenCanvas(Canvas):
 
     def _recolored_attr(
         self,
-        attr: AttrSpec | None,
+        attr: AttrSpec,
         redefined: Mapping[int | str | None, tuple[int, int, int]],
-    ) -> AttrSpec | None:
+    ) -> AttrSpec:
         """Return *attr* with its colors, the underline color included, from the *redefined* colors, or *attr* itself.
 
         Only the colors that were redefined are replaced, by their exact RGB value; the others keep their kind.
@@ -1145,16 +1151,10 @@ class _ScreenCanvas(Canvas):
         # the Linux console draws the default colors with palette entries, xterm with colors of their own
         default_fg: int | str = _DEFAULT_FOREGROUND_ENTRY if self.linux_console else _FOREGROUND_KEY
         default_bg: int | str = _DEFAULT_BACKGROUND_ENTRY if self.linux_console else _BACKGROUND_KEY
-        fg_entry: int | str | None
-        bg_entry: int | str | None
-        line_entry: int | None
-        if attr is None:
-            fg_entry, bg_entry, line_entry = default_fg, default_bg, None
-        else:
-            foreground, background, _line = _depth.channels(attr)
-            fg_entry = _palette_entry(foreground, default_fg)
-            bg_entry = _palette_entry(background, default_bg)
-            line_entry = _underline_palette_entry(attr)
+        foreground, background, _line = _depth.channels(attr)
+        fg_entry = _palette_entry(foreground, default_fg)
+        bg_entry = _palette_entry(background, default_bg)
+        line_entry = _underline_palette_entry(attr)
         if fg_entry not in redefined and bg_entry not in redefined and line_entry not in redefined:
             return attr
         return _depth.replace_channels(

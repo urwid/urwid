@@ -7,7 +7,7 @@ from unittest import mock
 import urwid
 import urwid.ansi_parser
 import urwid.vterm
-from tests.vterm.util import ST, TermTestBase
+from tests.vterm.util import DEFAULT, ST, TermTestBase
 from urwid.display._raw_display_base import _detection as raw_detection
 
 
@@ -711,7 +711,7 @@ class TermResponsesTest(TermTestBase):
                 self.expect(
                     [
                         [(red, None, b"a"), (red, None, b"b"), (red, None, b"e")],
-                        [(None, None, b"c"), (None, None, b"d")],
+                        [(DEFAULT, None, b"c"), (DEFAULT, None, b"d")],
                     ],
                     raw=True,
                 )
@@ -728,7 +728,7 @@ class TermResponsesTest(TermTestBase):
                 self.restart(10, 8)
                 # saved with the cursor waiting to wrap at the last column: the next character starts the next row
                 self.write(rf"\e[1;10Hx{save}\e[3;3H{restore}y")
-                self.expect([[*[(None, None, b" ")] * 9, (None, None, b"x")], [(None, None, b"y")]], raw=True)
+                self.expect([[*[(DEFAULT, None, b" ")] * 9, (DEFAULT, None, b"x")], [(DEFAULT, None, b"y")]], raw=True)
 
     def test_saved_origin_mode_is_kept_per_screen(self) -> None:
         """Keep origin mode saved by DECSC with the screen it was saved on, as the position is kept."""
@@ -743,7 +743,7 @@ class TermResponsesTest(TermTestBase):
             with self.subTest(restore=restore):
                 self.restart(10, 8)
                 self.write(f"\\e[3;7r\\e[5;5H\\e[1;31m\x0e\\e[?6h{restore}q\\e[?6$p")
-                self.expect([[(None, None, b"q")]], raw=True)
+                self.expect([[(DEFAULT, None, b"q")]], raw=True)
                 self.assertEqual(bytes(self.pty.from_widget), b"\x1b[?6;2$y")
 
 

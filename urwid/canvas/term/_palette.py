@@ -41,6 +41,8 @@ _DYNAMIC_BACKGROUND: typing.Final = 11
 _DYNAMIC_CURSOR: typing.Final = 12
 #: the last of xterm's dynamic colors, which a chain of colors in OSC 10 to 19 reaches
 _LAST_DYNAMIC_COLOR: typing.Final = 19
+#: the dynamic colors that start as the default background, as xterm 407 answers them before they are set
+_DYNAMIC_COLORS_OF_THE_BACKGROUND: typing.Final = frozenset((11, 14, 16, 19))
 #: the keys the default foreground and background colors are drawn with while they are no palette entries, as in
 #: xterm, where OSC 10 and OSC 11 set them
 _FOREGROUND_KEY: typing.Final = "foreground"

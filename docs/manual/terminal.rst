@@ -95,11 +95,15 @@ With ``term="xterm-256color"``, the widget uses the following xterm conventions:
   The cells in those colors are drawn with the new values, as for the Linux palette sequence above, but the
   default foreground and background are not palette colors.
   RIS and DECSTR set the palette back.
-* OSC 10, 11 and 12 set the default foreground, the default background and the cursor color.
+* OSC 10 to 19 set xterm's dynamic colors: the default foreground and background, the cursor color, and the
+  pointer, Tektronix and highlight colors.
   Each further item in the sequence sets the next color.
   A query is answered with the color that was set.
-  For the default colors, a query is answered with the outer terminal's color when the screen reports it.
-  OSC 110, 111 and 112 set the colors back.
+  Before that, it is answered with the outer terminal's default background for 11, 14, 16 and 19, and its
+  default foreground for the others, when the screen reports them.
+  OSC 110 to 119 set the colors back.
+  The widget draws the default colors and the cursor color.
+  It keeps the others only to answer them.
 * The cells in the default colors are drawn with the colors set.
   So is the cursor that the widget draws after a DECSCUSR:
 
@@ -116,18 +120,14 @@ With ``term="xterm-256color"``, the widget uses the following xterm conventions:
 
 The widget differs from xterm in the following details:
 
-* OSC 4, 10, 11 and 12 do not read X11 color names, such as ``orange``.
+* OSC 4 and OSC 10 to 19 do not read X11 color names, such as ``orange``.
   Such a color ends an OSC 4 sequence, as an invalid color does in xterm, and is skipped in the others.
 * An ``rgbi:`` intensity is encoded with the sRGB transfer function, where xterm uses the X display's
   calibration.
   The colors therefore differ, most of all in dark colors.
   An intensity outside 0 to 1, an intensity written as a hexadecimal number, ``inf`` or ``nan``, and an
   intensity followed by other text are not read.
-* These queries are not answered:
-
-  * A query of a default color that neither the child nor the screen gave.
-  * A query of the cursor color before the child set it.
-  * A query of the dynamic colors 13 to 19.
+* A query of a dynamic color that neither the child nor the screen gave is not answered.
 * ``ESC ( U`` and ``ESC ( K`` still select the IBM PC character set and the Linux console's user map.
   xterm has no ``U`` set and reads ``K`` as the German national set.
 
@@ -138,6 +138,10 @@ Features Shared by Both Modes
 * SGR reads the colors and the underline style given with sub-parameters, such as ``38:2::r:g:b`` and ``4:3``.
   It reads SGR 21 as a double underline, and reads the underline color of SGR 58 and 59.
   The display draws these as :ref:`underline-styles` describes.
+* Cells in the default colors are drawn in the terminal's own default colors, the outer terminal's unless the child
+  set them.
+  An :class:`AttrMap` around the widget and the application's palette entry for ``None`` do not change their colors.
+  So a query of the default colors answers the colors drawn.
 * After the child sets a cursor style with DECSCUSR, the widget draws the cursor cell itself instead of using the
   display's cursor.
   It draws a block or a bar in reverse video, and an underline cursor underlined.

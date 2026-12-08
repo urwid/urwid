@@ -25,6 +25,9 @@ if typing.TYPE_CHECKING:
 
 IS_WINDOWS = sys.platform == "win32"
 
+#: what TermCanvas.content() yields a cell with the default attributes as
+DEFAULT = urwid.AttrSpec("default", "default")
+
 # Sentinel values for the mocked PTY.
 # They never collide with real fds/pids because every os.* call in vterm.py is intercepted while the test is running.
 FAKE_MASTER_FD = 0xC0FFEE
@@ -406,7 +409,7 @@ class TermTestBase(unittest.TestCase):
         self.term.wait_and_feed()
         rendered = self.term.render(self.termsize, focus=focus)
         if raw:
-            is_empty = lambda c: c == (None, None, b" ")
+            is_empty = lambda c: c == (DEFAULT, None, b" ")
             content = list(rendered.content())
             lines = (tuple(dropwhile(is_empty, reversed(line))) for line in content)
             return [list(reversed(line)) for line in lines if line]
@@ -443,7 +446,7 @@ class TermTestBase(unittest.TestCase):
         """Read the pending output and return, per rendered cell, whether it is shown in standout."""
         self.read()
         rendered = self.term.render(self.termsize)
-        return [[attr is not None and attr.standout for attr, _, _ in line] for line in rendered.content()]
+        return [[attr.standout for attr, _, _ in line] for line in rendered.content()]
 
     def mouse(self, *events: tuple[str, int, int, int]) -> tuple[list[bool | None], bytes]:
         """Send mouse *events* as ``(event, button, col, row)``, and return what each returned and what the child got."""

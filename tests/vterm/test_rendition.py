@@ -7,7 +7,7 @@ from unittest import mock
 import urwid
 import urwid.ansi_parser
 import urwid.vterm
-from tests.vterm.util import FAKE_MASTER_FD, TermTestBase
+from tests.vterm.util import DEFAULT, FAKE_MASTER_FD, TermTestBase
 
 try:
     import termios
@@ -26,7 +26,7 @@ class TermRenditionAndScreensTest(TermTestBase):
             [
                 [
                     (urwid.AttrSpec("light red,bold,underline,standout", "dark green"), None, b"a"),
-                    (None, None, b"b"),
+                    (DEFAULT, None, b"b"),
                     (urwid.AttrSpec("h100", "default", 256), None, b"c"),
                     (urwid.AttrSpec("#010203", "#040506", 2**24), None, b"d"),
                     (urwid.AttrSpec("h0,bold", "h4", 256), None, b"e"),
@@ -42,7 +42,7 @@ class TermRenditionAndScreensTest(TermTestBase):
                 [
                     (urwid.AttrSpec("default,italics,strikethrough", "default"), None, b"a"),
                     (urwid.AttrSpec("default,strikethrough", "default"), None, b"b"),
-                    (None, None, b"c"),
+                    (DEFAULT, None, b"c"),
                 ]
             ],
             raw=True,
@@ -256,7 +256,13 @@ class TermRenditionAndScreensTest(TermTestBase):
         self.assertFalse(any(attr is not None and attr.standout for attr, _, _ in self.term.term.term[0]))
         self.write(r"\e[?5l")
         self.read()
-        self.assertEqual(list(self.term.render(self.termsize).content()), self.term.term.term)
+        self.assertEqual(
+            list(self.term.render(self.termsize).content()),
+            [
+                [(DEFAULT if attr is None else attr, cs, text) for attr, cs, text in line]
+                for line in self.term.term.term
+            ],
+        )
 
     def test_reverse_video_shows_the_text_written_after_the_change(self) -> None:
         """Show text written after DECSCNM is set, with no SGR sequence in between, in standout."""

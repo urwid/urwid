@@ -41,8 +41,7 @@ from urwid.ansi_parser._vt_parser import _VTParser
 from urwid.canvas.term._cells import CHARSET_DEFAULT, CHARSET_UTF8, ESC_B, _drawn_width
 from urwid.canvas.term._modes import _ModesCanvas
 from urwid.canvas.term._palette import (
-    _DYNAMIC_BACKGROUND,
-    _DYNAMIC_CURSOR,
+    _DYNAMIC_COLORS_OF_THE_BACKGROUND,
     _DYNAMIC_FOREGROUND,
     _LAST_DYNAMIC_COLOR,
     _x11_rgb,
@@ -537,26 +536,24 @@ class TermCanvas(_ReportsCanvas, _RectanglesCanvas, _ModesCanvas, _VTParser[byte
 
         As in xterm, each item applies to the next dynamic color, up to 19, and an item that is neither ``?`` nor a
         color in ``rgb:``, ``rgbi:`` or ``#`` form, see :func:`~urwid.canvas.term._palette._x11_rgb`, is skipped.
-        The colors kept are the default foreground (10), the default background (11) and the cursor color (12).
-        A query is answered as ``OSC n ; rgb:rrrr/gggg/bbbb``, ended by BEL when *bel* is set and by ST otherwise,
-        with the color the child set or, for 10 and 11, the display's default color in
-        :attr:`display_default_colors`; a color known neither way, or a display color in a form not read, is not
-        answered.
+        Every color set is kept and answered.
+        The canvas draws the default colors (10 and 11) and the cursor color (12), and none of the others.
+        A query is answered as ``OSC n ; rgb:rrrr/gggg/bbbb``, ended by BEL when *bel* is set and by ST otherwise.
+        Its color is the one the child set or, before that, the display's default foreground or background in
+        :attr:`display_default_colors`: the background for 11, 14, 16 and 19, and the foreground for the others,
+        as xterm starts them.
+        A color known neither way, or a display color in a form not read, is not answered.
         """
-        displayed = {
-            number: None if spec is None else _x11_rgb(spec)
-            for number, spec in zip(
-                (_DYNAMIC_FOREGROUND, _DYNAMIC_BACKGROUND), self.display_default_colors, strict=True
-            )
-        }
+        foreground, background = (None if spec is None else _x11_rgb(spec) for spec in self.display_default_colors)
         for number, item in enumerate(params.split(";"), start=first):
             if number > _LAST_DYNAMIC_COLOR:
                 return
             if item == "?":
-                rgb = self._dynamic_colors.get(number, displayed.get(number))
+                default = background if number in _DYNAMIC_COLORS_OF_THE_BACKGROUND else foreground
+                rgb = self._dynamic_colors.get(number, default)
                 if rgb is not None:
                     self.widget.respond(f"{OSC}{number:d};{_xterm_color_reply(rgb)}{BEL if bel else ST}")
-            elif number <= _DYNAMIC_CURSOR and (rgb := _x11_rgb(item)) is not None:
+            elif (rgb := _x11_rgb(item)) is not None:
                 self._dynamic_colors[number] = rgb
 
     def _osc_reset_palette(self, params: str) -> None:
