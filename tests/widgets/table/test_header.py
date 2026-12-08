@@ -465,7 +465,7 @@ class TableHeaderTest(TableTestBase):
                 self.assertIsNone(table.header_column)
 
     def test_header_focus_kept(self) -> None:
-        """A footer click, a removed row that leaves others, and a release on the rows keep the header focus."""
+        """A footer click, a removed row, a release on the rows and a rejected set_focus keep the header focus."""
 
         def click_footer(table: urwid.Table) -> None:
             self.assertFalse(click(table, (10, 5), 0, 4))
@@ -476,7 +476,16 @@ class TableHeaderTest(TableTestBase):
         def remove_row(table: urwid.Table) -> None:
             del table.body[0]
 
-        for action in (click_footer, release_on_rows, remove_row):
+        def bad_position(table: urwid.Table) -> None:
+            with self.assertRaises(IndexError):
+                table.set_focus(9)
+
+        def bad_coming_from(table: urwid.Table) -> None:
+            with self.assertRaises(urwid.ListBoxError):
+                table.set_focus(2, "sideways")  # type: ignore[arg-type]
+            self.assertEqual(0, table.focus_position)
+
+        for action in (click_footer, release_on_rows, remove_row, bad_position, bad_coming_from):
             with self.subTest(action.__name__):
                 table = self.make(sortable=True, footer=["t"])
                 table.header_column = 1

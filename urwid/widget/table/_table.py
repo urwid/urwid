@@ -597,7 +597,7 @@ class Table(_TableInput):
         - a row on screen takes the cursor from that edge, at the preferred column;
         - a row off screen is placed at that edge and keeps its nested focus.
 
-        The focus leaves the header of a sortable table.
+        The focus leaves the header of a sortable table, unless the call is rejected without moving the focus.
 
         :param position: the index of the row, or a position of the list walker of a table built with one
         :param coming_from: ``"above"`` or ``"below"`` when the old focus is on that side of the new one
@@ -605,30 +605,28 @@ class Table(_TableInput):
             or the list walker raises it for *position*.
         :raises ListBoxError: *coming_from* is not ``"above"``, ``"below"`` or ``None``.
         """
-        if not isinstance(self._rows, _TableRows):
-            header_focused = self._header_focused
-            old = self._rows._focus_row()[1]
-            self._end_header_focus()
-            returned = False
-            try:
-                self._listbox.set_focus(position, coming_from)
-                returned = True
-            finally:
-                # A walker that rejected the position without moving its focus leaves the header its focus,
-                # and one that moved and then raised still reports the move.
-                # A walker that also fails these calls keeps the error it raised first.
-                if not returned:
-                    with contextlib.suppress(Exception):
-                        if header_focused and self._rows._focus_row()[1] == old:
-                            self._header_focused = True
-                            self._invalidate()
-                        self._rows._focus_settled()
-            self._rows._focus_settled()
-            return
-        if not isinstance(position, int) or not 0 <= position < len(self._rows):
+        if isinstance(self._rows, _TableRows) and (
+            not isinstance(position, int) or not 0 <= position < len(self._rows)
+        ):
             raise IndexError(f"No Table row at position {position!r}")
+        header_focused = self._header_focused
+        old = self._rows._focus_row()[1]
         self._end_header_focus()
-        self._listbox.set_focus(position, coming_from)
+        returned = False
+        try:
+            self._listbox.set_focus(position, coming_from)
+            returned = True
+        finally:
+            # A call rejected without moving the focus, such as one with a bad coming_from, leaves the header its focus,
+            # and a walker that moved and then raised still reports the move.
+            # A walker that also fails these calls keeps the error it raised first.
+            if not returned:
+                with contextlib.suppress(Exception):
+                    if header_focused and self._rows._focus_row()[1] == old:
+                        self._header_focused = True
+                        self._invalidate()
+                    self._rows._focus_settled()
+        self._rows._focus_settled()
 
     def selectable(self) -> bool:
         """Return whether the table has a row to focus."""
