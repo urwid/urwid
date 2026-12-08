@@ -47,6 +47,10 @@ A canvas must have a strong reference somewhere else for the cache to work.
 For this reason, Urwid's display modules store the topmost canvas that is currently displayed.
 All canvases that are visible on the screen remain in the cache, and the others are garbage collected.
 
+:meth:`Widget.cached_size` reads the size of a widget's canvas from the cache, without keeping a size of its own.
+It is ``None`` whenever nothing holds a canvas of the widget; its documentation lists when that happens.
+A handler of a key or a timer that reads it before changing anything gets the size the widget has on the screen.
+
 Future Work
 ===========
 

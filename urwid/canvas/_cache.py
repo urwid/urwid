@@ -165,6 +165,18 @@ class CanvasCache:
         return canv
 
     @classmethod
+    def cached_size(cls, widget: AbstractWidget) -> tuple[int, int] | None:
+        """Return the size of the canvas of *widget* stored last and still alive.
+
+        :param widget: the widget whose canvases are looked up
+        :returns: ``(cols, rows)``, or ``None`` when no canvas of *widget* is alive in the cache.
+        """
+        for ref in reversed(list(cls._widgets.get(widget, {}).values())):
+            if (canv := ref()) is not None:
+                return canv.cols(), canv.rows()
+        return None
+
+    @classmethod
     def invalidate(cls, widget: AbstractWidget) -> None:
         """Remove all canvases cached for widget."""
         sizes = cls._widgets.pop(widget, None)
