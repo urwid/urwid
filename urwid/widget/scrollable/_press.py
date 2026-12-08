@@ -69,14 +69,18 @@ class _PressTracker:
     """Track where the last unreleased press on a scroll bar widget went.
 
     It records whether the press went to the bar, and whether to an end marker of the bar.
-    Events outside the widget never reach it, so a release there is not seen; the next press starts over.
+    Events outside the widget never reach it.
+    While a main loop runs, a release there still ends the press,
+    through :meth:`MainLoop.subscribe_mouse_release <urwid.MainLoop.subscribe_mouse_release>`.
+    Without a running loop, the next press starts over.
     """
 
-    __slots__ = ("__weakref__", "grab", "last_cell", "on_bar", "on_marker")
+    __slots__ = ("__weakref__", "grab", "last_cell", "on_bar", "on_marker", "press")
 
     def __init__(self) -> None:
         self.on_bar: bool | None = None  # None while no press is held
         self.on_marker = False
+        self.press: object | None = None  # identifies the held press for the release callback
         # Set by thumb_target() on a press of the thumb or the track, and read while that press is held:
         self.grab = 0  # cells from the start of the thumb to the pressed cell
         self.last_cell = 0  # bar cell of the press, or of the last drag the thumb was moved for
@@ -102,13 +106,29 @@ class _PressTracker:
         follows_press = False
         if is_mouse_press(event):
             self.on_bar, self.on_marker = on_bar, on_marker
+            self.press = press = object()
+            # urwid.event_loop imports urwid.widget, so it cannot be imported at module scope here
+            from urwid.event_loop import get_running_loop_or_none
+
+            if (loop := get_running_loop_or_none()) is not None:
+                loop.subscribe_mouse_release(self._end_press, press)
         elif "drag" in event or "release" in event:
             on_bar, on_marker, follows_press = bool(self.on_bar), self.on_marker, True
         else:
             on_marker = False
         if "release" in event:
-            self.on_bar, self.on_marker = None, False
+            self.on_bar, self.on_marker, self.press = None, False, None
         return on_bar, on_marker, follows_press
+
+    def _end_press(self, press: object, _key: tuple[str, int, int, int] | None) -> None:
+        """End the press *press* names.
+
+        The loop calls it once the drag of that press ends: by a release, by the next press of its button,
+        or by a stop or a pause of the loop.
+        A press this tracker saw the release of, or one a later press replaced, is left alone.
+        """
+        if press is self.press:
+            self.on_bar, self.on_marker, self.press = None, False, None
 
     def thumb_target(self, event: str, cell: int, track: _Track) -> int | None:
         """Return the thumb offset to scroll to for a mouse event of button 1 at bar *cell*, or ``None`` for none.
