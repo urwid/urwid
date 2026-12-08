@@ -764,6 +764,35 @@ class Widget(AbstractWidget, metaclass=WidgetMeta):
         """Mark cached canvases rendered by this widget as dirty so that they will not be used again."""
         CanvasCache.invalidate(self)
 
+    @property
+    def cached_size(self) -> tuple[int, int] | None:
+        """The ``(cols, rows)`` the widget was rendered at, read from the canvas cache.
+
+        The cache keeps a canvas while something holds it, normally the display,
+        which holds the canvas of the screen it shows.
+        Nothing else is kept, so it is ``None``:
+
+        - before the widget is first rendered;
+        - after any change to the widget or to a widget inside it, until it is rendered again;
+        - while nothing holds a canvas of the widget: with a display that keeps no canvas between frames,
+          such as the web display, or after the display dropped its canvas, as on a palette change.
+
+        A canvas that the application or a widget such as :class:`PopUpTarget` holds keeps its size readable
+        after the widget has left the screen.
+        After a resize it is the old size until the screen is drawn again.
+        :class:`MainLoop` draws the screen before it calls its resize handler, unless *resize_delay* is 0.
+        A widget shown more than once gives the size of its canvas stored last.
+
+        >>> from urwid import Text
+        >>> text = Text("hello world")
+        >>> print(text.cached_size)
+        None
+        >>> canvas = text.render((5,))
+        >>> text.cached_size
+        (5, 2)
+        """
+        return CanvasCache.cached_size(self)
+
     def _emit(self, name: Hashable, *args: typing.Any) -> None:
         """Emit signals with self as first argument."""
         signals.emit_signal(self, name, self, *args)
