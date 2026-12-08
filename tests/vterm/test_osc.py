@@ -245,9 +245,11 @@ class TermOscTest(TermTestBase):
                 self.assertEqual(bytes(self.pty.from_widget), reply)
 
     def test_xterm_dynamic_colors(self) -> None:
-        """Set, query and set back the default colors and the cursor color with OSC 10 to 12 and OSC 110 to 112.
+        """Set, query and set back xterm's dynamic colors with OSC 10 to 19 and OSC 110 to 119.
 
         The display's default colors are black on white, as xterm's; the replies are the ones xterm 407 sends.
+        Before the child sets them, 11, 14, 16 and 19 are the default background and the others the default
+        foreground, as xterm starts them.
         """
         black, white = b"rgb:0000/0000/0000", b"rgb:ffff/ffff/ffff"
         for label, output, reply in (
@@ -269,9 +271,34 @@ class TermOscTest(TermTestBase):
                 b"\x1b]10;rgb:4444/5555/6666\x07",
             ),
             (
-                "the cursor color is answered once set",
+                "the cursor color starts as the default foreground",
                 "\\e]12;?\x07\\e]12;rgb:aa/00/00\x07\\e]12;?\x07\\e]112\x07\\e]12;?\x07",
-                b"\x1b]12;rgb:aaaa/0000/0000\x07",
+                b"\x1b]12;" + black + b"\x07\x1b]12;rgb:aaaa/0000/0000\x07\x1b]12;" + black + b"\x07",
+            ),
+            (
+                "13 to 19 start as the default foreground or background",
+                "\\e]13;?;?;?;?;?;?;?\x07",
+                b"".join(
+                    b"\x1b]%d;%s\x07" % (number, color)
+                    for number, color in zip(
+                        range(13, 20), (black, white, black, white, black, black, white), strict=True
+                    )
+                ),
+            ),
+            (
+                "13 to 19 are kept, one by one and in a chain",
+                "\\e]19;rgb:0a/0b/0c\x07\\e]15;rgb:01/02/03;rgb:04/05/06\x07\\e]15;?;?\x07\\e]19;?\x07",
+                b"\x1b]15;rgb:0101/0202/0303\x07\x1b]16;rgb:0404/0505/0606\x07\x1b]19;rgb:0a0a/0b0b/0c0c\x07",
+            ),
+            (
+                "OSC 113 to 119 set them back",
+                "\\e]17;rgb:01/02/03\x07\\e]117\x07\\e]17;?\x07",
+                b"\x1b]17;" + black + b"\x07",
+            ),
+            (
+                "their defaults do not follow OSC 10 and 11",
+                "\\e]10;rgb:12/34/56;rgb:65/43/21\x07\\e]12;?;?;?\x07",
+                b"\x1b]12;" + black + b"\x07\x1b]13;" + black + b"\x07\x1b]14;" + white + b"\x07",
             ),
             (
                 "RIS, DECSTR and the alternate screen keep them",
@@ -287,11 +314,28 @@ class TermOscTest(TermTestBase):
                 self.assertEqual(bytes(self.pty.from_widget), reply)
 
     def test_xterm_dynamic_color_unknown_is_not_answered(self) -> None:
-        """Leave a query of a default color the display does not report and the child did not set unanswered."""
-        self.restart(term="xterm-256color")
-        self.write("\\e]10;?;?\x07\\e]11;rgb:01/02/03\x07\\e]10;?;?\x07")
-        self.term.wait_and_feed()
-        self.assertEqual(bytes(self.pty.from_widget), b"\x1b]11;rgb:0101/0202/0303\x07")
+        """Leave a query of a dynamic color the display does not report and the child did not set unanswered."""
+        black = b"rgb:0000/0000/0000"
+        for label, display, output, reply in (
+            (
+                "no display color, then one color set",
+                (None, None),
+                "\\e]10;?;?;?;?;?;?;?;?;?;?\x07\\e]11;rgb:01/02/03\x07\\e]10;?;?\x07",
+                b"\x1b]11;rgb:0101/0202/0303\x07",
+            ),
+            (
+                "only the display foreground",
+                ("rgb:0/0/0", None),
+                "\\e]10;?;?;?;?;?;?;?;?;?;?\x07",
+                b"".join(b"\x1b]%d;%s\x07" % (number, black) for number in (10, 12, 13, 15, 17, 18)),
+            ),
+        ):
+            with self.subTest(label):
+                self.restart(term="xterm-256color")
+                self.term.term.display_default_colors = display
+                self.write(output)
+                self.term.wait_and_feed()
+                self.assertEqual(bytes(self.pty.from_widget), reply)
 
     def test_default_cells_keep_the_terminal_default_colors(self) -> None:
         """Draw the default cells in the terminal's own default colors, under an attribute map or a None palette entry.

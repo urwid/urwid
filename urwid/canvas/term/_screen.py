@@ -258,11 +258,11 @@ class _ScreenCanvas(Canvas):
         # the palette colors the child redefined, with the Linux console's palette sequence or xterm's OSC 4, as red,
         # green and blue
         self._palette: dict[int, tuple[int, int, int]] = {}
-        # xterm's dynamic colors the child set with OSC 10 to 12, by their number, as red, green and blue
+        # xterm's dynamic colors the child set with OSC 10 to 19, by their number, as red, green and blue
         self._dynamic_colors: dict[int, tuple[int, int, int]] = {}
         #: the default foreground and background colors of the display, as X11 color specs such as
-        #: ``rgb:ffff/ffff/ffff``, which the replies to OSC 10 and OSC 11 describe until the child sets them; None while
-        #: unknown. The widget sets it.
+        #: ``rgb:ffff/ffff/ffff``, which the replies to the dynamic colors describe until the child sets them, as
+        #: :meth:`_osc_set_dynamic_colors` says; None while unknown. The widget sets it.
         self.display_default_colors: tuple[str | None, str | None] = (None, None)
 
         self.scrollregion_start = 0
