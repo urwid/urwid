@@ -55,15 +55,17 @@ def _rendition(aspec: AttrSpec, properties: TerminalProperties) -> str:
         fg_bright_flag=properties.fg_bright_is_bold,
         bg_bright_flag=properties.bg_bright_is_blink,
         underline=_sgr.underline_parameters(aspec, styles=properties.underline_styles),
+        fbterm=properties.fbterm_colors,
     )
 
 
 def attr_spec_to_sgr(aspec: AttrSpec, *, properties: TerminalProperties | None = None) -> str:
-    r"""Return the SGR sequence that draws text with *aspec* on a terminal with *properties*.
+    r"""Return the escape sequence that draws text with *aspec* on a terminal with *properties*.
 
     The sequence starts with a reset, so it does not depend on what was written before it.
     The colors are first converted to the number of colors *properties* gives.
-    fbterm's own color sequences are not written: a palette color is written as SGR 38;5 and 48;5.
+    With :attr:`~urwid.display.raw.TerminalProperties.fbterm_colors`, a color is written as fbterm's own sequence,
+    in at most 256 colors.
     The hyperlink of *aspec* is not part of the sequence.
 
     :param aspec: the attributes to write.
@@ -81,7 +83,10 @@ def attr_spec_to_sgr(aspec: AttrSpec, *, properties: TerminalProperties | None =
     """
     if properties is None:
         properties = detect_terminal_properties()
-    return _rendition(_depth.convert(aspec, properties.colors), properties)
+    return _rendition(
+        _depth.convert(aspec, _sgr.drawn_colors(properties.colors, fbterm=properties.fbterm_colors)),
+        properties,
+    )
 
 
 def _write_runs(runs: Iterable[tuple[AttrSpec | None, str]], properties: TerminalProperties) -> str:
@@ -166,7 +171,10 @@ def markup_to_ansi(
     return _write_runs(
         (
             (
-                _depth.convert(_layered(attr, entries.get, colors=None, logger=LOGGER), properties.colors),
+                _depth.convert(
+                    _layered(attr, entries.get, colors=None, logger=LOGGER),
+                    _sgr.drawn_colors(properties.colors, fbterm=properties.fbterm_colors),
+                ),
                 run.decode(encoding, "replace") if isinstance(run, bytes) else run,
             )
             for attr, run in util.rle_segments(text, attributes)
@@ -212,7 +220,7 @@ def canvas_to_ansi(
         if colors not in _ATTRSPEC_INDEX_BY_COLORS:
             raise ValueError(f"Color count must be 1, 16, 88, 256 or 2**24: {colors!r}")
         properties = dataclasses.replace(properties, colors=colors)
-    draws = properties.colors
+    draws = _sgr.drawn_colors(properties.colors, fbterm=properties.fbterm_colors)
     index = _ATTRSPEC_INDEX_BY_COLORS[draws]
     encoding = util.get_encoding()
 

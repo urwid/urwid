@@ -68,6 +68,9 @@ if typing.TYPE_CHECKING:
     #: the colors a display draws: none, the 8 colors of curses pairs, the 16 basic colors, a palette, or any RGB color
     Draws = Literal[1, 8, 16, 88, 256, 16777216]
 
+#: the colors a terminal reports: none, the 16 basic colors, a palette, or any RGB color
+ColorCount: typing.TypeAlias = typing.Literal[1, 16, 88, 256, 16777216]
+
 # this module reads and builds the stored values of AttrSpec, the class it is the color counterpart of
 # pylint: disable=protected-access
 

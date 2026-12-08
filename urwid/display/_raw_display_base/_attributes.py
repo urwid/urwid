@@ -80,10 +80,7 @@ class _AttributesScreen(_ScreenBase):  # pylint: disable=abstract-method  # a pl
 
     def _drawn_spec(self, a: Hashable) -> AttrSpec:
         """Return the :class:`AttrSpec` canvas run attribute *a* is drawn with, in the colors the terminal draws."""
-        colors = self._terminal_properties.colors
-        if self.term.lower() == "fbterm" and colors == 16777216:
-            # fbterm's own color sequences take palette entries only
-            colors = 256
+        colors = _sgr.drawn_colors(self._terminal_properties.colors, fbterm=self.term.lower() == "fbterm")
         return self._drawn_attr(a, _ATTRSPEC_INDEX_BY_COLORS[colors], colors)
 
     def _attrspec_to_escape(self, a: AttrSpec) -> str:
@@ -102,25 +99,12 @@ class _AttributesScreen(_ScreenBase):  # pylint: disable=abstract-method  # a pl
         '\x1b[0;39;4:3;58:5:196;49m'
         """
         properties = self._terminal_properties
-        if self.term.lower() == "fbterm":
-            st = "".join(
-                self._underline_parameters(a) if name == "underline" else f"{code:d};" * getattr(a, name)
-                for name, code in _sgr.FLAGS
-            )
-            # fbterm takes a palette color from its own sequences, after SGR for the default colors and the settings;
-            # an unset color has no palette entry, as entry 0 is black. Its 39 also ends underline, so it comes first.
-            escapes = f"{escape.CSI}0;39;49;{st}".removesuffix(";") + "m"
-            if a.foreground_basic or a.foreground_high:
-                escapes += f"{escape.CSI}1;{a.foreground_number:d}}}"
-            if a.background_basic or a.background_high:
-                escapes += f"{escape.CSI}2;{a.background_number:d}}}"
-            return escapes
-
         return _sgr.sequence(
             a,
             fg_bright_flag=properties.fg_bright_is_bold,
             bg_bright_flag=properties.bg_bright_is_blink,
             underline=self._underline_parameters(a),
+            fbterm=self.term.lower() == "fbterm",
         )
 
     def _underline_parameters(self, a: AttrSpec) -> str:
