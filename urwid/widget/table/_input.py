@@ -191,7 +191,8 @@ class _TableInput(_TableSort):
             return None
         command = self._command_map[unhandled]
         if command == Command.ACTIVATE:
-            if self._rows.focus is not None and signals.emit_signal(self, "activate", self, self._rows.focus):
+            position = self._rows._focus_row()[1]
+            if position is not None and signals.emit_signal(self, "activate", self, position):
                 return None
         elif (
             command == Command.UP

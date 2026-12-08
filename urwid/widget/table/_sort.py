@@ -17,7 +17,7 @@ if typing.TYPE_CHECKING:
     from _typeshed import SupportsRichComparison
 
     from ._layout import TableLayout
-    from ._row import TableRow, _TableLabel
+    from ._row import TableRow, _TableLabel, _TableRows
 
 
 # render is implemented by _TableInput
@@ -100,10 +100,11 @@ class _TableSort(_TableHorizontalScroll):  # pylint: disable=abstract-method
             if column is None:
                 raise TableError("sort() needs a column or a key")
             key = self._text_key(column)
-        ordered = sorted(self._rows, key=key, reverse=reverse)
+        rows = typing.cast("_TableRows", self._rows)
+        ordered = sorted(rows, key=key, reverse=reverse)
         self.mark_sorted(column, reverse=reverse)
         rank = {id(row): position for position, row in enumerate(ordered)}
-        self._rows.sort(key=lambda row: rank[id(row)])
+        rows.sort(key=lambda row: rank[id(row)])
 
     def mark_sorted(self, column: int | Hashable | None, *, reverse: bool = False) -> None:
         """Record the order the rows are in without moving any row.

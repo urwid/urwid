@@ -39,6 +39,33 @@ if typing.TYPE_CHECKING:
     _Cell: typing.TypeAlias = Widget | _TagMarkup
 
 
+class _RowStore(typing.Protocol):
+    """The rows of a table as its parts use them.
+
+    The table keeps them itself, or a list walker gives them.
+    Its truth value tells whether there is a row.
+    """
+
+    #: the table the rows are in, or ``None``
+    _table: Callable[[], Table | None]
+
+    def _focus_row(self) -> tuple[TableRow, int] | tuple[None, None]:
+        """Return the row in focus and its position, or ``(None, None)`` without rows."""
+        ...
+
+    def _rows_for_height(self) -> Iterator[tuple[TableRow, bool]]:
+        """Yield every row, each with whether it has the focus."""
+        ...
+
+    def _row_position(self, index: int) -> int:
+        """Return the position of the row whose stored index is *index*."""
+        ...
+
+    def _known_rows(self) -> Iterable[TableRow]:
+        """Return the rows whose canvases may depend on a setting of the table."""
+        ...
+
+
 class _TableText(Text):
     """Text cell made by a layout from text markup; changing its text re-measures its column."""
 
@@ -275,7 +302,7 @@ class TableRow(WidgetWrap[_TableColumns], WidgetContainerMixin[int]):
         # the position in the rows less their offset, so that removing rows at the top renumbers none
         self._index: int | None = None
         # the rows of the table the row is in, which also reach the table
-        self._rows: weakref.ref[_TableRows] | None = None
+        self._rows: weakref.ref[_RowStore] | None = None
         self._registered = False
         self._cell_widths: tuple[int | None, ...] = ()
         super().__init__(_TableColumns(layout, self._cells, span=span, column_attrs=self._column_attrs))
@@ -304,7 +331,7 @@ class TableRow(WidgetWrap[_TableColumns], WidgetContainerMixin[int]):
     def index(self) -> int | None:
         """The position of the row in its table's rows, or ``None`` outside a table."""
         rows = None if self._rows is None else self._rows()
-        return None if self._index is None or rows is None else self._index + rows._offset
+        return None if self._index is None or rows is None else rows._row_position(self._index)
 
     @property
     def attr(self) -> dict[Hashable, Hashable] | None:
@@ -507,6 +534,25 @@ class _TableRows(SimpleFocusListWalker[TableRow]):  # pylint: disable=abstract-m
         super().__init__(converted)
         # weakly, as a bound method of its own would keep the rows alive until the collector runs
         self.set_validate_contents_modified(_WeakCallback(self, type(self)._validate_modified))
+
+    def _focus_row(self) -> tuple[TableRow, int] | tuple[None, None]:
+        """Return the row in focus and its index, or ``(None, None)`` without rows."""
+        if (focus := self.focus) is None:
+            return None, None
+        return self[focus], focus
+
+    def _rows_for_height(self) -> Iterator[tuple[TableRow, bool]]:
+        """Yield every row from the first, each with whether it has the focus."""
+        focus = self.focus
+        return ((row, index == focus) for index, row in enumerate(self))
+
+    def _row_position(self, index: int) -> int:
+        """Return the position of the row whose stored index is *index*."""
+        return index + self._offset
+
+    def _known_rows(self) -> Iterable[TableRow]:
+        """Return every row."""
+        return self
 
     def _convert(self, row: Sequence[_Cell] | TableRow) -> TableRow:
         """Return *row* as a row of the layout.

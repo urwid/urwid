@@ -29,7 +29,7 @@ if typing.TYPE_CHECKING:
     from ..attr_map import _AttrMapLike
     from ..container import _UnfocusedFocusAttrFunc
     from ..list_walker import ListBoxContentsProto
-    from ._row import _Cell
+    from ._row import _Cell, _RowStore
 
 
 class Table(_TableInput):
@@ -262,11 +262,12 @@ class Table(_TableInput):
         self._scroll_offset = 0
         self._scroll_target: Hashable = None
 
-        self._rows = _TableRows(self._layout, rows, maxlen=maxlen)
-        self._rows._table = weakref.ref(self)
-        rows_ref = weakref.ref(self._rows)
-        self._layout._owner_rows = rows_ref
-        for index, row in enumerate(self._rows):
+        table_rows = _TableRows(self._layout, rows, maxlen=maxlen)
+        table_rows._table = weakref.ref(self)
+        self._rows = table_rows
+        self._layout._owner_rows = weakref.ref(table_rows)
+        rows_ref: weakref.ref[_RowStore] = weakref.ref(table_rows)
+        for index, row in enumerate(table_rows):
             self._layout._adopt(row)
             row._index = index
             row._rows = rows_ref
@@ -274,7 +275,7 @@ class Table(_TableInput):
         self._layout._owner_changed = weakref.WeakMethod(self._widths_changed)
 
         self._listbox: ListBox[int] = ListBox(
-            self._rows,
+            table_rows,
             select_navigation=select_navigation,
             unfocused_focus_attr=unfocused_focus_attr,
             # see the unfocused_focus_attr_func setter
@@ -284,10 +285,10 @@ class Table(_TableInput):
             home_end=home_end,
         )
         self._bar = ScrollBar(self._listbox, visible=True, **bar_options) if scrollbar is not False else None
-        signals.connect_signal(self._rows, "modified", type(self)._rows_modified, weak_args=[self])
+        signals.connect_signal(table_rows, "modified", type(self)._rows_modified, weak_args=[self])
         signals.connect_signal(self._listbox, "edge reached", Table._edge_reached, weak_args=[self])
         # connected last, so that filling the rows during construction sends no signal
-        self._rows.set_focus_moved_callback(_WeakCallback(self, type(self)._focus_moved))
+        table_rows.set_focus_moved_callback(_WeakCallback(self, type(self)._focus_moved))
         self._hbar_options = hbar_options
         self._overflow_scrollbar: bool | None = False
         self.overflow_scrollbar = overflow_scrollbar
@@ -335,7 +336,7 @@ class Table(_TableInput):
         A change is validated before it is applied, and a :exc:`TableError` leaves the rows unchanged.
         Replace every row with ``table.body[:] = rows``.
         """
-        return self._rows
+        return typing.cast("_TableRows", self._rows)
 
     @property
     def footer(self) -> TableRow | None:
@@ -381,7 +382,7 @@ class Table(_TableInput):
     @row_attr.setter
     def row_attr(self, row_attr: Callable[[int, typing.Any], _AttrMapLike | None] | None) -> None:
         self._row_attr = row_attr
-        for row in self._rows:
+        for row in self._rows._known_rows():
             row._invalidate()
         self._invalidate()
 
@@ -409,7 +410,7 @@ class Table(_TableInput):
         >>> [line.decode() for line in table.render((3,)).text]
         ['2  ', '3  ']
         """
-        return self._rows._maxlen
+        return typing.cast("_TableRows", self._rows)._maxlen
 
     @property
     def unfocused_focus_attr(self) -> dict[Hashable, Hashable] | None:
@@ -479,8 +480,7 @@ class Table(_TableInput):
     @property
     def focus(self) -> TableRow | None:
         """The row in focus, or ``None`` when the table is empty."""
-        position = self._rows.focus
-        return None if position is None else self._rows[position]
+        return self._rows._focus_row()[0]
 
     @property
     def focus_position(self) -> int:
@@ -488,7 +488,7 @@ class Table(_TableInput):
 
         :raises IndexError: the table is empty, or the position set is not an index of a row.
         """
-        if (position := self._rows.focus) is None:
+        if (position := self._rows._focus_row()[1]) is None:
             raise IndexError("No focus_position, Table is empty")
         return position
 
@@ -517,7 +517,7 @@ class Table(_TableInput):
         :raises IndexError: *position* is not an index of a row.
         :raises ListBoxError: *coming_from* is not ``"above"``, ``"below"`` or ``None``.
         """
-        if not isinstance(position, int) or not 0 <= position < len(self._rows):
+        if not isinstance(position, int) or not 0 <= position < len(typing.cast("_TableRows", self._rows)):
             raise IndexError(f"No Table row at position {position!r}")
         self._end_header_focus()
         self._listbox.set_focus(position, coming_from)
