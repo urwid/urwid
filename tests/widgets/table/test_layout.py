@@ -490,6 +490,16 @@ class TableLayoutTest(unittest.TestCase):
         gc.collect()
         self.assertEqual(5 + 3 + 2 + 2, layout.natural_width())
 
+    def test_keep_widest_free_rows(self) -> None:
+        """With keep_widest, a collected free row leaves its width, and invalidate_widths drops it."""
+        layout = TableLayout([Column("label")], keep_widest=True)
+        row = layout.row(["a longer cell"])
+        del row
+        gc.collect()
+        self.assertEqual(13, layout.natural_width())
+        layout.invalidate_widths()
+        self.assertEqual(5, layout.natural_width())
+
     def test_focused_edit_does_not_widen(self) -> None:
         """Focusing an Edit cell does not change the width of its column."""
         layout = TableLayout([Column(width=(WEIGHT, 1)), Column()])

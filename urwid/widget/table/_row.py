@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import collections
 import typing
 import weakref
 
@@ -433,12 +434,20 @@ class _TableHeaderRow(_TableEdgeRow):
 class _TableRows(SimpleFocusListWalker[TableRow]):  # pylint: disable=abstract-method
     """The rows of a table: plain sequences become rows of its layout, and every change is validated first."""
 
-    def __init__(self, layout: TableLayout, rows: Iterable[Sequence[_Cell] | TableRow]) -> None:
+    def __init__(
+        self,
+        layout: TableLayout,
+        rows: Iterable[Sequence[_Cell] | TableRow],
+        *,
+        maxlen: int | None = None,
+    ) -> None:
         self._layout = layout
+        self._maxlen = maxlen
         self._table: Callable[[], Table | None] = lambda: None
         # (first changed position, rows removed, rows added) of the change being applied; None for a reordering
         self._change: tuple[int, tuple[TableRow, ...], tuple[TableRow, ...]] | None = None
-        converted = [self._convert(row) for row in rows]
+        # only the last rows are converted, so the rows past maxlen are neither checked nor measured
+        converted = [self._convert(row) for row in (rows if maxlen is None else collections.deque(rows, maxlen))]
         self._validate((0, 0, 1), converted)
         super().__init__(converted)
         # weakly, as a bound method of its own would keep the rows alive until the collector runs
@@ -478,10 +487,23 @@ class _TableRows(SimpleFocusListWalker[TableRow]):  # pylint: disable=abstract-m
         self._change = (first, tuple(self[index] for index in changed), tuple(new_items))
 
     def _modify(self, focus: typing.Any, change: typing.Any, /, *args: typing.Any, **kwargs: typing.Any) -> typing.Any:
+        applied = self._change
         try:
             return super()._modify(focus, change, *args, **kwargs)
         finally:
             self._change = None
+            # also when a callback raised: the change is applied by then, and the rows must not stay past maxlen
+            if self._maxlen is not None and (excess := len(self) - self._maxlen) > 0:
+                # Only a change that adds rows goes past maxlen, and every such change is recorded before it applies.
+                if applied is None:
+                    raise RuntimeError("a reordering of the rows changed their number")
+                # The rows past maxlen go at the end farther from the change, the top when both are as far:
+                # an append drops the first rows, and an insert at position 0 drops the last ones.
+                first, _removed, added = applied
+                if first < len(self) - first - len(added):
+                    del self[self._maxlen :]
+                else:
+                    del self[:excess]
 
     def append(self, item: Sequence[_Cell] | TableRow) -> None:
         """Append a row; a sequence becomes a row of the layout."""

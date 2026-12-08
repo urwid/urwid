@@ -699,6 +699,96 @@ class TableRowsTest(TableTestBase):
         del table.body[-1]
         self.assertEqual((4, 1), table.layout.widths(20))
 
+    def test_maxlen(self) -> None:
+        """Rows past maxlen go at the end farther from the change that added them, the top on a tie."""
+
+        def names(table: urwid.Table) -> list[str]:
+            return [typing.cast("urwid.Text", row.cells[0]).text for row in table.body]
+
+        for label, change, expected in (
+            ("append", lambda body: body.append(["new", "9"]), ["r1", "r2", "new"]),
+            ("extend", lambda body: body.extend([["a", "8"], ["b", "9"]]), ["r2", "a", "b"]),
+            ("insert at the top", lambda body: body.insert(0, ["new", "9"]), ["new", "r0", "r1"]),
+            ("insert nearer the top", lambda body: body.insert(1, ["new", "9"]), ["r0", "new", "r1"]),
+            ("insert nearer the end", lambda body: body.insert(2, ["new", "9"]), ["r1", "new", "r2"]),
+            (
+                "replace all",
+                lambda body: body.__setitem__(slice(None), [[f"n{i}", "1"] for i in range(5)]),
+                ["n2", "n3", "n4"],
+            ),
+        ):
+            with self.subTest(label):
+                table = self.make(maxlen=3)
+                change(table.body)
+                self.assertEqual(expected, names(table))
+                self.assertEqual([0, 1, 2], [row.index for row in table.body])
+        self.assertEqual(["r3", "r4"], names(self.make(5, maxlen=2)))
+        empty = self.make(maxlen=0)
+        empty.body.append(["new", "9"])
+        self.assertEqual([], names(empty))
+        self.assertEqual(0, empty.maxlen)
+        self.assertIsNone(self.make().maxlen)
+
+    def test_maxlen_window(self) -> None:
+        """With follow_end, a full table shows the newest row and releases the row it drops."""
+        table = self.make(maxlen=3, header=False)
+        table.body.follow_end = True
+        table.focus_position = 2
+        changes: list[tuple[int | None, int | None]] = []
+        urwid.connect_signal(table, "focus changed", lambda _table, old, new: changes.append((old, new)))
+        dropped = table.body[0]
+        table.body.append(["much longer", "3"])
+        self.assertEqual(["r1          1", "r2          2", "much longer 3"], render_text(table, (13, 3)))
+        self.assertEqual(2, table.focus_position)
+        self.assertIsNone(dropped.index)
+        self.assertEqual([(2, 3), (3, 2)], changes)
+        table.body.extend([["a", "4"], ["b", "5"], ["c", "6"]])
+        self.assertEqual((4, 1), table.layout.widths(13))
+
+    def test_maxlen_raising_handler(self) -> None:
+        """A "modified" handler that raises does not leave more rows than maxlen."""
+        table = self.make(maxlen=3)
+
+        def fail() -> None:
+            raise ZeroDivisionError
+
+        urwid.connect_signal(table.body, "modified", fail)
+        with self.assertRaises(ZeroDivisionError):
+            table.body.append(["new", "9"])
+        self.assertEqual(3, len(table.body))
+
+    def test_maxlen_construction_skips_dropped_rows(self) -> None:
+        """A table built with more rows than maxlen neither checks nor measures the rows it drops."""
+        table = urwid.Table(
+            self.columns,
+            [["a very long dropped row", "1"], ["b", "2"], ["c", "3"]],
+            maxlen=2,
+            keep_widest=True,
+        )
+        self.assertEqual((4, 1), table.layout.widths(30))
+        unchecked = urwid.Table(self.columns, [["too", "many", "cells"], ["b", "2"]], maxlen=1)
+        self.assertEqual(1, len(unchecked.body))
+
+    def test_maxlen_invalid(self) -> None:
+        """A maxlen other than None or an int of at least 0 is refused."""
+        for maxlen in (-1, 1.5, True):
+            with self.subTest(maxlen=maxlen), self.assertRaises(urwid.TableError):
+                self.make(maxlen=maxlen)
+
+    def test_keep_widest(self) -> None:
+        """With keep_widest, a PACK column keeps its widest width until invalidate_widths."""
+        table = self.make(maxlen=3, keep_widest=True)
+        self.assertTrue(table.layout.keep_widest)
+        table.body.append(["much longer", "3"])
+        table.body.extend([["a", "4"], ["b", "5"], ["c", "6"]])
+        self.assertEqual((11, 1), table.layout.widths(20))
+        typing.cast("urwid.Text", table.body[0].cells[0]).set_text("wider than before")
+        typing.cast("urwid.Text", table.body[0].cells[0]).set_text("a")
+        self.assertEqual((17, 1), table.layout.widths(20))
+        table.layout.invalidate_widths()
+        self.assertEqual((4, 1), table.layout.widths(20))
+        self.assertFalse(self.make().layout.keep_widest)
+
     def test_hidden_focused_cell(self) -> None:
         """A cell hidden by a resize keeps the focus and gets it back visible after the resize back."""
         table = urwid.Table(
