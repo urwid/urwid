@@ -98,6 +98,13 @@ class TestTerminalProperties(unittest.TestCase):
                 self.assertEqual(blink, props.bg_bright_is_blink)
                 self.assertEqual(bce, props.back_color_erase)
 
+    def test_fbterm_colors(self) -> None:
+        """Mark fbterm, named in any case, as taking its own color sequences, and no other terminal."""
+        for term, expected in (("fbterm", True), ("FBTERM", True), ("xterm-256color", False), ("linux", False)):
+            with self.subTest(term=term):
+                props = detect_terminal_properties(term, {}, windows_version=(0, 0, 0))
+                self.assertEqual(expected, props.fbterm_colors)
+
     def test_color_environment_variables(self) -> None:
         xterm = "xterm-256color"
 

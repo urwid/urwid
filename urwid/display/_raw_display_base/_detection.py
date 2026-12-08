@@ -43,7 +43,7 @@ IS_WINDOWS = sys.platform == "win32"
 IS_WSL = (sys.platform == "linux") and ("wsl" in platform.platform().lower())
 
 
-_ColorCount = typing.Literal[1, 16, 88, 256, 16777216]
+_ColorCount = _depth.ColorCount
 
 # Terminals that implement SGR 90-97 / 100-107 bright colors without needing bold/blink.
 _INDEPENDENT_BRIGHT_FAMILIES = frozenset(
@@ -162,6 +162,8 @@ class TerminalProperties:
     back_color_erase: bool
     underline_styles: bool = False
     hyperlinks: bool = False
+    #: the terminal takes palette colors from fbterm's own ``CSI 1;n }`` and ``CSI 2;n }`` and draws no true color
+    fbterm_colors: bool = False
 
 
 # iTerm2 3.5.6 to 3.5.10 send a window size report without its final "t",
@@ -691,6 +693,7 @@ def detect_terminal_properties(
         bg_bright_is_blink=bg_bright_is_blink,
         back_color_erase=back_color_erase,
         underline_styles=_has_underline_styles(term_value, env),
+        fbterm_colors=term_l == "fbterm",
     )
 
 

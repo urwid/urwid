@@ -159,23 +159,57 @@ def underline_parameters(attrspec: AttrSpec, *, styles: bool) -> str:
     return f"{underline_style_parameter(attrspec)};" + (f"{color};" if color is not None else "")
 
 
-def sequence(attrspec: AttrSpec, *, fg_bright_flag: bool, bg_bright_flag: bool, underline: str) -> str:
-    r"""Return the SGR sequence that selects every attribute of *attrspec*, starting from a reset.
+def drawn_colors(colors: _depth.ColorCount, *, fbterm: bool) -> _depth.ColorCount:
+    """Return the number of colors a terminal that reports *colors* is written in.
+
+    :param colors: the number of colors the terminal reports.
+    :param fbterm: the colors are written in fbterm's own form, which takes palette entries only.
+    """
+    if fbterm and colors == 16777216:
+        return 256
+    return colors
+
+
+def sequence(
+    attrspec: AttrSpec,
+    *,
+    fg_bright_flag: bool,
+    bg_bright_flag: bool,
+    underline: str,
+    fbterm: bool = False,
+) -> str:
+    r"""Return the sequence that selects every attribute of *attrspec*, starting from a reset.
 
     The colours are written as *attrspec* declares them; converting them to what a terminal draws is up to the caller.
+    In fbterm's form a colour is a palette entry, so the caller converts true colour to 256 colours first.
 
     :param attrspec: the attributes to write.
     :param fg_bright_flag: write a bright basic foreground as SGR 1 and the normal colour.
     :param bg_bright_flag: write a bright basic background as SGR 5 and the normal colour.
     :param underline: the parameters of the underline, as :func:`underline_parameters` gives them.
+    :param fbterm: write the colours as fbterm's own ``CSI 1;n }`` and ``CSI 2;n }`` after the SGR sequence;
+        a bright colour is then palette entry 8-15, and the bright flags have no effect.
 
     >>> from urwid import AttrSpec
     >>> sequence(AttrSpec("light red,bold", "dark blue"), fg_bright_flag=False, bg_bright_flag=False, underline="")
     '\x1b[0;91;1;44m'
+    >>> sequence(
+    ...     AttrSpec("h208", "dark blue", 256), fg_bright_flag=False, bg_bright_flag=False, underline="", fbterm=True
+    ... )
+    '\x1b[0;39;49m\x1b[1;208}\x1b[2;4}'
     """
     settings = "".join(
         underline if name == "underline" else f"{code:d};" * getattr(attrspec, name) for name, code in FLAGS
     )
+    if fbterm:
+        # an unset color has no palette entry, as entry 0 is black, so SGR sets the default colors first;
+        # fbterm's 39 also ends underline, so the settings come after it
+        escapes = f"{escape.CSI}0;39;49;{settings}".removesuffix(";") + "m"
+        if attrspec.foreground_basic or attrspec.foreground_high:
+            escapes += f"{escape.CSI}1;{attrspec.foreground_number:d}}}"
+        if attrspec.background_basic or attrspec.background_high:
+            escapes += f"{escape.CSI}2;{attrspec.background_number:d}}}"
+        return escapes
     fg = color_parameters(attrspec, background=False, bright_flag=fg_bright_flag) or "39"
     bg = color_parameters(attrspec, background=True, bright_flag=bg_bright_flag) or "49"
     return f"{escape.CSI}0;{fg};{settings}{bg}m"

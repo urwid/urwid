@@ -103,23 +103,25 @@ class AttrSpecToSgrTest(unittest.TestCase):
                 self.assertEqual(expected, urwid.display.attr_spec_to_sgr(spec, properties=properties))
 
     def test_matches_the_raw_display(self) -> None:
-        """Write the sequence the raw display writes for the same attributes in the same colors."""
+        """Write the sequence the raw display writes for the same attributes in the same colors, fbterm's included."""
         specs = (
             AttrSpec("light red,bold,italics", "dark blue"),
             AttrSpec("#fea,underline,strikethrough", "#d0d"),
             AttrSpec("h100,standout,blink", "g40", 256),
             AttrSpec("#102030,faint", "#c0ffee", 2**24),
         )
-        for colors in (1, 16, 88, 256, 2**24):
-            screen = urwid.display.raw.Screen()
-            screen.set_terminal_properties(colors=colors, bright_is_bold=False)
-            properties = terminal(colors)
-            for spec in specs:
-                with self.subTest(colors=colors, spec=spec):
-                    self.assertEqual(
-                        screen._attrspec_to_escape(_depth.convert(spec, colors)),  # pylint: disable=protected-access
-                        urwid.display.attr_spec_to_sgr(spec, properties=properties),
-                    )
+        for term in ("xterm", "fbterm"):
+            for colors in (1, 16, 88, 256, 2**24):
+                screen = urwid.display.raw.Screen()
+                screen.term = term
+                screen.set_terminal_properties(colors=colors, bright_is_bold=False)
+                properties = terminal(colors, fbterm_colors=term == "fbterm")
+                for spec in specs:
+                    with self.subTest(term=term, colors=colors, spec=spec):
+                        self.assertEqual(
+                            screen._attrspec_to_escape(screen._drawn_spec(spec)),  # pylint: disable=protected-access
+                            urwid.display.attr_spec_to_sgr(spec, properties=properties),
+                        )
 
     def test_detects_the_terminal_by_default(self) -> None:
         with mock.patch.object(_ansi, "detect_terminal_properties", return_value=terminal(16)) as detect:
@@ -158,6 +160,16 @@ class MarkupToAnsiTest(unittest.TestCase):
             palette = {key: value for key, value in self.palette.items() if key is not None}
             with self.subTest(name):
                 self.assertEqual(expected, urwid.display.markup_to_ansi(markup, palette=palette, properties=terminal()))
+
+    def test_fbterm_true_color(self) -> None:
+        """Write a true color on fbterm as its own sequence for the nearest of 256 colors."""
+        self.assertEqual(
+            "\x1b[0;39;49m\x1b[1;208}x\x1b[0m",
+            urwid.display.markup_to_ansi(
+                (AttrSpec("#ff8000", "default", 2**24), "x"),
+                properties=terminal(2**24, fbterm_colors=True),
+            ),
+        )
 
     def test_none_entry_is_under_every_attribute(self) -> None:
         self.assertEqual(
@@ -255,6 +267,20 @@ class CanvasToAnsiTest(unittest.TestCase):
                     expected,
                     urwid.display.canvas_to_ansi(canvas, screen=self.screen, properties=terminal(16), colors=colors),
                 )
+
+    def test_fbterm_true_color(self) -> None:
+        """Draw true color on fbterm from the 256-color palette entry, in fbterm's own sequence."""
+        canvas = urwid.Text(("title", "x")).render((1,))
+
+        self.assertEqual(
+            "\x1b[0;39;49;1m\x1b[1;208}\x1b[2;18}x\x1b[0m\n",
+            urwid.display.canvas_to_ansi(
+                canvas,
+                screen=self.screen,
+                properties=terminal(16, fbterm_colors=True),
+                colors=2**24,
+            ),
+        )
 
     def test_invalid_colors(self) -> None:
         canvas = urwid.Text("x").render((1,))
