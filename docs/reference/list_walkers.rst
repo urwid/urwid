@@ -27,6 +27,11 @@ Filtering List Walkers
 
 .. autoclass:: FilteredListWalker
 
+Record List Walkers
+-------------------
+
+.. autoclass:: RecordListWalker
+
 Grouping List Walkers
 ---------------------
 
