@@ -687,6 +687,12 @@ A negative priority hides a column of details before the others::
 A hidden column stays hidden at that width even when hiding another column later leaves room for it.
 The keyboard skips a hidden column.
 
+A ``PACK`` column with ``max_width`` is never wider than that, even when there is room,
+so one long value does not take the room of the other columns.
+A longer cell or label is cut or wrapped by the column's ``wrap``::
+
+    urwid.TableColumn("Name", max_width=40, wrap=urwid.ELLIPSIS)
+
 Where every column carries data the user needs, ``overflow="scroll"`` keeps the columns at their natural widths
 and scrolls them sideways instead, with the header, the rows and the footer moving together.
 :kbd:`left` and :kbd:`right` that a row leaves unhandled scroll by a column,
