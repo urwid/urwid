@@ -24,8 +24,10 @@ Every check raises :exc:`AssertionError` with a message, so the helpers work wit
 
 from __future__ import annotations
 
+import asyncio
 import collections
 import math
+import selectors
 import time
 import typing
 
@@ -36,7 +38,6 @@ from urwid.util import get_encoding, is_mouse_event
 from urwid.widget.constants import Sizing
 
 if typing.TYPE_CHECKING:
-    import selectors
     from collections.abc import Callable, Hashable, Iterable
     from typing import Literal
 
@@ -51,6 +52,7 @@ if typing.TYPE_CHECKING:
 
 __all__ = (
     "ScriptedScreen",
+    "VirtualClockAsyncioLoop",
     "VirtualClockEventLoop",
     "attrs_for_text",
     "check_box_sizing",
@@ -769,3 +771,158 @@ class VirtualClockEventLoop(SelectEventLoop):
         if self._watch_files and (ready := [event for event, _ in selector.select(remaining)]):
             return ready
         raise TimeoutError(f"no watched file became readable within {self._timeout} seconds")
+
+
+class _AsyncioClock:
+    """Clock and real-time limits shared by a :class:`VirtualClockAsyncioLoop` and its selector."""
+
+    __slots__ = ("__weakref__", "deadline", "now", "pause", "timeout")
+
+    def __init__(self, timeout: float, pause: float) -> None:
+        self.now = 0.0
+        self.timeout = timeout
+        self.pause = pause
+        # Real time a run of the loop ends at; None while the loop does not run.
+        self.deadline: float | None = None
+
+    def remaining(self) -> float:
+        """Return the real time left to the running loop.
+
+        :raises RuntimeError: the loop does not run, so it has no deadline.
+        :raises TimeoutError: the loop has run for *timeout* seconds of real time.
+        """
+        if self.deadline is None:
+            raise RuntimeError("the event loop selects while it does not run")
+        remaining = self.deadline - time.monotonic()
+        if remaining <= 0:
+            raise TimeoutError(f"the event loop still ran after {self.timeout} seconds")
+        return remaining
+
+
+class _AsyncioClockSelector(selectors.DefaultSelector):
+    """Selector that moves the clock to the next timer instead of waiting for it, unless a file is readable."""
+
+    def __init__(self, clock: _AsyncioClock) -> None:
+        super().__init__()
+        self._clock = clock
+
+    def select(self, timeout: float | None = None) -> list[tuple[selectors.SelectorKey, int]]:
+        """Return the readable files, moving the clock by *timeout* when none is readable.
+
+        With no *timeout*, no timer is scheduled, and the call waits for a file in real time instead.
+
+        :param timeout: seconds the loop would wait: until the next timer is due, at most a day, or 0 when callbacks
+            are ready; ``None`` when no timer is scheduled
+        :returns: the readable files and their events.
+        :raises TimeoutError: the loop has run for its *timeout* seconds of real time.
+        :raises RuntimeError: the loop does not run.
+        """
+        clock = self._clock
+        remaining = clock.remaining()
+        if (ready := super().select(0)) or (timeout is not None and timeout <= 0):
+            return ready
+        if timeout is None:
+            # Nothing is scheduled: only a file, such as a wake-up from another thread, can let the loop go on.
+            return super().select(remaining)
+        if clock.pause and (ready := super().select(min(clock.pause, remaining))):
+            return ready
+        clock.now += timeout
+        return []
+
+
+class VirtualClockAsyncioLoop(asyncio.SelectorEventLoop):
+    """:mod:`asyncio` event loop whose timers come due on a clock of its own, which jumps to the next timer.
+
+    It is the :mod:`asyncio` counterpart of :class:`VirtualClockEventLoop`, for an application that runs
+    :class:`~urwid.MainLoop` on :class:`~urwid.AsyncioEventLoop`:
+    :meth:`~asyncio.loop.call_later`, :func:`asyncio.sleep`, :func:`asyncio.timeout` and the alarms of
+    :class:`~urwid.AsyncioEventLoop` run on this clock, without real delays.
+    :meth:`time` reads the clock, which starts at 0.
+
+    Watched files are polled without waiting, and the clock moves only while none of them is readable.
+    A loop with no timer scheduled waits for a file in real time:
+    :meth:`~asyncio.loop.call_soon_threadsafe`, :func:`asyncio.run_coroutine_threadsafe` and
+    :meth:`~urwid.MainLoop.call_from_thread` wake it, so it serves other threads as an ordinary loop does.
+    Each run of the loop, such as one :meth:`~asyncio.Runner.run`, raises :exc:`TimeoutError` once it has run for
+    *timeout* seconds of real time, so a test that would wait forever fails instead.
+    :meth:`~asyncio.Runner.close` runs the loop up to three more times, to cancel the tasks left and shut down the
+    asynchronous generators and the default executor, each with a limit of its own.
+    Timers due less than the resolution of :func:`time.monotonic` apart, about 15 ms on Windows before
+    Python 3.13, fire together, and timers due at the same time fire in no set order.
+
+    The clock is the loop's own: code that reads :func:`time.monotonic` itself does not see it move,
+    and a thread that answers in real time answers after a timer that is due later on this clock,
+    unless *pause* gives it that time.
+
+    >>> with asyncio.Runner(loop_factory=VirtualClockAsyncioLoop) as runner:
+    ...     runner.run(asyncio.sleep(3600))
+    ...     runner.get_loop().time()
+    3600.0
+
+    A :class:`~urwid.MainLoop` started on an unscripted :class:`ScriptedScreen` fires its alarms on this clock:
+
+    >>> from urwid import AsyncioEventLoop, Filler, MainLoop, Text
+    >>> async def main() -> list[str]:
+    ...     text = Text("start")
+    ...     screen = ScriptedScreen(size=(5, 1), inputs=None)
+    ...     loop = MainLoop(Filler(text), screen=screen, event_loop=AsyncioEventLoop())
+    ...     with loop.start():
+    ...         _ = loop.set_alarm_in(10, lambda *_: text.set_text("alarm"))
+    ...         await asyncio.sleep(10)
+    ...         await asyncio.sleep(0)
+    ...     return [frame.decoded_text[0] for frame in screen.canvases]
+    >>> with asyncio.Runner(loop_factory=VirtualClockAsyncioLoop) as runner:
+    ...     runner.run(main())
+    ['start', 'alarm']
+    """
+
+    def __init__(self, *, timeout: float = 5.0, pause: float = 0.0) -> None:
+        """Create a loop whose clock reads 0.
+
+        :param timeout: seconds of real time each run of the loop may take
+        :param pause: seconds of real time to watch the files before each jump of the clock to the next timer,
+            so another thread can answer first; the pauses count toward *timeout*
+        :raises ValueError: *timeout* is not positive or not finite, or *pause* is negative or not finite.
+        """
+        self._clock = _AsyncioClock(timeout, pause)
+        super().__init__(selector=_AsyncioClockSelector(self._clock))
+        if not (math.isfinite(timeout) and timeout > 0):
+            # Closed here, so that the half-made loop is not reported as unclosed when it is freed.
+            self.close()
+            raise ValueError(f"timeout must be finite and positive, got {timeout!r}")
+        if not (math.isfinite(pause) and pause >= 0):
+            self.close()
+            raise ValueError(f"pause must be finite and not negative, got {pause!r}")
+
+    def time(self) -> float:
+        """Return the time of the loop's clock, in seconds since the loop was created."""
+        return self._clock.now
+
+    def run_forever(self) -> None:
+        """Run the loop until :meth:`~asyncio.loop.stop` is called, for at most *timeout* seconds of real time.
+
+        :raises TimeoutError: the loop still ran after *timeout* seconds of real time.
+        :raises RuntimeError: the loop is running already or closed, or another event loop runs in this thread.
+        """
+        if self.is_running():
+            # asyncio refuses the nested run; the running one keeps its deadline.
+            super().run_forever()
+            return
+        self._clock.deadline = time.monotonic() + self._clock.timeout
+        try:
+            super().run_forever()
+        finally:
+            self._clock.deadline = None
+
+    async def shutdown_default_executor(
+        self,
+        timeout: float | None = None,  # noqa: ASYNC109  # the signature of asyncio's own method
+    ) -> None:
+        """Wait for the threads of the default executor to end.
+
+        The wait has no timer, since the loop's clock would jump to it at once; the run's real-time limit bounds it.
+
+        :param timeout: ignored
+        """
+        del timeout
+        await super().shutdown_default_executor()

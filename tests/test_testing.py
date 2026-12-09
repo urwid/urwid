@@ -1,11 +1,15 @@
 from __future__ import annotations
 
 import asyncio
+import gc
 import math
 import socket
+import sys
 import threading
+import time
 import typing
 import unittest
+import warnings
 
 import urwid
 import urwid.testing
@@ -14,7 +18,7 @@ from urwid.display.common import INPUT_DESCRIPTORS_CHANGED
 from urwid.util import set_temporary_encoding
 
 if typing.TYPE_CHECKING:
-    from collections.abc import Callable, Hashable
+    from collections.abc import Callable, Coroutine, Hashable
 
 
 class FocusText(urwid.Widget):
@@ -792,3 +796,204 @@ class VirtualClockEventLoopTest(unittest.TestCase):
             worker.join(timeout=5)
             self.event_loop.advance(0)
             self.assertEqual("thread", shown())
+
+
+class VirtualClockAsyncioLoopTest(unittest.TestCase):
+    """Tests for :class:`urwid.testing.VirtualClockAsyncioLoop`."""
+
+    def run_on(self, main: Callable[[], Coroutine[typing.Any, typing.Any, object]], **kwargs: float) -> object:
+        """Run *main* on a new loop created with *kwargs*, and return its result.
+
+        :param main: coroutine function to run.
+        :param kwargs: arguments of the loop.
+        """
+        with asyncio.Runner(loop_factory=lambda: urwid.testing.VirtualClockAsyncioLoop(**kwargs)) as runner:
+            return runner.run(main())
+
+    def test_timers_fire_in_order_at_their_time_without_waiting(self) -> None:
+        """Timers fire in due order, each at its due time; a cancelled one never fires; an hour passes at once."""
+        fired: list[tuple[str, float]] = []
+
+        async def main() -> float:
+            loop = asyncio.get_running_loop()
+
+            def record(name: str) -> None:
+                fired.append((name, loop.time()))
+
+            for delay, name in ((2, "late"), (1, "first"), (1, "second"), (3600, "hour")):
+                loop.call_later(delay, record, name)
+            loop.call_later(1.5, fired.append, ("cancelled", 0)).cancel()
+            await asyncio.sleep(3600)
+            return loop.time()
+
+        started = time.monotonic()
+        self.assertEqual(3600, self.run_on(main))
+        self.assertLess(time.monotonic() - started, 1)
+        # asyncio sets no order for timers due at the same time.
+        self.assertEqual({("first", 1), ("second", 1)}, set(fired[:2]))
+        self.assertEqual([("late", 2), ("hour", 3600)], fired[2:])
+
+    def test_asyncio_timeout_runs_on_the_clock(self) -> None:
+        """``asyncio.timeout()`` expires on the loop's clock."""
+
+        async def main() -> float:
+            with self.assertRaises(TimeoutError):
+                async with asyncio.timeout(60):
+                    await asyncio.Event().wait()
+            return asyncio.get_running_loop().time()
+
+        self.assertEqual(60, self.run_on(main))
+
+    def test_waits_for_another_thread_with_no_timer(self) -> None:
+        """With no timer scheduled, the loop waits in real time for a thread that hands it a result."""
+
+        async def main() -> str:
+            loop = asyncio.get_running_loop()
+            future: asyncio.Future[str] = loop.create_future()
+            worker = threading.Timer(0.05, loop.call_soon_threadsafe, args=(future.set_result, "answer"))
+            worker.start()
+            try:
+                return await future
+            finally:
+                worker.join(timeout=5)
+
+        self.assertEqual("answer", self.run_on(main))
+
+    def answer_order(self, pause: float) -> list[str]:
+        """Return in which order a timer due in 1 s and a thread answering after 0.05 s of real time arrive.
+
+        :param pause: the loop's pause.
+        """
+        order: list[str] = []
+
+        async def main() -> None:
+            loop = asyncio.get_running_loop()
+            done = loop.create_future()
+            loop.call_later(1, order.append, "timer")
+            worker = threading.Timer(0.05, loop.call_soon_threadsafe, args=(done.set_result, None))
+            worker.start()
+            try:
+                await done
+                order.append("thread")
+                await asyncio.sleep(1)
+            finally:
+                worker.join(timeout=5)
+
+        self.run_on(main, pause=pause)
+        return order
+
+    def test_pause_lets_a_thread_answer_before_the_next_timer(self) -> None:
+        """With a pause, a thread's answer arrives before a timer due later on the clock; without it, after."""
+        # A pause far longer than the thread needs, so a slow machine does not swap the order.
+        for pause, expected in ((0.0, ["timer", "thread"]), (2.0, ["thread", "timer"])):
+            with self.subTest(pause=pause):
+                self.assertEqual(expected, self.answer_order(pause)[:2])
+
+    def test_gives_up_after_the_real_time_timeout(self) -> None:
+        """A run fails after its real-time timeout, waiting for a thread or firing endless timers."""
+
+        async def wait_forever() -> None:
+            await asyncio.Event().wait()
+
+        async def endless_timers() -> None:
+            loop = asyncio.get_running_loop()
+
+            def rearm() -> None:
+                loop.call_later(1, rearm)
+
+            rearm()
+            await asyncio.Event().wait()
+
+        async def endless_callbacks() -> None:
+            loop = asyncio.get_running_loop()
+
+            def again() -> None:
+                loop.call_soon(again)
+
+            again()
+            await asyncio.Event().wait()
+
+        cases = (
+            ("waiting", wait_forever),
+            ("endless timers", endless_timers),
+            ("endless callbacks", endless_callbacks),
+        )
+        for name, main in cases:
+            with self.subTest(name), self.assertRaises(TimeoutError):
+                self.run_on(main, timeout=0.05)
+
+    def test_arguments_are_validated(self) -> None:
+        """A timeout is a finite, positive real time, and a pause a finite, non-negative one."""
+        cases: list[tuple[dict[str, float], str]] = [
+            *(({"timeout": timeout}, "timeout must be finite and positive") for timeout in (0, -1, math.nan, math.inf)),
+            *(({"pause": pause}, "pause must be finite and not negative") for pause in (-1, math.nan, math.inf)),
+        ]
+        for kwargs, message in cases:
+            with self.subTest(**kwargs), self.assertRaisesRegex(ValueError, message):
+                urwid.testing.VirtualClockAsyncioLoop(**kwargs)
+
+    @unittest.skipUnless(sys.implementation.name == "cpython", "relies on reference counting")
+    def test_refused_loop_is_closed(self) -> None:
+        """A loop refused for its arguments is closed, so freeing it reports no unclosed loop."""
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always", ResourceWarning)
+            with self.assertRaises(ValueError):
+                urwid.testing.VirtualClockAsyncioLoop(pause=-1)
+            gc.collect()
+        self.assertEqual([], [str(warning.message) for warning in caught if warning.category is ResourceWarning])
+
+    def test_refused_nested_run_keeps_the_deadline(self) -> None:
+        """A nested ``run_forever()`` is refused, and the running loop still gives up after its timeout."""
+        results: list[BaseException] = []
+
+        async def main() -> None:
+            with self.assertRaises(RuntimeError):
+                asyncio.get_running_loop().run_forever()
+            await asyncio.Event().wait()
+
+        def run() -> None:
+            try:
+                self.run_on(main, timeout=0.05)
+            except TimeoutError as exc:
+                results.append(exc)
+
+        # A thread, so that a loop that lost its deadline fails the test instead of hanging it.
+        runner = threading.Thread(target=run, daemon=True)
+        runner.start()
+        runner.join(timeout=5)
+        self.assertFalse(runner.is_alive())
+        self.assertEqual(1, len(results))
+
+    def test_default_executor_shuts_down_on_close(self) -> None:
+        """Closing the runner waits for the default executor's threads in real time, with no warning."""
+
+        def work() -> str:
+            time.sleep(0.05)
+            return "done"
+
+        async def main() -> str:
+            return await asyncio.to_thread(work)
+
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            self.assertEqual("done", self.run_on(main))
+
+    def test_main_loop_alarm_and_thread_call(self) -> None:
+        """A ``MainLoop`` alarm fires on the clock, and a ``call_from_thread()`` call wakes the loop; both are drawn."""
+        text = urwid.Text("start")
+        screen = urwid.testing.ScriptedScreen(size=(6, 1), inputs=None)
+
+        async def main() -> None:
+            loop = urwid.MainLoop(urwid.Filler(text), screen=screen, event_loop=urwid.AsyncioEventLoop())
+            with loop.start():
+                loop.set_alarm_in(10, lambda *_: text.set_text("alarm"))
+                await asyncio.sleep(10)
+                worker = threading.Thread(target=loop.call_from_thread, args=(text.set_text, "thread"))
+                worker.start()
+                worker.join(timeout=5)
+                await asyncio.sleep(0.01)
+
+        started = time.monotonic()
+        self.run_on(main)
+        self.assertLess(time.monotonic() - started, 1)
+        self.assertEqual(["start ", "alarm ", "thread"], [frame.decoded_text[0] for frame in screen.canvases])
