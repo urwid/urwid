@@ -153,4 +153,30 @@ The clock belongs to the loop.
 A widget that reads ``time.monotonic`` itself, such as :class:`~urwid.Spinner` choosing its frame,
 does not see it move.
 
+An application that runs its :class:`~urwid.MainLoop` on :class:`~urwid.AsyncioEventLoop` uses
+:class:`VirtualClockAsyncioLoop` instead: an :mod:`asyncio` event loop whose clock jumps to the next timer, so the
+alarms, :func:`asyncio.sleep` and :func:`asyncio.timeout` run without real delays.
+Pass it as the loop factory of :class:`asyncio.Runner`::
+
+    >>> import asyncio
+    >>> from urwid.testing import VirtualClockAsyncioLoop
+    >>> from urwid import AsyncioEventLoop
+    >>> async def main() -> str:
+    ...     text = Text("")
+    ...     loop = MainLoop(Filler(text), screen=ScriptedScreen(inputs=None), event_loop=AsyncioEventLoop())
+    ...     with loop.start():
+    ...         _ = loop.set_alarm_in(60, lambda *_: text.set_text("a minute later"))
+    ...         await asyncio.sleep(60)
+    ...     return text.text
+    >>> with asyncio.Runner(loop_factory=VirtualClockAsyncioLoop) as runner:
+    ...     runner.run(main())
+    'a minute later'
+
+With no timer scheduled the loop waits for its files in real time, so a call from another thread, such as
+:func:`asyncio.run_coroutine_threadsafe` or :meth:`~urwid.MainLoop.call_from_thread`, wakes it.
+With ``pause``, the loop watches its files for that many seconds of real time before each jump of the clock, so a
+thread can answer before a timer that is due later.
+Each run of the loop raises :exc:`TimeoutError` after its ``timeout`` of real time, so a test that would wait forever
+fails instead.
+
 To keep the frames as HTML for documentation instead, use :class:`urwid.display.html_fragment.HtmlGenerator`.
