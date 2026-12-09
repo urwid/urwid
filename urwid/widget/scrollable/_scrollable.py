@@ -67,7 +67,9 @@ class Scrollable(WidgetDecoration[WrappedScrollWidget]):
     - :kbd:`left` and :kbd:`right` that the wrapped widget returns scroll by a column.
       A key that would not move the view, such as one at the end of the content, is returned.
     - A notch of the horizontal mouse wheel, or of the vertical wheel with :kbd:`shift`, scrolls by a column.
-    - A cursor of the wrapped widget that moved is scrolled into view, as it is vertically.
+
+    A cursor of the wrapped widget is scrolled into view in both directions when it moves or the view changes size.
+    A cursor that stays where it is lets the view scroll away from it.
 
     :kbd:`page up` and :kbd:`page down` that the wrapped widget returns scroll the view by a page.
     With :attr:`page_keys` set to ``"cursor"`` they move the cursor of the wrapped widget by a page instead,
@@ -171,6 +173,8 @@ class Scrollable(WidgetDecoration[WrappedScrollWidget]):
         self._forward_keypress: bool | None = None
         # cursor of the wrapped widget at the last focused render; a different one is scrolled into view
         self._cursor_seen: tuple[int, int] | None = None
+        # view size of that render, read only while _cursor_seen is set; at another size the cursor counts as moved
+        self._size_seen = (0, 0)
         self._rows_max_cached = 0
         # whether render() has warned that the wrapped widget sets automove_cursor_on_scroll
         self._automove_warned = False
@@ -293,6 +297,7 @@ class Scrollable(WidgetDecoration[WrappedScrollWidget]):
         # a key it handles moves the cursor, and the next render scrolls back to it.
         if canv_full.cursor is not None:
             self._cursor_seen = canv_full.cursor
+            self._size_seen = (maxcol, maxrow)
             self._forward_keypress = True
         else:
             # Original widget does not have a cursor, but may be selectable
@@ -528,9 +533,9 @@ class Scrollable(WidgetDecoration[WrappedScrollWidget]):
         elif action == SCROLL_TO_END:
             trim_top = rows - maxrow
 
-        # A cursor that moved since the last render is scrolled into view.
+        # A cursor that moved since the last render, or was seen in a view of another height, is scrolled into view.
         # One that stayed, such as an Edit cursor on its last row when Down is pressed, lets the view scroll away.
-        if cursor is not None and cursor != self._cursor_seen:
+        if cursor is not None and (cursor != self._cursor_seen or maxrow != self._size_seen[1]):
             _curscol, cursrow = cursor
             trim_top = min(max(trim_top, cursrow - maxrow + 1), cursrow)
 
@@ -548,7 +553,7 @@ class Scrollable(WidgetDecoration[WrappedScrollWidget]):
         if cols <= maxcol:
             return 0
         trim_left = self._trim_left
-        if cursor is not None and cursor != self._cursor_seen:
+        if cursor is not None and (cursor != self._cursor_seen or maxcol != self._size_seen[0]):
             curscol, _cursrow = cursor
             trim_left = min(max(trim_left, curscol - maxcol + 1), curscol)
         return max(0, min(cols - maxcol, trim_left))

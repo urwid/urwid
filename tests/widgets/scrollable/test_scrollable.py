@@ -295,6 +295,20 @@ class TestScrollable(unittest.TestCase):
         self.assertEqual(5, widget.get_scrollpos())
         self.assertEqual(["line05", "line06", "line07"], [row.decode().rstrip() for row in widget.render(size).text])
 
+    def test_view_follows_the_cursor_after_a_resize(self) -> None:
+        """A cursor that a smaller view would hide is scrolled into view, although the cursor did not move."""
+        edit = urwid.Edit("", "a\nb\nc", multiline=True)
+        widget = urwid.Scrollable(edit)
+        self.assertEqual((1, 2), widget.render((10, 3), True).cursor)
+        self.assertEqual((1, 1), widget.get_cursor_coords((10, 2)))
+        canvas = widget.render((10, 2), True)
+        self.assertEqual((1, 1), canvas.cursor)
+        self.assertEqual(("b", "c"), tuple(row.rstrip() for row in canvas.decoded_text))
+
+        # at an unchanged size the cursor counts as seen again, so the view can scroll away from it
+        widget.set_scrollpos(0)
+        self.assertEqual(("a", "b"), tuple(row.rstrip() for row in widget.render((10, 2), True).decoded_text))
+
     def test_get_cursor_coords_matches_render(self) -> None:
         """get_cursor_coords called before render reports the cursor that render then draws."""
         text = "\n".join(f"line{index:02}" for index in range(20))
@@ -778,6 +792,27 @@ class TestScrollableHorizontal(unittest.TestCase):
         canvas = widget.render(self.SIZE, focus=True)
         self.assertIsNone(canvas.cursor)
         self.assertIsNone(widget.get_cursor_coords(self.SIZE))
+
+    def test_cursor_after_a_narrower_view(self) -> None:
+        """A cursor that a narrower view would hide is scrolled into view, although the cursor did not move."""
+        widget, _content = self.scrollable(cursor=(9, 0))
+        self.assertEqual((9, 0), widget.render((10, 1), focus=True).cursor)
+        canvas = widget.render(self.SIZE, focus=True)
+        self.assertEqual(("23456789",), canvas.decoded_text)
+        self.assertEqual((7, 0), canvas.cursor)
+
+    def test_view_scrolled_away_from_the_cursor_in_a_scroll_bar(self) -> None:
+        """In a ScrollBar with no bar drawn, the columns stay scrolled away from a cursor that did not move."""
+        edit = urwid.Edit("", self.LINE, wrap="clip")
+        edit.set_edit_pos(0)
+        widget = urwid.Scrollable(edit, natural_width=True)
+        scroll_bar = urwid.ScrollBar(widget)
+        size = (10, 3)
+        self.assertEqual((0, 0), scroll_bar.render(size, True).cursor)
+        widget.set_hscrollpos(size, 5, True)
+        canvas = scroll_bar.render(size, True)
+        self.assertEqual("56789abcde", canvas.decoded_text[0])
+        self.assertIsNone(canvas.cursor)
 
     def test_cursor_moved_left_of_the_view(self) -> None:
         """A cursor moved left of a scrolled view brings the view back to it."""
