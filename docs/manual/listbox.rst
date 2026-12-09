@@ -870,7 +870,7 @@ and are returned at the end of the content, so that a :class:`Columns` moves the
 A notch of the horizontal mouse wheel, or of the vertical wheel with :kbd:`Shift`, scrolls by a column too.
 Not every terminal passes :kbd:`Shift` with the wheel on to the application.
 xterm and the Linux console do not.
-When the cursor of the wrapped widget moves, it is scrolled into view in both directions.
+When the cursor of the wrapped widget moves, or the view changes size, the cursor is scrolled into view in both directions.
 :class:`Scrollable` supports :class:`~urwid.widget.scrollable.SupportsHorizontalScroll`,
 so ``HorizontalScrollBar(Scrollable(BigText(...)))`` draws a bar under it.
 ``ScrollBar(HorizontalScrollBar(Scrollable(...)))`` scrolls both ways.

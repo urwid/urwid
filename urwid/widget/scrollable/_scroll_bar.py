@@ -244,6 +244,7 @@ class ScrollBar(WidgetDecoration[WrappedScrollableWidget]):
         focus: bool = False,
         *,
         shows_all: bool = False,
+        overflows: bool = False,
     ) -> _ScrollbarLayout | None:
         """Compute the scrollbar geometry for ``size``.
 
@@ -254,6 +255,7 @@ class ScrollBar(WidgetDecoration[WrappedScrollableWidget]):
         The geometry follows that row as drawn at the width this scrollbar leaves.
         With :attr:`visible` ``None`` and a scroll measured in rows,
         whether this scrollbar is needed is decided from that row as drawn at the full width.
+        With *overflows*, the caller already knows that the scrollbar is drawn, and that check is skipped.
 
         :returns: ``None`` is returned as a "not shown" flag when no scrollbar is drawn:
             :attr:`visible` is ``False``, or it is ``None`` and the wrapped widget fits without scrolling.
@@ -309,7 +311,7 @@ class ScrollBar(WidgetDecoration[WrappedScrollableWidget]):
                 raise TypeError(f"Not a scrollable widget: {ow_base!r}")
 
             # The full-width check is skipped when the scrollbar is drawn anyway
-            if self._visible is None:
+            if self._visible is None and not overflows:
                 full_size, _side = self._base_size(size, focus)
                 if ow_base.rows_max(full_size, focus) <= full_size[1]:
                     # Canvas fits without scrolling - no scrollbar needed
@@ -357,17 +359,19 @@ class ScrollBar(WidgetDecoration[WrappedScrollableWidget]):
         if no_bar:
             return self._render_original(size, focus)
 
-        maxcol, maxrow = size
-
-        # Render the wrapped widget first
-        # so any pending scroll action is applied before the scroll position is queried for the scrollbar geometry.
-        ow_size = (max(0, maxcol - self._scrollbar_width), maxrow)
-        ow_canv = self._render_original(ow_size, focus)
-
+        # The wrapped widget is rendered once per frame, at the width the bar leaves or at the full width:
+        # a widget that remembers the size of its last render, such as Scrollable, sees one size per frame.
         layout = self._scrollbar_layout(size, focus, shows_all=flow)
         if layout is None:
             # Canvas fits without scrolling - no scrollbar needed
             return self._render_original(size, focus)
+        ow_canv = self._render_original(layout.ow_size, focus)
+        # The render applies a pending scroll action, which moves the thumb.
+        # Whether the bar is drawn is not decided again: the scroll position does not change it.
+        # A pending ListBox focus change that the render applies can change it for a child whose rows depend on focus;
+        # the bar then follows from the next frame.
+        if (layout := self._scrollbar_layout(size, focus, shows_all=flow, overflows=True)) is None:
+            raise AssertionError("a scrollbar with visible=False was not caught before its layout")
 
         def row_canvas(char: str, attr: Hashable) -> CompositeCanvas:
             canv = canvas.CompositeCanvas(canvas.SolidCanvas(char, layout.sb_width, 1))
