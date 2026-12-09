@@ -981,9 +981,20 @@ class VirtualClockAsyncioLoopTest(unittest.TestCase):
     def test_main_loop_alarm_and_thread_call(self) -> None:
         """A ``MainLoop`` alarm fires on the clock, and a ``call_from_thread()`` call wakes the loop; both are drawn."""
         text = urwid.Text("start")
-        screen = urwid.testing.ScriptedScreen(size=(6, 1), inputs=None)
+        drawn: list[asyncio.Event] = []
+
+        class RecordingScreen(urwid.testing.ScriptedScreen):
+            """Scripted screen that signals once it drew the text the thread set."""
+
+            def draw_screen(self, size: tuple[int, int], canvas: urwid.Canvas) -> None:
+                super().draw_screen(size, canvas)
+                if self.last_text == ["thread"]:
+                    drawn[0].set()
+
+        screen = RecordingScreen(size=(6, 1), inputs=None)
 
         async def main() -> None:
+            drawn.append(asyncio.Event())
             loop = urwid.MainLoop(urwid.Filler(text), screen=screen, event_loop=urwid.AsyncioEventLoop())
             with loop.start():
                 loop.set_alarm_in(10, lambda *_: text.set_text("alarm"))
@@ -991,7 +1002,9 @@ class VirtualClockAsyncioLoopTest(unittest.TestCase):
                 worker = threading.Thread(target=loop.call_from_thread, args=(text.set_text, "thread"))
                 worker.start()
                 worker.join(timeout=5)
-                await asyncio.sleep(0.01)
+                # No timer is pending, so the loop waits for the wake-up in real time; a sleep here would run on the
+                # virtual clock and could end before the wake-up arrives.
+                await drawn[0].wait()
 
         started = time.monotonic()
         self.run_on(main)
