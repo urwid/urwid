@@ -844,7 +844,7 @@ class ResolveAttrTest(unittest.TestCase):
 
 
 class PaletteTest(unittest.TestCase):
-    """Tests for reading the palette through BaseScreen.palette and replacing it with register_palette()."""
+    """Tests for reading BaseScreen.palette, and changing it with register_palette() and remove_palette_entry()."""
 
     def setUp(self) -> None:
         """Register a default entry, two plain entries and an alias."""
@@ -928,6 +928,43 @@ class PaletteTest(unittest.TestCase):
         ):
             with self.subTest(name):
                 self.assertEqual(expected, self.screen.resolve_attr(name, 0))
+
+    def test_saved_entry_is_put_back(self) -> None:
+        """Put back an entry read from the palette view, under its own name or another one, and report it."""
+        sent: list[tuple[Hashable, tuple[AttrSpec, ...]]] = []
+
+        def collect(name: Hashable, *specs: AttrSpec) -> None:
+            sent.append((name, specs))
+
+        saved = self.screen.palette["title"]
+        self.screen.resolve_attr("title", 0)  # cached
+        self.screen.register_palette_entry("title", "yellow", "black")
+        signals.connect_signal(self.screen, common.UPDATE_PALETTE_ENTRY, collect)
+        self.screen.register_palette([("title", saved), ("copy", saved)])
+
+        self.assertEqual(saved, self.screen.palette["title"])
+        self.assertEqual(saved, self.screen.palette["copy"])
+        self.assertEqual(AttrSpec("white", "dark blue"), self.screen.resolve_attr("title", 0))
+        self.assertEqual([("title", tuple(saved)), ("copy", tuple(saved))], sent)
+
+    def test_remove_palette_entry(self) -> None:
+        """Remove one entry, report the default colors it is drawn with from then on, and keep the others."""
+        sent: dict[Hashable, tuple[AttrSpec, ...]] = {}
+
+        def collect(name: Hashable, *specs: AttrSpec) -> None:
+            sent[name] = specs
+
+        self.screen.resolve_attr("title", 0)  # cached
+        signals.connect_signal(self.screen, common.UPDATE_PALETTE_ENTRY, collect)
+        self.screen.remove_palette_entry("title")
+
+        self.assertEqual([None, "body", "alias"], list(self.screen.palette))
+        default_specs = tuple(AttrSpec("default", "default", colors) for colors in (16, 1, 88, 256, 16777216))
+        self.assertEqual({"title": default_specs}, sent)
+        self.assertEqual(AttrSpec("default", "default"), self.screen.resolve_attr("title", 0))
+        self.assertEqual(AttrSpec("white", "dark blue"), self.screen.resolve_attr("alias", 0))
+        with self.assertRaises(common.ScreenError):
+            self.screen.remove_palette_entry("title")
 
     def test_invalid_entry_removes_nothing(self) -> None:
         """Remove no entry when the new palette has an invalid entry."""

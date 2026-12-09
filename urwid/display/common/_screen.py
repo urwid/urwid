@@ -49,11 +49,12 @@ if typing.TYPE_CHECKING:
     from urwid import Canvas
 
     # One register_palette() item:
-    # (name, like_other_name)
+    # (name, like_other_name), (name, PaletteEntrySpecs)
     # or the 3, 4 or 6 positional arguments of register_palette_entry().
     # A name is any hashable value, None being the default attribute.
     PaletteEntry = (
         tuple[Hashable, Hashable]
+        | tuple[Hashable, "PaletteEntrySpecs"]
         | tuple[Hashable, str, str]
         | tuple[Hashable, str, str, str | tuple[str, ...] | None]
         | tuple[
@@ -283,7 +284,8 @@ class BaseScreen(abc.ABC, metaclass=signals.MetaSignals):
         """Return a read-only view of the registered palette entries.
 
         The view follows later changes to the palette.
-        Change the palette with :meth:`register_palette` and :meth:`register_palette_entry`.
+        Change the palette with :meth:`register_palette`, :meth:`register_palette_entry`
+        and :meth:`remove_palette_entry`.
 
         >>> from urwid.display.html_fragment import HtmlGenerator
         >>> screen = HtmlGenerator()
@@ -374,9 +376,11 @@ class BaseScreen(abc.ABC, metaclass=signals.MetaSignals):
     def register_palette(self, palette: Iterable[PaletteEntry], *, replace: bool = False) -> None:
         """Register a set of palette entries.
 
-        With *replace*, the entries that *palette* does not name are removed once all of its entries are registered.
-        A removed name is drawn in the terminal's default colors, as a name that was never registered is.
+        With *replace*, the entries that *palette* does not name are removed once all of its entries are registered,
+        as :meth:`remove_palette_entry` removes one.
         The ``None`` entry is kept unless *palette* names it, so the screen keeps its default attribute.
+
+        A (name, specs) pair, with specs read from :attr:`palette` earlier, puts that entry back as it was.
 
         >>> from urwid.display.html_fragment import HtmlGenerator
         >>> screen = HtmlGenerator()
@@ -385,7 +389,7 @@ class BaseScreen(abc.ABC, metaclass=signals.MetaSignals):
         >>> list(screen.palette)
         [None, 'body']
 
-        :param palette: a list of (name, like_other_name) or
+        :param palette: a list of (name, like_other_name), (name, :class:`~urwid.display.PaletteEntrySpecs`) or
             (name, foreground, background, mono, foreground_high, background_high) tuples
         :param replace: remove the entries that *palette* does not name
         :raises ScreenError: an entry is neither a 2-, 3-, 4- nor 6-tuple, or copies a name that is not registered yet.
@@ -409,26 +413,47 @@ class BaseScreen(abc.ABC, metaclass=signals.MetaSignals):
                 continue
             if len(item) != 2:
                 raise ScreenError(f"Invalid register_palette entry: {item!r}")
-            name, like_name = item
-            if like_name not in self._palette:
-                raise ScreenError(f"palette entry '{like_name}' doesn't exist")
-            signals.emit_signal(self, UPDATE_PALETTE_ENTRY, name, *self._palette[like_name])
-            self._palette[name] = self._palette[like_name]
+            name, source = item
+            if isinstance(source, PaletteEntrySpecs):
+                entry = source
+            elif source in self._palette:
+                entry = self._palette[source]
+            else:
+                raise ScreenError(f"palette entry '{source}' doesn't exist")
+            signals.emit_signal(self, UPDATE_PALETTE_ENTRY, name, *entry)
+            self._palette[name] = entry
             self._resolved_attrs.clear()
             names.add(name)
         if not replace:
             return
-        removed = [name for name in self._palette if name not in names]
-        if not removed:
-            return
-        # what a removed name is drawn with from now on, sent so that displays caching per name draw it again
+        for name in [name for name in self._palette if name not in names]:
+            self.remove_palette_entry(name)
+
+    def remove_palette_entry(self, name: Hashable) -> None:
+        """Remove the palette entry *name*.
+
+        A removed name is drawn in the terminal's default colors, as a name that was never registered is.
+        The ``None`` entry can be removed too: the screen's default attribute is then the terminal's default colors.
+
+        >>> from urwid.display.html_fragment import HtmlGenerator
+        >>> screen = HtmlGenerator()
+        >>> screen.register_palette_entry("title", "white", "dark blue")
+        >>> screen.remove_palette_entry("title")
+        >>> "title" in screen.palette
+        False
+
+        :param name: the entry name.
+        :raises ScreenError: no entry is registered as *name*.
+        """
+        if name not in self._palette:
+            raise ScreenError(f"palette entry {name!r} doesn't exist")
+        # what the name is drawn with from now on, sent so that displays caching per name draw it again
         default_specs = PaletteEntrySpecs(
             *(AttrSpec(DEFAULT, DEFAULT, colors) for colors in (16, 1, 88, 256, 16777216))
         )
-        for name in removed:
-            signals.emit_signal(self, UPDATE_PALETTE_ENTRY, name, *default_specs)
-            del self._palette[name]
-            self._resolved_attrs.clear()
+        signals.emit_signal(self, UPDATE_PALETTE_ENTRY, name, *default_specs)
+        del self._palette[name]
+        self._resolved_attrs.clear()
 
     def register_palette_entry(
         self,
