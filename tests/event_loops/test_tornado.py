@@ -34,7 +34,11 @@ class TornadoEventLoopTest(unittest.TestCase, EventLoopTestMixin, MainLoopTestMi
     def setUp(self):
         from tornado.ioloop import IOLoop
 
-        self.evl = urwid.TornadoEventLoop(IOLoop())
+        # Not made current: that calls asyncio.get_event_loop(), which before Python 3.14 creates a default loop when
+        # none is set, and the IOLoop keeps that loop to restore it on close, where nothing ever closes it.
+        native = IOLoop(make_current=False)
+        self.addCleanup(native.close)
+        self.evl = urwid.TornadoEventLoop(native)
 
     def _asyncio_loop(self) -> asyncio.AbstractEventLoop:
         """Return the asyncio loop under the event loop's IOLoop."""
@@ -121,7 +125,7 @@ class TornadoNativeAlarmTest(unittest.TestCase):
         from tornado.platform.asyncio import AsyncIOLoop
 
         self.loop = asyncio.new_event_loop()
-        self.native = AsyncIOLoop(asyncio_loop=self.loop)
+        self.native = AsyncIOLoop(asyncio_loop=self.loop, make_current=False)  # as in TornadoEventLoopTest
         self.evl = urwid.TornadoEventLoop(self.native)
         self.addCleanup(self.native.close)
 
@@ -223,7 +227,7 @@ class TornadoOpaqueAlarmTest(unittest.TestCase):
                     super().remove_timeout(timer)
 
         self.loop = asyncio.new_event_loop()
-        self.native = OpaqueIOLoop(asyncio_loop=self.loop)
+        self.native = OpaqueIOLoop(asyncio_loop=self.loop, make_current=False)  # as in TornadoEventLoopTest
         self.evl = urwid.TornadoEventLoop(self.native)
         self.addCleanup(self.native.close)
 
