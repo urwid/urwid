@@ -497,7 +497,8 @@ It overrides the methods below, and :class:`MainLoop` calls them as described fo
 - :meth:`~BaseScreen.clear` makes the next draw repaint the whole screen, and does nothing by default.
   :class:`MainLoop` calls it for the ``'redraw screen'`` command and after :meth:`MainLoop.paused`.
 
-The palette methods, :meth:`~BaseScreen.register_palette` and :meth:`~BaseScreen.register_palette_entry`,
+The palette methods, :meth:`~BaseScreen.register_palette`, :meth:`~BaseScreen.register_palette_entry`
+and :meth:`~BaseScreen.remove_palette_entry`,
 and the attribute lookup with :meth:`~BaseScreen.resolve_attr` are inherited.
 :class:`MainLoop` passes its ``palette`` argument to :meth:`~BaseScreen.register_palette`.
 
