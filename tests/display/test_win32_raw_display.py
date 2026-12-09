@@ -828,6 +828,29 @@ class TestTitle(unittest.TestCase):
         set_title.assert_not_called()
         self.assertEqual("\x1b[22;0t\x1b]2;app\x07\x1b[23;0t", "".join(written))
 
+    def test_stop_sequence_leaves_out_what_the_console_api_restores(self) -> None:
+        """A console's title comes back through the console API, so the stop sequence carries no title pop.
+
+        Outside a console it does, and a console without VT processing gets no sequences at all.
+        """
+        for label, console in (("console", True), ("terminal emulator", False)):
+            with self.subTest(label):
+                s = _win32_raw_display.Screen()
+                s.term = "xterm-256color"
+                s._title_saved = True
+                with mock.patch.object(s, "_console_mode_active", console), mock.patch.object(s, "_started", True):
+                    sequence = s.stop_sequence()
+                self.assertEqual(not console, escape.TITLE_POP in sequence)
+                self.assertIn(escape.SHOW_CURSOR, sequence)
+                # the console reader reports resizes, and the screen never sets the terminal's mode 2048
+                self.assertTrue(s._in_band_resize)
+                self.assertNotIn(escape.PrivateMode.IN_BAND_RESIZE.disable_seq, sequence)
+
+        s = _win32_raw_display.Screen()
+        s._console_without_vt = True
+        with mock.patch.object(s, "_started", True):
+            self.assertEqual("", s.stop_sequence())
+
 
 @unittest.skipUnless(IS_WINDOWS, "_win32_raw_display needs the Windows console API")
 class TestColorProbe(unittest.TestCase):

@@ -15,6 +15,9 @@ from tests.display.posix_raw_display.util import (
 )
 from urwid.display import escape
 
+if typing.TYPE_CHECKING:
+    from collections.abc import Callable
+
 if not IS_WINDOWS:
     import pty
     import termios
@@ -118,6 +121,90 @@ class TestStartStop(unittest.TestCase):
             s.write = written.append
             s._write_alternate_scroll(restore=True)
             self.assertEqual([], written)
+
+    def test_stop_sequence_is_what_stop_writes(self) -> None:
+        """``stop_sequence()`` returns what the next ``stop()`` writes, changes nothing, and is empty when stopped."""
+
+        def kitty(s: Screen) -> None:
+            s.modes.kitty_keyboard = True
+
+        def linux(s: Screen) -> None:
+            s.term = "linux"
+
+        def changed_palette(s: Screen) -> None:
+            s.modify_terminal_palette([(1, 255, 0, 0)])
+
+        def reported_alternate_scroll(s: Screen) -> None:
+            s._alternate_scroll_reported = False
+
+        def modify_other_keys(s: Screen) -> None:
+            s.modes.kitty_keyboard = False
+            s.modes.modify_other_keys = True
+
+        def fbterm(s: Screen) -> None:
+            s.term = "fbterm"
+
+        def in_band_resize(s: Screen) -> None:
+            s._set_in_band_resize(True)
+
+        def hyperlinks(s: Screen) -> None:
+            s.set_terminal_properties(hyperlinks=True)
+
+        def nothing(_s: Screen) -> None:
+            pass
+
+        # name, screen options, set-up before start, set-up after start, a sequence the result must contain
+        cases: tuple[
+            tuple[str, dict[str, typing.Any], Callable[[Screen], None], Callable[[Screen], None], str], ...
+        ] = (
+            ("plain", {}, nothing, nothing, escape.SHOW_CURSOR),
+            (
+                "modes",
+                {"bracketed_paste_mode": True, "focus_reporting": True},
+                nothing,
+                nothing,
+                escape.PrivateMode.BRACKETED_PASTE.disable_seq + escape.PrivateMode.FOCUS_REPORTING.disable_seq,
+            ),
+            ("kitty keyboard", {"extended_keys": True}, kitty, nothing, escape.KITTY_KEYBOARD_POP),
+            ("palette", {}, nothing, changed_palette, f"{escape.OSC}104;1{escape.ST}"),
+            ("linux palette", {}, linux, changed_palette, escape.LINUX_RESET_PALETTE),
+            ("title", {}, nothing, lambda s: s.set_title("app"), escape.TITLE_POP),
+            (
+                "alternate scroll",
+                {"alternate_scroll": True},
+                nothing,
+                reported_alternate_scroll,
+                escape.PrivateMode.ALTERNATE_SCROLL.disable_seq,
+            ),
+            ("mouse", {}, nothing, lambda s: s.set_mouse_tracking(), escape.MOUSE_TRACKING_OFF),
+            (
+                "modify other keys",
+                {"extended_keys": True},
+                modify_other_keys,
+                nothing,
+                escape.set_modify_other_keys(None),
+            ),
+            ("fbterm palette", {}, fbterm, changed_palette, escape.SHOW_CURSOR),
+            ("in-band resize", {}, nothing, in_band_resize, escape.PrivateMode.IN_BAND_RESIZE.disable_seq),
+            ("hyperlinks", {}, hyperlinks, nothing, escape.HYPERLINK_CLOSE),
+        )
+        for name, options, before_start, after_start, expected in cases:
+            with self.subTest(name):
+                s = make_screen(**options)
+                before_start(s)
+                written: list[str] = []
+                s.write = written.append
+                s.flush = lambda: None
+                self.assertEqual("", s.stop_sequence())
+                s.start(alternate_buffer=name != "plain")
+                after_start(s)
+                sequence = s.stop_sequence()
+                self.assertIn(expected, sequence)
+                self.assertEqual(sequence, s.stop_sequence())
+                written.clear()
+                s.stop()
+                self.assertEqual("".join(written), sequence)
+                self.assertEqual("", s.stop_sequence())
 
     @mock.patch("termios.tcsetattr")
     @mock.patch("termios.tcgetattr")
