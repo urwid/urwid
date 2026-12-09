@@ -80,6 +80,28 @@ class TableOptionsTest(unittest.TestCase):
         self.assertIn("\u2588", "".join(line[-1] for line in lines[1:]))
         self.assertEqual("A B ", lines[0])
 
+    def test_scrollbar_not_drawn_for_rows_that_fit_only_without_it(self) -> None:
+        """With scrollbar=None, rows that fit the full width draw no bar, though the bar's column would wrap one.
+
+        This holds in a box as tall as the flow rows, and at a flow size limited by ``max_rows``.
+        """
+        for max_rows, size in ((None, (10, 2)), (2, (10,))):
+            with self.subTest(max_rows=max_rows):
+                table = urwid.Table(
+                    [Column("A", min_width=1), Column("B", width=(urwid.WHSettings.WEIGHT, 1))],
+                    header=False,
+                    scrollbar=None,
+                    max_rows=max_rows,
+                )
+                table.body.extend(
+                    [
+                        urwid.TableRow(table.layout, (urwid.Text("title row"),), selectable=False, span=True),
+                        urwid.TableRow(table.layout, (urwid.Text("a"), urwid.Text("12345678"))),
+                    ]
+                )
+                self.assertEqual(2, table.rows((10,)))
+                self.assertEqual(["title row ", "a 12345678"], render_text(table, size))
+
     def test_scrollbar_options(self) -> None:
         """The scrollbar options reach the scrollbar: its characters, width, end markers and attributes."""
         table = urwid.Table(
