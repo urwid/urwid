@@ -201,6 +201,38 @@ class TestScrollable(unittest.TestCase):
 
         self.assertEqual("x", widget.keypress(size, "x"))
 
+    def test_keys_reach_a_selectable_widget_whatever_the_last_render(self) -> None:
+        """A selectable widget gets its keys before any render and after one out of focus, fitting the view or not."""
+        size = (10, 3)
+        for text in ("abc", "\n".join("abcdefgh")):
+            for render_focus in (None, False, True):
+                with self.subTest(lines=text.count("\n") + 1, render_focus=render_focus):
+                    edit = urwid.Edit(edit_text=text, multiline=True)
+                    widget = urwid.Scrollable(edit)
+                    if render_focus is not None:
+                        widget.render(size, render_focus)
+                    self.assertIsNone(widget.keypress(size, "x"))
+                    self.assertEqual(text + "x", edit.edit_text)
+
+    def test_keys_reach_a_fitting_selectable_widget_without_a_cursor(self) -> None:
+        """A selectable widget that shows no cursor even in focus gets its keys while it fits the view."""
+
+        class NoCursorWidget(urwid.Text):
+            _selectable = True
+
+            def keypress(self, size: tuple[int], key: str) -> str | None:
+                self.set_text(self.text + key)
+                return None
+
+        size = (10, 3)
+        for render_focus in (False, True):
+            with self.subTest(render_focus=render_focus):
+                inner = NoCursorWidget("a")
+                widget = urwid.Scrollable(inner)
+                widget.render(size, render_focus)
+                self.assertIsNone(widget.keypress(size, "x"))
+                self.assertEqual("ax", inner.text)
+
     def test_keypress_forwarded_follows_cursor_out_of_view(self):
         """The view follows a cursor that keys move past its top or bottom row."""
         edit = urwid.Edit("", "\n".join(f"line{index}" for index in range(20)), multiline=True)
