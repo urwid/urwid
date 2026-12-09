@@ -180,6 +180,21 @@ class Screen(_raw_display_base.Screen):
         if saved_title is not None:
             _win32.SetConsoleTitleW(saved_title)
 
+    def _saved_title_sequence(self) -> str:
+        """Return what gives the terminal back its saved title; a console's title comes back through the console API."""
+        return "" if self._console_mode_active else super()._saved_title_sequence()
+
+    def stop_sequence(self) -> str:
+        """Return the escape sequences :meth:`stop` would write now, ``""`` on a console without VT processing.
+
+        :returns: the sequences; see :meth:`urwid.display.raw.Screen.stop_sequence`.
+        """
+        return "" if self._console_without_vt else super().stop_sequence()
+
+    def _in_band_resize_restore_sequence(self) -> str:
+        """Return nothing: the console reader reports resizes, and the screen never sets the terminal's mode 2048."""
+        return ""
+
     def _write_title(self, title: str) -> None:
         """Set the console title through the console API.
 

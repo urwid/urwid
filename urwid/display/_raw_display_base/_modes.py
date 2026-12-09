@@ -188,12 +188,33 @@ class _ModesScreen(_AttributesScreen):  # pylint: disable=abstract-method  # a p
         """
         if self.modes.alternate_scroll is None or (restore and not self._alternate_scroll_written):
             return
-        self._alternate_scroll_written = not restore
-        if restore and self._alternate_scroll_reported is None:
+        if restore:
+            sequence = self._alternate_scroll_restore_sequence()
+            self._alternate_scroll_written = False
+            if sequence:
+                self.write(sequence)
             return
-        enable = self._alternate_scroll_reported if restore else self.modes.alternate_scroll
+        self._alternate_scroll_written = True
         mode = escape.PrivateMode.ALTERNATE_SCROLL
-        self.write(mode.enable_seq if enable else mode.disable_seq)
+        self.write(mode.enable_seq if self.modes.alternate_scroll else mode.disable_seq)
+
+    def _alternate_scroll_restore_sequence(self) -> str:
+        """Return what sets the alternate scroll mode back to the state the terminal reported.
+
+        :returns: the sequence, or ``""`` when there is nothing to set back, as :meth:`_write_alternate_scroll` says.
+        """
+        if (
+            self.modes.alternate_scroll is None
+            or not self._alternate_scroll_written
+            or self._alternate_scroll_reported is None
+        ):
+            return ""
+        mode = escape.PrivateMode.ALTERNATE_SCROLL
+        return mode.enable_seq if self._alternate_scroll_reported else mode.disable_seq
+
+    def _in_band_resize_restore_sequence(self) -> str:
+        """Return what switches the in-band resize notifications off, ``""`` while the screen has them off."""
+        return escape.PrivateMode.IN_BAND_RESIZE.disable_seq if self._in_band_resize else ""
 
     def _set_in_band_resize(self, enable: bool) -> None:
         """Switch the terminal's in-band resize notifications (DEC private mode 2048) on or off.
@@ -416,14 +437,22 @@ class _ModesScreen(_AttributesScreen):  # pylint: disable=abstract-method  # a p
         them, the capability queries included, are sent again on the next start.
         The rendition probe ends with the run, and a reply to it that arrives later is dropped.
         """
-        if self._keyboard_protocol_enabled == "kitty":
-            self.write(escape.KITTY_KEYBOARD_POP)
-        elif self._keyboard_protocol_enabled == "modify other keys":
-            self.write(escape.set_modify_other_keys(self._modify_other_keys_reported))
+        sequence = self._keyboard_protocol_restore_sequence()
+        # before the write, as for the title: a stop that is interrupted and run again must not pop the flags twice
         self._keyboard_protocol_enabled = None
+        if sequence:
+            self.write(sequence)
         self._keyboard_query_pending = False
         self._capability_query_pending = False
         self._color_probe = _ColorProbe.FINISHED
+
+    def _keyboard_protocol_restore_sequence(self) -> str:
+        """Return what restores the keyboard protocol state the screen changed, ``""`` when it changed none."""
+        if self._keyboard_protocol_enabled == "kitty":
+            return escape.KITTY_KEYBOARD_POP
+        if self._keyboard_protocol_enabled == "modify other keys":
+            return escape.set_modify_other_keys(self._modify_other_keys_reported)
+        return ""
 
     def _drop_past_end_mouse_events(self, codes: _DecodedInput) -> _DecodedInput:
         """Drop the mouse events at a position an X10 report cannot carry, when the terminal has no SGR reports.
@@ -455,6 +484,59 @@ class _ModesScreen(_AttributesScreen):  # pylint: disable=abstract-method  # a p
         finally:
             self._mouse_tracking_enabled = mouse_tracking_requested
 
+        self.write(self._restore_buffer_sequence())
+        self.flush()
+        # a later start that fails before switching screens has no alternate screen to leave, and drew nothing
+        self._alternate_buffer = False
+        self._start_complete = False
+        # leaving the alternate screen restores the G1 the terminal had before, and whatever runs before the next
+        # start can reset the character sets, so G1 is designated again then
+        self._setup_G1_done = False
+
+    def stop_sequence(self) -> str:
+        """Return the escape sequences :meth:`stop` would write now, without writing them.
+
+        It serves a program that gives up waiting for the thread that runs the screen, and so writes the sequences
+        to the terminal itself.
+        The sequences restore what the screen changed: the modes it set, the keyboard protocol, the palette entries,
+        the title on the terminal's title stack and the alternate screen.
+        They also show the cursor again.
+        Nothing in the screen changes, so a later :meth:`stop` still writes them.
+        The terminal settings (termios), the signal handlers and what the console API sets on Windows, such as a
+        console title, are not part of them.
+
+        .. warning::
+            Call it only while the screen's thread is stopped or hangs, and does not go on with its stop.
+            While that thread changes the screen, the result can mix states from before and after a change, and a
+            stop it finishes writes the sequences again: the title and the kitty keyboard flags are stacks, so a
+            second pop removes an entry the terminal had before the screen started.
+            Bytes the screen wrote but did not flush yet are not part of the result.
+            The screen's thread may have stopped inside a sequence, which a CAN control character (0x18) written before
+            the result ends.
+
+        :returns: the sequences, ``""`` while the screen has not changed the terminal.
+        """
+        if not self._started:
+            return ""
+        parts = []
+        if self.modes.bracketed_paste:
+            parts.append(escape.PrivateMode.BRACKETED_PASTE.disable_seq)
+        if self.modes.focus_reporting:
+            parts.append(escape.PrivateMode.FOCUS_REPORTING.disable_seq)
+        parts.append(self._in_band_resize_restore_sequence())
+        parts.append(self._alternate_scroll_restore_sequence())
+        # in the order of the stop: the kitty keyboard flags are kept per screen, so before the alternate screen is left
+        parts.append(self._keyboard_protocol_restore_sequence())
+        # the Linux console's palette reset has no terminator, so the sequences after it end it
+        parts.append(self._palette_reset_sequence())
+        if self._title_saved:
+            parts.append(self._saved_title_sequence())
+        parts.append(escape.MOUSE_TRACKING_OFF)
+        parts.append(self._restore_buffer_sequence())
+        return "".join(parts)
+
+    def _restore_buffer_sequence(self) -> str:
+        """Return what resets the attributes, leaves the alternate screen below the last frame, and shows the cursor."""
         move_cursor = ""
         # a start that failed drew nothing, so the cursor stays where it is
         if self.maxrow is not None and self._start_complete:
@@ -468,14 +550,7 @@ class _ModesScreen(_AttributesScreen):  # pylint: disable=abstract-method  # a p
             move_cursor += escape.PrivateMode.ALTERNATE_SCREEN_BUFFER.disable_seq
         # an application's own "U" run, or a partly written frame, can leave a hyperlink open
         close = escape.HYPERLINK_CLOSE if self._terminal_properties.hyperlinks else ""
-        self.write(close + self._attrspec_to_escape(AttrSpec("", "")) + escape.SI + move_cursor + escape.SHOW_CURSOR)
-        self.flush()
-        # a later start that fails before switching screens has no alternate screen to leave, and drew nothing
-        self._alternate_buffer = False
-        self._start_complete = False
-        # leaving the alternate screen restores the G1 the terminal had before, and whatever runs before the next
-        # start can reset the character sets, so G1 is designated again then
-        self._setup_G1_done = False
+        return close + self._attrspec_to_escape(AttrSpec("", "")) + escape.SI + move_cursor + escape.SHOW_CURSOR
 
     def _forget_stop_state(self) -> None:
         """Clear the state the stop steps clear, for a stop whose output failed before they all ran.
@@ -506,21 +581,27 @@ class _ModesScreen(_AttributesScreen):  # pylint: disable=abstract-method  # a p
         """
         if not self._modified_palette_entries:
             return
-        if _is_linux_console(self.term):
-            self.write(escape.LINUX_RESET_PALETTE)
+        if sequence := self._palette_reset_sequence():
+            self.write(sequence)
             self.flush()
-            self._modified_palette_entries.clear()
-            return
+        self._modified_palette_entries.clear()
+
+    def _palette_reset_sequence(self) -> str:
+        """Return what resets the palette entries modify_terminal_palette() changed.
+
+        :returns: the sequence, ``""`` when no entry changed or on fbterm, which has no reset.
+        """
+        # one read of the set: OSC 104 with no index would reset the whole palette
+        entries = sorted(self._modified_palette_entries)
+        if not entries:
+            return ""
+        if _is_linux_console(self.term):
+            return escape.LINUX_RESET_PALETTE
         if self.term.lower() == "fbterm":
             # fbterm's palette-modification escape (used in modify_terminal_palette) has no
             # known reset counterpart, so there is nothing safe to send here.
-            self._modified_palette_entries.clear()
-            return
-
-        indexes = ";".join(str(index) for index in sorted(self._modified_palette_entries))
-        self.write(f"{escape.OSC}104;{indexes}{escape.ST}")
-        self.flush()
-        self._modified_palette_entries.clear()
+            return ""
+        return f"{escape.OSC}104;{';'.join(str(index) for index in entries)}{escape.ST}"
 
     def set_title(self, title: str | None) -> None:
         """Set the window title of the terminal.
@@ -575,7 +656,11 @@ class _ModesScreen(_AttributesScreen):  # pylint: disable=abstract-method  # a p
 
     def _restore_saved_title(self) -> None:
         """Give the terminal back the window title :meth:`_save_title` saved."""
-        self.write(escape.TITLE_POP)
+        self.write(self._saved_title_sequence())
+
+    def _saved_title_sequence(self) -> str:
+        """Return what gives the terminal back the window title :meth:`_save_title` saved."""
+        return escape.TITLE_POP
 
     def _write_title(self, title: str) -> None:
         """Write *title*, which has no control characters, as the terminal's window title."""

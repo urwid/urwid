@@ -557,6 +557,13 @@ class Screen(_raw_display_base.Screen):
             raise
         self._lifecycle = _Lifecycle(stopped_state, None)
 
+    def stop_sequence(self) -> str:
+        """Return the escape sequences :meth:`stop` would write now, ``""`` before the start changed the terminal.
+
+        :returns: the sequences; see the base class.
+        """
+        return super().stop_sequence() if self._terminal_changed else ""
+
     def _restore_terminal(self) -> None:
         """Undo what the start changed: the signal handlers, the terminal modes and the terminal settings."""
         # published before anything changes, so a request now is not told the screen has let the terminal go

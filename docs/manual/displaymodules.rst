@@ -239,6 +239,27 @@ so that Ctrl+Z arrives as a key.
 Overriding :meth:`~urwid.display.raw.Screen.signal_init` and
 :meth:`~urwid.display.raw.Screen.signal_restore` to do nothing has the same effect.
 
+An application that gives up waiting for the loop's thread, for example one that hangs in a callback,
+cannot stop the screen from its own thread, since the screen belongs to the loop's thread.
+:meth:`~urwid.display.raw.Screen.stop_sequence` returns the escape sequences the screen's stop would write,
+without writing them or changing the screen, so the application writes them to the terminal itself and restores
+the terminal settings it saved before the screen started.
+It writes through a descriptor of its own that does not block, since the loop's thread can hold the lock of
+``sys.stdout`` or wait in a write to a terminal that stopped reading::
+
+    saved = termios.tcgetattr(sys.stdin.fileno())
+    ...
+    thread.join(timeout=5)
+    if thread.is_alive():
+        termios.tcsetattr(sys.stdin.fileno(), termios.TCSANOW, saved)
+        fd = os.open("/dev/tty", os.O_WRONLY | os.O_NONBLOCK | os.O_NOCTTY)
+        try:
+            os.write(fd, screen.stop_sequence().encode())
+        except BlockingIOError:
+            pass  # the terminal takes nothing, so it keeps the screen's modes
+        finally:
+            os.close(fd)
+
 
 .. _suspend-off-main-thread:
 
