@@ -251,7 +251,8 @@ class _TableArrange(Widget, WidgetContainerMixin[int]):  # pylint: disable=abstr
         elif self._scrollbar:
             bar = True
         else:
-            content = max(maxcol - bar_width, natural)
+            # measured at the full width: rows that fit there need no bar, even where the bar's columns would wrap them
+            content = max(maxcol, natural)
             bar = limit is not None and self._body_rows(content, limit) > limit
 
         visible = max(maxcol - bar_width, 0) if bar else maxcol
