@@ -288,9 +288,25 @@ class Scrollable(WidgetDecoration[WrappedScrollWidget]):
         trim_left = self._resolve_trim_left(maxcol, canv_cols, canv_full.cursor)
         # A scroll key moves the view once: at the render that follows it.
         self._scroll_action = None
+        # Decided before the early return below, so that content which fits the view gets its keys as well.
+        # A widget with a cursor gets every key first, also while its cursor is scrolled out of view:
+        # a key it handles moves the cursor, and the next render scrolls back to it.
         if canv_full.cursor is not None:
             self._cursor_seen = canv_full.cursor
             self._forward_keypress = True
+        else:
+            # Original widget does not have a cursor, but may be selectable
+
+            # FIXME: Using ow.selectable() is bad because the original
+            # widget may be selectable because it's a container widget with
+            # a key-grabbing widget that is scrolled out of view.
+            # ow.selectable() returns True anyway because it doesn't know
+            # how we trimmed our canvas.
+            #
+            # To fix this, we need to resolve ow.focus and somehow
+            # ask canv whether it contains bits of the focused widget.  I
+            # can't see a way to do that.
+            self._forward_keypress = ow.selectable()
 
         if canv_cols <= maxcol and canv_rows <= maxrow:
             # Canvas is small enough to fit without trimming.
@@ -316,36 +332,19 @@ class Scrollable(WidgetDecoration[WrappedScrollWidget]):
             if not (0 <= cursrow < maxrow and 0 <= curscol < maxcol):
                 canv.cursor = None
 
-        # A widget with a cursor gets every key first, also while its cursor is scrolled out of view:
-        # a key it handles moves the cursor, and the next render scrolls back to it.
-        if canv_full.cursor is not None:
-            # Reset cursor position on page/up down scrolling
-            if canv.cursor is None and getattr(ow, "automove_cursor_on_scroll", False):
-                if not self._automove_warned:
-                    self._automove_warned = True
-                    _deprecation.warn(
-                        "Setting automove_cursor_on_scroll on the widget wrapped by Scrollable is deprecated. "
-                        "There is no replacement: set the focus position of the container in the application instead.",
-                        since="5.3.0",
-                        removed_in="7.0",
-                        category=PendingDeprecationWarning,
-                    )
-                with contextlib.suppress(Exception):
-                    automove_cursor()
-
-        else:
-            # Original widget does not have a cursor, but may be selectable
-
-            # FIXME: Using ow.selectable() is bad because the original
-            # widget may be selectable because it's a container widget with
-            # a key-grabbing widget that is scrolled out of view.
-            # ow.selectable() returns True anyway because it doesn't know
-            # how we trimmed our canvas.
-            #
-            # To fix this, we need to resolve ow.focus and somehow
-            # ask canv whether it contains bits of the focused widget.  I
-            # can't see a way to do that.
-            self._forward_keypress = ow.selectable()
+        # Reset cursor position on page/up down scrolling
+        if canv_full.cursor is not None and canv.cursor is None and getattr(ow, "automove_cursor_on_scroll", False):
+            if not self._automove_warned:
+                self._automove_warned = True
+                _deprecation.warn(
+                    "Setting automove_cursor_on_scroll on the widget wrapped by Scrollable is deprecated. "
+                    "There is no replacement: set the focus position of the container in the application instead.",
+                    since="5.3.0",
+                    removed_in="7.0",
+                    category=PendingDeprecationWarning,
+                )
+            with contextlib.suppress(Exception):
+                automove_cursor()
 
         return canv
 
@@ -358,6 +357,7 @@ class Scrollable(WidgetDecoration[WrappedScrollWidget]):
 
         The wrapped widget gets the key when it has a cursor, also one scrolled out of view,
         when it is selectable and shows no cursor, and always with :attr:`force_forward_keypress`.
+        Before the first render, a selectable wrapped widget gets the key.
         A key it handles brings its cursor back into view at the next render.
         A scrolling key that would not move the view is returned, so that a container can move the focus instead.
         That is a key towards an end the view already shows, or any scrolling key while the content fits,
@@ -369,8 +369,9 @@ class Scrollable(WidgetDecoration[WrappedScrollWidget]):
         from urwid.command_map import Command
 
         # Maybe offer key to original widget
-        if self._forward_keypress or self.force_forward_keypress:
-            ow = self._original_widget
+        ow = self._original_widget
+        forward = ow.selectable() if self._forward_keypress is None else self._forward_keypress
+        if forward or self.force_forward_keypress:
             ow_size = self._get_original_widget_size(size, True)
             if (handled := ow.keypress(ow_size, key)) is not None:  # type: ignore[arg-type]
                 key = handled
