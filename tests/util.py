@@ -10,6 +10,7 @@ import typing
 import unittest.mock
 
 import urwid
+import urwid.testing
 
 if typing.TYPE_CHECKING:
     import weakref
@@ -338,6 +339,22 @@ def external_loop(
         handle_mouse=False,
         **kwargs,
     )
+
+
+class StartRecordingScreen(urwid.testing.ScriptedScreen):
+    """Unscripted screen that records the arguments of each :meth:`_start` and can fail the next one."""
+
+    def __init__(self) -> None:
+        super().__init__(inputs=None)
+        self.start_calls: list[tuple[tuple[typing.Any, ...], dict[str, typing.Any]]] = []
+        self.fail_next_start = False
+
+    def _start(self, *args: typing.Any, **kwargs: typing.Any) -> None:
+        """Record the arguments, and raise :exc:`OSError` once when :attr:`fail_next_start` is set."""
+        self.start_calls.append((args, kwargs))
+        if self.fail_next_start:
+            self.fail_next_start = False
+            raise OSError("start failed")
 
 
 class NonExternalLoopScreen(urwid.BaseScreen):

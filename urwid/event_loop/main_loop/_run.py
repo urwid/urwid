@@ -264,8 +264,9 @@ class _MainLoopRun(_MainLoopInput):
         A screen that is not started is left alone on both sides of the block.
         An unfinished mouse drag ends on entry, since its release goes to the other program:
         each :meth:`subscribe_mouse_release` callback is called with ``None``.
-        The screen is restarted the way :meth:`start` starts it:
-        an application that started its screen with ``alternate_buffer=False`` comes back in the alternate buffer.
+        The screen is restarted with the arguments of its last start, as a call to
+        :meth:`BaseScreen.start() <urwid.display.common.BaseScreen.start>` without arguments restarts it:
+        a screen started with ``alternate_buffer=False`` comes back in the normal buffer.
 
         Run an editor on a file:
 

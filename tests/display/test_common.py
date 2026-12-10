@@ -3,6 +3,7 @@ from __future__ import annotations
 import typing
 import unittest
 
+from tests.util import StartRecordingScreen
 from urwid import LayeredAttr, signals
 from urwid.display import common
 from urwid.display.common import (
@@ -978,3 +979,50 @@ class PaletteTest(unittest.TestCase):
                     self.screen.register_palette(palette, replace=True)  # type: ignore[arg-type]
                 self.assertEqual([None, "title", "body", "alias"], list(self.screen.palette))
                 self.assertEqual(AttrSpec("white", "black"), self.screen.palette["body"][0])
+
+
+class StartArgumentsTest(unittest.TestCase):
+    """Tests for the arguments BaseScreen.start() passes to _start() and records for a start without arguments."""
+
+    _cases: typing.ClassVar[
+        tuple[tuple[str, list[tuple[str, tuple[typing.Any, ...], dict[str, typing.Any]]], list[typing.Any]], ...]
+    ] = (
+        (
+            "bare start repeats the last arguments",
+            [("start", (1,), {"x": 2}), ("stop", (), {}), ("start", (), {})],
+            [((1,), {"x": 2}), ((1,), {"x": 2})],
+        ),
+        ("never started screen gets none", [("start", (), {})], [((), {})]),
+        (
+            "new arguments replace the record",
+            [("start", (1,), {"x": 2}), ("stop", (), {}), ("start", (3,), {}), ("stop", (), {}), ("start", (), {})],
+            [((1,), {"x": 2}), ((3,), {}), ((3,), {})],
+        ),
+        (
+            "start on a started screen calls nothing and keeps the record",
+            [("start", (1,), {}), ("start", (4,), {}), ("stop", (), {}), ("start", (), {})],
+            [((1,), {}), ((1,), {})],
+        ),
+        (
+            "start after a failed start repeats its arguments",
+            [("failing start", (5,), {}), ("start", (), {})],
+            [((5,), {}), ((5,), {})],
+        ),
+    )
+
+    def test_start_arguments(self) -> None:
+        """Pass the given arguments to _start(), or the recorded ones when none are given."""
+        for label, steps, expected in self._cases:
+            with self.subTest(label):
+                screen = StartRecordingScreen()
+                for step, args, kwargs in steps:
+                    if step == "stop":
+                        screen.stop()
+                    elif step == "failing start":
+                        screen.fail_next_start = True
+                        with self.assertRaises(OSError):
+                            screen.start(*args, **kwargs)
+                        self.assertFalse(screen.started)
+                    else:
+                        screen.start(*args, **kwargs)
+                self.assertEqual(expected, screen.start_calls)

@@ -166,6 +166,9 @@ or from a call to :meth:`~urwid.display.raw.Screen.notify_resize`.
 :meth:`~urwid.display.raw.Screen.start` takes one argument, ``alternate_buffer``, which is ``True`` by default.
 With ``alternate_buffer=False`` the screen draws in the terminal's normal buffer instead of switching to the
 alternate screen.
+A later :meth:`~urwid.display.raw.Screen.start` without the argument keeps the buffer of the last start,
+so a screen stopped and started again, as :meth:`MainLoop.paused` and :meth:`MainLoop.pause` do,
+stays in the buffer it was started in.
 
 
 .. _raw-screen-windows:
