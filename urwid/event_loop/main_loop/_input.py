@@ -390,7 +390,7 @@ class _MainLoopInput(_MainLoopThreads):
         A subclass may override this method instead of passing *resized*.
 
         It is called *resize_delay* seconds after the last resize of a series, once, with the size read then.
-        A size that changed while :meth:`paused` held the terminal is reported the same way,
+        A size that changed while :meth:`paused` or :meth:`pause` handed the terminal over is reported the same way,
         when the size was known before it.
         The widgets meanwhile render at every new size, so the screen stays correct while it changes.
 
