@@ -186,7 +186,16 @@ A screen made with ``alternate_buffer=False`` draws in the terminal's normal buf
 
 The frames start on the row the cursor is on at the start, below what was printed before, and scroll the terminal
 when they reach past its last row.
+A frame ends at its last row that shows something: text, a background color other than the default one,
+or the cursor.
+Blank rows in the default attributes below that row are not drawn, and the rows a shorter frame gives up are erased.
 The stop leaves the cursor in the first column below the frame, so what is printed after it follows the frame.
+
+Some terminals, such as kitty, tmux and VTE, wrap the rows already on the screen again when the window's width changes,
+which moves the frame's rows.
+So after a width change the screen scrolls every visible row into the terminal's history
+and draws the next frame from the first row.
+The earlier frame stays in the history above it.
 
 :meth:`~urwid.display.raw.Screen.start` takes the same choice as its one argument.
 The buffer of a start is, in this order:

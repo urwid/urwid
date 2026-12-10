@@ -424,6 +424,24 @@ class TestNormalBufferDraw(unittest.TestCase):
 
         self.assertEqual(["shell", "", "x", ""], terminal.text)
 
+    def test_blank_row_with_a_background_is_drawn(self) -> None:
+        """A blank row with a background color is drawn between two text rows and as the last row of the frame.
+
+        A blank row in the default attributes below the text is left out.
+        """
+        s = urwid.display.raw.Screen()
+        s._rows_used = 0
+        s.register_palette_entry("bar", "default", "dark blue")
+        terminal = LineTerminal(["shell"], 6, 10)
+        bar = urwid.AttrMap(urwid.Divider(), "bar")
+        pile = urwid.Pile([urwid.Text("a"), bar, urwid.Text("b"), bar, urwid.Divider()])
+
+        terminal.write(draw(s, pile.render((10,))))
+
+        self.assertEqual(["shell", "a", "", "b", "", ""], terminal.text)
+        self.assertEqual([2, 4], terminal.styled_rows)
+        self.assertEqual(3, s._rows_used)
+
 
 class TestRawDisplayHyperlinks(unittest.TestCase):
     def test_hyperlinks_off_write_no_osc_8(self):

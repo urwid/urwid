@@ -548,12 +548,16 @@ class _ModesScreen(_AttributesScreen):  # pylint: disable=abstract-method  # a p
         """
         move_cursor = ""
         # a start that failed drew nothing, so the cursor stays where it is
-        if self.maxrow is not None and self._start_complete:
+        if self._start_complete:
             if self._rows_used is None:
-                move_cursor = escape.set_cursor_position(0, self.maxrow)
-            else:
-                # the frame used the rows from 0 to _rows_used, and the cursor can be left on a blank row below them
-                move_cursor = escape.CURSOR_HOME_COL + "\n" * (max(self._rows_used, self._cy) - self._cy + 1)
+                if self.maxrow is not None:
+                    move_cursor = escape.set_cursor_position(0, self.maxrow)
+            elif self._frame_terminal_cols is not None:
+                # a frame of this run was written; without one the cursor is still where the start found it
+                # The frame uses the rows from 0 to _rows_used, and the cursor is on row _cy.
+                # A frame shorter than the one before leaves the cursor below its rows, on the last row it erased.
+                below = self._rows_used + 1 - self._cy
+                move_cursor = escape.CURSOR_HOME_COL + ("\n" * below if below > 0 else escape.move_cursor_up(-below))
         if self._alternate_buffer:
             # Below the last frame first: the move lands on its last row and the line feed goes past it.
             # A terminal without an alternate screen drew the frames on its main screen and ignores the switch back,

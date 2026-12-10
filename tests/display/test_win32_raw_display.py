@@ -501,7 +501,7 @@ class TestScreenInput(unittest.TestCase):
         with _console_with_redirected_input(s, None):
             lines = ["shell 1", "shell 2", *normal_buffer_runs(s, terminal)]
 
-        self.assertEqual(lines, terminal.text)
+        self.assertEqual((lines + [""] * 12)[:12], terminal.text)
         self.assertEqual((len(lines) - 1, 0), (terminal.row, terminal.col))
 
     def test_buffer_of_a_start(self) -> None:

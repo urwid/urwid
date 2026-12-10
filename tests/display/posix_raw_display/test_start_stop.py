@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import errno
+import functools
 import itertools
 import os
 import signal
@@ -563,6 +564,86 @@ class TestStartStop(unittest.TestCase):
 
                 self.assertEqual((lines[-height:] + [""] * height)[:height], terminal.text)
                 self.assertEqual((min(len(lines), height) - 1, 0), (terminal.row, terminal.col))
+
+    def test_normal_buffer_stop_without_a_frame_leaves_the_cursor(self) -> None:
+        """A stop in the normal buffer after a start that drew no frame leaves the cursor where the start found it."""
+        written: list[str] = []
+        s = make_screen()
+        s.write = written.append
+        s.flush = lambda: None
+        s.start(alternate_buffer=False)
+        s.maxrow = 10
+        written.clear()
+
+        s.stop()
+
+        self.assertNotIn("\n", "".join(written))
+        self.assertNotIn(escape.CURSOR_HOME_COL, "".join(written))
+
+    def test_normal_buffer_frame_after_a_width_change(self) -> None:
+        """After the terminal's width changes, the frame starts again on the first row.
+
+        The rows that were visible are moved into the history above it.
+        A terminal that wraps its lines again at the new width, as kitty, tmux and VTE do, has moved the earlier
+        frame's rows; one that cuts them, as xterm does, has not. Both show one whole frame.
+        Every visible row is scrolled, also when the application draws fewer rows than the terminal has.
+        """
+        height = 10
+        for rewrap, frame_rows in itertools.product((False, True), (height, 4)):
+            with self.subTest(rewrap=rewrap, frame_rows=frame_rows):
+                terminal = LineTerminal(["shell 1", "shell 2"], height, 10)
+                s = self._normal_buffer_screen(terminal)
+
+                self._draw_letters(s, "abc", 10, frame_rows)
+                terminal.resize(7, rewrap=rewrap)
+                visible = terminal.text
+                self._draw_letters(s, "ABC", 7, frame_rows)
+                s.stop()
+                terminal.write("after\r\n")
+
+                self.assertEqual(["AAAAAAA", "BBBBBBB", "CCCCCCC", "after", *[""] * 6], terminal.text)
+                self.assertEqual((4, 0), (terminal.row, terminal.col))
+                self.assertEqual(visible, terminal.history[-height:])
+
+    def test_normal_buffer_frame_of_another_width_on_the_same_terminal(self) -> None:
+        """A frame drawn at another width while the terminal keeps its width is drawn in place, and nothing scrolls."""
+        terminal = LineTerminal(["shell 1", "shell 2"], 10, 10)
+        s = self._normal_buffer_screen(terminal)
+
+        self._draw_letters(s, "abc", 10, 10)
+        self._draw_letters(s, "ABC", 7, 10)
+
+        self.assertEqual(["shell 1", "shell 2"], terminal.text[:2])
+        self.assertEqual(["AAAAAAA", "BBBBBBB", "CCCCCCC"], [row[:7] for row in terminal.text[2:5]])
+        self.assertEqual([], terminal.history)
+
+    def test_alternate_buffer_frame_reads_no_terminal_size(self) -> None:
+        """A frame on the alternate screen does not read the terminal's size, which only the normal buffer follows."""
+        s = make_screen()
+        s.write = lambda *_a: None
+        s.flush = lambda: None
+        s.start()
+        self.addCleanup(s.stop)
+        self.enterContext(mock.patch.object(s, "_read_cols_rows", side_effect=AssertionError("terminal size read")))
+
+        self._draw_letters(s, "abc", 10, 10)
+
+    def _normal_buffer_screen(self, terminal: LineTerminal) -> Screen:
+        """Start a screen in the normal buffer that writes to *terminal* and reads its size from it."""
+        s = make_screen()
+        s.write = terminal.write
+        s.flush = lambda: None
+        size = functools.partial(lambda model: (model.cols, len(model.screen)), terminal)
+        self.enterContext(mock.patch.object(s, "_read_cols_rows", side_effect=size))
+        s.start(alternate_buffer=False)
+        self.addCleanup(s.stop)
+        return s
+
+    @staticmethod
+    def _draw_letters(screen: Screen, letters: str, cols: int, rows: int) -> None:
+        """Draw one row per letter of *letters*, each *cols* times the letter, at the top of a *rows*-row frame."""
+        pile = urwid.Pile([urwid.Text(letter * cols) for letter in letters])
+        screen.draw_screen((cols, rows), urwid.Filler(pile, "top").render((cols, rows)))
 
     def test_buffer_of_a_start(self) -> None:
         """The argument of a start decides the buffer, then that of the last start given one, then the setting."""
