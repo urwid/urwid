@@ -35,6 +35,18 @@ class EditBasicsTest(unittest.TestCase):
     def test_sizing(self) -> None:
         self.assertEqual(urwid.Edit().sizing(), frozenset([urwid.FLOW]))
 
+    def test_mask_property(self) -> None:
+        edit = urwid.Edit("pw: ", "secret", mask="*")
+        self.assertEqual(edit.mask, "*")
+        self.assertEqual(urwid.testing.render_text(edit, (10,)), ["pw: ******"])
+        edit.mask = None
+        self.assertIsNone(edit.mask)
+        self.assertEqual(urwid.testing.render_text(edit, (10,)), ["pw: secret"])
+        edit.set_mask("#")
+        self.assertEqual(edit.mask, "#")
+        self.assertEqual(urwid.testing.render_text(edit, (10,)), ["pw: ######"])
+        self.assertIsNone(urwid.Edit().mask)
+
     def test_get_text_masked(self) -> None:
         e = urwid.Edit("pw:", "secret", mask="*")
         self.assertEqual(e.get_text(), ("pw:******", []))

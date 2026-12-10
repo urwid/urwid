@@ -789,7 +789,8 @@ These options change what the keys do:
   and with ``expand_tabs=False`` as a tab character.
   Without ``allow_tab`` the key is returned, so a container can move the focus with it.
 - ``mask`` is a character drawn in place of each character of the text, for a password.
-  :attr:`Edit.edit_text` still holds the typed text, and :meth:`Edit.set_mask` changes or removes the mask.
+  :attr:`Edit.edit_text` still holds the typed text, :attr:`Edit.mask` gives the mask, and setting it or
+  :meth:`Edit.set_mask` changes or removes it.
 - ``max_length`` is the longest text allowed, counted in characters.
   A key that would make the text longer inserts nothing and is returned.
   :meth:`Edit.set_edit_text` and :meth:`Edit.insert_text` raise ``ValueError`` for a longer text instead.
