@@ -141,6 +141,37 @@ class RealTerminal:
                 restored(now[4], kept[4]),
             )
 
+    def _kept_while_stopped(self, keys: _SignalKeys, keep: bool | None) -> bool:
+        """Change only what is kept, without changing the terminal.
+
+        It applies to a call with *keep* on a screen that is not running. The next start saves the keys the
+        terminal has then and sets the kept ones, and another program may own the terminal meanwhile.
+        Call it with the keys lock held.
+
+        :param keys: intr, quit, start, stop and susp as given, ``None`` for a key left alone.
+        :param keep: the call's *keep*.
+        :returns: whether the call was such a change; the call then only reads the keys.
+        :raises TypeError: a key is none of ``"undefined"``, an integer that is not a bool, or one byte;
+            nothing is kept then.
+        :raises ValueError: an integer key is outside 0 to 255, which a terminal cannot hold; nothing is kept then.
+        """
+        if keep is None or not isinstance(self, BaseScreen) or self.started:
+            return False
+        for key in keys:
+            # compared by type first: comparing bytes with str raises BytesWarning under `python -bb`
+            valid = (
+                key is None
+                or (isinstance(key, str) and key == "undefined")
+                or (isinstance(key, int) and not isinstance(key, bool))
+                or (isinstance(key, bytes) and len(key) == 1)
+            )
+            if not valid:
+                raise TypeError(f"{key!r} is no signal key")
+            if isinstance(key, int) and not 0 <= key <= 255:
+                raise ValueError(f"{key!r} is no signal key: a terminal holds 0 to 255")
+        self._keep_signal_keys(keys, keep)
+        return True
+
     def _start_signal_keys(self, fileno: int | None = None) -> None:
         """Save the terminal's signal keys for the stop, then set the kept ones.
 
@@ -198,14 +229,18 @@ class RealTerminal:
 
             *quit*, *start*, *stop* and *susp* have no counterpart and are left alone.
             *fileno* is not used: the console input is the one of standard input.
-            *keep* has the meaning it has on other platforms.
+            *keep* has the meaning it has on other platforms, including on a screen that is not running.
 
             :returns: the current settings, in the shape termios reports them so they may be passed back:
                 *intr* is ``b"\x03"`` while Ctrl+C is a signal and ``b"\x00"`` while it is a key,
                 and the other four are ``b"\x00"``; ``None`` when the input is no console.
             :raises OSError: the console refused the new mode.
+            :raises TypeError: on a screen that is not running, a key given with *keep* is no signal key.
+            :raises ValueError: on a screen that is not running, an integer key given with *keep* is outside 0 to 255.
             """
             with self._signal_keys_lock:
+                if self._kept_while_stopped((intr, quit, start, stop, susp), keep):
+                    intr = quit = start = stop = susp = keep = None  # noqa: A001
                 # imported here: this module is imported on every platform, and _win32 binds windll when imported
                 import ctypes
                 import ctypes.wintypes
@@ -271,13 +306,23 @@ class RealTerminal:
             later call with *keep* changes them. ``keep=False`` sets the keys the call names and stops keeping them,
             so passing the keys this method returned before releases what an earlier call kept.
             Without *keep* the kept keys stay as they are.
+            On a screen that is not running, a call with *keep* only changes what is kept and leaves the terminal as
+            it is: the next start saves the keys the terminal has then and sets the kept ones, and its stop puts the
+            saved ones back. So keeping keys before a run and releasing them after it, on the thread that starts and
+            stops the screen, leaves the terminal's own keys. *fileno* has no effect on such a call: kept keys are
+            set on the terminal the screen reads.
             The kept keys are set again also after a start the application does not make itself,
             such as the screen's restart after a suspend.
 
             Without *fileno* it acts on the terminal the screen reads: :data:`sys.stdin`,
             or the input a raw screen was given.
+
+            :raises TypeError: on a screen that is not running, a key given with *keep* is no signal key.
+            :raises ValueError: on a screen that is not running, an integer key given with *keep* is outside 0 to 255.
             """
             with self._signal_keys_lock:
+                if self._kept_while_stopped((intr, quit, start, stop, susp), keep):
+                    intr = quit = start = stop = susp = keep = None  # noqa: A001
                 import termios
 
                 given = (intr, quit, start, stop, susp)
