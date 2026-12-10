@@ -552,7 +552,7 @@ class _ModesScreen(_AttributesScreen):  # pylint: disable=abstract-method  # a p
             if self._rows_used is None:
                 if self.maxrow is not None:
                     move_cursor = escape.set_cursor_position(0, self.maxrow)
-            elif self._frame_cols is not None:
+            elif self._frame_terminal_cols is not None:
                 # a frame of this run was written; without one the cursor is still where the start found it
                 # The frame uses the rows from 0 to _rows_used, and the cursor is on row _cy.
                 # A frame shorter than the one before leaves the cursor below its rows, on the last row it erased.

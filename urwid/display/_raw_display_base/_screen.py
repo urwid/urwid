@@ -70,7 +70,7 @@ class Screen(_InputScreen):  # pylint: disable=abstract-method  # a platform scr
 
         A frame whose write fails is drawn whole again by the next call, even for the same canvas,
         since part of it may have reached the terminal.
-        In the normal buffer, a frame of another width than the one before is drawn from the terminal's first row,
+        In the normal buffer, the first frame after the terminal's width changed is drawn from its first row,
         after the visible rows are scrolled into the terminal's history.
 
         :raises RuntimeError: the screen has not been started.
@@ -221,12 +221,13 @@ class Screen(_InputScreen):  # pylint: disable=abstract-method  # a platform scr
         cy = self._cy
         # the last frame row on the terminal in the normal buffer, which a blank row below it is not drawn after
         rows_used = self._rows_used
-        if rows_used is not None and self._frame_cols not in {None, maxcol}:
+        # the terminal's size, read for every frame in the normal buffer; the application may draw at another one
+        terminal_size = None if rows_used is None else self._read_cols_rows()
+        if terminal_size is not None and self._frame_terminal_cols not in {None, terminal_size[0]}:
             # Terminals that rewrap lines to a new width, such as kitty, tmux and VTE, moved the earlier frame's rows,
             # so the rows above the cursor are no longer known.
             # The visible rows are scrolled into the history, and the frame starts again on the first row.
-            # the height get_cols_rows() returned last, or the terminal's own when the application never asked
-            terminal_rows = self.maxrow if self.maxrow is not None else self._read_cols_rows()[1]
+            terminal_rows = terminal_size[1]
             output.append(
                 escape.set_cursor_position(0, terminal_rows - 1) + "\n" * terminal_rows + escape.CURSOR_HOME,
             )
@@ -360,10 +361,10 @@ class Screen(_InputScreen):  # pylint: disable=abstract-method  # a platform scr
 
         self.screen_buf = sb
         self._drawn_rows = drawn_rows
-        if rows_used is not None:
+        if terminal_size is not None:
             # a frame shorter than the one before erased the rows it gave up, so its height starts the next frame
             self._rows_used = last_row
-            self._frame_cols = maxcol
+            self._frame_terminal_cols = terminal_size[0]
         # the frame row the cursor was left on, which the next frame in the normal buffer moves up from
         self._cy = cy
         self._screen_buf_canvas = canvas

@@ -201,7 +201,7 @@ class _ScreenBase(BaseScreen, RealTerminal):
         "_colors_from_environment",
         "_cy",
         "_drawn_rows",
-        "_frame_cols",
+        "_frame_terminal_cols",
         "_hold_resize",
         "_in_band_resize",
         "_keyboard_protocol_enabled",
@@ -416,8 +416,8 @@ class _ScreenBase(BaseScreen, RealTerminal):
         self._setup_G1_done = False
         self._rows_used: int | None = None
         self._cy = 0
-        # the width the last frame in the normal buffer was written at, None before the first frame of a run
-        self._frame_cols: int | None = None
+        # the terminal's width when the last frame in the normal buffer was written, None before the first of a run
+        self._frame_terminal_cols: int | None = None
         self.register_palette_entry(None, "default", "default")
         self.signal_handler_setter = signal.signal
 
