@@ -198,6 +198,8 @@ class CursesStartTerminalModeTest(unittest.TestCase):
 
     def test_start_clears_iexten_and_flusho_and_stop_sets_them_again(self) -> None:
         """Clear IEXTEN and FLUSHO and keep ISIG; stop() sets back only the bits start() cleared."""
+        # the signal keys are not under test here
+        self.enterContext(mock.patch.object(curses_display.Screen, "tty_signal_keys", return_value=None))
         for name, lflag, cleared in (
             ("IEXTEN | FLUSHO | ISIG", termios.IEXTEN | termios.FLUSHO | termios.ISIG, True),
             ("IEXTEN | ISIG", termios.IEXTEN | termios.ISIG, True),
@@ -219,14 +221,13 @@ class CursesStartTerminalModeTest(unittest.TestCase):
                 ]
                 if cleared:
                     expected.append(mock.call.tcsetattr(7, termios.TCSANOW, self.mode(lflag)))
-                # stop() also gives the signal keys back with TCSADRAIN, which is not under test here.
-                mode_calls = [c for c in self.calls.mock_calls if c.args[1:2] != (termios.TCSADRAIN,)]
-                self.assertEqual(expected, mode_calls)
+                self.assertEqual(expected, self.calls.mock_calls)
 
     def test_start_without_a_curses_terminal_still_clears_and_restores_stdin(self) -> None:
         """Start when curses has no terminal to save a mode for, and still set the flags back on stop()."""
         lflag = termios.IEXTEN | termios.ISIG
-        self.tcgetattr.side_effect = [self.mode(lflag), self.mode(termios.ISIG)] + [self.mode(termios.ISIG)] * 4
+        # the signal keys are read first, then the flags
+        self.tcgetattr.side_effect = [self.mode(lflag), self.mode(lflag)] + [self.mode(termios.ISIG)] * 4
         self.def_prog_mode.side_effect = curses_display.curses.error("def_prog_mode() returned ERR")
         screen = curses_display.Screen()
 
@@ -239,8 +240,10 @@ class CursesStartTerminalModeTest(unittest.TestCase):
         """Leave curses mode and set the cleared flags back when start() fails after changing them."""
         lflag = termios.IEXTEN | termios.ISIG
         self.tcgetattr.side_effect = [self.mode(lflag), self.mode(termios.ISIG)]
-        error = termios.error(errno.EINVAL, "signal keys")
-        self.enterContext(mock.patch.object(curses_display.Screen, "tty_signal_keys", side_effect=error))
+        # the signal keys are not under test here
+        self.enterContext(mock.patch.object(curses_display.Screen, "tty_signal_keys", return_value=None))
+        error = termios.error(errno.EINVAL, "after the flags")
+        self.enterContext(mock.patch.object(urwid.display.common.BaseScreen, "_start", side_effect=error))
         screen = curses_display.Screen()
 
         with self.assertRaises(termios.error):
@@ -250,6 +253,21 @@ class CursesStartTerminalModeTest(unittest.TestCase):
             [mock.call.endwin(), mock.call.tcsetattr(7, termios.TCSANOW, self.mode(lflag))],
             self.calls.mock_calls[-2:],
         )
+
+    def test_signal_keys_set_while_running_join_the_saved_curses_mode(self) -> None:
+        """A key change on a running screen saves the curses mode again, so the next key read keeps it."""
+        self.tcgetattr.side_effect = lambda _fd: self.mode(termios.ISIG)
+        screen = curses_display.Screen()
+        screen.tty_signal_keys(intr="undefined")
+        self.def_prog_mode.assert_not_called()
+
+        screen.start()
+        self.addCleanup(screen.stop)
+        self.def_prog_mode.reset_mock()
+        screen.tty_signal_keys()
+        self.def_prog_mode.assert_not_called()
+        screen.tty_signal_keys(intr="undefined", keep=True)
+        self.def_prog_mode.assert_called_once_with()
 
     def test_failed_initscr_is_the_error_raised(self) -> None:
         """Raise the error of a failed initscr(), not one from undoing a start that changed nothing.
@@ -278,7 +296,7 @@ class CursesStartTerminalModeTest(unittest.TestCase):
         with self.assertRaises(termios.error):
             screen.stop()
 
-        self.assertEqual(mock.call(1, 2), keys.call_args)
+        self.assertEqual(mock.call(1, 2, fileno=None), keys.call_args)
 
     def test_in_band_resize_is_turned_on_at_start_and_off_at_stop_only_when_asked_for(self) -> None:
         """Turn the mode on at start and off at stop for in_band_resize=True; by default the terminal is not asked."""

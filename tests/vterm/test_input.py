@@ -17,6 +17,13 @@ import urwid.vterm
 from tests.util import external_loop
 from tests.vterm.util import FakeTTY, TermTestBase
 
+try:
+    import pty
+    import termios
+    import tty
+except ImportError:  # POSIX only, and the tests that use them are skipped elsewhere
+    pty = termios = tty = None  # type: ignore[assignment]
+
 
 class TermKeysTest(TermTestBase):
     def test_keyboard_flags(self) -> None:
@@ -964,3 +971,50 @@ class TermMouseTest(TermTestBase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class _Holder:
+    """Stands for a Terminal widget that holds the signal keys."""
+
+
+@unittest.skipIf(sys.platform == "win32", "a pseudo-terminal is POSIX only")
+class TermSignalKeysRestartTest(unittest.TestCase):
+    """The signal keys a Terminal took through a screen, while that screen stops and starts again."""
+
+    def test_keys_stay_off_through_a_restart_and_the_application_keeps_its_own(self) -> None:
+        """Turn the keys off again after a restart while a widget holds them.
+
+        Giving them back keeps what the application kept itself, before the take and while the widget held them.
+        """
+        try:
+            master, slave = pty.openpty()
+        except OSError as exc:
+            raise unittest.SkipTest(f"no pseudo-terminal available: {exc}") from exc
+        self.addCleanup(os.close, master)
+        tty_in = os.fdopen(slave, "rb", buffering=0)
+        self.addCleanup(tty_in.close)
+        tty_out = open(os.devnull, "w")  # noqa: SIM115
+        self.addCleanup(tty_out.close)
+        screen = urwid.display.raw.Screen(input=tty_in, output=tty_out, bracketed_paste_mode=False)
+        self.addCleanup(screen.stop)
+
+        def keys() -> tuple[bytes, bytes, bytes]:
+            cc = termios.tcgetattr(slave)[tty.CC]
+            return cc[termios.VINTR], cc[termios.VQUIT], cc[termios.VSTART]
+
+        intr, _quit, _start = keys()
+        screen.tty_signal_keys(quit="undefined", keep=True)
+        with mock.patch.dict(os.environ, {"TERM": "xterm"}):  # keeps the gpm helper off
+            screen.start()
+            signal_keys = urwid.vterm._session._SignalKeys()
+            holder = _Holder()
+            signal_keys.take(holder, screen)  # type: ignore[arg-type]
+            screen.stop()
+            screen.start()
+            self.assertEqual((b"\x00", b"\x00", b"\x00"), keys())
+            screen.tty_signal_keys(start=b"\x05", keep=True)
+
+            signal_keys.give_back(holder)  # type: ignore[arg-type]
+            screen.stop()
+            screen.start()
+        self.assertEqual((intr, b"\x00", b"\x05"), keys())

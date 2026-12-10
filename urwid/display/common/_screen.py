@@ -26,6 +26,7 @@ import abc
 import logging
 import os
 import sys
+import threading
 import types
 import typing
 
@@ -47,6 +48,10 @@ if typing.TYPE_CHECKING:
     from typing import Literal
 
     from urwid import Canvas
+
+    _SignalKey = Literal["undefined"] | int | bytes | None
+    # intr, quit, start, stop and susp, in the order of tty_signal_keys()
+    _SignalKeys = tuple[_SignalKey, _SignalKey, _SignalKey, _SignalKey, _SignalKey]
 
     # One register_palette() item:
     # (name, like_other_name), (name, PaletteEntrySpecs)
@@ -84,11 +89,87 @@ INPUT_DESCRIPTORS_CHANGED = "input descriptors changed"
 class RealTerminal:
     """Mixin providing access to the real terminal's signal key settings."""
 
+    # nothing kept; a class attribute as well, so a stand-in made from the class can be read like a screen
+    _kept_signal_keys: _SignalKeys = (None, None, None, None, None)
+    # held while keys are read, set and recorded, so that calls from several threads apply in one order;
+    # one for all screens, which also serves a subclass that does not run this __init__
+    _signal_keys_lock: typing.ClassVar[threading.Lock] = threading.Lock()
+
     def __init__(self) -> None:
-        """Initialize with no signal keys saved yet."""
+        """Initialize with no signal keys saved or kept yet."""
         super().__init__()
-        self._signal_keys_set = False
+        # the keys the terminal had when the screen started, put back when it stops
         self._old_signal_keys: tuple[bytes, bytes, bytes, bytes, bytes] | None = None
+        # intr, quit, start, stop and susp as set with keep=True, None for a key not kept; set again at each start.
+        # Replaced whole, never changed in place: a start on another thread reads it once.
+        self._kept_signal_keys: _SignalKeys = (None, None, None, None, None)
+
+    def _keep_signal_keys(self, keys: _SignalKeys, keep: bool) -> None:
+        """Keep the keys a call set, for the starts that follow, or stop keeping them.
+
+        :param keys: intr, quit, start, stop and susp as given, ``None`` for a key left alone.
+        :param keep: whether the keys given are kept from now on, or released.
+        """
+        kept = self._kept_signal_keys
+        self._kept_signal_keys = (
+            kept[0] if keys[0] is None else keys[0] if keep else None,
+            kept[1] if keys[1] is None else keys[1] if keep else None,
+            kept[2] if keys[2] is None else keys[2] if keep else None,
+            kept[3] if keys[3] is None else keys[3] if keep else None,
+            kept[4] if keys[4] is None else keys[4] if keep else None,
+        )
+
+    def _restore_kept_signal_keys(self, kept: _SignalKeys) -> None:
+        """Put back the kept keys a :class:`~urwid.Terminal` turned off while it had the keys; the tty is not changed.
+
+        A key kept otherwise since, by the application, stays as it is.
+
+        :param kept: the kept keys as they were before the widget took the keys.
+        """
+
+        def restored(now: _SignalKey, before: _SignalKey) -> _SignalKey:
+            # compared by type first: comparing bytes with str raises BytesWarning under `python -bb`
+            return before if isinstance(now, str) and now == "undefined" else now
+
+        with self._signal_keys_lock:
+            now = self._kept_signal_keys
+            self._kept_signal_keys = (
+                restored(now[0], kept[0]),
+                restored(now[1], kept[1]),
+                restored(now[2], kept[2]),
+                restored(now[3], kept[3]),
+                restored(now[4], kept[4]),
+            )
+
+    def _start_signal_keys(self, fileno: int | None = None) -> None:
+        """Save the terminal's signal keys for the stop, then set the kept ones.
+
+        The screen calls it as it starts, before it writes to the terminal.
+
+        :param fileno: the terminal's descriptor, ``None`` for the one :meth:`tty_signal_keys` uses by default.
+        """
+        self._old_signal_keys = self.tty_signal_keys(fileno=fileno)
+        self._set_kept_signal_keys(fileno)
+
+    def _set_kept_signal_keys(self, fileno: int | None = None) -> None:
+        """Set the keys kept with ``keep=True`` on the terminal, when there are any.
+
+        :param fileno: the terminal's descriptor, ``None`` for the one :meth:`tty_signal_keys` uses by default.
+        """
+        kept = self._kept_signal_keys
+        if any(key is not None for key in kept):
+            self.tty_signal_keys(*kept, fileno=fileno)
+
+    def _stop_signal_keys(self, fileno: int | None = None) -> None:
+        """Put back the signal keys the last start saved, once.
+
+        The screen calls it as it stops. Keys that could not be put back stay saved, for a stop that is tried again.
+
+        :param fileno: the terminal's descriptor, ``None`` for the one :meth:`tty_signal_keys` uses by default.
+        """
+        if old := self._old_signal_keys:
+            self.tty_signal_keys(*old, fileno=fileno)
+        self._old_signal_keys = None
 
     def _tty_fileno(self) -> int | None:
         """Return the descriptor of the terminal :meth:`tty_signal_keys` acts on when it is given none."""
@@ -104,6 +185,8 @@ class RealTerminal:
             stop: Literal["undefined"] | int | bytes | None = None,
             susp: Literal["undefined"] | int | bytes | None = None,
             fileno: int | None = None,
+            *,
+            keep: bool | None = None,
         ) -> tuple[bytes, bytes, bytes, bytes, bytes] | None:
             r"""Read and/or set the console's signal key, Ctrl+C.
 
@@ -115,40 +198,45 @@ class RealTerminal:
 
             *quit*, *start*, *stop* and *susp* have no counterpart and are left alone.
             *fileno* is not used: the console input is the one of standard input.
+            *keep* has the meaning it has on other platforms.
 
             :returns: the current settings, in the shape termios reports them so they may be passed back:
                 *intr* is ``b"\x03"`` while Ctrl+C is a signal and ``b"\x00"`` while it is a key,
                 and the other four are ``b"\x00"``; ``None`` when the input is no console.
             :raises OSError: the console refused the new mode.
             """
-            # imported here: this module is imported on every platform, and _win32 binds windll when imported
-            import ctypes
-            import ctypes.wintypes
+            with self._signal_keys_lock:
+                # imported here: this module is imported on every platform, and _win32 binds windll when imported
+                import ctypes
+                import ctypes.wintypes
 
-            from urwid.display import _win32
+                from urwid.display import _win32
 
-            handle = _win32.GetStdHandle(_win32.STD_INPUT_HANDLE)
-            mode = ctypes.wintypes.DWORD(0)
-            if not _win32.GetConsoleMode(handle, ctypes.byref(mode)):
-                return None
-            flag = _win32.ConsoleInputMode.ENABLE_PROCESSED_INPUT
-            processed = bool(mode.value & flag)
-            skeys = (b"\x03" if processed else b"\x00", b"\x00", b"\x00", b"\x00", b"\x00")
+                handle = _win32.GetStdHandle(_win32.STD_INPUT_HANDLE)
+                mode = ctypes.wintypes.DWORD(0)
+                if not _win32.GetConsoleMode(handle, ctypes.byref(mode)):
+                    if keep is not None:
+                        self._keep_signal_keys((intr, quit, start, stop, susp), keep)
+                    return None
+                flag = _win32.ConsoleInputMode.ENABLE_PROCESSED_INPUT
+                processed = bool(mode.value & flag)
+                skeys = (b"\x03" if processed else b"\x00", b"\x00", b"\x00", b"\x00", b"\x00")
 
-            if intr is None:
+                if intr is None:
+                    return skeys
+                # compared by type first: comparing bytes with str raises BytesWarning under `python -bb`
+                as_key = not (
+                    (isinstance(intr, str) and intr == "undefined")
+                    or (isinstance(intr, int) and intr == 0)
+                    or (isinstance(intr, bytes) and intr == b"\x00")
+                )
+                if as_key != processed:
+                    new_mode = mode.value | flag if as_key else mode.value & ~int(flag)
+                    if not _win32.SetConsoleMode(handle, new_mode):
+                        raise ctypes.WinError()
+                if keep is not None:
+                    self._keep_signal_keys((intr, quit, start, stop, susp), keep)
                 return skeys
-            # compared by type first: comparing bytes with str raises BytesWarning under `python -bb`
-            as_key = not (
-                (isinstance(intr, str) and intr == "undefined")
-                or (isinstance(intr, int) and intr == 0)
-                or (isinstance(intr, bytes) and intr == b"\x00")
-            )
-            if as_key != processed:
-                new_mode = mode.value | flag if as_key else mode.value & ~int(flag)
-                if not _win32.SetConsoleMode(handle, new_mode):
-                    raise ctypes.WinError()
-                self._signal_keys_set = True
-            return skeys
 
     else:
 
@@ -160,6 +248,8 @@ class RealTerminal:
             stop: Literal["undefined"] | int | bytes | None = None,
             susp: Literal["undefined"] | int | bytes | None = None,
             fileno: int | None = None,
+            *,
+            keep: bool | None = None,
         ) -> tuple[bytes, bytes, bytes, bytes, bytes] | None:
             r"""Read and/or set the tty's signal character settings.
 
@@ -171,60 +261,76 @@ class RealTerminal:
             Setting signal keys is done using the integer ascii
             code for the key, eg.  3 for CTRL+C, or its one-byte string, eg. b"\x03".
 
-            If this function is called after start() has been called
-            then the original settings will be restored when stop()
-            is called.
+            The keys change at once, without waiting for output that is still being sent.
+
+            Each start of the screen saves the settings the terminal has then, and its stop puts them back,
+            so a change made while the screen runs lasts until it stops,
+            and one made while it is stopped stays after the next run.
+
+            With ``keep=True``, the screen also sets the keys this call changes again each time it starts, until a
+            later call with *keep* changes them. ``keep=False`` sets the keys the call names and stops keeping them,
+            so passing the keys this method returned before releases what an earlier call kept.
+            Without *keep* the kept keys stay as they are.
+            The kept keys are set again also after a start the application does not make itself,
+            such as the screen's restart after a suspend.
 
             Without *fileno* it acts on the terminal the screen reads: :data:`sys.stdin`,
             or the input a raw screen was given.
             """
-            import termios
+            with self._signal_keys_lock:
+                import termios
 
-            if fileno is None:
-                fileno = self._tty_fileno()
-            if fileno is None or not os.isatty(fileno):
-                return None
+                given = (intr, quit, start, stop, susp)
+                if fileno is None:
+                    fileno = self._tty_fileno()
+                if fileno is None or not os.isatty(fileno):
+                    if keep is not None:
+                        self._keep_signal_keys(given, keep)
+                    return None
 
-            tattr = termios.tcgetattr(fileno)
-            sattr = tattr[6]
-            skeys = (
-                sattr[termios.VINTR],
-                sattr[termios.VQUIT],
-                sattr[termios.VSTART],
-                sattr[termios.VSTOP],
-                sattr[termios.VSUSP],
-            )
+                tattr = termios.tcgetattr(fileno)
+                sattr = tattr[6]
+                skeys = (
+                    sattr[termios.VINTR],
+                    sattr[termios.VQUIT],
+                    sattr[termios.VSTART],
+                    sattr[termios.VSTOP],
+                    sattr[termios.VSUSP],
+                )
 
-            # termios reports these keys as bytes, and the tuple returned below is passed back
-            # here to restore them, so check the type first: comparing bytes with str raises
-            # BytesWarning under `python -bb`.
-            if isinstance(intr, str) and intr == "undefined":
-                intr = 0
-            if isinstance(quit, str) and quit == "undefined":
-                quit = 0  # noqa: A001
-            if isinstance(start, str) and start == "undefined":
-                start = 0
-            if isinstance(stop, str) and stop == "undefined":
-                stop = 0
-            if isinstance(susp, str) and susp == "undefined":
-                susp = 0
+                # termios reports these keys as bytes, and the tuple returned below is passed back
+                # here to restore them, so check the type first: comparing bytes with str raises
+                # BytesWarning under `python -bb`.
+                if isinstance(intr, str) and intr == "undefined":
+                    intr = 0
+                if isinstance(quit, str) and quit == "undefined":
+                    quit = 0  # noqa: A001
+                if isinstance(start, str) and start == "undefined":
+                    start = 0
+                if isinstance(stop, str) and stop == "undefined":
+                    stop = 0
+                if isinstance(susp, str) and susp == "undefined":
+                    susp = 0
 
-            if intr is not None:
-                tattr[6][termios.VINTR] = intr
-            if quit is not None:
-                tattr[6][termios.VQUIT] = quit
-            if start is not None:
-                tattr[6][termios.VSTART] = start
-            if stop is not None:
-                tattr[6][termios.VSTOP] = stop
-            if susp is not None:
-                tattr[6][termios.VSUSP] = susp
+                if intr is not None:
+                    tattr[6][termios.VINTR] = intr
+                if quit is not None:
+                    tattr[6][termios.VQUIT] = quit
+                if start is not None:
+                    tattr[6][termios.VSTART] = start
+                if stop is not None:
+                    tattr[6][termios.VSTOP] = stop
+                if susp is not None:
+                    tattr[6][termios.VSUSP] = susp
 
-            if any(item is not None for item in (intr, quit, start, stop, susp)):
-                termios.tcsetattr(fileno, termios.TCSADRAIN, tattr)
-                self._signal_keys_set = True
+                if any(item is not None for item in (intr, quit, start, stop, susp)):
+                    # at once: only the control characters change, and waiting for the output to drain would hang
+                    # for as long as the output is stopped with ctrl s
+                    termios.tcsetattr(fileno, termios.TCSANOW, tattr)
+                if keep is not None:
+                    self._keep_signal_keys(given, keep)
 
-            return skeys
+                return skeys
 
 
 class ScreenError(Exception):

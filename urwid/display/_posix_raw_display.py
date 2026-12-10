@@ -496,6 +496,9 @@ class Screen(_raw_display_base.Screen):
             mode[tty.LFLAG] &= ~(termios.IEXTEN | termios.FLUSHO)
             termios.tcsetattr(fd, termios.TCSANOW, mode)
 
+        # before the mode queries, so a ctrl c typed while they wait for replies already has its kept meaning
+        self._start_signal_keys(fd)
+
         self._detect_terminal_modes()
 
         if self.modes.bracketed_paste:
@@ -511,9 +514,6 @@ class Screen(_raw_display_base.Screen):
 
         self._enable_keyboard_protocol()
         self._show_title()
-
-        if not self._signal_keys_set:
-            self._old_signal_keys = self.tty_signal_keys(fileno=fd)
 
         signals.emit_signal(self, INPUT_DESCRIPTORS_CHANGED)
         # restore mouse tracking to previous state
@@ -612,8 +612,7 @@ class Screen(_raw_display_base.Screen):
                     # a later start that fails before saving the settings has none of its own to restore
                     self._old_termios_settings = None
 
-                if self._old_signal_keys:
-                    self.tty_signal_keys(*self._old_signal_keys, fd)
+                self._stop_signal_keys(fd)
             except termios.error:
                 # A terminal that hung up after the isatty() check is no tty any more and has no settings to restore.
                 # One that still is, such as a terminal an orphaned process group may not change, reports its error.
