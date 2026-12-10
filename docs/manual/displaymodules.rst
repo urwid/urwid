@@ -174,6 +174,11 @@ The Alternate Screen and the Normal Buffer
 
 By default the raw screen draws on the terminal's alternate screen, which the stop leaves again,
 so what was printed before the start is shown unchanged after it.
+A terminal without an alternate screen ignores the switch to it, and the frames are drawn over its normal screen.
+What was printed before the start is then not shown again after the stop.
+When the input is a terminal, the screen asks the terminal at each start whether it has an alternate screen.
+Once the terminal reported that it has none, later starts skip the switch.
+
 A screen made with ``alternate_buffer=False`` draws in the terminal's normal buffer instead::
 
     screen = urwid.display.raw.Screen(alternate_buffer=False)
