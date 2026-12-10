@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import functools
 import os
 import sys
 import typing
@@ -16,6 +17,11 @@ IS_WINDOWS = sys.platform == "win32"
 
 if not IS_WINDOWS:
     from urwid.display._posix_raw_display import Screen
+
+if typing.TYPE_CHECKING:
+    import unittest
+
+    from tests.display.raw_display.util import LineTerminal
 
 
 def make_screen(
@@ -48,3 +54,22 @@ def send_mode_queries(screen: Screen) -> None:
     """Send the DECRQM queries as on a terminal, so the replies a test feeds answer them."""
     with mock.patch.object(screen, "_is_real_terminal", return_value=True):
         screen._detect_terminal_modes()
+
+
+def normal_buffer_screen(case: unittest.TestCase, terminal: LineTerminal, **options: typing.Any) -> Screen:
+    """Start a screen in the normal buffer that writes to *terminal* and reads its size from it.
+
+    The screen is stopped when *case* ends.
+
+    :param case: the test the screen belongs to.
+    :param terminal: the terminal model the screen writes to.
+    :param options: the keyword arguments of the Screen constructor.
+    """
+    s = make_screen(**options)
+    s.write = terminal.write
+    s.flush = lambda: None
+    size = functools.partial(lambda model: (model.cols, len(model.screen)), terminal)
+    case.enterContext(mock.patch.object(s, "_system_cols_rows", side_effect=size))
+    s.start(alternate_buffer=False)
+    case.addCleanup(s.stop)
+    return s

@@ -375,7 +375,7 @@ class _InputScreen(_ModesScreen):
         """
         decoded, consumed = escape.decode_input(codes, wait_for_more, keyboard_protocol=self._keyboard_protocol_enabled)
         reported = self._apply_window_size_reports(self._apply_terminal_reports(decoded))
-        return self._drop_past_end_mouse_events(reported), consumed
+        return self._apply_frame_origin(self._drop_past_end_mouse_events(reported)), consumed
 
     def _wait_for_input_ready(self, timeout: float | None) -> list[int]:
         logger = self.logger.getChild("wait_for_input_ready")

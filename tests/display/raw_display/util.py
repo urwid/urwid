@@ -42,7 +42,7 @@ class LineTerminal:
     """Terminal model that follows the cursor and the text of the normal buffer, for the rows a frame lands on.
 
     It executes CR, LF (scrolling at the last row into :attr:`history`), BS, CUU, CUD, CUF, CUP, EL, ED, SGR
-    and printable characters.
+    and printable characters, and answers a cursor position request (``CSI 6 n``) into :attr:`replies`.
     Each cell records whether it was written or erased with attributes other than the default ones.
     Modes, queries and character set shifts are skipped.
 
@@ -68,6 +68,8 @@ class LineTerminal:
         self.col = 0
         self.reverse_wrap = reverse_wrap
         self.style = False
+        # the replies the terminal sent, in the order of the requests
+        self.replies: list[str] = []
 
     def write(self, data: str) -> None:
         """Execute *data*.
@@ -105,7 +107,8 @@ class LineTerminal:
         """Execute the escape sequence at *pos* and return the position after it.
 
         Skipped: strings (OSC, DCS, APC, PM), character set designations, private and query sequences
-        (a parameter starting with ``?``, ``>``, ``=`` or ``<``, or an intermediate byte), and window operations.
+        (a parameter starting with ``?``, ``>``, ``=`` or ``<``, or an intermediate byte), the device attributes
+        query, and window operations.
 
         :raises ValueError: the sequence is none of those and none the model executes.
         """
@@ -114,7 +117,7 @@ class LineTerminal:
         if match := self._CSI.match(data, pos):
             params, intermediate, final = match.groups()
             count = int(params) if params.isdigit() else 1
-            if intermediate or params.startswith(("?", ">", "=", "<")) or final == "t":
+            if intermediate or params.startswith(("?", ">", "=", "<")) or final in {"c", "t"}:
                 return match.end()
             if final == "m":
                 self.style = not set(params.replace(":", ";").split(";")) <= self._DEFAULT_SGR
@@ -128,6 +131,8 @@ class LineTerminal:
                 row, _, col = params.partition(";")
                 self.row = min(len(self.screen), max(int(row or 1), 1)) - 1
                 self.col = min(self.cols, max(int(col or 1), 1)) - 1
+            elif final == "n" and params == "6":
+                self.replies.append(f"\x1b[{self.row + 1};{self.col + 1}R")
             elif final in {"J", "K"} and params in {"", "0"}:
                 self.screen[self.row][self.col :] = [" "] * (self.cols - self.col)
                 self.styled[self.row][self.col :] = [self.style] * (self.cols - self.col)

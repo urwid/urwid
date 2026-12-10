@@ -13,6 +13,7 @@ import urwid
 from tests.display.posix_raw_display.util import (
     IS_WINDOWS,
     make_screen,
+    normal_buffer_screen,
     send_mode_queries,
 )
 from tests.display.raw_display.util import (
@@ -604,7 +605,7 @@ class TestStartStop(unittest.TestCase):
         for rewrap, frame_rows in itertools.product((False, True), (height, 4)):
             with self.subTest(rewrap=rewrap, frame_rows=frame_rows):
                 terminal = LineTerminal(["shell 1", "shell 2"], height, 10)
-                s = self._normal_buffer_screen(terminal)
+                s = normal_buffer_screen(self, terminal)
 
                 draw_letters(s, "abc", 10, frame_rows)
                 terminal.resize(7, rewrap=rewrap)
@@ -629,7 +630,7 @@ class TestStartStop(unittest.TestCase):
         for rewrap, eraser in itertools.product((False, True), ("stop", "erase_frame")):
             with self.subTest(rewrap=rewrap, eraser=eraser):
                 terminal = LineTerminal(["shell 1", "shell 2"], height, 10)
-                s = self._normal_buffer_screen(terminal, erase_on_exit=True)
+                s = normal_buffer_screen(self, terminal, erase_on_exit=True)
                 draw_letters(s, "abc", 10, height)
                 terminal.resize(7, rewrap=rewrap)
                 visible = terminal.text
@@ -654,7 +655,7 @@ class TestStartStop(unittest.TestCase):
         for system in ("read", "unreadable"):
             with self.subTest(system):
                 terminal = LineTerminal(["shell 1", "shell 2"], height, 10)
-                s = self._normal_buffer_screen(terminal, in_band_resize=True)
+                s = normal_buffer_screen(self, terminal, in_band_resize=True)
                 s.parse_input(None, None, [*escape.window_size_report(10, height).encode()])
                 draw_letters(s, "abc", 10, height)
                 if system == "read":
@@ -673,10 +674,26 @@ class TestStartStop(unittest.TestCase):
                     self.assertEqual(["shell 1", "shell 2", "after", *[""] * (height - 3)], terminal.text)
                     self.assertEqual([], terminal.history)
 
+    def test_normal_buffer_start_after_a_width_change_starts_on_the_cursors_row(self) -> None:
+        """A width change while the screen was stopped scrolls nothing away: each start draws from the cursor's row."""
+        terminal = LineTerminal(["shell 1", "shell 2"], 10, 10)
+        s = normal_buffer_screen(self, terminal)
+        draw_letters(s, "abc", 10, 10)
+        s.stop()
+        terminal.resize(7, rewrap=False)
+        terminal.write("printed\r\n")
+        s.start()
+        draw_letters(s, "ABC", 7, 10)
+
+        self.assertEqual([], terminal.history)
+        self.assertEqual(
+            ["shell 1", "shell 2", "aaaaaaa", "bbbbbbb", "ccccccc", "printed", "AAAAAAA"], terminal.text[:7]
+        )
+
     def test_normal_buffer_frame_of_another_width_on_the_same_terminal(self) -> None:
         """A frame drawn at another width while the terminal keeps its width is drawn in place, and nothing scrolls."""
         terminal = LineTerminal(["shell 1", "shell 2"], 10, 10)
-        s = self._normal_buffer_screen(terminal)
+        s = normal_buffer_screen(self, terminal)
 
         draw_letters(s, "abc", 10, 10)
         draw_letters(s, "ABC", 7, 10)
@@ -707,7 +724,7 @@ class TestStartStop(unittest.TestCase):
             with self.subTest(shell_lines=shell_lines, cursor=cursor):
                 shell = [f"shell {n}" for n in range(1, shell_lines + 1)]
                 terminal = LineTerminal(shell, height, 10)
-                s = self._normal_buffer_screen(terminal, erase_on_exit=True)
+                s = normal_buffer_screen(self, terminal, erase_on_exit=True)
 
                 draw_letters(s, "abc", 10, height, cursor=cursor)
                 s.stop()
@@ -742,7 +759,7 @@ class TestStartStop(unittest.TestCase):
         for error, raised in ((errno.EIO, False), (errno.ENXIO, False), (errno.EPIPE, False), (errno.ENOSPC, True)):
             with self.subTest(errno.errorcode[error]):
                 terminal = LineTerminal(["shell 1"], 10, 10)
-                s = self._normal_buffer_screen(terminal)
+                s = normal_buffer_screen(self, terminal)
                 draw_letters(s, "abc", 10, 10)
                 failure = OSError(error, os.strerror(error))
 
@@ -760,20 +777,6 @@ class TestStartStop(unittest.TestCase):
                 # and the stop moves below its rows; after a hang-up nothing is written.
                 self.assertEqual(4 if raised else row, terminal.row)
                 self.assertNotEqual(4, row)
-
-    def _normal_buffer_screen(self, terminal: LineTerminal, **screen_options: typing.Any) -> Screen:
-        """Start a screen in the normal buffer that writes to *terminal* and reads its size from it.
-
-        :param screen_options: the keyword arguments of the Screen constructor.
-        """
-        s = make_screen(**screen_options)
-        s.write = terminal.write
-        s.flush = lambda: None
-        size = functools.partial(lambda model: (model.cols, len(model.screen)), terminal)
-        self.enterContext(mock.patch.object(s, "_system_cols_rows", side_effect=size))
-        s.start(alternate_buffer=False)
-        self.addCleanup(s.stop)
-        return s
 
     def test_buffer_of_a_start(self) -> None:
         """The argument of a start decides the buffer, then that of the last start given one, then the setting."""
