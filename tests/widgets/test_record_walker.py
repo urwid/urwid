@@ -15,7 +15,7 @@ from urwid.testing import press, render_text
 from urwid.widget import TableColumn, TableLayout
 
 if typing.TYPE_CHECKING:
-    from collections.abc import Iterable
+    from collections.abc import Callable, Iterable
 
 
 @dataclasses.dataclass
@@ -714,6 +714,236 @@ class LazySourceTest(unittest.TestCase):
         self.assertEqual(top, shown(listbox, size))
         with self.assertRaises(urwid.ListWalkerError):
             make()[0].load_more()
+
+    def test_failing_focus_callback_keeps_the_load(self) -> None:
+        """A load whose focus moved callback raises keeps the positions, the ends and the "modified" it gives."""
+
+        def fail(*_focus: object) -> None:
+            msg = "callback"
+            raise RuntimeError(msg)
+
+        def grow(walker: urwid.RecordListWalker[int, urwid.SelectableIcon], source: Source) -> None:
+            source.numbers.append(10_000)
+            walker.load_more()
+
+        walker_type: typing.TypeAlias = urwid.RecordListWalker[int, urwid.SelectableIcon]
+        # the walker set up, the change, the focus and its position after it, and the "modified" the change sends
+        cases: dict[
+            str, tuple[Callable[[walker_type], object], Callable[[walker_type, Source], object], int, int, int]
+        ] = {
+            "load before": (
+                lambda walker: walker.load_at(5000),
+                lambda walker, _source: walker.set_focus(-5),
+                5000,
+                0,
+                0,
+            ),
+            "load at": (
+                lambda walker: walker.set_focus(10),
+                lambda walker, _source: walker.load_at(5000),
+                5000,
+                0,
+                1,
+            ),
+            "load more": (
+                lambda walker: walker.get_focus(),
+                grow,
+                10_000,
+                16,
+                1,
+            ),
+        }
+        for name, (prepare, change, focus, focus_position, modified) in cases.items():
+            with self.subTest(name):
+                source = Source(10_000)
+                walker = lazy(source, follow_end=name == "load more")
+                prepare(walker)
+                seen = count_modified(walker)
+                walker.records.set_focus_moved_callback(fail)
+                with self.assertRaises(RuntimeError):
+                    change(walker, source)
+                walker.records.set_focus_moved_callback(lambda *_focus: None)
+                self.assertEqual(modified, len(seen))
+                self.assertEqual(focus, walker.focus_key)
+                self.assertEqual(focus_position, walker.get_focus()[1])
+                self.assertEqual(focus_position - 1, walker.get_prev(focus_position)[1])
+                self.assertEqual(str(focus - 1), walker[focus_position - 1].text)
+
+    def test_load_inside_a_callback_keeps_the_positions(self) -> None:
+        """A load made by a "modified" handler or a focus moved callback during load_at() keeps positions and ends."""
+        with self.subTest("modified handler"):
+            source = Source(10_000)
+            walker = lazy(source)
+            walker.get_focus()
+
+            def load_next() -> None:
+                position = walker.get_focus()[1]
+                if position is not None:
+                    walker.get_next(position)
+
+            urwid.connect_signal(walker, "modified", load_next)
+            walker.load_at(9990)
+            self.assertEqual(9999, walker.records[-1])
+            source.numbers.append(10_000)
+            self.assertTrue(walker.load_more())
+
+        # the position each focus moved callback reads, which loads the records after or before the focus
+        for name, reached, number in (("callback after", 1, 8001), ("callback before", -3, 7997)):
+            with self.subTest(name):
+                walker = lazy(Source(10_000))
+                walker.load_at(5000)
+                walker.set_focus(-5)
+                walker.records.set_focus_moved_callback(lambda *_focus, w=walker, at=reached: w[at])
+                walker.load_at(8000)
+                walker.records.set_focus_moved_callback(lambda *_focus: None)
+                self.assertEqual(0, walker.position(8000))
+                self.assertEqual(str(number), walker[reached].text)
+                self.assertEqual(-1, walker.get_prev(0)[1])
+
+    def test_load_after_inside_a_load_before(self) -> None:
+        """A load after the records, made by a focus moved callback of a load before them, sends no "modified"."""
+        walker = lazy(Source(10_000))
+        listbox = urwid.ListBox(walker)
+        walker.load_at(5000)
+        for position in range(64):
+            walker.set_focus(position)
+        for _ in range(6):
+            render_text(listbox, (8, 20))
+        seen = count_modified(walker)
+        calls: list[None] = []
+
+        def load_after(*_focus: object) -> None:
+            if not calls:
+                calls.append(None)
+                self.assertIsNotNone(walker.get_next(walker.position(walker.records[-1]))[0])
+
+        walker.records.set_focus_moved_callback(load_after)
+        self.assertEqual("4999", walker[-1].text)
+        walker.records.set_focus_moved_callback(lambda *_focus: None)
+        self.assertTrue(calls)
+        self.assertEqual([], seen)
+        self.assertEqual(5063, walker.focus_key)
+        self.assertEqual(63, walker.position(5063))
+
+    def test_load_inside_a_load_keeps_the_kept_records(self) -> None:
+        """A load made by a focus moved callback of another load leaves that load the records it keeps."""
+        walker = lazy(Source(10_000))
+        listbox = urwid.ListBox(walker)
+        walker.load_at(5000)
+        for position in range(64):
+            walker.set_focus(position)
+        for _ in range(6):
+            render_text(listbox, (8, 20))
+        for position in range(64, 80):
+            walker.set_focus(position)
+        walker.set_focus(walker.position(walker.records[-1]))
+        focus = walker.focus_key
+        loaded: list[None] = []
+
+        def load_last(*_focus: object) -> None:
+            if not loaded:
+                loaded.append(None)
+                self.assertIsNotNone(walker.get_next(walker.position(walker.records[-1]))[0])
+
+        walker.records.set_focus_moved_callback(load_last)
+        self.assertIsNotNone(walker.get_prev(walker.position(walker.records[0]))[0])
+        walker.records.set_focus_moved_callback(lambda *_focus: None)
+        self.assertTrue(loaded)
+        self.assertEqual(focus, walker.focus_key)
+
+    def test_load_at_inside_a_load(self) -> None:
+        """load_at(), called by a focus moved callback of a load, sends its "modified"."""
+        walker = lazy(Source(10_000))
+        walker.load_at(5000)
+        walker.set_focus(9)
+        seen = count_modified(walker)
+        replaced: list[None] = []
+
+        def load_at(*_focus: object) -> None:
+            if not replaced:
+                replaced.append(None)
+                walker.load_at(8000)
+
+        walker.records.set_focus_moved_callback(load_at)
+        self.assertEqual("7999", walker[-1].text)
+        walker.records.set_focus_moved_callback(lambda *_focus: None)
+        self.assertEqual(1, len(seen))
+        self.assertEqual(0, walker.position(8000))
+
+    def test_trim_keeps_the_positions(self) -> None:
+        """The records a trim to maxlen drops move no position, also for a focus moved callback that runs in it."""
+
+        def fail(*_focus: object) -> None:
+            msg = "callback"
+            raise RuntimeError(msg)
+
+        for name, raises in (("callback raises", True), ("callback reads", False)):
+            with self.subTest(name):
+                walker = lazy(Source(10_000))
+                for position in range(64):
+                    walker.set_focus(position)
+                walker.get_focus()
+                read: list[str] = []
+                walker.records.set_focus_moved_callback(
+                    fail if raises else lambda *_focus, w=walker, texts=read: texts.append(w[40].text),
+                )
+                if raises:
+                    with self.assertRaises(RuntimeError):
+                        walker.get_next(83)
+                else:
+                    self.assertEqual("84", walker[84].text)
+                walker.records.set_focus_moved_callback(lambda *_focus: None)
+                self.assertGreater(walker.records[0], 0)
+                self.assertEqual(63, walker.position(63))
+                self.assertEqual(["40", "10"], [walker[40].text, walker[10].text])
+                self.assertEqual(set() if raises else {"40"}, set(read))
+
+    def test_failed_load_keeps_the_ends(self) -> None:
+        """A load the walker refuses for a duplicate key changes nothing, and leaves the source to be read again."""
+
+        class Overlapping(Source):
+            """A source whose first read of the kind given repeats a record."""
+
+            def __init__(self, *, before: bool, anchored: bool) -> None:
+                """Hold the numbers below 20, repeating one in the first read *before* an anchor, or from an end."""
+                super().__init__(20)
+                self.overlap: tuple[bool, bool] | None = (before, anchored)
+
+            def load(self, anchor: int | None, count: int, *, before: bool) -> list[int]:
+                """Return the numbers after or before *anchor*, the first read of the kind given with a repeat."""
+                numbers = super().load(anchor, count, before=before)
+                if self.overlap == (before, anchor is not None):
+                    self.overlap = None
+                    return [*numbers, numbers[0] if anchor is None else anchor]
+                return numbers
+
+        with self.subTest("load after"):
+            walker = lazy(Overlapping(before=False, anchored=True))
+            walker.get_focus()
+            with self.assertRaises(urwid.ListWalkerError):
+                walker.get_next(15)
+            self.assertEqual(16, walker.get_next(15)[1])
+            self.assertEqual(19, walker.records[-1])
+
+        with self.subTest("load before"):
+            walker = lazy(Overlapping(before=True, anchored=True))
+            walker.load_at(10)
+            with self.assertRaises(urwid.ListWalkerError):
+                walker.get_prev(0)
+            self.assertEqual(-1, walker.get_prev(0)[1])
+            self.assertEqual(0, walker.records[0])
+
+        with self.subTest("jump to the end"):
+            walker = lazy(Overlapping(before=True, anchored=False))
+            walker.get_focus()
+            seen = count_modified(walker)
+            with self.assertRaises(urwid.ListWalkerError):
+                list(walker.positions(reverse=True))
+            self.assertEqual([], seen)
+            self.assertEqual(list(range(16)), list(walker.records))
+            self.assertEqual(
+                list(range(19, -1, -1)), [int(walker[position].text) for position in walker.positions(reverse=True)]
+            )
 
     def test_position_at_index(self) -> None:
         """position_at_index() is the reverse of position_index(), and None where only walking could tell."""

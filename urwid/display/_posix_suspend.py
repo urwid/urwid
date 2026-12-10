@@ -283,7 +283,7 @@ class SuspendRequest:
     def _restart_callbacks(self) -> list[Callable[[SuspendRequest], object]]:
         """Return a copy of the restart callbacks, in the order they were added."""
         with self._lock:
-            return list(self._callbacks)
+            return self._callbacks.copy()
 
     def _expire(self) -> None:
         """End a pending request as expired, from the deadline alarm."""

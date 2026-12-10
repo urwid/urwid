@@ -22,6 +22,7 @@
 
 from __future__ import annotations
 
+import string
 import types
 import typing
 from collections.abc import MutableMapping
@@ -112,7 +113,7 @@ _DEFAULT_COLOR_PREFIXES: typing.Final = ("rgb:", "rgba:")
 _BEL: typing.Final = 0x07
 # longest body of a DCS reply accepted before its ST
 _STRING_REPORT_MAX_LEN: typing.Final = 256
-_HEX_DIGITS: typing.Final = frozenset("0123456789abcdefABCDEF")
+_HEX_DIGITS: typing.Final = frozenset(string.hexdigits)
 
 ###################
 # Input sequences

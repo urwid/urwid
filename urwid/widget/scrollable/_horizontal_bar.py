@@ -337,7 +337,10 @@ class HorizontalScrollBar(WidgetDecoration[WrappedHorizontalWidget]):
             first, last = self._end_markers
             parts.insert(1, (first, 1, dim_attr if layout.pos <= 0 else bar_attr))
             parts.insert(-1, (last, 1, dim_attr if layout.pos >= layout.posmax else bar_attr))
-        bar = canvas.CanvasJoin([cells(char, width, attr) for char, width, attr in parts if width > 0])
+        bar = canvas.CanvasJoin(
+            # refurb's starmap form leaves out the width filter
+            [cells(char, width, attr) for char, width, attr in parts if width > 0],  # noqa: FURB140
+        )
         rows: list[tuple[Canvas, None, bool]] = [(ow_canvas, None, True), (bar, None, False)]
         if self._scrollbar_side == "top":
             rows.reverse()
