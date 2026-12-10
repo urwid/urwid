@@ -221,6 +221,26 @@ So after a width change the screen scrolls every visible row into the terminal's
 and draws the next frame from the first row.
 The earlier frame stays in the history above it.
 
+The terminal reports the mouse on its own rows, counted from its first row, while the frame starts lower.
+So while mouse tracking is on, once a frame is written, the screen asks the terminal for the cursor position
+(``CSI 6 n``) and learns the terminal row of the frame's first row from the reply.
+Mouse events then arrive on the frame's rows, as on the alternate screen.
+
+- A mouse event above or below the frame is dropped, except a release, which is moved onto the frame's nearest row
+  because it ends a press or a drag.
+- Until the reply is in, mouse events are dropped, and a release arrives on the frame's first row.
+  A request with no reply within two seconds is sent again, and after three of them the screen stops asking until
+  the next start. A terminal that does not answer gives no mouse events.
+- The screen asks from the ninth column or a later one, a column per request, so the column of a reply tells which
+  request it answers. A reply from the first eight columns of the terminal's first row has the form of F3 with
+  modifiers. On a terminal narrower than nine columns the screen does not ask.
+- The screen keeps the frame's row current when frames scroll the terminal.
+  A resize moves the frame, so mouse events from the resize on wait for the next frame: after a width change it
+  starts on the first row, and after a change of the height alone the screen asks again.
+  It also asks again after a restart.
+- A mouse event made while a frame scrolls the terminal can be read after that frame, and then lands on a row the
+  scroll moved.
+
 :meth:`~urwid.display.raw.Screen.start` takes the same choice as its one argument.
 The buffer of a start is, in this order:
 

@@ -115,6 +115,37 @@ class _ColorProbe(enum.Enum):
     FINISHED = enum.auto()
 
 
+# the first column (from 0) the screen asks for the cursor position from: a reply from columns 1 to 8 of row 1 has the
+# form of F3 with modifiers, which the key decoder reads as a key
+_ORIGIN_REQUEST_COLUMN: typing.Final = 8
+# the columns from _ORIGIN_REQUEST_COLUMN on that requests take in turn, so the column of a reply names its request
+_ORIGIN_REQUEST_COLUMNS: typing.Final = 8
+# the seconds a request is awaited before it counts as lost and the screen may ask again
+_ORIGIN_REQUEST_TIMEOUT: typing.Final = 2.0
+# the seconds a lost request is still recognised by its reply, which is then taken and ignored
+_ORIGIN_REQUEST_KEPT: typing.Final = 30.0
+# the requests lost in a row after which the screen asks no more in the run, on a terminal that does not answer
+_ORIGIN_REQUESTS_LOST: typing.Final = 3
+
+
+@dataclasses.dataclass(slots=True, weakref_slot=True)
+class _OriginRequest:
+    """A cursor position request the screen sent to learn the terminal row of its frame in the normal buffer.
+
+    It is mutable because the frames drawn before its reply arrives narrow :attr:`limit`,
+    and a change that moves the frame where the reply cannot tell sets :attr:`stale`.
+    """
+
+    #: the frame row the cursor was on when the request was written
+    row: int
+    #: time.monotonic() when the request was written
+    sent: float
+    #: the highest terminal row the frames drawn since the request leave the frame's first row on, None before one
+    limit: int | None = None
+    #: the frame moved in a way the reply cannot account for, so the reply is taken and ignored
+    stale: bool = False
+
+
 @dataclasses.dataclass(slots=True, weakref_slot=True)
 class TermModes:
     """Terminal modes negotiated with the real host terminal (counterpart to `canvas.term.TermModes`).
@@ -202,7 +233,9 @@ class _ScreenBase(BaseScreen, RealTerminal):
         "_cy",
         "_drawn_rows",
         "_erase_on_exit",
+        "_frame_origin",
         "_frame_terminal_cols",
+        "_frame_terminal_rows",
         "_hold_resize",
         "_in_band_resize",
         "_keyboard_protocol_enabled",
@@ -212,6 +245,9 @@ class _ScreenBase(BaseScreen, RealTerminal):
         "_modified_palette_entries",
         "_modify_other_keys_reported",
         "_mouse_tracking_enabled",
+        "_origin_requests",
+        "_origin_requests_lost",
+        "_origin_requests_sent",
         "_pal_escape",
         "_partial_codes",
         "_partial_read_time",
@@ -426,6 +462,16 @@ class _ScreenBase(BaseScreen, RealTerminal):
         self._cy = 0
         # the terminal's width when the last frame in the normal buffer was written, None before the first of a run
         self._frame_terminal_cols: int | None = None
+        # the terminal's height when the last frame in the normal buffer was written, None before the first of a run
+        self._frame_terminal_rows: int | None = None
+        # the terminal row (from 0) of the frame's first row in the normal buffer, None while it is not known
+        self._frame_origin: int | None = None
+        # the cursor position requests whose replies are awaited, by the column (from 0) each was sent from
+        self._origin_requests: dict[int, _OriginRequest] = {}
+        # the requests sent in this screen's life, which picks the column of the next one
+        self._origin_requests_sent = 0
+        # the requests of this run lost in a row
+        self._origin_requests_lost = 0
         self.register_palette_entry(None, "default", "default")
         self.signal_handler_setter = signal.signal
 

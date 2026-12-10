@@ -24,12 +24,20 @@ from __future__ import annotations
 
 import base64
 import re
+import time
 import typing
 
 from urwid import util
 from urwid.display import escape
 from urwid.display._raw_display_base._attributes import _AttributesScreen
-from urwid.display._raw_display_base._base import _ColorProbe
+from urwid.display._raw_display_base._base import (
+    _ORIGIN_REQUEST_COLUMN,
+    _ORIGIN_REQUEST_COLUMNS,
+    _ORIGIN_REQUEST_KEPT,
+    _ORIGIN_REQUEST_TIMEOUT,
+    _ORIGIN_REQUESTS_LOST,
+    _ColorProbe,
+)
 from urwid.display._raw_display_base._detection import (
     _PROBE_RGB,
     _QUERIED_CAPABILITIES,
@@ -491,6 +499,108 @@ class _ModesScreen(_AttributesScreen):  # pylint: disable=abstract-method  # a p
             )
         ]
 
+    def _follow_frame_origin(self, *, restarted: bool, origin_limit: int) -> None:
+        """Move the frame's known origin, and the limit of an awaited request, along with a frame just written.
+
+        :param restarted: the frame starts again on the terminal's first row, after its visible rows were scrolled
+            away; an awaited reply then describes rows that are gone.
+        :param origin_limit: the highest terminal row the frame's first row can be on now: a frame that moved the
+            cursor down past the terminal's last row scrolled the terminal, and its first row with it.
+        """
+        for request in self._origin_requests.values():
+            if restarted:
+                request.stale = True
+            elif not request.stale:
+                request.limit = origin_limit if request.limit is None else min(request.limit, origin_limit)
+        if restarted:
+            self._frame_origin = 0
+        if self._frame_origin is not None:
+            self._frame_origin = min(self._frame_origin, origin_limit)
+
+    def _forget_frame_origin(self) -> None:
+        """Make the frame's first row unknown, after a change that moved the frame by rows the screen cannot count."""
+        self._frame_origin = None
+        for request in self._origin_requests.values():
+            request.stale = True
+
+    def _next_origin_request_column(self, cols: int) -> int | None:
+        """Return the column (from 0) to send a cursor position request from, or None when none is to be sent.
+
+        A request awaited longer than the timeout counts as lost and goes stale.
+        Its reply is still recognised for a while, so that a late one is taken and not passed on.
+        None is returned while a request that is not stale is awaited, after too many requests of this run were lost,
+        on a terminal narrower than nine columns, and while every column a request can take is awaited.
+
+        :param cols: the terminal's width.
+        """
+        now = time.monotonic()
+        for column, request in list(self._origin_requests.items()):
+            if now - request.sent > _ORIGIN_REQUEST_KEPT:
+                del self._origin_requests[column]
+            elif now - request.sent > _ORIGIN_REQUEST_TIMEOUT and not request.stale:
+                request.stale = True
+                self._origin_requests_lost += 1
+        if self._origin_requests_lost >= _ORIGIN_REQUESTS_LOST or any(
+            not request.stale for request in self._origin_requests.values()
+        ):
+            return None
+        count = min(_ORIGIN_REQUEST_COLUMNS, cols - _ORIGIN_REQUEST_COLUMN)
+        for step in range(count):
+            column = _ORIGIN_REQUEST_COLUMN + (self._origin_requests_sent + step) % count
+            if column not in self._origin_requests:
+                return column
+        return None
+
+    def _apply_frame_origin(self, codes: _DecodedInput) -> _DecodedInput:
+        """Take the reply to the screen's own cursor position request, and put mouse events on frame rows.
+
+        In the normal buffer the terminal reports mouse rows from its own first row, and the frame starts lower:
+
+        - A reply to one of the screen's requests, a cursor position report in the column the request was sent from,
+          is not passed on. Unless the request went stale, it sets the terminal row of the frame's first row.
+          Any other cursor position report is passed on, so an application's own request is answered.
+        - A mouse event gets its row counted from the frame's first row.
+          It is dropped while that row is not known, and when it is above or below the frame,
+          except for a release, which ends a press or a drag and is moved onto the frame's nearest row,
+          or its first row while that row is not known.
+        - A resize moves the frame by rows the screen cannot count, so the frame's first row is not known from the
+          resize on: from its place in the input when the terminal reports it there, and from the first input read
+          once the screen was told of it otherwise.
+
+        In the alternate buffer only the replies are taken, since a run there can follow one in the normal buffer.
+        """
+        # the frame's last row, None on the alternate screen
+        last_row = self._rows_used
+        if last_row is None and not self._origin_requests:
+            return codes
+        if self._resized:
+            self._forget_frame_origin()
+        logger = self.logger.getChild("frame_origin")
+        result: _DecodedInput = []
+        for code in codes:
+            match code:
+                case ("cursor position", x, y) if x in self._origin_requests:
+                    request = self._origin_requests.pop(x)
+                    # the terminal answers, also when a reply comes late
+                    self._origin_requests_lost = 0
+                    if not request.stale:
+                        origin = y - request.row
+                        self._frame_origin = origin if request.limit is None else min(origin, request.limit)
+                case "window resize":
+                    self._forget_frame_origin()
+                    result.append(code)
+                case (str() as event, int() as button, int() as x, int() as y) if last_row is not None:
+                    row = None if self._frame_origin is None else y - self._frame_origin
+                    if event.endswith("mouse release"):
+                        row = 0 if row is None else min(max(row, 0), last_row)
+                    if row is None or not 0 <= row <= last_row:
+                        logger.debug(f"Dropped a mouse event outside the frame, or before its row is known: {code!r}")
+                        continue
+                    result.append((event, button, x, row))
+                case _:
+                    result.append(code)
+        return result
+
     def _stop_mouse_restore_buffer(self) -> None:
         """Stop mouse tracking and restore the screen."""
         # Keep the state the application requested: _start() restores it on a restart.
@@ -570,7 +680,7 @@ class _ModesScreen(_AttributesScreen):  # pylint: disable=abstract-method  # a p
                 if self.maxrow is not None:
                     move_cursor = escape.set_cursor_position(0, self.maxrow)
             elif self._erase_on_exit:
-                move_cursor = self._erase_frame_sequence()
+                move_cursor, _scrolled = self._erase_frame_sequence()
             elif self._frame_terminal_cols is not None:
                 # a frame of this run was written; without one the cursor is still where the start found it
                 # The frame uses the rows from 0 to _rows_used, and the cursor is on row _cy.
@@ -588,7 +698,7 @@ class _ModesScreen(_AttributesScreen):  # pylint: disable=abstract-method  # a p
         close = escape.HYPERLINK_CLOSE if self._terminal_properties.hyperlinks else ""
         return close + self._attrspec_to_escape(AttrSpec("", "")) + escape.SI + move_cursor + escape.SHOW_CURSOR
 
-    def _erase_frame_sequence(self) -> str:
+    def _erase_frame_sequence(self) -> tuple[str, bool]:
         """Return what erases the frame of this run in the normal buffer and leaves the cursor on its first row.
 
         The cursor goes to the first column of the frame's first row, and everything from there to the end of the
@@ -597,17 +707,18 @@ class _ModesScreen(_AttributesScreen):  # pylint: disable=abstract-method  # a p
         After the terminal's width changed, the visible rows are scrolled into the history instead, as by
         :meth:`_scroll_visible_rows_sequence`, and the cursor is left on the first row.
 
-        :returns: the sequences, ``""`` when no frame of this run was written in the normal buffer.
+        :returns: the sequences, ``""`` when no frame of this run was written in the normal buffer,
+            and whether they scroll the visible rows away.
         """
         if self._rows_used is None or self._frame_terminal_cols is None:
-            return ""
+            return "", False
         # the width now, not a size report that may still be on its way, as for a frame;
         # an output whose size cannot be read leaves the size the frames were compared with
         size = self._system_cols_rows()
         cols, rows = size if size is not None and min(size) > 0 else self._read_cols_rows()
         if cols != self._frame_terminal_cols:
-            return self._scroll_visible_rows_sequence(rows)
-        return escape.CURSOR_HOME_COL + escape.move_cursor_up(self._cy) + escape.ERASE_IN_DISPLAY_BELOW
+            return self._scroll_visible_rows_sequence(rows), True
+        return escape.CURSOR_HOME_COL + escape.move_cursor_up(self._cy) + escape.ERASE_IN_DISPLAY_BELOW, False
 
     @staticmethod
     def _scroll_visible_rows_sequence(rows: int) -> str:
@@ -633,7 +744,7 @@ class _ModesScreen(_AttributesScreen):  # pylint: disable=abstract-method  # a p
 
         :raises OSError: the terminal could not be written to, for another reason.
         """
-        sequence = self._erase_frame_sequence() if self._start_complete else ""
+        sequence, scrolled = self._erase_frame_sequence() if self._start_complete else ("", False)
         if not sequence:
             return
         # an erase fills with the current background on some terminals, so the attributes are reset first
@@ -653,6 +764,9 @@ class _ModesScreen(_AttributesScreen):  # pylint: disable=abstract-method  # a p
         self._rows_used = 0
         self._cy = 0
         self._frame_terminal_cols = None
+        if scrolled:
+            # that row is the terminal's first one
+            self._follow_frame_origin(restarted=True, origin_limit=0)
 
     def print_above(self, markup: str | bytes | tuple[Hashable, typing.Any] | list[typing.Any]) -> None:
         """Write text *markup* as lines above the frame drawn in the normal buffer, into the terminal's history.

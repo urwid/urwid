@@ -674,6 +674,22 @@ class TestStartStop(unittest.TestCase):
                     self.assertEqual(["shell 1", "shell 2", "after", *[""] * (height - 3)], terminal.text)
                     self.assertEqual([], terminal.history)
 
+    def test_normal_buffer_start_after_a_width_change_starts_on_the_cursors_row(self) -> None:
+        """A width change while the screen was stopped scrolls nothing away: each start draws from the cursor's row."""
+        terminal = LineTerminal(["shell 1", "shell 2"], 10, 10)
+        s = normal_buffer_screen(self, terminal)
+        draw_letters(s, "abc", 10, 10)
+        s.stop()
+        terminal.resize(7, rewrap=False)
+        terminal.write("printed\r\n")
+        s.start()
+        draw_letters(s, "ABC", 7, 10)
+
+        self.assertEqual([], terminal.history)
+        self.assertEqual(
+            ["shell 1", "shell 2", "aaaaaaa", "bbbbbbb", "ccccccc", "printed", "AAAAAAA"], terminal.text[:7]
+        )
+
     def test_normal_buffer_frame_of_another_width_on_the_same_terminal(self) -> None:
         """A frame drawn at another width while the terminal keeps its width is drawn in place, and nothing scrolls."""
         terminal = LineTerminal(["shell 1", "shell 2"], 10, 10)
