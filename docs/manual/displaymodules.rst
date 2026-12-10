@@ -237,7 +237,7 @@ Mouse events then arrive on the frame's rows, as on the alternate screen.
 - The screen keeps the frame's row current when frames scroll the terminal.
   A resize moves the frame, so mouse events from the resize on wait for the next frame: after a width change it
   starts on the first row, and after a change of the height alone the screen asks again.
-  It also asks again after a restart.
+  It also asks again after a restart, and after lines are printed above the frame.
 - A mouse event made while a frame scrolls the terminal can be read after that frame, and then lands on a row the
   scroll moved.
 

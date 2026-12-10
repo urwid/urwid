@@ -174,6 +174,26 @@ class TestFrameMouse(unittest.TestCase):
                 self.assertEqual(presses(1, 3), keys)
                 self.assertEqual(1, len(terminal.replies))
 
+    def test_lines_printed_above_make_the_row_unknown(self) -> None:
+        """Lines printed above the frame move it down, so mouse events wait for the reply to the next request.
+
+        A reply on its way while the lines are printed describes the frame before them, and is taken and ignored.
+        """
+        for replied in (True, False):
+            with self.subTest(replied=replied):
+                terminal = LineTerminal(["shell"], HEIGHT, 20)
+                s = self._screen(terminal)
+                draw_letters(s, "abc", 20, HEIGHT)
+                if replied:
+                    self._keys(s, terminal.replies[0])
+
+                s.print_above("x\ny")
+
+                self.assertEqual([], self._keys(s, ("" if replied else terminal.replies[0]) + ALL_ROWS))
+                draw_letters(s, "abc", 20, HEIGHT)
+                self.assertEqual(["shell", "x", "y", "a" * 20], terminal.text[:4])
+                self.assertEqual(presses(4, 3), self._keys(s, terminal.replies[1] + ALL_ROWS))
+
     def test_a_restart_asks_again(self) -> None:
         """A start forgets the frame's first row, so mouse events wait for the reply to the next request."""
         terminal = LineTerminal(["shell"], HEIGHT, 20)
