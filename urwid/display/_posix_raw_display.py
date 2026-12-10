@@ -255,8 +255,6 @@ class Screen(_raw_display_base.Screen):
         self._signal_handlers_set = False
         # the current start got past signal_init(), before which it changes nothing, so _stop() restores the terminal
         self._terminal_changed = False
-        # the alternate_buffer of the last start, which the restart after a suspend starts with again
-        self._started_alternate_buffer = True
         self._suspend_dispatch = suspend_dispatch
         # the base signal_init() installed this screen's SIGTSTP handler, and no signal_restore() removed it since
         self._sigtstp_handler_set = False
@@ -481,7 +479,6 @@ class Screen(_raw_display_base.Screen):
         # Set as soon as the buffer is actually switched, not after: _stop() (e.g. from cleanup
         # after a later exception in this method) has to know to restore the normal buffer.
         self._alternate_buffer = alternate_buffer
-        self._started_alternate_buffer = alternate_buffer
 
         fd = self._input_fileno()
         if fd is not None and os.isatty(fd):
@@ -888,7 +885,7 @@ class Screen(_raw_display_base.Screen):
 
     def _restart_after_suspend(self) -> None:
         """Start the screen again in the read that stopped it, with a full redraw after this read's keys."""
-        self.start(self._started_alternate_buffer)
+        self.start()
         # This resize is the redraw after the resume and is set after this pass's read,
         # so no input typed before it can still be waiting, and it is not held back.
         # It goes after this pass's keys, also when the terminal was resized during the suspend.
@@ -936,7 +933,7 @@ class Screen(_raw_display_base.Screen):
 
         self._lifecycle = _Lifecycle(_State.RESUMING, None)
         try:
-            self.start(self._started_alternate_buffer)
+            self.start()
         except BaseException:
             # the failed start left the screen marked stopped
             self._suspend_request = None

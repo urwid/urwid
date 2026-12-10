@@ -26,7 +26,7 @@ from tests.main_loop.util import (
     dummy_raw_main_loop,
     stop_screen_cb,
 )
-from tests.util import NonExternalLoopScreen
+from tests.util import NonExternalLoopScreen, StartRecordingScreen
 from urwid.display.common import INPUT_DESCRIPTORS_CHANGED
 from urwid.event_loop import main_loop as main_loop_module
 
@@ -537,6 +537,22 @@ class TestMainLoop(unittest.TestCase):
             self.assertTrue(screen.get_input_descriptors())
             self.assertIsNone(evl.screen_size)
             self.assertIsNone(screen.screen_buf)
+
+    def test_paused_and_pause_restart_with_the_arguments_of_the_start(self) -> None:
+        """The screen comes back started with the arguments it was started with, not with none."""
+        for name in ("paused", "pause"):
+            with self.subTest(name):
+                screen = StartRecordingScreen()
+                evl = urwid.MainLoop(urwid.SolidFill(), screen=screen, handle_mouse=False)
+                screen.start(1, x=2)
+                with evl.start():
+                    if name == "paused":
+                        with evl.paused():
+                            pass
+                    else:
+                        evl.pause()()
+                    self.assertTrue(screen.started)
+                self.assertEqual([((1,), {"x": 2})] * 2, screen.start_calls)
 
     def test_paused_restores_mouse_tracking_when_handled(self) -> None:
         """paused() enables mouse tracking again on resume when handle_mouse is True."""

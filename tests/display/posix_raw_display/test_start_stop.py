@@ -787,9 +787,10 @@ class TestStartStop(unittest.TestCase):
                     escape.KITTY_KEYBOARD_POP,
                 ):
                     self.assertNotIn(sequence, written)
-                # the next run that starts saves the title again before its stop gives the saved one back
+                # the next run that starts saves the title again before its stop gives the saved one back;
+                # it passes the default, since a start without arguments repeats those of the failed start
                 write.reset_mock()
-                s.start()
+                s.start(alternate_buffer=True)
                 s.stop()
                 written = "".join(call.args[0] for call in write.call_args_list)
                 self.assertLess(written.index(escape.TITLE_PUSH), written.index(escape.TITLE_POP))
@@ -914,18 +915,28 @@ class TestSignalHandlers(unittest.TestCase):
         self.assertTrue(s._resized)
         self.assertEqual([(signal.SIGWINCH, None)], calls)
 
-    def _started_screen(self, *, alternate_buffer: bool = True, written: list[str] | None = None) -> Screen:
+    def _started_screen(
+        self,
+        *,
+        alternate_buffer: bool = True,
+        written: list[str] | None = None,
+        screen_class: type[Screen] | None = None,
+    ) -> Screen:
         """Start a screen over a pipe whose write end stays open, so reading input finds nothing rather than EOF.
 
-        :param alternate_buffer: passed to :meth:`Screen.start`.
+        :param alternate_buffer: passed to :meth:`Screen.start` when False; True is the default of a start without it.
         :param written: collects what the screen writes; it is dropped when None.
+        :param screen_class: passed to :func:`make_screen`.
         """
         read_fd, write_fd = os.pipe()
         self.addCleanup(os.close, write_fd)
-        s = make_screen(read_fd)
+        s = make_screen(read_fd, screen_class=screen_class)
         s.write = (lambda *_a: None) if written is None else written.append
         s.flush = lambda: None
-        s.start(alternate_buffer=alternate_buffer)
+        if alternate_buffer:
+            s.start()
+        else:
+            s.start(alternate_buffer=False)
         self.addCleanup(s.stop)
         return s
 
@@ -960,18 +971,44 @@ class TestSignalHandlers(unittest.TestCase):
         self.assertEqual(["window resize"], keys)
 
     @mock.patch("os.kill")
-    def test_suspend_restarts_with_the_alternate_buffer_of_the_start(self, mock_kill):
-        """A screen started on the normal buffer comes back on it after a suspend."""
-        written: list[str] = []
-        s = self._started_screen(alternate_buffer=False, written=written)
+    def test_restart_keeps_the_alternate_buffer_of_the_start(self, mock_kill):
+        """A screen started on the normal buffer comes back on it after a suspend and after MainLoop.paused()."""
+        for restart in ("suspend", "paused"):
+            with self.subTest(restart):
+                mock_kill.reset_mock()
+                written: list[str] = []
+                s = self._started_screen(alternate_buffer=False, written=written)
+                written.clear()
+
+                if restart == "suspend":
+                    signal.getsignal(signal.SIGTSTP)(signal.SIGTSTP, None)
+                    s.get_available_raw_input()
+                    mock_kill.assert_called_once_with(os.getpid(), signal.SIGTSTP)
+                else:
+                    with urwid.MainLoop(urwid.SolidFill(), screen=s, handle_mouse=False).paused():
+                        pass
+
+                self.assertTrue(s.started)
+                self.assertFalse(s._alternate_buffer)
+                self.assertNotIn(escape.PrivateMode.ALTERNATE_SCREEN_BUFFER.enable_seq, "".join(written))
+
+    @mock.patch("os.kill")
+    def test_suspend_restarts_a_subclass_whose_start_takes_no_arguments(self, mock_kill):
+        """The restart after a suspend calls start() without arguments, which every override accepts."""
+
+        class NoArgumentStartScreen(Screen):
+            """Screen overriding start() with no parameters."""
+
+            def start(self) -> urwid.display.common.StoppingContext:  # type: ignore[override]
+                return super().start()
+
+        s = self._started_screen(screen_class=NoArgumentStartScreen)
 
         signal.getsignal(signal.SIGTSTP)(signal.SIGTSTP, None)
         s.get_available_raw_input()
 
         mock_kill.assert_called_once_with(os.getpid(), signal.SIGTSTP)
         self.assertTrue(s.started)
-        self.assertFalse(s._alternate_buffer)
-        self.assertNotIn(escape.PrivateMode.ALTERNATE_SCREEN_BUFFER.enable_seq, "".join(written))
 
     def test_resize_during_a_suspend_follows_the_keys_read_before_it(self):
         """Report a resize made while the process was suspended after the keys read in the pass that suspended it."""

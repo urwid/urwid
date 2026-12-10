@@ -379,6 +379,8 @@ class BaseScreen(abc.ABC, metaclass=signals.MetaSignals):
         # resolve_attr() results by (attr, index), and _drawn_attr() results by (attr, index, draws)
         self._resolved_attrs: dict[tuple[Hashable, ...], AttrSpec] = {}
         self._started: bool = False
+        # the arguments of the last start, which a start without arguments uses again
+        self._start_arguments: tuple[tuple[typing.Any, ...], dict[str, typing.Any]] = ((), {})
 
     @property
     def started(self) -> bool:
@@ -417,6 +419,13 @@ class BaseScreen(abc.ABC, metaclass=signals.MetaSignals):
         You shouldn't override this method in a subclass; instead, override
         :meth:`_start`.
 
+        The arguments are passed to :meth:`_start` and recorded, also when :meth:`_start` raises.
+        A call without arguments starts with the recorded ones, so a screen stopped and started again comes back
+        as it was started.
+        Before any start was given arguments, :meth:`_start` gets none.
+        To go back to the defaults, pass them, such as ``start(alternate_buffer=True)`` on a raw screen.
+        A call on a started screen changes nothing, also not the record.
+
         When :meth:`_start` raises, :meth:`_stop` undoes what it set up and the screen is left stopped,
         so nothing that only a started screen sends, such as a window title, reaches a terminal left unprepared.
 
@@ -424,6 +433,11 @@ class BaseScreen(abc.ABC, metaclass=signals.MetaSignals):
             or whatever :meth:`_stop` raises while undoing it, with the error of :meth:`_start` as its context.
         """
         if not self._started:
+            if args or kwargs:
+                # recorded before _start() runs, so a start that failed is repeated the same way
+                self._start_arguments = (args, kwargs)
+            else:
+                args, kwargs = self._start_arguments
             self._started = True
             try:
                 self._start(*args, **kwargs)
