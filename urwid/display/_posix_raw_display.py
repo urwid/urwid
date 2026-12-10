@@ -25,7 +25,6 @@ from __future__ import annotations
 import contextlib
 import dataclasses
 import enum
-import errno
 import fcntl
 import functools
 import math
@@ -48,6 +47,7 @@ from urwid._selectors import read_selector
 from . import _raw_display_base, escape
 from ._posix_suspend import DEADLINE, SuspendReply, SuspendRequest
 from .common import INPUT_DESCRIPTORS_CHANGED, InputClosedError
+from .common._screen import HANG_UP_ERRNOS
 
 if typing.TYPE_CHECKING:
     from collections.abc import Callable
@@ -604,9 +604,8 @@ class Screen(_raw_display_base.Screen):
                 self._restore_title()
                 self._stop_mouse_restore_buffer()
             except OSError as exc:
-                # A hung-up terminal (EIO, or ENXIO on FreeBSD) or a closed output pipe (EPIPE) has nothing to restore,
-                # and raising here would hide the error that ended the run, such as the closed input.
-                if exc.errno not in {errno.EIO, errno.ENXIO, errno.EPIPE}:
+                # raising here would hide the error that ended the run, such as the closed input
+                if exc.errno not in HANG_UP_ERRNOS:
                     raise
                 self._forget_stop_state()
             finally:

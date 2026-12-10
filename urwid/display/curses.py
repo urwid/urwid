@@ -23,7 +23,6 @@
 from __future__ import annotations
 
 import curses
-import errno
 import itertools
 import math
 import os
@@ -36,6 +35,7 @@ from urwid import util
 
 from . import escape
 from .common import UNPRINTABLE_TRANS_TABLE, AttrSpec, BaseScreen, RealTerminal
+from .common._screen import HANG_UP_ERRNOS
 
 if typing.TYPE_CHECKING:
     from collections.abc import Hashable
@@ -324,9 +324,8 @@ class Screen(BaseScreen, RealTerminal):
             if self._in_band_resize:
                 self._set_in_band_resize(False)
         except OSError as exc:
-            # A hung-up terminal (EIO, or ENXIO on FreeBSD) or a closed output pipe (EPIPE) has nothing to restore,
-            # and raising here would hide the error that ended the run.
-            if exc.errno not in {errno.EIO, errno.ENXIO, errno.EPIPE}:
+            # raising here would hide the error that ended the run
+            if exc.errno not in HANG_UP_ERRNOS:
                 raise
         finally:
             self._stop_curses()
