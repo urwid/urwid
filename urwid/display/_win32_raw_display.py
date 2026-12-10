@@ -295,6 +295,7 @@ class Screen(_raw_display_base.Screen):
             self._rows_used = 0
         # the first frame of this run starts on the cursor's row, not on the row an earlier run left it on
         self._cy = 0
+        self._frame_cols = None
         # Set as soon as the buffer is actually switched, not after: _stop() (e.g. from cleanup
         # after a later exception in this method) has to know to restore the normal buffer.
         self._alternate_buffer = alternate_buffer

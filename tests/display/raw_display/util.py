@@ -41,23 +41,33 @@ def runs_canvas(
 class LineTerminal:
     """Terminal model that follows the cursor and the text of the normal buffer, for the rows a frame lands on.
 
-    It executes CR, LF (scrolling at the last row), BS, CUU, CUD, CUF, EL and printable characters.
-    Attributes, modes, queries and character set shifts are skipped.
+    It executes CR, LF (scrolling at the last row into :attr:`history`), BS, CUU, CUD, CUF, CUP, EL, SGR
+    and printable characters.
+    Each cell records whether it was written or erased with attributes other than the default ones.
+    Modes, queries and character set shifts are skipped.
 
-    :param rows: the rows of the terminal; the cursor starts in the first column of the first empty row.
+    :param rows: the text of the terminal's first rows; the cursor starts in the first column of the row below them.
+    :param height: the number of rows of the terminal.
     :param cols: the columns of the terminal.
     :param reverse_wrap: a BS in the first column moves to the last column of the row above, as kitty does.
     """
 
     _CSI = re.compile(r"\x1b\[([0-9;:?>=<]*)([ -/]*)([@-~])")
     _STRING = re.compile(r"\x1b[\]P_^].*?(?:\x07|\x1b\\)", re.DOTALL)
+    # SGR parameters after which the attributes are the default ones
+    _DEFAULT_SGR: typing.Final = frozenset(("", "0", "39", "49"))
 
     def __init__(self, rows: list[str], height: int, cols: int, *, reverse_wrap: bool = False) -> None:
         self.cols = cols
         self.screen = [list(row.ljust(cols)) for row in rows] + [[" "] * cols for _ in range(height - len(rows))]
+        # per cell, whether it was written or erased with attributes other than the default ones
+        self.styled = [[False] * cols for _ in range(height)]
+        # the rows scrolled off the top, oldest first, without trailing spaces
+        self.history: list[str] = []
         self.row = len(rows)
         self.col = 0
         self.reverse_wrap = reverse_wrap
+        self.style = False
 
     def write(self, data: str) -> None:
         """Execute *data*.
@@ -75,7 +85,9 @@ class LineTerminal:
             elif char == "\n":
                 self.row += 1
                 if self.row == len(self.screen):
+                    self.history.append("".join(self.screen[0]).rstrip())
                     self.screen = [*self.screen[1:], [" "] * self.cols]
+                    self.styled = [*self.styled[1:], [False] * self.cols]
                     self.row -= 1
             elif char == "\b":
                 if self.col:
@@ -85,13 +97,14 @@ class LineTerminal:
                     self.col = self.cols - 1
             elif char >= " " and self.col < self.cols:
                 self.screen[self.row][self.col] = char
+                self.styled[self.row][self.col] = self.style
                 self.col += 1
             pos += 1
 
     def _escape(self, data: str, pos: int) -> int:
         """Execute the escape sequence at *pos* and return the position after it.
 
-        Skipped: strings (OSC, DCS, APC, PM), character set designations, SGR, private and query sequences
+        Skipped: strings (OSC, DCS, APC, PM), character set designations, private and query sequences
         (a parameter starting with ``?``, ``>``, ``=`` or ``<``, or an intermediate byte), and window operations.
 
         :raises ValueError: the sequence is none of those and none the model executes.
@@ -101,16 +114,23 @@ class LineTerminal:
         if match := self._CSI.match(data, pos):
             params, intermediate, final = match.groups()
             count = int(params) if params.isdigit() else 1
-            if intermediate or params.startswith(("?", ">", "=", "<")) or final in {"m", "t"}:
+            if intermediate or params.startswith(("?", ">", "=", "<")) or final == "t":
                 return match.end()
-            if final == "A":
+            if final == "m":
+                self.style = not set(params.replace(":", ";").split(";")) <= self._DEFAULT_SGR
+            elif final == "A":
                 self.row = max(0, self.row - count)
             elif final == "B":
                 self.row = min(len(self.screen) - 1, self.row + count)
             elif final == "C":
                 self.col = min(self.cols - 1, self.col + count)
+            elif final == "H":
+                row, _, col = params.partition(";")
+                self.row = min(len(self.screen), max(int(row or 1), 1)) - 1
+                self.col = min(self.cols, max(int(col or 1), 1)) - 1
             elif final == "K" and params in {"", "0"}:
                 self.screen[self.row][self.col :] = [" "] * (self.cols - self.col)
+                self.styled[self.row][self.col :] = [self.style] * (self.cols - self.col)
             else:
                 raise ValueError(f"unknown control sequence {match.group()!r}")
             return match.end()
@@ -118,17 +138,53 @@ class LineTerminal:
             return pos + 3
         raise ValueError(f"unknown escape sequence {data[pos : pos + 8]!r}")
 
+    def resize(self, cols: int, *, rewrap: bool) -> None:
+        """Change the width to *cols*.
+
+        With *rewrap*, as kitty, tmux and VTE do, each row is a line that is wrapped again at the new width:
+        the rows above the cursor that no longer fit move into the history, and the cursor stays on its screen row
+        while its text can.
+        Without it, as xterm does, each row is cut or padded to the new width.
+        Styles are dropped either way.
+        """
+        height = len(self.screen)
+        if rewrap:
+            rows: list[str] = []
+            cursor = 0
+            for number, cells in enumerate(self.screen):
+                text = "".join(cells).rstrip()
+                if number == self.row:
+                    cursor = len(rows) + min(self.col, max(len(text) - 1, 0)) // cols
+                rows += [text[start : start + cols] for start in range(0, len(text), cols)] or [""]
+            top = max(cursor - self.row, 0)
+            self.history += rows[:top]
+            visible = (rows[top:] + [""] * height)[:height]
+            self.row = cursor - top
+        else:
+            visible = ["".join(cells)[:cols] for cells in self.screen]
+        self.cols = cols
+        self.col = min(self.col, cols - 1)
+        self.screen = [list(text.ljust(cols)[:cols]) for text in visible]
+        self.styled = [[False] * cols for _ in range(height)]
+
     @property
     def text(self) -> list[str]:
         """Return the rows of the screen, without trailing spaces."""
         return ["".join(row).rstrip() for row in self.screen]
 
+    @property
+    def styled_rows(self) -> list[int]:
+        """Return the screen rows that have a cell written or erased with attributes other than the default ones."""
+        return [number for number, cells in enumerate(self.styled) if any(cells)]
+
 
 def normal_buffer_runs(screen: urwid.display.raw.Screen, terminal: LineTerminal) -> list[str]:
     """Run *screen* twice in the normal buffer on *terminal*, which is 10 columns wide.
 
-    Each run draws a frame of three text rows and a blank fourth row, changes only its first row,
-    then only its third row with the cursor in column 2 of the blank row, and stops.
+    Each run draws a frame of four text rows, then shorter ones: three text rows and a blank fourth row.
+    The first run changes only the first row, then only the third with the cursor in column 2 of the blank row,
+    and stops.
+    The second run changes the first and the third row in the frame that erases the fourth, and stops after it.
     A line is printed between the runs.
 
     :returns: the rows the terminal is expected to show, ending with the cursor's row.
@@ -138,19 +194,21 @@ def normal_buffer_runs(screen: urwid.display.raw.Screen, terminal: LineTerminal)
     for run in ("A", "B"):
         screen.start(alternate_buffer=False)
         screen.maxrow = len(terminal.screen)
-        for texts, focus in (
-            ((f"{run}1", f"{run}2", f"{run}3"), False),
-            ((f"{run}1x", f"{run}2", f"{run}3"), False),
-            ((f"{run}1x", f"{run}2", f"{run}3x"), True),
-        ):
-            pile = urwid.Pile([*(urwid.Text(text) for text in texts), urwid.Padding(urwid.Edit(), left=2)])
+        frames = [((f"{run}1", f"{run}2", f"{run}3", f"{run}4"), False)]
+        if run == "A":
+            frames += [((f"{run}1x", f"{run}2", f"{run}3"), False), ((f"{run}1x", f"{run}2", f"{run}3x"), True)]
+        else:
+            frames += [((f"{run}1x", f"{run}2", f"{run}3x"), False)]
+        for texts, focus in frames:
+            rows: list[urwid.Widget] = [urwid.Text(text) for text in texts]
+            pile = urwid.Pile([*rows, urwid.Padding(urwid.Edit(), left=2)][:4])
             pile.focus_position = 3
             canvas = pile.render((10,), focus=focus)
             screen.draw_screen((10, 4), canvas)
         screen.stop()
         if run == "A":
             terminal.write("printed\r\n")
-    return ["A1x", "A2", "A3x", "", "printed", "B1x", "B2", "B3x", "", ""]
+    return ["A1x", "A2", "A3x", "", "printed", "B1x", "B2", "B3x", ""]
 
 
 # per case: its label, the alternate_buffer the screen is made with, the arguments of its starts,
