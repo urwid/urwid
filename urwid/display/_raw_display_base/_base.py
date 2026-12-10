@@ -231,6 +231,7 @@ class _ScreenBase(BaseScreen, RealTerminal):
         "_terminal_properties",
         "_title",
         "_title_saved",
+        "_use_alternate_buffer",
         "complete_wait",
         "extended_keys",
         "last_bstate",
@@ -288,6 +289,7 @@ class _ScreenBase(BaseScreen, RealTerminal):
         in_band_resize: bool | None = None,
         alternate_scroll: bool | None = None,
         underline_styles: bool | None = None,
+        alternate_buffer: bool = True,
     ) -> None:
         """Initialize a screen that directly prints escape codes to an output terminal.
 
@@ -317,8 +319,15 @@ class _ScreenBase(BaseScreen, RealTerminal):
             None (default) detects them by the terminfo entry of ``TERM``,
             and turns them on when the terminal's reply to a capability or version query shows them;
             pass True/False to force it.
+        :param alternate_buffer: draw on the terminal's alternate screen, which the stop leaves again,
+            so what was printed before the start is shown unchanged after it.
+            False draws in the normal buffer, below what was printed before the start.
+            A :meth:`start` that is given ``alternate_buffer`` uses its value instead,
+            and so does every later start without it; see :ref:`raw-screen-buffer`.
         """
         super().__init__()
+        # the buffer a start without an alternate_buffer argument draws in
+        self._use_alternate_buffer = alternate_buffer
 
         self._partial_codes: list[int] = []
         # time.monotonic() of the read that left a sequence cut short:
@@ -510,14 +519,14 @@ class _ScreenBase(BaseScreen, RealTerminal):
     @abc.abstractmethod
     def _start(  # pylint: disable=keyword-arg-before-vararg
         self,
-        alternate_buffer: bool = True,
+        alternate_buffer: bool | None = None,
         *args: typing.Any,
         **kwargs: typing.Any,
     ) -> None:
         """
         Initialize the screen and input mode.
 
-        :param alternate_buffer: use alternate screen buffer
+        :param alternate_buffer: use the alternate screen buffer; None uses the setting the screen was made with.
         :param args: not supported; an implementation raises :exc:`TypeError` when any is given.
         :param kwargs: not supported; an implementation raises :exc:`TypeError` when any is given.
         """

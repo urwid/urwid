@@ -14,7 +14,7 @@ from tests.display.posix_raw_display.util import (
     make_screen,
     send_mode_queries,
 )
-from tests.display.raw_display.util import LineTerminal, normal_buffer_runs
+from tests.display.raw_display.util import BUFFER_CHOICES, LineTerminal, normal_buffer_runs, started_buffers
 from urwid.display import escape
 
 if typing.TYPE_CHECKING:
@@ -564,6 +564,12 @@ class TestStartStop(unittest.TestCase):
                 self.assertEqual((lines[-height:] + [""] * height)[:height], terminal.text)
                 self.assertEqual((min(len(lines), height) - 1, 0), (terminal.row, terminal.col))
 
+    def test_buffer_of_a_start(self) -> None:
+        """The argument of a start decides the buffer, then that of the last start given one, then the setting."""
+        for label, setting, starts, expected in BUFFER_CHOICES:
+            with self.subTest(label):
+                self.assertEqual(expected, started_buffers(make_screen(alternate_buffer=setting), starts))
+
     def test_in_band_resize_is_on_while_started(self):
         """A supported mode is turned on at each start and off at each stop, with the reported size forgotten."""
         s = make_screen()
@@ -997,16 +1003,18 @@ class TestSignalHandlers(unittest.TestCase):
         alternate_buffer: bool = True,
         written: list[str] | None = None,
         screen_class: type[Screen] | None = None,
+        screen_options: dict[str, typing.Any] | None = None,
     ) -> Screen:
         """Start a screen over a pipe whose write end stays open, so reading input finds nothing rather than EOF.
 
-        :param alternate_buffer: passed to :meth:`Screen.start` when False; True is the default of a start without it.
+        :param alternate_buffer: passed to :meth:`Screen.start` when False; True starts without the argument.
         :param written: collects what the screen writes; it is dropped when None.
         :param screen_class: passed to :func:`make_screen`.
+        :param screen_options: the keyword arguments of the Screen constructor.
         """
         read_fd, write_fd = os.pipe()
         self.addCleanup(os.close, write_fd)
-        s = make_screen(read_fd, screen_class=screen_class)
+        s = make_screen(read_fd, screen_class=screen_class, **(screen_options or {}))
         s.write = (lambda *_a: None) if written is None else written.append
         s.flush = lambda: None
         if alternate_buffer:
@@ -1048,12 +1056,18 @@ class TestSignalHandlers(unittest.TestCase):
 
     @mock.patch("os.kill")
     def test_restart_keeps_the_alternate_buffer_of_the_start(self, mock_kill):
-        """A screen started on the normal buffer comes back on it after a suspend and after MainLoop.paused()."""
-        for restart in ("suspend", "paused"):
-            with self.subTest(restart):
+        """A screen started on the normal buffer comes back on it after a suspend and after MainLoop.paused().
+
+        The normal buffer is chosen by the argument of the start, or by the setting the screen was made with.
+        """
+        for restart, chosen_by in itertools.product(("suspend", "paused"), ("argument", "setting")):
+            with self.subTest(restart=restart, chosen_by=chosen_by):
                 mock_kill.reset_mock()
                 written: list[str] = []
-                s = self._started_screen(alternate_buffer=False, written=written)
+                if chosen_by == "argument":
+                    s = self._started_screen(alternate_buffer=False, written=written)
+                else:
+                    s = self._started_screen(written=written, screen_options={"alternate_buffer": False})
                 written.clear()
 
                 if restart == "suspend":

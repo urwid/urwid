@@ -75,6 +75,7 @@ class Screen(_raw_display_base.Screen):
         in_band_resize: bool | None = None,
         alternate_scroll: bool | None = None,
         underline_styles: bool | None = None,
+        alternate_buffer: bool = True,
         install_signal_handlers: bool = True,
     ) -> None:
         """Initialize a screen that directly prints escape codes to an output terminal.
@@ -104,6 +105,11 @@ class Screen(_raw_display_base.Screen):
             None (default) detects them by the terminfo entry of ``TERM``,
             and turns them on when the terminal's reply to a capability or version query shows them;
             pass True/False to force it.
+        :param alternate_buffer: draw on the terminal's alternate screen, which the stop leaves again,
+            so what was printed before the start is shown unchanged after it.
+            False draws in the normal buffer, below what was printed before the start.
+            A :meth:`start` that is given ``alternate_buffer`` uses its value instead,
+            and so does every later start without it; see :ref:`raw-screen-buffer`.
         :param install_signal_handlers: accepted with no effect, so code that passes it to the POSIX screen also runs
             here. This screen installs no signal handler, starts in any thread,
             and learns about a resize from the console reader thread.
@@ -133,6 +139,7 @@ class Screen(_raw_display_base.Screen):
             extended_keys=extended_keys,
             alternate_scroll=alternate_scroll,
             underline_styles=underline_styles,
+            alternate_buffer=alternate_buffer,
         )
         # the console title before set_title() changed it, read through the console API
         self._saved_title: str | None = None
@@ -207,14 +214,14 @@ class Screen(_raw_display_base.Screen):
 
     def _start(  # pylint: disable=keyword-arg-before-vararg
         self,
-        alternate_buffer: bool = True,
+        alternate_buffer: bool | None = None,
         *args: typing.Any,
         **kwargs: typing.Any,
     ) -> None:
         """
         Initialize the screen and input mode.
 
-        :param alternate_buffer: use alternate screen buffer.
+        :param alternate_buffer: use the alternate screen buffer; None uses the setting the screen was made with.
             The switch is not sent to a terminal that reported it has no alternate screen.
         :param args: not supported; any value raises :exc:`TypeError`.
         :param kwargs: not supported; any value raises :exc:`TypeError`.
@@ -222,6 +229,8 @@ class Screen(_raw_display_base.Screen):
         :raises RuntimeError: the console mode could not be set.
         :raises OSError: the console refused the kept signal key.
         """
+        if alternate_buffer is None:
+            alternate_buffer = self._use_alternate_buffer
         self._start_complete = False
         handle_out = _win32.GetStdHandle(_win32.STD_OUTPUT_HANDLE)
         handle_in = _win32.GetStdHandle(_win32.STD_INPUT_HANDLE)
