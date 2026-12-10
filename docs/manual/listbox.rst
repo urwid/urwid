@@ -206,6 +206,8 @@ The list box lays the view out around the focus row,
 so expanding a group above the focus can change the top visible row.
 A total bound and a per-group bound drop the oldest rows, rows of collapsed groups first,
 and ``follow_end`` keeps the focus on the newest row of the focused group.
+A group can also show a pinned row first under its header, such as a summary or a table of its own,
+at the position ``(group, RowGroup.PINNED)``; the bounds never drop it.
 The thread_worker.py_ example program logs each run into a group of its own.
 
 There are three ways to show and hide rows:
