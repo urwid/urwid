@@ -934,7 +934,10 @@ class VirtualClockAsyncioLoopTest(unittest.TestCase):
 
     @unittest.skipUnless(sys.implementation.name == "cpython", "relies on reference counting")
     def test_refused_loop_is_closed(self) -> None:
-        """A loop refused for its arguments is closed, so freeing it reports no unclosed loop."""
+        """A loop refused for its arguments is closed, so freeing it reports no ResourceWarning."""
+        # Garbage earlier tests left in reference cycles is collected first: a socket one of them left would be
+        # reported here otherwise.
+        gc.collect()
         with warnings.catch_warnings(record=True) as caught:
             warnings.simplefilter("always", ResourceWarning)
             with self.assertRaises(ValueError):
