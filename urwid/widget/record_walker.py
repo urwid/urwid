@@ -27,7 +27,7 @@ import typing
 
 from .container import _WeakCallback
 from .list_walker import ListWalker, ListWalkerError, _set_focus
-from .monitored_list import MonitoredFocusList, _trim_to_maxlen
+from .monitored_list import MonitoredFocusList, _trim_ends, _trim_to_maxlen
 
 if typing.TYPE_CHECKING:
     from collections.abc import Callable, Collection, Hashable, Iterable, Iterator, Sequence
@@ -70,13 +70,16 @@ class _Records(MonitoredFocusList[_T]):
         follow_end: bool,
         maxlen: int | None,
         check: Callable[[tuple[int, int, int], Collection[_T]], tuple[int | None, _Pending] | None],
-        apply: Callable[[_Pending], None],
-        notify: Callable[[int, int], None],
+        apply: Callable[[_Pending, int, int], None],
+        notify: Callable[[], None],
         keep: Callable[[], int | None],
     ) -> None:
         """Hold *items*; *check*, *apply*, *notify* and *keep* are the walker's, held weakly.
 
-        *notify* gets the number of records the trim removed at the top and at the bottom.
+        *apply* runs right after a change, before its focus callbacks.
+        It gets what *check* returned, and the number of records the change removes at the top and at the bottom
+        as the trim to *maxlen*.
+        *notify* runs once per change, after its trim.
         *keep* returns how many records the trim keeps at least, past *maxlen*.
         """
         super().__init__(items, focus=focus, follow_end=follow_end)
@@ -90,6 +93,8 @@ class _Records(MonitoredFocusList[_T]):
         # a change is being applied, and whether it was
         self._applying = False
         self._applied = False
+        # the records the trim being made removes at the top and at the bottom
+        self._trim = (0, 0)
 
     def set_modified_callback(self, callback: Callable[[], typing.Any]) -> typing.NoReturn:
         """Raise :exc:`NotImplementedError`: the walker sends ``"modified"`` for its records.
@@ -130,18 +135,18 @@ class _Records(MonitoredFocusList[_T]):
     def _modify(self, focus: typing.Any, change: typing.Any, /, *args: typing.Any, **kwargs: typing.Any) -> typing.Any:
         """Apply a change and the trim to maxlen it causes, then notify the walker once."""
         pending, self._pending = self._pending, None
+        trim, self._trim = self._trim, (0, 0)
 
         def apply() -> typing.Any:
             result = change(*args, **kwargs)
             if pending is not None and pending[0] is not None:
-                self._apply(pending[0])
+                self._apply(pending[0], *trim)
             return result
 
         if self._applying:  # the trim below, notified together with the change that caused it
             return super()._modify(focus, apply)
         self._applying = True
         self._applied = False
-        trimmed = (0, 0)
         try:
             return super()._modify(focus, apply)
         finally:
@@ -150,11 +155,13 @@ class _Records(MonitoredFocusList[_T]):
                 # a reordering changes no number of records, so it is never trimmed
                 if self._applied and self._maxlen is not None and pending is not None:
                     limit = max(self._maxlen, self._keep() or 0)
-                    trimmed = _trim_to_maxlen(self, limit, pending[1])
+                    self._trim = _trim_ends(len(self), limit, pending[1])
+                    _trim_to_maxlen(self, limit, pending[1])
             finally:
+                self._trim = (0, 0)
                 self._applying = False
                 if self._applied:
-                    self._notify(*trimmed)
+                    self._notify()
 
 
 class RecordListWalker(ListWalker[int, _W], typing.Generic[_T, _W]):
@@ -214,6 +221,7 @@ class RecordListWalker(ListWalker[int, _W], typing.Generic[_T, _W]):
         "_kept",
         "_key",
         "_load",
+        "_loaded",
         "_loading",
         "_locate",
         "_maxlen",
@@ -303,6 +311,8 @@ class RecordListWalker(ListWalker[int, _W], typing.Generic[_T, _W]):
         self._head = self._tail = load is None
         # records are being loaded, which changes nothing a list box shows, so no "modified" is sent
         self._loading = False
+        # the first position and the ends the records being loaded give, applied by _apply() once they are changed
+        self._loaded: tuple[int, bool, bool] | None = None
         # how many records the trim of the load being made keeps at least, so the focus and the view stay loaded
         self._kept = 0
         # key -> (record, widget, stale); a stale widget is built again at the next request
@@ -433,11 +443,15 @@ class RecordListWalker(ListWalker[int, _W], typing.Generic[_T, _W]):
         if not self._tail:
             return False  # the source gives the new records when the list reaches them
         self._tail = False
-        added = False
-        while not self._tail and self._load_after(follow=True):
-            added = True
-        if added:
-            self._modified()
+        # the position after the last record, which only added records move
+        end = self._first + len(self._records)
+        try:
+            while not self._tail and self._load_after(follow=True):
+                pass
+        finally:
+            added = self._first + len(self._records) != end
+            if added:
+                self._modified()
         return added
 
     def load_at(self, record: _T) -> None:
@@ -453,14 +467,8 @@ class RecordListWalker(ListWalker[int, _W], typing.Generic[_T, _W]):
             raise ListWalkerError("load_at() needs a lazy source, given by load")
         self._replace([record], head=False, tail=False)
 
-    def _changed(self, top: int, bottom: int) -> None:
-        """Count the records the trim to maxlen removed at the *top* and the *bottom*, then send ``"modified"``."""
-        if self._load is not None:
-            if top:
-                self._first += top
-                self._head = False
-            if bottom:
-                self._tail = False
+    def _changed(self) -> None:
+        """Send ``"modified"`` for a change of the records, unless they are being loaded."""
         if not self._loading:
             self._modified()
 
@@ -491,29 +499,33 @@ class RecordListWalker(ListWalker[int, _W], typing.Generic[_T, _W]):
         view = 2 * renders[(len(renders) - 1) // 2] if renders else len(self._seen)
         return min(span + added, maxlen + view)
 
-    def _add(self, records: Sequence[_T], *, before: bool, follow: bool) -> None:
+    def _add(self, records: Sequence[_T], *, before: bool, follow: bool, head: bool, tail: bool) -> None:
         """Add records loaded from the source at the end of the records, or at their start, without "modified".
 
         :param follow: records added at the end take the focus with *follow_end*, as for :meth:`load_more`.
             Records a list box reaches by scrolling leave the focus where it is.
+        :param head: the records start at the first record of the source once *records* are added.
+        :param tail: the records end at the last record of the source once *records* are added.
         """
         loaded = self._records
         follow_end = loaded.follow_end
+        # a load made by a focus callback of an outer load gives the outer one back what it set
+        kept, loading = self._kept, self._loading
+        # the first records loaded take the positions from 0
+        shift = len(records) if before and loaded else 0
         self._kept = self._protected(len(records), before=before)
         self._loading = True
+        self._loaded = (self._first - shift, head, tail)
         try:
             if before:
-                # the first records loaded take the positions from 0
-                shift = len(records) if loaded else 0
                 loaded[0:0] = records
-                self._first -= shift
             else:
                 loaded.follow_end = follow_end and follow
                 loaded.extend(records)
         finally:
             loaded.follow_end = follow_end
-            self._loading = False
-            self._kept = 0
+            self._loading, self._kept = loading, kept
+            self._loaded = None
 
     def _load_after(self, *, follow: bool = False) -> bool:
         """Load the records after the last one, or the first records of the source when there are none.
@@ -525,10 +537,7 @@ class RecordListWalker(ListWalker[int, _W], typing.Generic[_T, _W]):
             return False
         anchor = self._records[-1] if self._records else None
         new = list(self._load(anchor, self._chunk, before=False))
-        if anchor is None:
-            self._head = True
-        self._tail = len(new) < self._chunk
-        self._add(new, before=False, follow=follow)
+        self._add(new, before=False, follow=follow, head=self._head or anchor is None, tail=len(new) < self._chunk)
         return bool(new)
 
     def _load_before(self) -> bool:
@@ -540,10 +549,7 @@ class RecordListWalker(ListWalker[int, _W], typing.Generic[_T, _W]):
             return False
         anchor = self._records[0] if self._records else None
         new = list(self._load(anchor, self._chunk, before=True))
-        if anchor is None:
-            self._tail = True
-        self._head = len(new) < self._chunk
-        self._add(new, before=True, follow=False)
+        self._add(new, before=True, follow=False, head=len(new) < self._chunk, tail=self._tail or anchor is None)
         return bool(new)
 
     def _start(self) -> None:
@@ -567,15 +573,16 @@ class RecordListWalker(ListWalker[int, _W], typing.Generic[_T, _W]):
         :param head: the records start at the first record of the source.
         :param tail: the records end at the last record of the source.
         """
-        self._loading = True
+        self._loaded = (0, head, tail)
+        loading, self._loading = self._loading, True
         try:
             self._records[:] = records
         finally:
-            self._loading = False
-        self._first = 0
-        self._head = head
-        self._tail = tail
-        self._modified()
+            self._loading = loading
+            # _apply() took the state once the records were replaced, also when a focus callback raised
+            replaced, self._loaded = self._loaded is None, None
+            if replaced:
+                self._modified()
 
     def _index(self, position: int) -> int | None:
         """Return the index in the records of *position*, loading a lazy source up to it.
@@ -651,8 +658,23 @@ class RecordListWalker(ListWalker[int, _W], typing.Generic[_T, _W]):
         # the record after the removed ones, or the last record, as MonitoredFocusList moves the focus
         return None, pending
 
-    def _apply(self, pending: _Pending) -> None:
-        """Update the keys after a change checked by :meth:`_check` applied."""
+    def _apply(self, pending: _Pending, top: int, bottom: int) -> None:
+        """Update the keys, the positions and the ends after a change checked by :meth:`_check`.
+
+        It runs before the focus callbacks of the change, so a load they make starts from the state the change gives.
+
+        :param pending: what :meth:`_check` returned for the change.
+        :param top: the records the change removes at the top as the trim to maxlen.
+        :param bottom: the records the change removes at the bottom as the trim to maxlen.
+        """
+        if self._loaded is not None:
+            (self._first, self._head, self._tail), self._loaded = self._loaded, None
+        if self._load is not None:
+            if top:
+                self._first += top
+                self._head = False
+            if bottom:
+                self._tail = False
         removed, keys, new_items = pending
         if len(removed) == len(self._by_key):
             self._by_key = dict(zip(keys, new_items, strict=True))

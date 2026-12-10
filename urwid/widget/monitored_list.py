@@ -822,33 +822,54 @@ class MonitoredFocusList(MonitoredList[_T], typing.Generic[_T]):
         self[:] = items
 
 
-def _trim_to_maxlen(
-    items: MonitoredFocusList[typing.Any],
-    maxlen: int,
-    change: tuple[int, int] | None,
-) -> tuple[int, int]:
-    """Delete the items past *maxlen* after a change, at the end farther from the change.
+def _trim_ends(length: int, maxlen: int, change: tuple[int, int] | None) -> tuple[int, int]:
+    """Return how many of *length* items past *maxlen* a change leaves to delete at the top and at the bottom.
 
+    The items to delete are at the end farther from the change.
     The top end is used when both ends are as far: an append drops the first items,
     and an insert at position 0 drops the last ones.
 
-    :param items: the list just changed.
-    :param maxlen: the most items *items* keeps.
+    :param length: the number of items after the change.
+    :param maxlen: the most items kept.
     :param change: the first changed position and the number of items added, or ``None`` for a reordering.
-    :returns: the number of items deleted at the top and at the bottom.
+    :returns: the number of items to delete at the top and at the bottom. At least one of them is 0.
     :raises RuntimeError: a reordering left more than *maxlen* items, which only a change that adds items can do.
+
+    >>> _trim_ends(5, 3, (4, 1))
+    (2, 0)
+    >>> _trim_ends(5, 3, (0, 2))
+    (0, 2)
+    >>> _trim_ends(3, 3, (0, 1))
+    (0, 0)
     """
-    excess = len(items) - maxlen
+    excess = length - maxlen
     if excess <= 0:
         return 0, 0
     if change is None:
         raise RuntimeError("a reordering of the items changed their number")
     first, added = change
-    if first < len(items) - first - added:
-        del items[maxlen:]
+    if first < length - first - added:
         return 0, excess
-    del items[:excess]
     return excess, 0
+
+
+def _trim_to_maxlen(
+    items: MonitoredFocusList[typing.Any],
+    maxlen: int,
+    change: tuple[int, int] | None,
+) -> None:
+    """Delete the items past *maxlen* after a change, at the ends :func:`_trim_ends` gives.
+
+    :param items: the list just changed.
+    :param maxlen: the most items *items* keeps.
+    :param change: the first changed position and the number of items added, or ``None`` for a reordering.
+    :raises RuntimeError: a reordering left more than *maxlen* items, which only a change that adds items can do.
+    """
+    top, bottom = _trim_ends(len(items), maxlen, change)
+    if top:
+        del items[:top]
+    elif bottom:
+        del items[maxlen:]
 
 
 def _test() -> None:
