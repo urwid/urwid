@@ -77,13 +77,24 @@ class Screen(_InputScreen):  # pylint: disable=abstract-method  # a platform scr
         """
         # the settings cannot change during a draw
         properties = self._terminal_properties
+        # whether the cursor may be past the first column of its row; the frame starts in the first column
+        past_first_column = False
 
         def set_cursor_position(x: int, y: int) -> str:
+            """Return the move to column *x* of frame row *y*, relative to row *cy* in the normal buffer.
+
+            A move down is made with line feeds, which scroll the terminal when the frame reaches past its last row.
+            A backspace goes first when the cursor may be past the first column.
+            In the first column some terminals, such as kitty, move a backspace to the row above.
+            """
+            nonlocal past_first_column
             if self._rows_used is None:
                 return escape.set_cursor_position(x, y)
+            move = "\b" if past_first_column else ""
+            past_first_column = x > 0
             if cy > y:
-                return "\b" + escape.CURSOR_HOME_COL + escape.move_cursor_up(cy - y) + escape.move_cursor_right(x)
-            return "\b" + escape.CURSOR_HOME_COL + escape.move_cursor_down(y - cy) + escape.move_cursor_right(x)
+                return move + escape.CURSOR_HOME_COL + escape.move_cursor_up(cy - y) + escape.move_cursor_right(x)
+            return move + escape.CURSOR_HOME_COL + "\n" * (y - cy) + escape.move_cursor_right(x)
 
         def handle_row(
             attr: Hashable,
@@ -206,6 +217,9 @@ class Screen(_InputScreen):  # pylint: disable=abstract-method  # a platform scr
         sb: list[list[tuple[Hashable, Literal["0", "U"] | None, bytes]]] = []
         drawn_rows: list[list[tuple[str, Literal["0", "U"] | None, bytes]]] = []
         cy = self._cy
+        # the last frame row drawn in the normal buffer, kept in _rows_used once the frame is written
+        rows_used = self._rows_used
+        canvas_cols = canvas.cols()
         y = -1
 
         ins: list[tuple[Hashable, Literal["0", "U"] | None, bytes]] = []
@@ -232,12 +246,12 @@ class Screen(_InputScreen):  # pylint: disable=abstract-method  # a platform scr
 
             # leave blank lines off display when we are using
             # the default screen buffer (allows partial screen)
-            if self._rows_used is not None and y > self._rows_used:
+            if rows_used is not None and y > rows_used:
                 if len(row) == 1 and not row[0][2].strip():
                     continue
-                self._rows_used = y
+                rows_used = y
 
-            if y or self._rows_used is not None:
+            if y or rows_used is not None:
                 output.append(set_cursor_position(0, y))
             # after updating the line we will be just over the
             # edge, but terminals still treat this as being
@@ -245,6 +259,8 @@ class Screen(_InputScreen):  # pylint: disable=abstract-method  # a platform scr
             cy = y
 
             whitespace_at_end = False
+            # the trailing spaces left to the erase, which the cursor stops before
+            stripped = 0
             back = 0
 
             if row:
@@ -259,6 +275,7 @@ class Screen(_InputScreen):  # pylint: disable=abstract-method  # a platform scr
                     )
                 ):
                     whitespace_at_end = True
+                    stripped = len(run) - len(run.rstrip(b" "))
                     row = [*row[:-1], (a, cs, run.rstrip(b" "))]  # noqa: PLW2901
                 elif y == maxrow - 1 and maxcol > 1:
                     row, back, ins = self._last_row(row)  # noqa: PLW2901
@@ -283,11 +300,13 @@ class Screen(_InputScreen):  # pylint: disable=abstract-method  # a platform scr
 
             if whitespace_at_end:
                 output.append(escape.ERASE_IN_LINE_RIGHT)
+            # every row of the canvas is canvas_cols wide, and each stripped space is one column
+            past_first_column = canvas_cols > stripped
 
         if canvas.cursor is not None:
             x, y = canvas.cursor
             output += [set_cursor_position(x, y), escape.SHOW_CURSOR]
-            self._cy = y
+            cy = y
 
         if self._resized:
             # handle resize before trying to draw screen
@@ -317,6 +336,9 @@ class Screen(_InputScreen):  # pylint: disable=abstract-method  # a platform scr
 
         self.screen_buf = sb
         self._drawn_rows = drawn_rows
+        self._rows_used = rows_used
+        # the frame row the cursor was left on, which the next frame in the normal buffer moves up from
+        self._cy = cy
         self._screen_buf_canvas = canvas
         self._rendition = rendition
         self._send_color_probe()

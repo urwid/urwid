@@ -8,7 +8,7 @@ import weakref
 from unittest import mock
 
 import urwid
-from tests.display.raw_display.util import draw, runs_canvas
+from tests.display.raw_display.util import LineTerminal, draw, runs_canvas
 from urwid.display import escape
 from urwid.display.common import NO_HYPERLINK, AttrSpec
 from urwid.util import set_temporary_encoding
@@ -403,6 +403,26 @@ class TestRawDisplayDraw(unittest.TestCase):
                     f"\x1b[3;1Hpqrsu\x08{insert('t', windows=windows)}",
                     draw(s, raw_link_canvas(), windows=windows),
                 )
+
+
+class TestNormalBufferDraw(unittest.TestCase):
+    """Tests for the rows a frame lands on in the normal buffer."""
+
+    def test_row_of_no_width_sends_no_backspace(self) -> None:
+        """A row whose text has no width leaves the cursor in the first column, where no backspace is sent.
+
+        The row is a raw run of an escape sequence and trailing spaces, which are erased instead of written.
+        A terminal that moves a backspace in the first column to the row above, as kitty does, would draw the next
+        row one row too high.
+        """
+        s = urwid.display.raw.Screen()
+        s._rows_used = 0
+        terminal = LineTerminal(["shell"], 4, 10, reverse_wrap=True)
+        canvas = runs_canvas([[(None, "U", b"\x1b[1m"), (None, None, b" " * 10)], [(None, None, b"x" + b" " * 9)]], 10)
+
+        terminal.write(draw(s, canvas))
+
+        self.assertEqual(["shell", "", "x", ""], terminal.text)
 
 
 class TestRawDisplayHyperlinks(unittest.TestCase):

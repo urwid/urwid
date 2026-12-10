@@ -540,11 +540,20 @@ class _ModesScreen(_AttributesScreen):  # pylint: disable=abstract-method  # a p
         return "".join(parts)
 
     def _restore_buffer_sequence(self) -> str:
-        """Return what resets the attributes, leaves the alternate screen below the last frame, and shows the cursor."""
+        """Return what resets the attributes, puts the cursor below the last frame, and shows the cursor.
+
+        In the alternate buffer the cursor goes below the screen's last row, and the alternate screen is left.
+        In the normal buffer it goes to the first column of the row below the frame's rows,
+        so what is printed after the stop follows the frame.
+        """
         move_cursor = ""
         # a start that failed drew nothing, so the cursor stays where it is
         if self.maxrow is not None and self._start_complete:
-            move_cursor = escape.set_cursor_position(0, self.maxrow)
+            if self._rows_used is None:
+                move_cursor = escape.set_cursor_position(0, self.maxrow)
+            else:
+                # the frame used the rows from 0 to _rows_used, and the cursor can be left on a blank row below them
+                move_cursor = escape.CURSOR_HOME_COL + "\n" * (max(self._rows_used, self._cy) - self._cy + 1)
         if self._alternate_buffer:
             # Below the last frame first: the move lands on its last row and the line feed goes past it.
             # A terminal without an alternate screen drew the frames on its main screen and ignores the switch back,
