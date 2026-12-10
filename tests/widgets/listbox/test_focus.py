@@ -112,23 +112,33 @@ class ListBoxSetFocusErrorsTest(unittest.TestCase):
     def test_body_that_moves_then_raises_keeps_the_move(self) -> None:
         """A body that moves its focus and then raises leaves the move to be finished as a plain set_focus does."""
 
-        def listbox() -> tuple[urwid.ListBox, urwid.SimpleFocusListWalker[urwid.Text]]:
-            walker = urwid.SimpleFocusListWalker([urwid.Text(f"n{index}") for index in range(30)])
-            lbox = urwid.ListBox(walker)
-            urwid.testing.render_text(lbox, (5, 5))
-            return lbox, walker
-
-        plain, _walker = listbox()
-        plain.set_focus(20)
-        lbox, walker = listbox()
-
         def fail(*_positions: object) -> None:
             raise RuntimeError("callback")
 
-        walker.set_focus_moved_callback(fail)
-        with self.assertRaises(RuntimeError):
-            lbox.set_focus(20)
-        self.assertEqual(urwid.testing.render_text(plain, (5, 5)), urwid.testing.render_text(lbox, (5, 5)))
+        walkers = (
+            ("list", urwid.SimpleFocusListWalker, lambda walker: walker),
+            ("deque", urwid.SimpleFocusDequeWalker, lambda walker: walker),
+            ("records", lambda widgets: urwid.RecordListWalker(widgets, lambda widget: widget), lambda w: w.records),
+        )
+        for name, make, focus_list in walkers:
+            with self.subTest(walker=name):
+                plain = urwid.ListBox(make([urwid.Text(f"n{index}") for index in range(30)]))
+                lbox = urwid.ListBox(make([urwid.Text(f"n{index}") for index in range(30)]))
+                # kept, so the canvas cache holds the first render whenever the garbage collector runs
+                _canvases = (plain.render((5, 5)), lbox.render((5, 5)))
+                plain.set_focus(20)
+                focus_list(lbox.body).set_focus_moved_callback(fail)
+                with self.assertRaises(RuntimeError):
+                    lbox.set_focus(20)
+                self.assertEqual(urwid.testing.render_text(plain, (5, 5)), urwid.testing.render_text(lbox, (5, 5)))
+
+                # a focus changed callback raises before the move, which leaves nothing to redraw
+                signals: list[None] = []
+                urwid.connect_signal(lbox.body, "modified", signals.append, user_args=[None])
+                focus_list(lbox.body).set_focus_changed_callback(fail)
+                with self.assertRaises(RuntimeError):
+                    lbox.body.set_focus(5)
+                self.assertEqual(([], 20), (signals, lbox.focus_position))
 
     def test_failing_check_keeps_the_body_error(self) -> None:
         """A body whose get_focus fails after its set_focus raised still reports the error set_focus raised."""

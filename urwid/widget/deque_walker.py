@@ -26,7 +26,7 @@ import typing
 from collections import deque
 from collections.abc import Iterable
 
-from .list_walker import _REVERSE_NOT_GIVEN, ListWalker, ListWalkerError, _positions_reverse
+from .list_walker import _REVERSE_NOT_GIVEN, ListWalker, ListWalkerError, _positions_reverse, _set_focus
 from .monitored_deque import MonitoredDeque, MonitoredFocusDeque
 
 if typing.TYPE_CHECKING:
@@ -302,9 +302,12 @@ class SimpleFocusDequeWalker(
         """Set focus position.
 
         :param position: position to focus
+        :raises IndexError: *position* is out of range.
+        :raises TypeError: *position* is not an integer.
+        :raises BaseException: whatever a focus callback of the deque raises.
+            ``"modified"`` is still sent when the focus moved before the callback raised.
         """
-        self.focus = position
-        self._modified()
+        _set_focus(self, position, self._modified)
 
     def next_position(self, position: typing.SupportsIndex) -> int:
         """Return position after ``position``.

@@ -32,6 +32,7 @@ if typing.TYPE_CHECKING:
     from collections.abc import Callable
     from typing import Self
 
+    from .monitored_deque import MonitoredFocusDeque
     from .widget import AbstractWidget
 
     _T = typing.TypeVar("_T")
@@ -362,9 +363,12 @@ class SimpleFocusListWalker(
         """Set focus position.
 
         :param position: position to focus
+        :raises IndexError: *position* is out of range.
+        :raises TypeError: *position* is not an integer.
+        :raises BaseException: whatever a focus callback of the list raises.
+            ``"modified"`` is still sent when the focus moved before the callback raised.
         """
-        self.focus = position
-        self._modified()
+        _set_focus(self, position, self._modified)
 
     def next_position(self, position: typing.SupportsIndex) -> int:
         """Return position after ``position``.
@@ -451,3 +455,28 @@ def _positions_reverse(args: tuple[bool, ...], *, reverse: object) -> bool:
         removed_in="8.0",
     )
     return args[0]
+
+
+def _set_focus(
+    focus_list: MonitoredFocusList[typing.Any] | MonitoredFocusDeque[typing.Any],
+    index: int,
+    modified: Callable[[], typing.Any],
+) -> None:
+    """Move the focus of *focus_list*, a list walker's focus, to *index*, then call *modified*.
+
+    A focus moved callback of *focus_list* runs after the move, so *modified* is also called when it raises.
+    A list box showing the walker has to redraw the focus that moved.
+
+    :param focus_list: the list holding the walker's focus
+    :param index: the new focus index
+    :param modified: sends the walker's ``"modified"``
+    :raises BaseException: whatever the focus setter of *focus_list* or its callbacks raise.
+    """
+    old_focus = focus_list.focus
+    try:
+        focus_list.focus = index
+    except BaseException:
+        if focus_list.focus != old_focus:
+            modified()
+        raise
+    modified()

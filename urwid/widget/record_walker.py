@@ -26,7 +26,7 @@ import contextlib
 import typing
 
 from .container import _WeakCallback
-from .list_walker import ListWalker, ListWalkerError
+from .list_walker import ListWalker, ListWalkerError, _set_focus
 from .monitored_list import MonitoredFocusList, _trim_to_maxlen
 
 if typing.TYPE_CHECKING:
@@ -732,12 +732,13 @@ class RecordListWalker(ListWalker[int, _W], typing.Generic[_T, _W]):
         """Move the focus to *position* and send ``"modified"``.
 
         :raises IndexError: no record has *position*.
+        :raises BaseException: whatever a focus callback of :attr:`records` raises.
+            ``"modified"`` is still sent when the focus moved before the callback raised.
         """
         index = self._index(position)
         if index is None:
             raise IndexError(f"No record at position {position}")
-        self._records.focus = index
-        self._modified()
+        _set_focus(self._records, index, self._modified)
 
     def get_next(self, position: int) -> tuple[_W, int] | tuple[None, None]:
         """Return the ``(widget, position)`` after *position*, or ``(None, None)`` when there is none."""
