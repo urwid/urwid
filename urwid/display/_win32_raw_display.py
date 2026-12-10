@@ -220,6 +220,7 @@ class Screen(_raw_display_base.Screen):
         :param kwargs: not supported; any value raises :exc:`TypeError`.
         :raises TypeError: unexpected positional or keyword arguments were given.
         :raises RuntimeError: the console mode could not be set.
+        :raises OSError: the console refused the kept signal key.
         """
         self._start_complete = False
         handle_out = _win32.GetStdHandle(_win32.STD_OUTPUT_HANDLE)
@@ -261,6 +262,9 @@ class Screen(_raw_display_base.Screen):
 
             if not (ok := _win32.SetConsoleMode(handle_in, dword_in_mode)):
                 raise RuntimeError(f"ConsoleMode set failed for input. Err: {ok!r}")
+
+            # the stop sets the whole input mode back, the processed input of Ctrl+C included
+            self._set_kept_signal_keys()
 
             if self._install_control_handler:
                 handler = _win32.PHANDLER_ROUTINE(self._on_console_control)

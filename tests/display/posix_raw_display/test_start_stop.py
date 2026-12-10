@@ -309,6 +309,100 @@ class TestStartStop(unittest.TestCase):
         no_fd = Screen(input=mock.Mock(spec=["read"]), output=tty_out)
         self.assertIsNone(no_fd.tty_signal_keys(intr="undefined"))
 
+    def _pty_screen(self) -> tuple[Screen, int]:
+        """Return a screen on a new pseudo-terminal, stopped at the end of the test, and the terminal's descriptor."""
+        try:
+            master, slave = pty.openpty()
+        except OSError as exc:
+            raise unittest.SkipTest(f"no pseudo-terminal available: {exc}") from exc
+        self.addCleanup(os.close, master)
+        tty_in = os.fdopen(slave, "rb", buffering=0)
+        self.addCleanup(tty_in.close)
+        tty_out = open(os.devnull, "w")  # noqa: SIM115
+        self.addCleanup(tty_out.close)
+        screen = Screen(input=tty_in, output=tty_out, bracketed_paste_mode=False, focus_reporting=False)
+        self.addCleanup(screen.stop)
+        return screen, slave
+
+    @staticmethod
+    def _intr(fd: int) -> bytes:
+        """Return the interrupt key of the terminal *fd*."""
+        key: bytes = termios.tcgetattr(fd)[tty.CC][termios.VINTR]
+        return key
+
+    @staticmethod
+    def _set_intr(fd: int, key: bytes) -> None:
+        """Set the interrupt key of the terminal *fd* behind the screen's back, as ``stty intr`` does."""
+        mode = termios.tcgetattr(fd)
+        mode[tty.CC][termios.VINTR] = key
+        termios.tcsetattr(fd, termios.TCSANOW, mode)
+
+    @mock.patch.dict(os.environ, {"TERM": "xterm"})  # keeps the gpm helper off
+    def test_each_start_saves_the_signal_keys_its_stop_puts_back(self) -> None:
+        """A stop puts back the keys of its own start, so a change made while the screen was stopped stays."""
+        s, fd = self._pty_screen()
+        s.start()
+        s.tty_signal_keys(intr="undefined")
+        s.stop()
+        self._set_intr(fd, b"\x18")
+
+        s.start()
+        s.tty_signal_keys(intr="undefined")
+        s.stop()
+
+        self.assertEqual(b"\x18", self._intr(fd))
+
+    @mock.patch.dict(os.environ, {"TERM": "xterm"})  # keeps the gpm helper off
+    def test_kept_signal_keys_are_set_again_at_each_start(self) -> None:
+        """Keys set with keep=True come back at each start; a call without keep does not change what is kept."""
+        s, fd = self._pty_screen()
+        original = self._intr(fd)
+        s.start()
+        s.tty_signal_keys(intr="undefined", keep=True)
+        s.stop()
+        self.assertEqual(original, self._intr(fd))
+
+        s.start()
+        self.assertEqual(b"\x00", self._intr(fd))
+        # a key given back without keep, as a Terminal widget does when it loses the focus
+        s.tty_signal_keys(intr=original)
+        self.assertEqual(original, self._intr(fd))
+        s.stop()
+
+        s.start()
+        self.assertEqual(b"\x00", self._intr(fd))
+        s.stop()
+        self.assertEqual(original, self._intr(fd))
+
+    @mock.patch.dict(os.environ, {"TERM": "xterm"})  # keeps the gpm helper off
+    def test_kept_signal_keys_are_released_with_keep_false(self) -> None:
+        """keep=False sets the keys it names and stops keeping them; the other kept keys stay kept."""
+        s, fd = self._pty_screen()
+        old = s.tty_signal_keys(intr="undefined", susp="undefined", keep=True)
+        if old is None:
+            self.fail("the pseudo-terminal reported no signal keys")
+        s.tty_signal_keys(intr=old[0], keep=False)
+        self.assertEqual(old[0], self._intr(fd))
+
+        s.start()
+        mode = termios.tcgetattr(fd)
+        s.stop()
+
+        self.assertEqual(old[0], mode[tty.CC][termios.VINTR])
+        self.assertEqual(b"\x00", mode[tty.CC][termios.VSUSP])
+
+    @mock.patch.dict(os.environ, {"TERM": "xterm"})  # keeps the gpm helper off
+    def test_a_failed_keep_is_not_kept(self) -> None:
+        """A key the terminal refused with keep=True is not set again at the next start, which then works."""
+        s, fd = self._pty_screen()
+        original = self._intr(fd)
+        with self.assertRaises(TypeError):
+            s.tty_signal_keys(intr="not a key", keep=True)  # type: ignore[arg-type]
+
+        s.start()
+        self.assertEqual(original, self._intr(fd))
+        s.stop()
+
     @mock.patch("termios.tcsetattr")
     @mock.patch("termios.tcgetattr")
     @mock.patch("tty.setcbreak")
@@ -346,7 +440,7 @@ class TestStartStop(unittest.TestCase):
 
         s.stop()
         restored = mock_tcsetattr.call_args_list[-1].args
-        self.assertEqual((s._input_fileno(), termios.TCSADRAIN), restored[:2])
+        self.assertEqual((s._input_fileno(), termios.TCSANOW), restored[:2])
         self.assertEqual(cc, restored[2][6])
 
     def test_failed_start_leaves_the_alternate_screen_and_a_stopped_screen(self):

@@ -182,6 +182,8 @@ class Screen(BaseScreen, RealTerminal):
         self.keep_cache_alive_link: Canvas | None = None
         # The IEXTEN and FLUSHO bits that start() cleared on the terminal input, for stop() to set again.
         self._cleared_lflag = 0
+        # Set while curses holds the mode start() saved with def_prog_mode(), which a key change joins.
+        self._prog_mode_saved = False
 
         self.register_palette_entry(None, "default", "default")
 
@@ -229,6 +231,32 @@ class Screen(BaseScreen, RealTerminal):
 
         self._mouse_tracking_enabled = enable
 
+    def tty_signal_keys(
+        self,
+        intr: Literal["undefined"] | int | bytes | None = None,
+        quit: Literal["undefined"] | int | bytes | None = None,  # noqa: A002  # pylint: disable=redefined-builtin
+        start: Literal["undefined"] | int | bytes | None = None,
+        stop: Literal["undefined"] | int | bytes | None = None,
+        susp: Literal["undefined"] | int | bytes | None = None,
+        fileno: int | None = None,
+        *,
+        keep: bool | None = None,
+    ) -> tuple[bytes, bytes, bytes, bytes, bytes] | None:
+        """Read and/or set the terminal's signal keys, as :meth:`RealTerminal.tty_signal_keys` does.
+
+        While the screen runs, a change also becomes part of the mode curses saved,
+        which cbreak() and halfdelay() set again before each key read.
+
+        .. important::
+            Curses is not thread-safe: call it from the thread that runs the screen.
+        """
+        keys = super().tty_signal_keys(intr, quit, start, stop, susp, fileno, keep=keep)
+        if self._prog_mode_saved and any(key is not None for key in (intr, quit, start, stop, susp)):
+            # Curses has no mode to save when its output is no terminal.
+            with suppress(curses.error):
+                curses.def_prog_mode()
+        return keys
+
     def _start(self, *args: typing.Any, **kwargs: typing.Any) -> None:
         """Initialize the screen and input mode."""
         self.s = curses.initscr()
@@ -251,6 +279,9 @@ class Screen(BaseScreen, RealTerminal):
         curses.halfdelay(10)  # use set_input_timeouts to adjust
         self.s.keypad(False)
 
+        # before def_prog_mode() below: cbreak() and halfdelay() in _getch() set the mode it saves again
+        self._start_signal_keys()
+
         if not IS_WINDOWS and os.isatty(fd := sys.stdin.fileno()):
             import termios
             import tty
@@ -267,6 +298,7 @@ class Screen(BaseScreen, RealTerminal):
             # Curses has no mode to save when its output is no terminal, and then never changes stdin's.
             with suppress(curses.error):
                 curses.def_prog_mode()
+            self._prog_mode_saved = True
 
         # the reports arrive in the input, so both ends have to be the terminal
         if (
@@ -276,9 +308,6 @@ class Screen(BaseScreen, RealTerminal):
             and os.isatty(_CURSES_OUTPUT_FD)
         ):
             self._set_in_band_resize(True)
-
-        if not self._signal_keys_set:
-            self._old_signal_keys = self.tty_signal_keys()
 
         super()._start()
 
@@ -303,6 +332,7 @@ class Screen(BaseScreen, RealTerminal):
 
     def _stop_curses(self) -> None:
         """Leave curses mode and restore the terminal settings and signal keys start() changed."""
+        self._prog_mode_saved = False
         # A start that failed in initscr() left nothing to undo here, and these calls then raise "must call initscr()
         # first"; that error must not replace the one that ended the start.
         with suppress(curses.error):
@@ -321,8 +351,7 @@ class Screen(BaseScreen, RealTerminal):
                 termios.tcsetattr(fd, termios.TCSANOW, mode)
         finally:
             self._cleared_lflag = 0
-            if self._old_signal_keys:
-                self.tty_signal_keys(*self._old_signal_keys)
+            self._stop_signal_keys()
             super()._stop()
 
     @staticmethod

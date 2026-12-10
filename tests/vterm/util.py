@@ -224,19 +224,34 @@ class FakeTTY:
     def __init__(self, fileno: int) -> None:
         self.signal_keys = (3, 28, 17, 19, 26)  # ^C, ^\, ^Q, ^S, ^Z
         self.fileno = fileno
+        # the keys set with keep=True, as the real class keeps them for its starts
+        self._kept_signal_keys: tuple[typing.Literal["undefined"] | int | None, ...] = (None,) * 5
 
     def _tty_fileno(self) -> int:
         """Return the descriptor of the tty, like the real method."""
         return self.fileno
 
-    def tty_signal_keys(self, *keys: typing.Literal["undefined"] | int | None) -> tuple[int, ...]:
-        """Return the current signal keys and set the given ones, like the real method."""
+    def _restore_kept_signal_keys(self, kept: tuple[typing.Literal["undefined"] | int | None, ...]) -> None:
+        """Put back the kept keys, like the real method."""
+        self._kept_signal_keys = kept
+
+    def tty_signal_keys(
+        self,
+        *keys: typing.Literal["undefined"] | int | None,
+        keep: bool | None = None,
+    ) -> tuple[int, ...]:
+        """Return the current signal keys and set the given ones, keeping or releasing them, like the real method."""
         old = self.signal_keys
         if keys:
             self.signal_keys = tuple(
                 0 if key == "undefined" else current if key is None else key
                 for key, current in zip(keys, old, strict=True)
             )
+            if keep is not None:
+                self._kept_signal_keys = tuple(
+                    current if key is None else key if keep else None
+                    for key, current in zip(keys, self._kept_signal_keys, strict=True)
+                )
         return old
 
 

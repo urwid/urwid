@@ -202,7 +202,11 @@ The raw and curses displays turn the ``IEXTEN`` line discipline extensions off t
 The screen does not undo the change when it stops, which is what the
 ``finally`` block is for. A shell such as bash puts its own tty settings back
 when CTRL+Z suspends the program, so after a resume CTRL+S and CTRL+Q are flow
-control again.
+control again, unless the keys were set with ``keep=True``: the screen then sets
+them again each time it starts, the restart after a resume included, until a call
+with ``keep=False`` sets the keys it names and stops keeping them.
+A change made while the screen runs is undone by its stop, since each start saves
+the keys the terminal has then.
 ``tty_signal_keys()`` returns ``None`` when the input is not a tty. Passing
 ``intr``, ``quit`` and ``susp`` as ``"undefined"`` too stops CTRL+C, CTRL+\\
 and CTRL+Z from raising signals, as ``examples/input_test.py`` does.
