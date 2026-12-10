@@ -163,6 +163,7 @@ class Screen(_raw_display_base.Screen):
         alternate_scroll: bool | None = None,
         underline_styles: bool | None = None,
         alternate_buffer: bool = True,
+        erase_on_exit: bool = False,
         install_signal_handlers: bool = True,
         suspend_dispatch: Callable[[SuspendRequest], object] | None = None,
     ) -> None:
@@ -200,6 +201,10 @@ class Screen(_raw_display_base.Screen):
             False draws in the normal buffer, below what was printed before the start.
             A :meth:`start` that is given ``alternate_buffer`` uses its value instead,
             and so does every later start without it; see :ref:`raw-screen-buffer`.
+        :param erase_on_exit: in the normal buffer, erase the last frame when the screen stops,
+            so the cursor is left on the frame's first row.
+            False (default) leaves the last frame on the terminal and the cursor below it.
+            A hand-over to another program erases the frame either way; see :meth:`erase_frame`.
         :param install_signal_handlers: whether the screen installs its ``SIGWINCH`` and ``SIGTSTP`` handlers.
             False leaves both signals to the application, and the screen then starts in any thread,
             since only the main thread can install a signal handler.
@@ -249,6 +254,7 @@ class Screen(_raw_display_base.Screen):
             alternate_scroll=alternate_scroll,
             underline_styles=underline_styles,
             alternate_buffer=alternate_buffer,
+            erase_on_exit=erase_on_exit,
         )
         self.gpm_mev: Popen[str] | None = None
         self.gpm_event_pending: bool = False
@@ -810,6 +816,8 @@ class Screen(_raw_display_base.Screen):
         else:
             form = _HandOff.DISPATCH if self._reading_event_loop is not None else None
         if self._sigtstp_handler_set:
+            # the shell's output and the next frame follow the earlier output, not a copy of this frame
+            self.erase_frame()
             # whether stop() removes this screen's handler is known only after it;
             # PAUSED meanwhile, so a request during the stop is not told the screen let the terminal go
             self._stopped_state = _State.PAUSED
@@ -838,6 +846,7 @@ class Screen(_raw_display_base.Screen):
             if form is None:
                 self.logger.warning(_SUSPEND_DROPPED)
                 return
+            self.erase_frame()
             # made before the stop, whose re-hook installs the deadline alarm;
             # the inline form claims it in this read, so a slow stop must not expire it
             request = self._suspend_request = SuspendRequest(
@@ -1121,17 +1130,27 @@ class Screen(_raw_display_base.Screen):
         """Return the size :meth:`get_cols_rows` returns, without recording it as the size the application read."""
         if self._reported_cols_rows is not None:
             return self._reported_cols_rows
-        x, y = super().get_cols_rows()
-        with contextlib.suppress(OSError):  # Term size could not be determined
-            if isinstance(self._term_output_file, _raw_display_base.SupportsFileno):
-                buf = fcntl.ioctl(self._term_output_file.fileno(), termios.TIOCGWINSZ, b" " * 8)
-                # struct winsize holds unsigned shorts
-                y, x, _, _ = struct.unpack("HHHH", buf)
+        x, y = self._system_cols_rows() or super().get_cols_rows()
 
         # Provide some lightweight fallbacks in case the TIOCWINSZ doesn't
         # give sane answers
         if (x <= 0 or y <= 0) and self.term.lower() in {"ansi", "vt100"}:
             y, x = 24, 80
+        return x, y
+
+    def _system_cols_rows(self) -> tuple[int, int] | None:
+        """Return the terminal size the system reports now, or None when the output's size cannot be read.
+
+        A size report the terminal sent is not consulted, also while one is kept.
+        """
+        if not isinstance(self._term_output_file, _raw_display_base.SupportsFileno):
+            return None
+        try:
+            buf = fcntl.ioctl(self._term_output_file.fileno(), termios.TIOCGWINSZ, b" " * 8)
+        except OSError:  # Term size could not be determined
+            return None
+        # struct winsize holds unsigned shorts
+        y, x, _, _ = struct.unpack("HHHH", buf)
         return x, y
 
 

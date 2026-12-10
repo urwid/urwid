@@ -76,6 +76,7 @@ class Screen(_raw_display_base.Screen):
         alternate_scroll: bool | None = None,
         underline_styles: bool | None = None,
         alternate_buffer: bool = True,
+        erase_on_exit: bool = False,
         install_signal_handlers: bool = True,
     ) -> None:
         """Initialize a screen that directly prints escape codes to an output terminal.
@@ -110,6 +111,10 @@ class Screen(_raw_display_base.Screen):
             False draws in the normal buffer, below what was printed before the start.
             A :meth:`start` that is given ``alternate_buffer`` uses its value instead,
             and so does every later start without it; see :ref:`raw-screen-buffer`.
+        :param erase_on_exit: in the normal buffer, erase the last frame when the screen stops,
+            so the cursor is left on the frame's first row.
+            False (default) leaves the last frame on the terminal and the cursor below it.
+            A hand-over to another program erases the frame either way; see :meth:`erase_frame`.
         :param install_signal_handlers: accepted with no effect, so code that passes it to the POSIX screen also runs
             here. This screen installs no signal handler, starts in any thread,
             and learns about a resize from the console reader thread.
@@ -140,6 +145,7 @@ class Screen(_raw_display_base.Screen):
             alternate_scroll=alternate_scroll,
             underline_styles=underline_styles,
             alternate_buffer=alternate_buffer,
+            erase_on_exit=erase_on_exit,
         )
         # the console title before set_title() changed it, read through the console API
         self._saved_title: str | None = None

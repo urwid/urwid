@@ -137,6 +137,9 @@ The first five can be passed by position, the rest by keyword only.
 - ``alternate_buffer`` decides whether the screen draws on the terminal's alternate screen.
   It is ``True`` by default.
   See :ref:`raw-screen-buffer`.
+- ``erase_on_exit`` erases the last frame drawn in the normal buffer when the screen stops.
+  It is ``False`` by default.
+  See :ref:`raw-screen-buffer`.
 - ``install_signal_handlers`` decides whether the screen installs its ``SIGWINCH`` and ``SIGTSTP`` handlers.
   It is ``True`` by default.
   See :ref:`loop-off-main-thread`.
@@ -190,6 +193,16 @@ A frame ends at its last row that shows something: text, a background color othe
 or the cursor.
 Blank rows in the default attributes below that row are not drawn, and the rows a shorter frame gives up are erased.
 The stop leaves the cursor in the first column below the frame, so what is printed after it follows the frame.
+A screen made with ``erase_on_exit=True`` erases the frame when it stops instead, and leaves the cursor on its first row,
+so nothing of the interface is left on the terminal.
+:meth:`MainLoop.paused`, :meth:`MainLoop.pause` and the suspend on ctrl z erase the frame either way, through
+:meth:`~urwid.display.raw.Screen.erase_frame`:
+the other program's output then follows what was printed before the start, and the frame is drawn again below it.
+An application that stops and starts the screen itself calls :meth:`~urwid.display.raw.Screen.erase_frame` before
+the stop for the same result.
+A frame taller than the terminal has scrolled its first rows into the history, and no erase reaches them.
+After a width change that no frame has been drawn at yet, the erase scrolls the visible rows into the history
+instead, as a frame does after a width change, described below.
 
 Some terminals, such as kitty, tmux and VTE, wrap the rows already on the screen again when the window's width changes,
 which moves the frame's rows.

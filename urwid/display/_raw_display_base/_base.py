@@ -201,6 +201,7 @@ class _ScreenBase(BaseScreen, RealTerminal):
         "_colors_from_environment",
         "_cy",
         "_drawn_rows",
+        "_erase_on_exit",
         "_frame_terminal_cols",
         "_hold_resize",
         "_in_band_resize",
@@ -291,6 +292,7 @@ class _ScreenBase(BaseScreen, RealTerminal):
         alternate_scroll: bool | None = None,
         underline_styles: bool | None = None,
         alternate_buffer: bool = True,
+        erase_on_exit: bool = False,
     ) -> None:
         """Initialize a screen that directly prints escape codes to an output terminal.
 
@@ -325,10 +327,16 @@ class _ScreenBase(BaseScreen, RealTerminal):
             False draws in the normal buffer, below what was printed before the start.
             A :meth:`start` that is given ``alternate_buffer`` uses its value instead,
             and so does every later start without it; see :ref:`raw-screen-buffer`.
+        :param erase_on_exit: in the normal buffer, erase the last frame when the screen stops,
+            so the cursor is left on the frame's first row.
+            False (default) leaves the last frame on the terminal and the cursor below it.
+            A hand-over to another program erases the frame either way; see :meth:`erase_frame`.
         """
         super().__init__()
         # the buffer a start without an alternate_buffer argument draws in
         self._use_alternate_buffer = alternate_buffer
+        # whether a stop in the normal buffer erases the last frame instead of moving below it
+        self._erase_on_exit = erase_on_exit
 
         self._partial_codes: list[int] = []
         # time.monotonic() of the read that left a sequence cut short:
@@ -517,6 +525,14 @@ class _ScreenBase(BaseScreen, RealTerminal):
         A platform screen reads it without recording it as the size the application read.
         """
         return self.get_cols_rows()
+
+    def _system_cols_rows(self) -> tuple[int, int] | None:
+        """Return the terminal size the system reports now, or None where a platform screen cannot read it.
+
+        Here it is the size :meth:`_read_cols_rows` returns, for a platform screen that keeps no size report.
+        One that prefers the size reports the terminal sends in its input reads past them in its override.
+        """
+        return self._read_cols_rows()
 
     def _is_real_terminal(self) -> bool:
         """Whether input/output are a real terminal that could answer a DECRQM probe.

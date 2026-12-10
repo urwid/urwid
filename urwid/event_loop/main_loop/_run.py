@@ -267,6 +267,9 @@ class _MainLoopRun(_MainLoopInput):
         The screen is restarted with the arguments of its last start, as a call to
         :meth:`BaseScreen.start() <urwid.display.common.BaseScreen.start>` without arguments restarts it:
         a screen started with ``alternate_buffer=False`` comes back in the normal buffer.
+        Such a screen erases its frame before the stop, through its ``erase_frame()`` method,
+        so the other program's output follows the output from before the screen started,
+        and the frame is drawn again below it.
 
         Run an editor on a file:
 
@@ -339,6 +342,10 @@ class _MainLoopRun(_MainLoopInput):
         size_before = self.screen_size
         if not was_started:
             return lambda: None
+        # a screen that draws in the normal buffer erases its frame, which the other program's output then replaces
+        erase_frame = getattr(self.screen, "erase_frame", None)
+        if erase_frame is not None:
+            erase_frame()
         self.screen.stop()
         # the stop of the loop takes the terminal back for good
         stop_handle = self.subscribe_stop(lambda: None)

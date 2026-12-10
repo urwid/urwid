@@ -15,7 +15,13 @@ from tests.display.posix_raw_display.util import (
     make_screen,
     send_mode_queries,
 )
-from tests.display.raw_display.util import BUFFER_CHOICES, LineTerminal, normal_buffer_runs, started_buffers
+from tests.display.raw_display.util import (
+    BUFFER_CHOICES,
+    LineTerminal,
+    draw_letters,
+    normal_buffer_runs,
+    started_buffers,
+)
 from urwid.display import escape
 
 if typing.TYPE_CHECKING:
@@ -156,6 +162,11 @@ class TestStartStop(unittest.TestCase):
         def nothing(_s: Screen) -> None:
             pass
 
+        def drawn_frame(s: Screen) -> None:
+            # the terminal keeps the frame's width up to the stop
+            self.enterContext(mock.patch.object(s, "_system_cols_rows", return_value=(10, 5)))
+            draw_letters(s, "abc", 10, 5)
+
         # name, screen options, set-up before start, set-up after start, a sequence the result must contain
         cases: tuple[
             tuple[str, dict[str, typing.Any], Callable[[Screen], None], Callable[[Screen], None], str], ...
@@ -190,6 +201,7 @@ class TestStartStop(unittest.TestCase):
             ("fbterm palette", {}, fbterm, changed_palette, escape.SHOW_CURSOR),
             ("in-band resize", {}, nothing, in_band_resize, escape.PrivateMode.IN_BAND_RESIZE.disable_seq),
             ("hyperlinks", {}, hyperlinks, nothing, escape.HYPERLINK_CLOSE),
+            ("erase on exit", {"erase_on_exit": True}, nothing, drawn_frame, escape.ERASE_IN_DISPLAY_BELOW),
         )
         for name, options, before_start, after_start, expected in cases:
             with self.subTest(name):
@@ -199,7 +211,7 @@ class TestStartStop(unittest.TestCase):
                 s.write = written.append
                 s.flush = lambda: None
                 self.assertEqual("", s.stop_sequence())
-                s.start(alternate_buffer=name != "plain")
+                s.start(alternate_buffer=name not in {"plain", "erase on exit"})
                 after_start(s)
                 sequence = s.stop_sequence()
                 self.assertIn(expected, sequence)
@@ -594,10 +606,10 @@ class TestStartStop(unittest.TestCase):
                 terminal = LineTerminal(["shell 1", "shell 2"], height, 10)
                 s = self._normal_buffer_screen(terminal)
 
-                self._draw_letters(s, "abc", 10, frame_rows)
+                draw_letters(s, "abc", 10, frame_rows)
                 terminal.resize(7, rewrap=rewrap)
                 visible = terminal.text
-                self._draw_letters(s, "ABC", 7, frame_rows)
+                draw_letters(s, "ABC", 7, frame_rows)
                 s.stop()
                 terminal.write("after\r\n")
 
@@ -605,13 +617,69 @@ class TestStartStop(unittest.TestCase):
                 self.assertEqual((4, 0), (terminal.row, terminal.col))
                 self.assertEqual(visible, terminal.history[-height:])
 
+    def test_erase_after_a_width_change_scrolls_the_visible_rows_away(self) -> None:
+        """An erase after the terminal's width changed, before a frame was drawn at it, keeps every row in the history.
+
+        The rows that were visible are moved into the history, as before a frame after a width change,
+        and what follows starts on the first row of an empty screen.
+        This holds for a terminal that wraps its rows again, as kitty, tmux and VTE do, and for one that cuts them,
+        as xterm does, and for the erase of a stop with ``erase_on_exit`` and that of ``erase_frame()``.
+        """
+        height = 10
+        for rewrap, eraser in itertools.product((False, True), ("stop", "erase_frame")):
+            with self.subTest(rewrap=rewrap, eraser=eraser):
+                terminal = LineTerminal(["shell 1", "shell 2"], height, 10)
+                s = self._normal_buffer_screen(terminal, erase_on_exit=True)
+                draw_letters(s, "abc", 10, height)
+                terminal.resize(7, rewrap=rewrap)
+                visible = terminal.text
+
+                if eraser == "stop":
+                    s.stop()
+                else:
+                    s.erase_frame()
+                terminal.write("after\r\n")
+
+                self.assertEqual(["after", *[""] * (height - 1)], terminal.text)
+                self.assertEqual(visible, terminal.history[-height:])
+
+    def test_erase_reads_the_width_past_a_kept_size_report(self) -> None:
+        """The erase compares the width the system reports now, not that of a size report the screen still keeps.
+
+        After a resize whose report the terminal has not sent yet, the kept report still names the frame's width,
+        and only the system's width shows the change, so the rows are scrolled away as after any width change.
+        When the system cannot tell the output's size, as for a pipe, the kept report decides, and the frame is erased.
+        """
+        height = 10
+        for system in ("read", "unreadable"):
+            with self.subTest(system):
+                terminal = LineTerminal(["shell 1", "shell 2"], height, 10)
+                s = self._normal_buffer_screen(terminal, in_band_resize=True)
+                s.parse_input(None, None, [*escape.window_size_report(10, height).encode()])
+                draw_letters(s, "abc", 10, height)
+                if system == "read":
+                    terminal.resize(7, rewrap=True)
+                else:
+                    self.enterContext(mock.patch.object(s, "_system_cols_rows", return_value=None))
+                visible = terminal.text
+
+                s.erase_frame()
+                terminal.write("after\r\n")
+
+                if system == "read":
+                    self.assertEqual(["after", *[""] * (height - 1)], terminal.text)
+                    self.assertEqual(visible, terminal.history[-height:])
+                else:
+                    self.assertEqual(["shell 1", "shell 2", "after", *[""] * (height - 3)], terminal.text)
+                    self.assertEqual([], terminal.history)
+
     def test_normal_buffer_frame_of_another_width_on_the_same_terminal(self) -> None:
         """A frame drawn at another width while the terminal keeps its width is drawn in place, and nothing scrolls."""
         terminal = LineTerminal(["shell 1", "shell 2"], 10, 10)
         s = self._normal_buffer_screen(terminal)
 
-        self._draw_letters(s, "abc", 10, 10)
-        self._draw_letters(s, "ABC", 7, 10)
+        draw_letters(s, "abc", 10, 10)
+        draw_letters(s, "ABC", 7, 10)
 
         self.assertEqual(["shell 1", "shell 2"], terminal.text[:2])
         self.assertEqual(["AAAAAAA", "BBBBBBB", "CCCCCCC"], [row[:7] for row in terminal.text[2:5]])
@@ -626,24 +694,86 @@ class TestStartStop(unittest.TestCase):
         self.addCleanup(s.stop)
         self.enterContext(mock.patch.object(s, "_read_cols_rows", side_effect=AssertionError("terminal size read")))
 
-        self._draw_letters(s, "abc", 10, 10)
+        draw_letters(s, "abc", 10, 10)
 
-    def _normal_buffer_screen(self, terminal: LineTerminal) -> Screen:
-        """Start a screen in the normal buffer that writes to *terminal* and reads its size from it."""
-        s = make_screen()
+    def test_erase_on_exit_erases_the_last_frame(self) -> None:
+        """A screen made with ``erase_on_exit`` erases its last frame on the stop, leaving the cursor on its first row.
+
+        What is printed after the stop follows the lines printed before the start, also when the frame scrolled the
+        terminal, and when the cursor was left in a row above the frame's last row.
+        """
+        height = 10
+        for shell_lines, cursor in itertools.product((2, 8), (False, True)):
+            with self.subTest(shell_lines=shell_lines, cursor=cursor):
+                shell = [f"shell {n}" for n in range(1, shell_lines + 1)]
+                terminal = LineTerminal(shell, height, 10)
+                s = self._normal_buffer_screen(terminal, erase_on_exit=True)
+
+                draw_letters(s, "abc", 10, height, cursor=cursor)
+                s.stop()
+                terminal.write("after\r\n")
+
+                self.assertEqual([*shell, "after"], [*terminal.history, *terminal.text][: shell_lines + 1])
+                self.assertEqual([""] * (height - terminal.row), terminal.text[terminal.row :])
+
+    def test_erase_frame_writes_nothing_without_a_normal_buffer_frame(self) -> None:
+        """``erase_frame()`` does nothing on the alternate screen, before the first frame and while stopped."""
+        for case in ("alternate buffer", "no frame", "stopped"):
+            with self.subTest(case):
+                written: list[str] = []
+                s = make_screen()
+                s.write = written.append
+                s.flush = lambda: None
+                s.start(alternate_buffer=case == "alternate buffer")
+                if case != "no frame":
+                    with mock.patch.object(s, "_read_cols_rows", return_value=(10, 5)):
+                        draw_letters(s, "abc", 10, 5)
+                if case == "stopped":
+                    s.stop()
+                written.clear()
+
+                s.erase_frame()
+
+                self.assertEqual([], written)
+                s.stop()
+
+    def test_erase_frame_on_a_hung_up_terminal_raises_only_other_errors(self) -> None:
+        """A hang-up or a closed pipe is not raised, so a stop that follows restores the terminal; other errors are."""
+        for error, raised in ((errno.EIO, False), (errno.ENXIO, False), (errno.EPIPE, False), (errno.ENOSPC, True)):
+            with self.subTest(errno.errorcode[error]):
+                terminal = LineTerminal(["shell 1"], 10, 10)
+                s = self._normal_buffer_screen(terminal)
+                draw_letters(s, "abc", 10, 10)
+                failure = OSError(error, os.strerror(error))
+
+                with mock.patch.object(s, "write", side_effect=failure):
+                    if raised:
+                        with self.assertRaises(OSError):
+                            s.erase_frame()
+                    else:
+                        s.erase_frame()
+
+                row = terminal.row
+                s.stop()
+
+                # After an error that is raised the frame is kept, as after a draw that failed,
+                # and the stop moves below its rows; after a hang-up nothing is written.
+                self.assertEqual(4 if raised else row, terminal.row)
+                self.assertNotEqual(4, row)
+
+    def _normal_buffer_screen(self, terminal: LineTerminal, **screen_options: typing.Any) -> Screen:
+        """Start a screen in the normal buffer that writes to *terminal* and reads its size from it.
+
+        :param screen_options: the keyword arguments of the Screen constructor.
+        """
+        s = make_screen(**screen_options)
         s.write = terminal.write
         s.flush = lambda: None
         size = functools.partial(lambda model: (model.cols, len(model.screen)), terminal)
-        self.enterContext(mock.patch.object(s, "_read_cols_rows", side_effect=size))
+        self.enterContext(mock.patch.object(s, "_system_cols_rows", side_effect=size))
         s.start(alternate_buffer=False)
         self.addCleanup(s.stop)
         return s
-
-    @staticmethod
-    def _draw_letters(screen: Screen, letters: str, cols: int, rows: int) -> None:
-        """Draw one row per letter of *letters*, each *cols* times the letter, at the top of a *rows*-row frame."""
-        pile = urwid.Pile([urwid.Text(letter * cols) for letter in letters])
-        screen.draw_screen((cols, rows), urwid.Filler(pile, "top").render((cols, rows)))
 
     def test_buffer_of_a_start(self) -> None:
         """The argument of a start decides the buffer, then that of the last start given one, then the setting."""
@@ -1162,6 +1292,45 @@ class TestSignalHandlers(unittest.TestCase):
                 self.assertTrue(s.started)
                 self.assertFalse(s._alternate_buffer)
                 self.assertNotIn(escape.PrivateMode.ALTERNATE_SCREEN_BUFFER.enable_seq, "".join(written))
+
+    @mock.patch("os.kill")
+    def test_hand_over_in_the_normal_buffer_erases_the_frame(self, mock_kill):
+        """A suspend, ``MainLoop.paused()`` and ``MainLoop.pause()`` erase the frame before the other program writes.
+
+        Its output follows the lines printed before the start, and the frame is drawn again once, below it,
+        also when the frame scrolled the terminal.
+        """
+        height = 10
+        for hand_over, shell_lines in itertools.product(("suspend", "paused", "pause"), (2, 8)):
+            with self.subTest(hand_over=hand_over, shell_lines=shell_lines):
+                shell = [f"shell {n}" for n in range(1, shell_lines + 1)]
+                terminal = LineTerminal(shell, height, 10)
+                s = self._started_screen(alternate_buffer=False)
+                s.write = terminal.write
+                size = functools.partial(lambda model: (model.cols, len(model.screen)), terminal)
+                self.enterContext(mock.patch.object(s, "_system_cols_rows", side_effect=size))
+                loop = urwid.MainLoop(urwid.SolidFill(), screen=s, handle_mouse=False)
+                draw_letters(s, "abc", 10, height)
+
+                if hand_over == "suspend":
+                    mock_kill.side_effect = functools.partial(lambda model, *_a: model.write("printed\r\n"), terminal)
+                    signal.getsignal(signal.SIGTSTP)(signal.SIGTSTP, None)
+                    # the resize it reports is the redraw after the resume
+                    keys, _raw = s.parse_input(None, None, s.get_available_raw_input())
+                    self.assertEqual(["window resize"], keys)
+                elif hand_over == "paused":
+                    with loop.paused():
+                        terminal.write("printed\r\n")
+                else:
+                    resume = loop.pause()
+                    terminal.write("printed\r\n")
+                    resume()
+                draw_letters(s, "ABC", 10, height)
+
+                frame = ["A" * 10, "B" * 10, "C" * 10]
+                lines = [*terminal.history, *terminal.text]
+                self.assertEqual([*shell, "printed", *frame], lines[: shell_lines + 4])
+                self.assertEqual([""] * (len(lines) - shell_lines - 4), lines[shell_lines + 4 :])
 
     @mock.patch("os.kill")
     def test_suspend_restarts_a_subclass_whose_start_takes_no_arguments(self, mock_kill):
