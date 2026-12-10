@@ -376,13 +376,15 @@ class TestStartStop(unittest.TestCase):
 
     @mock.patch.dict(os.environ, {"TERM": "xterm"})  # keeps the gpm helper off
     def test_kept_signal_keys_are_released_with_keep_false(self) -> None:
-        """keep=False sets the keys it names and stops keeping them; the other kept keys stay kept."""
+        """keep=False on a running screen sets the keys it names and stops keeping them; the others stay kept."""
         s, fd = self._pty_screen()
+        s.start()
         old = s.tty_signal_keys(intr="undefined", susp="undefined", keep=True)
         if old is None:
             self.fail("the pseudo-terminal reported no signal keys")
         s.tty_signal_keys(intr=old[0], keep=False)
         self.assertEqual(old[0], self._intr(fd))
+        s.stop()
 
         s.start()
         mode = termios.tcgetattr(fd)
@@ -392,16 +394,71 @@ class TestStartStop(unittest.TestCase):
         self.assertEqual(b"\x00", mode[tty.CC][termios.VSUSP])
 
     @mock.patch.dict(os.environ, {"TERM": "xterm"})  # keeps the gpm helper off
-    def test_a_failed_keep_is_not_kept(self) -> None:
-        """A key the terminal refused with keep=True is not set again at the next start, which then works."""
+    def test_keys_kept_before_a_run_and_released_after_it(self) -> None:
+        """keep=True before the first start takes effect at the start; keep=False after the stop leaves the original."""
         s, fd = self._pty_screen()
         original = self._intr(fd)
-        with self.assertRaises(TypeError):
-            s.tty_signal_keys(intr="not a key", keep=True)  # type: ignore[arg-type]
+        old = s.tty_signal_keys(intr="undefined", susp="undefined", keep=True)
+        if old is None:
+            self.fail("the pseudo-terminal reported no signal keys")
+        self.assertEqual(original, self._intr(fd))
 
+        s.start()
+        self.assertEqual(b"\x00", self._intr(fd))
+        s.stop()
+        self.assertEqual(original, self._intr(fd))
+
+        s.tty_signal_keys(*old, keep=False)
         s.start()
         self.assertEqual(original, self._intr(fd))
         s.stop()
+        self.assertEqual(original, self._intr(fd))
+
+    @mock.patch.dict(os.environ, {"TERM": "xterm"})  # keeps the gpm helper off
+    def test_keep_false_on_a_stopped_screen_leaves_the_terminal_alone(self) -> None:
+        """keep=False on a stopped screen only stops keeping the keys, so another program's change stays."""
+        s, fd = self._pty_screen()
+        original = self._intr(fd)
+        s.start()
+        s.tty_signal_keys(intr="undefined", keep=True)
+        s.stop()
+        # another program owns the terminal now, as a password prompt does
+        self._set_intr(fd, b"\x18")
+
+        reported = s.tty_signal_keys(intr=original, keep=False)
+        if reported is None:
+            self.fail("the pseudo-terminal reported no signal keys")
+        self.assertEqual(b"\x18", reported[0])
+        self.assertEqual(b"\x18", self._intr(fd))
+
+        s.start()
+        self.assertEqual(b"\x18", self._intr(fd))
+        s.stop()
+
+    @mock.patch.dict(os.environ, {"TERM": "xterm"})  # keeps the gpm helper off
+    def test_a_failed_keep_is_not_kept(self) -> None:
+        """A key refused with keep=True is not set again at the next start, which then works.
+
+        A key the terminal cannot hold is refused when it is kept, on a running screen and on a stopped one alike.
+        """
+        for running in (True, False):
+            for name, key, error in (
+                ("a string", "not a key", TypeError),
+                ("an integer above a byte", 2**70, (ValueError, OverflowError)),
+            ):
+                with self.subTest(running=running, key=name):
+                    s, fd = self._pty_screen()
+                    original = self._intr(fd)
+                    if running:
+                        s.start()
+                    with self.assertRaises(error):
+                        s.tty_signal_keys(intr=key, keep=True)  # type: ignore[arg-type]
+                    if running:
+                        s.stop()
+
+                    s.start()
+                    self.assertEqual(original, self._intr(fd))
+                    s.stop()
 
     @mock.patch("termios.tcsetattr")
     @mock.patch("termios.tcgetattr")
