@@ -109,7 +109,7 @@ _KITTY_TILDE_KEYS: typing.Final = {
 }
 #: the final byte of each key xterm sends as CSI or SS3 and a letter: the cursor keys, Home, End and F1 to F4; F3 is
 #: one too, where a report to urwid leaves it out
-_XTERM_LETTER_KEYS: typing.Final = types.MappingProxyType({**_KITTY_LETTER_KEYS, "f3": "R"})
+_XTERM_LETTER_KEYS: typing.Final = types.MappingProxyType(_KITTY_LETTER_KEYS | {"f3": "R"})
 #: the keys xterm sends as SS3 and a letter without modifiers whatever cursor key mode (DECCKM) is: F1 to F4
 _XTERM_SS3_KEYS: typing.Final = frozenset(("f1", "f2", "f3", "f4"))
 #: the number of each key xterm sends as CSI number ~: the editing keys and F5 to F12

@@ -523,16 +523,20 @@ class _ModesScreen(_AttributesScreen):  # pylint: disable=abstract-method  # a p
             parts.append(escape.PrivateMode.BRACKETED_PASTE.disable_seq)
         if self.modes.focus_reporting:
             parts.append(escape.PrivateMode.FOCUS_REPORTING.disable_seq)
-        parts.append(self._in_band_resize_restore_sequence())
-        parts.append(self._alternate_scroll_restore_sequence())
-        # in the order of the stop: the kitty keyboard flags are kept per screen, so before the alternate screen is left
-        parts.append(self._keyboard_protocol_restore_sequence())
-        # the Linux console's palette reset has no terminator, so the sequences after it end it
-        parts.append(self._palette_reset_sequence())
+        parts.extend(
+            (
+                self._in_band_resize_restore_sequence(),
+                self._alternate_scroll_restore_sequence(),
+                # in the order of the stop:
+                # the kitty keyboard flags are kept per screen, so before the alternate screen is left
+                self._keyboard_protocol_restore_sequence(),
+                # the Linux console's palette reset has no terminator, so the sequences after it end it
+                self._palette_reset_sequence(),
+            ),
+        )
         if self._title_saved:
             parts.append(self._saved_title_sequence())
-        parts.append(escape.MOUSE_TRACKING_OFF)
-        parts.append(self._restore_buffer_sequence())
+        parts.extend((escape.MOUSE_TRACKING_OFF, self._restore_buffer_sequence()))
         return "".join(parts)
 
     def _restore_buffer_sequence(self) -> str:

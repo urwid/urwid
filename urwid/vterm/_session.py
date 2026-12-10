@@ -628,7 +628,7 @@ class _TerminalSession(Widget):  # pylint: disable=abstract-method  # _TerminalV
         self._write_unsent()
         if self._unsent or self.terminated:
             return False
-        if type(self)._send is not _TerminalSession._send or (self._transport is None and self.master is None):
+        if type(self)._send is not _TerminalSession._send or self._transport is None is self.master:
             # a subclass that sends its input through its own _send(), with or without a pty
             self._send(data)
             return True

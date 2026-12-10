@@ -45,8 +45,8 @@ def fake(pid: int, username: str | None, **info: typing.Any) -> types.SimpleName
             "create_time": dt.datetime(2026, 12, 8, 9, 30, tzinfo=UTC).timestamp(),
             "name": "editor",
             "cmdline": ["editor", "notes.txt"],
-            **info,
         }
+        | info
     )
 
 

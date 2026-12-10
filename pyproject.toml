@@ -250,7 +250,7 @@ extend-ignore = [
   "TRY003",  # long messages prepare outside, ...
 ]
 # Codes only standalone refurb implements, suppressed inline for refurb.
-external = [ "FURB123", "FURB143" ]
+external = [ "FURB123", "FURB140", "FURB143" ]
 
 [tool.pylint]
 disable = [

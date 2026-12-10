@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import curses
 import errno
+import itertools
 import math
 import os
 import sys
@@ -577,7 +578,7 @@ class Screen(BaseScreen, RealTerminal):
         if partial and now >= partial_deadline:
             # Its deadline passed before this call: it is decoded alone, ahead of the keys that came since.
             self._partial_keys = []
-            expired_raw = [code for codes in self._partial_raw for code in codes]
+            expired_raw = list(itertools.chain.from_iterable(self._partial_raw))
             self._partial_raw = []
             decoded = escape.decode_input(partial, more_available=False)[0]
             expired_keys, held = self._apply_terminal_reports(decoded, self._resize_held)
@@ -671,7 +672,7 @@ class Screen(BaseScreen, RealTerminal):
             self._partial_keys = []
             consumed = len(keys)
         self._partial_raw = keys_raw[consumed:]
-        raw = [*(code for codes in keys_raw[:consumed] for code in codes), *other_raw]
+        raw = [*itertools.chain.from_iterable(keys_raw[:consumed]), *other_raw]
 
         if self._partial_keys:
             # a resize read after keys still kept is reported once they are decoded, after them
