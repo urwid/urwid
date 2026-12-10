@@ -205,7 +205,7 @@ a command-line mode of the same program:
 * :func:`~urwid.display.attr_spec_to_sgr` writes the SGR sequence of one :class:`AttrSpec`,
   converted to the colors of a terminal.
 * :func:`~urwid.display.markup_to_ansi` writes text markup,
-  with the palette given as a mapping of names to :class:`AttrSpec`.
+  with the palette given as a mapping of names to :class:`AttrSpec`, or with the palette of a screen.
 * :func:`~urwid.display.canvas_to_ansi` writes the rows of a rendered canvas as lines, with the palette of a screen.
 
 Each takes the terminal as a :class:`~urwid.display.raw.TerminalProperties`, which

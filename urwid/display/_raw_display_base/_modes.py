@@ -46,7 +46,7 @@ from urwid.display.common import (
 from urwid.display.common._screen import HANG_UP_ERRNOS
 
 if typing.TYPE_CHECKING:
-    from collections.abc import Mapping
+    from collections.abc import Hashable, Mapping
 
     _MouseInput = tuple[str, int, int, int]
     _CursorPosition = tuple[typing.Literal["cursor position"], int, int]
@@ -80,8 +80,23 @@ _PROBE_BACKGROUND: typing.Final = f"{escape.CSI}48:2::{':'.join(map(str, _PROBE_
 
 # C0 and C1 control characters and DEL: in a window title, BEL, ESC or ST would end the title and start a sequence
 _TITLE_CONTROLS = re.compile("[\x00-\x1f\x7f-\x9f]")
+# C0 and C1 control characters and DEL, except tab and line feed:
+# in printed lines they would move the cursor or start a sequence
+_PRINTED_CONTROLS = re.compile("[\x00-\x08\x0b-\x1f\x7f-\x9f]")
 # bytes a terminal reading 8-bit controls takes as C1 controls, such as 0x9c (ST) and 0x9b (CSI)
 _C1_BYTES = re.compile(rb"[\x80-\x9f]")
+
+
+def _without_c1_bytes(text: str, encoding: str) -> str:
+    """Return *text* with ``?`` for each character that *encoding* writes as a C1 control byte, in narrow mode.
+
+    In a single-byte encoding such as cp1251, a printable character such as U+203A is written as 0x9b, which a
+    terminal reading 8-bit controls takes as CSI. In the other encoding modes *text* is returned unchanged:
+    a terminal decoding a multi-byte encoding reads such bytes as part of a character.
+    """
+    if util.get_encoding_mode() != "narrow":
+        return text
+    return "".join("?" if _C1_BYTES.search(char.encode(encoding, "replace")) else char for char in text)
 
 
 class _ModesScreen(_AttributesScreen):  # pylint: disable=abstract-method  # a platform screen completes it
@@ -639,6 +654,59 @@ class _ModesScreen(_AttributesScreen):  # pylint: disable=abstract-method  # a p
         self._cy = 0
         self._frame_terminal_cols = None
 
+    def print_above(self, markup: str | bytes | tuple[Hashable, typing.Any] | list[typing.Any]) -> None:
+        """Write text *markup* as lines above the frame drawn in the normal buffer, into the terminal's history.
+
+        The frame is erased as by :meth:`erase_frame`, the lines are written where it started, each ended by a line
+        feed, and the next :meth:`draw_screen` draws the whole frame again below them.
+        As later output pushes them up, the lines scroll into the terminal's history and stay there after the stop.
+        Lines longer than the terminal is wide are wrapped by the terminal.
+        While the screen is stopped, the lines are written where the cursor is.
+
+        The attributes of the markup are drawn with this screen's palette and colors.
+        Control characters other than tab and line feed are written as ``?``, and so is a character that a single-byte
+        encoding writes as a C1 control byte, so the text cannot move the cursor or send the terminal a sequence.
+        Each line ends with the default attributes, so its line feed does not color the next row.
+
+        It writes nothing while the screen draws on the alternate screen, which has no history to write into.
+
+        A hung-up terminal or a closed output pipe has nothing to show the lines on, and the error is not raised.
+
+        :param markup: text markup, as :class:`~urwid.Text` takes it; bytes are in the target encoding.
+        :raises TagMarkupException: *markup* is not valid text markup.
+        :raises OSError: the terminal could not be written to, for another reason.
+        """
+        # pylint: disable-next=import-outside-toplevel  # the writers import the display base
+        from urwid.display import _ansi
+
+        if self._alternate_buffer:
+            return
+        text, attributes = util.decompose_tagmarkup(markup)
+        encoding = util.get_encoding()
+        # the runs of each line, so that each is written with its own reset before its line end;
+        # bytes are cut into runs before they are decoded, since the run lengths count bytes
+        lines: list[list[tuple[Hashable, str]]] = [[]]
+        for attr, run in util.rle_segments(text, attributes):
+            decoded = run.decode(encoding, "replace") if isinstance(run, bytes) else run
+            first, *rest = _without_c1_bytes(_PRINTED_CONTROLS.sub("?", decoded), encoding).split("\n")
+            if first:
+                lines[-1].append((attr, first))
+            lines.extend([(attr, part)] if part else [] for part in rest)
+        if text.endswith(b"\n") if isinstance(text, bytes) else text.endswith("\n"):
+            # a final line feed ends the last line rather than starting an empty one
+            lines.pop()
+        # the line ends are written as CR LF, since the terminal's output processing may be off
+        output = "".join(
+            f"{_ansi.markup_to_ansi(line, screen=self, properties=self._terminal_properties)}\r\n" for line in lines
+        )
+        self.erase_frame()
+        try:
+            self.write(output)
+            self.flush()
+        except OSError as exc:
+            if exc.errno not in HANG_UP_ERRNOS:
+                raise
+
     def _forget_stop_state(self) -> None:
         """Clear the state the stop steps clear, for a stop whose output failed before they all ran.
 
@@ -752,8 +820,7 @@ class _ModesScreen(_AttributesScreen):  # pylint: disable=abstract-method  # a p
     def _write_title(self, title: str) -> None:
         """Write *title*, which has no control characters, as the terminal's window title."""
         encoding = util.get_encoding()
-        if util.get_encoding_mode() == "narrow":
-            title = "".join("?" if _C1_BYTES.search(char.encode(encoding, "replace")) else char for char in title)
+        title = _without_c1_bytes(title, encoding)
         self.write(f"{escape.SET_TITLE}{title.encode(encoding, 'replace').decode(encoding)}{escape.BEL}")
 
     def copy_to_clipboard(self, text: str) -> None:

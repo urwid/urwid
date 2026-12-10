@@ -204,6 +204,17 @@ A frame taller than the terminal has scrolled its first rows into the history, a
 After a width change that no frame has been drawn at yet, the erase scrolls the visible rows into the history
 instead, as a frame does after a width change, described below.
 
+:meth:`~urwid.display.raw.Screen.print_above` writes text markup as lines above the frame, such as a log of what
+the application has done, in the screen's palette::
+
+    loop.screen.print_above(["finished: ", ("name", "build")])
+
+It erases the frame, writes the lines where the frame started, and the next draw draws the frame below them.
+As later output pushes them up, the lines scroll into the terminal's history and stay there after the stop.
+Control characters other than tab and line feed are written as ``?``.
+On the alternate screen it writes nothing, since that screen has no history.
+Text printed with :func:`print` while the screen runs is not moved above the frame and lands inside it.
+
 Some terminals, such as kitty, tmux and VTE, wrap the rows already on the screen again when the window's width changes,
 which moves the frame's rows.
 So after a width change the screen scrolls every visible row into the terminal's history
