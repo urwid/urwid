@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 import typing
 from unittest import mock
 
@@ -34,3 +35,118 @@ def runs_canvas(
         maxcol=cols,
         check_width=False,
     )
+
+
+class LineTerminal:
+    """Terminal model that follows the cursor and the text of the normal buffer, for the rows a frame lands on.
+
+    It executes CR, LF (scrolling at the last row), BS, CUU, CUD, CUF, EL and printable characters.
+    Attributes, modes, queries and character set shifts are skipped.
+
+    :param rows: the rows of the terminal; the cursor starts in the first column of the first empty row.
+    :param cols: the columns of the terminal.
+    :param reverse_wrap: a BS in the first column moves to the last column of the row above, as kitty does.
+    """
+
+    _CSI = re.compile(r"\x1b\[([0-9;:?>=<]*)([ -/]*)([@-~])")
+    _STRING = re.compile(r"\x1b[\]P_^].*?(?:\x07|\x1b\\)", re.DOTALL)
+
+    def __init__(self, rows: list[str], height: int, cols: int, *, reverse_wrap: bool = False) -> None:
+        self.cols = cols
+        self.screen = [list(row.ljust(cols)) for row in rows] + [[" "] * cols for _ in range(height - len(rows))]
+        self.row = len(rows)
+        self.col = 0
+        self.reverse_wrap = reverse_wrap
+
+    def write(self, data: str) -> None:
+        """Execute *data*.
+
+        :raises ValueError: *data* holds an escape sequence the model does not know.
+        """
+        pos = 0
+        while pos < len(data):
+            char = data[pos]
+            if char == "\x1b":
+                pos = self._escape(data, pos)
+                continue
+            if char == "\r":
+                self.col = 0
+            elif char == "\n":
+                self.row += 1
+                if self.row == len(self.screen):
+                    self.screen = [*self.screen[1:], [" "] * self.cols]
+                    self.row -= 1
+            elif char == "\b":
+                if self.col:
+                    self.col -= 1
+                elif self.reverse_wrap and self.row:
+                    self.row -= 1
+                    self.col = self.cols - 1
+            elif char >= " " and self.col < self.cols:
+                self.screen[self.row][self.col] = char
+                self.col += 1
+            pos += 1
+
+    def _escape(self, data: str, pos: int) -> int:
+        """Execute the escape sequence at *pos* and return the position after it.
+
+        Skipped: strings (OSC, DCS, APC, PM), character set designations, SGR, private and query sequences
+        (a parameter starting with ``?``, ``>``, ``=`` or ``<``, or an intermediate byte), and window operations.
+
+        :raises ValueError: the sequence is none of those and none the model executes.
+        """
+        if match := self._STRING.match(data, pos):
+            return match.end()
+        if match := self._CSI.match(data, pos):
+            params, intermediate, final = match.groups()
+            count = int(params) if params.isdigit() else 1
+            if intermediate or params.startswith(("?", ">", "=", "<")) or final in {"m", "t"}:
+                return match.end()
+            if final == "A":
+                self.row = max(0, self.row - count)
+            elif final == "B":
+                self.row = min(len(self.screen) - 1, self.row + count)
+            elif final == "C":
+                self.col = min(self.cols - 1, self.col + count)
+            elif final == "K" and params in {"", "0"}:
+                self.screen[self.row][self.col :] = [" "] * (self.cols - self.col)
+            else:
+                raise ValueError(f"unknown control sequence {match.group()!r}")
+            return match.end()
+        if data[pos + 1 : pos + 2] in {"(", ")"}:
+            return pos + 3
+        raise ValueError(f"unknown escape sequence {data[pos : pos + 8]!r}")
+
+    @property
+    def text(self) -> list[str]:
+        """Return the rows of the screen, without trailing spaces."""
+        return ["".join(row).rstrip() for row in self.screen]
+
+
+def normal_buffer_runs(screen: urwid.display.raw.Screen, terminal: LineTerminal) -> list[str]:
+    """Run *screen* twice in the normal buffer on *terminal*, which is 10 columns wide.
+
+    Each run draws a frame of three text rows and a blank fourth row, changes only its first row,
+    then only its third row with the cursor in column 2 of the blank row, and stops.
+    A line is printed between the runs.
+
+    :returns: the rows the terminal is expected to show, ending with the cursor's row.
+    """
+    screen.write = terminal.write
+    screen.flush = lambda: None
+    for run in ("A", "B"):
+        screen.start(alternate_buffer=False)
+        screen.maxrow = len(terminal.screen)
+        for texts, focus in (
+            ((f"{run}1", f"{run}2", f"{run}3"), False),
+            ((f"{run}1x", f"{run}2", f"{run}3"), False),
+            ((f"{run}1x", f"{run}2", f"{run}3x"), True),
+        ):
+            pile = urwid.Pile([*(urwid.Text(text) for text in texts), urwid.Padding(urwid.Edit(), left=2)])
+            pile.focus_position = 3
+            canvas = pile.render((10,), focus=focus)
+            screen.draw_screen((10, 4), canvas)
+        screen.stop()
+        if run == "A":
+            terminal.write("printed\r\n")
+    return ["A1x", "A2", "A3x", "", "printed", "B1x", "B2", "B3x", "", ""]

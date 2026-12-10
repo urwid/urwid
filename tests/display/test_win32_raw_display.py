@@ -14,6 +14,7 @@ import unittest
 from unittest import mock
 
 import urwid
+from tests.display.raw_display.util import LineTerminal, normal_buffer_runs
 from urwid import TextCanvas, signals
 from urwid.display import escape
 from urwid.display.common import INPUT_DESCRIPTORS_CHANGED, AttrSpec, InputClosedError, RealTerminal
@@ -491,6 +492,17 @@ class TestScreenInput(unittest.TestCase):
         set_mode.assert_not_called()
         self.assertIn(escape.PrivateMode.ALTERNATE_SCREEN_BUFFER.disable_seq, "".join(written))
         self.assertFalse(s._alternate_buffer)
+
+    def test_normal_buffer_frames_follow_the_printed_lines(self) -> None:
+        """In the normal buffer each frame is drawn below the printed lines, and a restart starts below them."""
+        s = _win32_raw_display.Screen()
+        terminal = LineTerminal(["shell 1", "shell 2"], 12, 10)
+
+        with _console_with_redirected_input(s, None):
+            lines = ["shell 1", "shell 2", *normal_buffer_runs(s, terminal)]
+
+        self.assertEqual(lines, terminal.text)
+        self.assertEqual((len(lines) - 1, 0), (terminal.row, terminal.col))
 
     def test_start_takes_the_bottom_row_and_a_failed_restart_moves_no_cursor(self) -> None:
         """Take the window's rows at a restart, without recording the size the application read.

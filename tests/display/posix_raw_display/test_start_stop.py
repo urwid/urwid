@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import errno
+import itertools
 import os
 import signal
 import typing
@@ -13,6 +14,7 @@ from tests.display.posix_raw_display.util import (
     make_screen,
     send_mode_queries,
 )
+from tests.display.raw_display.util import LineTerminal, normal_buffer_runs
 from urwid.display import escape
 
 if typing.TYPE_CHECKING:
@@ -544,6 +546,23 @@ class TestStartStop(unittest.TestCase):
                     escape.set_cursor_position(0, 5) + "\n" + escape.PrivateMode.ALTERNATE_SCREEN_BUFFER.disable_seq,
                     "".join(written),
                 )
+
+    def test_normal_buffer_frames_follow_the_printed_lines(self) -> None:
+        """In the normal buffer each frame is drawn below the printed lines, and a stop leaves the cursor below it.
+
+        The terminal is 12 rows high: 2 printed lines leave room for both runs, and with 6 the frames scroll it.
+        A terminal that moves a backspace in the first column to the row above, as kitty does, shows the same rows.
+        """
+        height = 12
+        for reverse_wrap, shell_lines in itertools.product((False, True), (2, 6)):
+            with self.subTest(reverse_wrap=reverse_wrap, shell_lines=shell_lines):
+                shell = [f"shell {n}" for n in range(1, shell_lines + 1)]
+                terminal = LineTerminal(shell, height, 10, reverse_wrap=reverse_wrap)
+
+                lines = [*shell, *normal_buffer_runs(make_screen(), terminal)]
+
+                self.assertEqual((lines[-height:] + [""] * height)[:height], terminal.text)
+                self.assertEqual((min(len(lines), height) - 1, 0), (terminal.row, terminal.col))
 
     def test_in_band_resize_is_on_while_started(self):
         """A supported mode is turned on at each start and off at each stop, with the reported size forgotten."""
