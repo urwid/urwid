@@ -14,7 +14,7 @@ import unittest
 from unittest import mock
 
 import urwid
-from tests.display.raw_display.util import LineTerminal, normal_buffer_runs
+from tests.display.raw_display.util import BUFFER_CHOICES, LineTerminal, normal_buffer_runs, started_buffers
 from urwid import TextCanvas, signals
 from urwid.display import escape
 from urwid.display.common import INPUT_DESCRIPTORS_CHANGED, AttrSpec, InputClosedError, RealTerminal
@@ -503,6 +503,14 @@ class TestScreenInput(unittest.TestCase):
 
         self.assertEqual(lines, terminal.text)
         self.assertEqual((len(lines) - 1, 0), (terminal.row, terminal.col))
+
+    def test_buffer_of_a_start(self) -> None:
+        """The argument of a start decides the buffer, then that of the last start given one, then the setting."""
+        for label, setting, starts, expected in BUFFER_CHOICES:
+            with self.subTest(label):
+                s = _win32_raw_display.Screen(alternate_buffer=setting)
+                with _console_with_redirected_input(s, None):
+                    self.assertEqual(expected, started_buffers(s, starts))
 
     def test_start_takes_the_bottom_row_and_a_failed_restart_moves_no_cursor(self) -> None:
         """Take the window's rows at a restart, without recording the size the application read.

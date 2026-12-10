@@ -5,6 +5,7 @@ import typing
 from unittest import mock
 
 import urwid
+from urwid.display import escape
 from urwid.display._raw_display_base import _screen as raw_screen
 
 
@@ -150,3 +151,45 @@ def normal_buffer_runs(screen: urwid.display.raw.Screen, terminal: LineTerminal)
         if run == "A":
             terminal.write("printed\r\n")
     return ["A1x", "A2", "A3x", "", "printed", "B1x", "B2", "B3x", "", ""]
+
+
+# per case: its label, the alternate_buffer the screen is made with, the arguments of its starts,
+# and whether each start switched
+BUFFER_CHOICES: typing.Final = (
+    ("default", True, ({},), (True,)),
+    ("setting alone", False, ({},), (False,)),
+    ("argument over the setting", False, ({"alternate_buffer": True}, {}), (True, True)),
+    ("argument over the default", True, ({"alternate_buffer": False}, {}), (False, False)),
+    (
+        "later argument replaces the earlier",
+        False,
+        ({"alternate_buffer": True}, {"alternate_buffer": False}),
+        (True, False),
+    ),
+    (
+        "None goes back to the setting",
+        False,
+        ({"alternate_buffer": True}, {"alternate_buffer": None}, {}),
+        (True, False, False),
+    ),
+)
+
+
+def started_buffers(screen: urwid.display.raw.Screen, starts: tuple[dict[str, bool | None], ...]) -> tuple[bool, ...]:
+    """Start and stop *screen* once per entry of *starts*, which holds the keyword arguments of each start.
+
+    :returns: per start, whether it switched to the alternate screen.
+    :raises AssertionError: a start switched but draws relative to the cursor, or the reverse.
+    """
+    written: list[str] = []
+    screen.write = written.append
+    screen.flush = lambda: None
+    switched = []
+    for kwargs in starts:
+        written.clear()
+        screen.start(**kwargs)
+        switched.append(escape.PrivateMode.ALTERNATE_SCREEN_BUFFER.enable_seq in "".join(written))
+        if switched[-1] != (screen._rows_used is None):
+            raise AssertionError(f"switched={switched[-1]} with _rows_used={screen._rows_used}")
+        screen.stop()
+    return tuple(switched)

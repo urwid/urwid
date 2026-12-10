@@ -162,6 +162,7 @@ class Screen(_raw_display_base.Screen):
         in_band_resize: bool | None = None,
         alternate_scroll: bool | None = None,
         underline_styles: bool | None = None,
+        alternate_buffer: bool = True,
         install_signal_handlers: bool = True,
         suspend_dispatch: Callable[[SuspendRequest], object] | None = None,
     ) -> None:
@@ -194,6 +195,11 @@ class Screen(_raw_display_base.Screen):
             None (default) detects them by the terminfo entry of ``TERM``,
             and turns them on when the terminal's reply to a capability or version query shows them;
             pass True/False to force it.
+        :param alternate_buffer: draw on the terminal's alternate screen, which the stop leaves again,
+            so what was printed before the start is shown unchanged after it.
+            False draws in the normal buffer, below what was printed before the start.
+            A :meth:`start` that is given ``alternate_buffer`` uses its value instead,
+            and so does every later start without it; see :ref:`raw-screen-buffer`.
         :param install_signal_handlers: whether the screen installs its ``SIGWINCH`` and ``SIGTSTP`` handlers.
             False leaves both signals to the application, and the screen then starts in any thread,
             since only the main thread can install a signal handler.
@@ -242,6 +248,7 @@ class Screen(_raw_display_base.Screen):
             in_band_resize=in_band_resize,
             alternate_scroll=alternate_scroll,
             underline_styles=underline_styles,
+            alternate_buffer=alternate_buffer,
         )
         self.gpm_mev: Popen[str] | None = None
         self.gpm_event_pending: bool = False
@@ -438,19 +445,21 @@ class Screen(_raw_display_base.Screen):
 
     def _start(  # pylint: disable=keyword-arg-before-vararg
         self,
-        alternate_buffer: bool = True,
+        alternate_buffer: bool | None = None,
         *args: typing.Any,
         **kwargs: typing.Any,
     ) -> None:
         """
         Initialize the screen and input mode.
 
-        :param alternate_buffer: use an alternate screen buffer.
+        :param alternate_buffer: use the alternate screen buffer; None uses the setting the screen was made with.
             The switch is not sent to a terminal that reported it has no alternate screen.
         :param args: not supported; any value raises :exc:`TypeError`.
         :param kwargs: not supported; any value raises :exc:`TypeError`.
         :raises TypeError: unexpected positional or keyword arguments were given.
         """
+        if alternate_buffer is None:
+            alternate_buffer = self._use_alternate_buffer
         self._start_complete = False
         # the restart after a suspend keeps RESUMING until its restart callbacks ran
         resuming = self._lifecycle.state is _State.RESUMING

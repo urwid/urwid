@@ -134,6 +134,9 @@ The first five can be passed by position, the rest by keyword only.
   ``None``, the default, decides by the terminfo entry of ``TERM`` and by the terminal's replies to its queries.
   ``True`` or ``False`` forces the choice.
   See :ref:`underline-styles`.
+- ``alternate_buffer`` decides whether the screen draws on the terminal's alternate screen.
+  It is ``True`` by default.
+  See :ref:`raw-screen-buffer`.
 - ``install_signal_handlers`` decides whether the screen installs its ``SIGWINCH`` and ``SIGTSTP`` handlers.
   It is ``True`` by default.
   See :ref:`loop-off-main-thread`.
@@ -163,15 +166,38 @@ A screen on a terminal that is not the process's controlling terminal therefore 
 from the in-band resize notifications, on a terminal that sends them,
 or from a call to :meth:`~urwid.display.raw.Screen.notify_resize`.
 
-:meth:`~urwid.display.raw.Screen.start` takes one argument, ``alternate_buffer``, which is ``True`` by default.
-With ``alternate_buffer=False`` the screen draws in the terminal's normal buffer instead of switching to the
-alternate screen.
+
+.. _raw-screen-buffer:
+
+The Alternate Screen and the Normal Buffer
+------------------------------------------
+
+By default the raw screen draws on the terminal's alternate screen, which the stop leaves again,
+so what was printed before the start is shown unchanged after it.
+A terminal without an alternate screen ignores the switch to it, and the frames are drawn over its normal screen.
+What was printed before the start is then not shown again after the stop.
+When the input is a terminal, the screen asks the terminal at each start whether it has an alternate screen.
+Once the terminal reported that it has none, later starts skip the switch.
+
+A screen made with ``alternate_buffer=False`` draws in the terminal's normal buffer instead::
+
+    screen = urwid.display.raw.Screen(alternate_buffer=False)
+    loop = urwid.MainLoop(widget, screen=screen)
+
 The frames start on the row the cursor is on at the start, below what was printed before, and scroll the terminal
 when they reach past its last row.
 The stop leaves the cursor in the first column below the frame, so what is printed after it follows the frame.
-A later :meth:`~urwid.display.raw.Screen.start` without the argument keeps the buffer of the last start,
-so a screen stopped and started again, as :meth:`MainLoop.paused` and :meth:`MainLoop.pause` do,
+
+:meth:`~urwid.display.raw.Screen.start` takes the same choice as its one argument.
+The buffer of a start is, in this order:
+
+1. the ``alternate_buffer`` argument of this start;
+2. the argument of the last start that was given one;
+3. the setting the screen was made with.
+
+So a screen stopped and started again, as :meth:`MainLoop.paused` and :meth:`MainLoop.pause` do,
 stays in the buffer it was started in.
+``start(alternate_buffer=None)`` goes back to the setting.
 
 
 .. _raw-screen-windows:

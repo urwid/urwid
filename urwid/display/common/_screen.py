@@ -468,7 +468,8 @@ class BaseScreen(abc.ABC, metaclass=signals.MetaSignals):
         A call without arguments starts with the recorded ones, so a screen stopped and started again comes back
         as it was started.
         Before any start was given arguments, :meth:`_start` gets none.
-        To go back to the defaults, pass them, such as ``start(alternate_buffer=True)`` on a raw screen.
+        To go back to the defaults, pass them, such as ``start(alternate_buffer=None)`` on a raw screen,
+        which starts in the buffer the screen was made with.
         A call on a started screen changes nothing, also not the record.
 
         When :meth:`_start` raises, :meth:`_stop` undoes what it set up and the screen is left stopped,
