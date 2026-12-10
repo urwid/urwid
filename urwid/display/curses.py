@@ -235,7 +235,7 @@ class Screen(BaseScreen, RealTerminal):
     def tty_signal_keys(
         self,
         intr: Literal["undefined"] | int | bytes | None = None,
-        quit: Literal["undefined"] | int | bytes | None = None,  # noqa: A002  # pylint: disable=redefined-builtin
+        quit: Literal["undefined"] | int | bytes | None = None,  # noqa: A002
         start: Literal["undefined"] | int | bytes | None = None,
         stop: Literal["undefined"] | int | bytes | None = None,
         susp: Literal["undefined"] | int | bytes | None = None,
