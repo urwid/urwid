@@ -171,6 +171,19 @@ class MarkupToAnsiTest(unittest.TestCase):
             ),
         )
 
+    def test_screen_palette(self) -> None:
+        """Look the names up in the palette of a screen, with its layers, and refuse a palette given as well."""
+        screen = urwid.display.raw.Screen()
+        screen.register_palette([("red", "dark red", "default"), ("bold", "inherit,bold", "inherit")])
+        markup = [("red", "a"), (urwid.LayeredAttr("bold", "red"), "b"), ("missing", "c")]
+
+        self.assertEqual(
+            "\x1b[0;31;49ma\x1b[0;31;1;49mb\x1b[0mc",
+            urwid.display.markup_to_ansi(markup, screen=screen, properties=terminal()),
+        )
+        with self.assertRaises(TypeError):
+            urwid.display.markup_to_ansi("x", palette={}, screen=screen)
+
     def test_none_entry_is_under_every_attribute(self) -> None:
         self.assertEqual(
             "\x1b[0;34;49ma\x1b[0;34;1;49mb\x1b[0m",

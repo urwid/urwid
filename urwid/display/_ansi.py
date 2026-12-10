@@ -135,12 +135,14 @@ def markup_to_ansi(
     *,
     palette: Mapping[Hashable, AttrSpec] | None = None,
     properties: TerminalProperties | None = None,
+    screen: BaseScreen | None = None,
 ) -> str:
     r"""Return text *markup* as ANSI text, with the escape sequences that draw its attributes.
 
     Each display attribute of the markup is resolved as a screen resolves a canvas run:
 
-    - a name is looked up in *palette*, and a name it does not define is drawn with the default colors;
+    - a name is looked up in *palette*, or in the palette of *screen*,
+      and a name neither defines is drawn with the default colors;
     - an :class:`AttrSpec` is used as it is;
     - the layers of a :class:`~urwid.LayeredAttr` are placed over each other with :meth:`AttrSpec.layered_over`.
 
@@ -151,7 +153,10 @@ def markup_to_ansi(
     :param markup: text markup, as :class:`~urwid.Text` takes it; bytes are in the target encoding.
     :param palette: the attributes of each name in *markup*; ``None`` names the default attributes.
     :param properties: the terminal to write for; :func:`~urwid.display.raw.detect_terminal_properties` by default.
+    :param screen: the screen whose palette the names in *markup* are looked up in, and whose own resolution of
+        layers is used, as :func:`canvas_to_ansi` does; not together with *palette*.
     :raises TagMarkupException: *markup* is not valid text markup.
+    :raises TypeError: both *palette* and *screen* are given.
 
     >>> from urwid import AttrSpec
     >>> from urwid.display.raw import TerminalProperties
@@ -163,20 +168,25 @@ def markup_to_ansi(
     ... )
     'ok: \x1b[0;31;49mfailed\x1b[0m'
     """
+    if palette is not None and screen is not None:
+        raise TypeError("markup_to_ansi() takes a palette or a screen, not both")
     if properties is None:
         properties = detect_terminal_properties()
     entries: Mapping[Hashable, AttrSpec] = palette or {}
+    draws = _sgr.drawn_colors(properties.colors, fbterm=properties.fbterm_colors)
+    index = _ATTRSPEC_INDEX_BY_COLORS[draws]
     text, attributes = util.decompose_tagmarkup(markup)
     encoding = util.get_encoding()
+
+    def drawn(attr: Hashable) -> AttrSpec:
+        """Return the attributes a run with display attribute *attr* is drawn with."""
+        if screen is not None:
+            return screen._drawn_attr(attr, index, draws)  # pylint: disable=protected-access  # same package
+        return _depth.convert(_layered(attr, entries.get, colors=None, logger=LOGGER), draws)
+
     return _write_runs(
         (
-            (
-                _depth.convert(
-                    _layered(attr, entries.get, colors=None, logger=LOGGER),
-                    _sgr.drawn_colors(properties.colors, fbterm=properties.fbterm_colors),
-                ),
-                run.decode(encoding, "replace") if isinstance(run, bytes) else run,
-            )
+            (drawn(attr), run.decode(encoding, "replace") if isinstance(run, bytes) else run)
             for attr, run in util.rle_segments(text, attributes)
         ),
         properties,
