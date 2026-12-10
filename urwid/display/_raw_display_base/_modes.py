@@ -43,6 +43,7 @@ from urwid.display._raw_display_base._detection import (
 from urwid.display.common import (
     AttrSpec,
 )
+from urwid.display.common._screen import HANG_UP_ERRNOS
 
 if typing.TYPE_CHECKING:
     from collections.abc import Mapping
@@ -544,7 +545,8 @@ class _ModesScreen(_AttributesScreen):  # pylint: disable=abstract-method  # a p
 
         In the alternate buffer the cursor goes below the screen's last row, and the alternate screen is left.
         In the normal buffer it goes to the first column of the row below the frame's rows,
-        so what is printed after the stop follows the frame.
+        so what is printed after the stop follows the frame;
+        with ``erase_on_exit`` the frame is erased instead, as by :meth:`_erase_frame_sequence`.
         """
         move_cursor = ""
         # a start that failed drew nothing, so the cursor stays where it is
@@ -552,6 +554,8 @@ class _ModesScreen(_AttributesScreen):  # pylint: disable=abstract-method  # a p
             if self._rows_used is None:
                 if self.maxrow is not None:
                     move_cursor = escape.set_cursor_position(0, self.maxrow)
+            elif self._erase_on_exit:
+                move_cursor = self._erase_frame_sequence()
             elif self._frame_terminal_cols is not None:
                 # a frame of this run was written; without one the cursor is still where the start found it
                 # The frame uses the rows from 0 to _rows_used, and the cursor is on row _cy.
@@ -568,6 +572,72 @@ class _ModesScreen(_AttributesScreen):  # pylint: disable=abstract-method  # a p
         # an application's own "U" run, or a partly written frame, can leave a hyperlink open
         close = escape.HYPERLINK_CLOSE if self._terminal_properties.hyperlinks else ""
         return close + self._attrspec_to_escape(AttrSpec("", "")) + escape.SI + move_cursor + escape.SHOW_CURSOR
+
+    def _erase_frame_sequence(self) -> str:
+        """Return what erases the frame of this run in the normal buffer and leaves the cursor on its first row.
+
+        The cursor goes to the first column of the frame's first row, and everything from there to the end of the
+        screen is erased, so whatever follows starts where the first frame did.
+        A frame taller than the terminal has scrolled its first rows into the history, which no erase reaches.
+        After the terminal's width changed, the visible rows are scrolled into the history instead, as by
+        :meth:`_scroll_visible_rows_sequence`, and the cursor is left on the first row.
+
+        :returns: the sequences, ``""`` when no frame of this run was written in the normal buffer.
+        """
+        if self._rows_used is None or self._frame_terminal_cols is None:
+            return ""
+        # the width now, not a size report that may still be on its way, as for a frame;
+        # an output whose size cannot be read leaves the size the frames were compared with
+        size = self._system_cols_rows()
+        cols, rows = size if size is not None and min(size) > 0 else self._read_cols_rows()
+        if cols != self._frame_terminal_cols:
+            return self._scroll_visible_rows_sequence(rows)
+        return escape.CURSOR_HOME_COL + escape.move_cursor_up(self._cy) + escape.ERASE_IN_DISPLAY_BELOW
+
+    @staticmethod
+    def _scroll_visible_rows_sequence(rows: int) -> str:
+        """Return what scrolls the *rows* visible rows into the terminal's history and moves the cursor home.
+
+        Terminals that wrap their rows again at a new width, such as kitty, tmux and VTE, move the frame's rows when
+        the width changes, so the rows above the cursor are no longer known; this keeps them all, in the history.
+        """
+        return escape.set_cursor_position(0, rows - 1) + "\n" * rows + escape.CURSOR_HOME
+
+    def erase_frame(self) -> None:
+        """Erase the frame drawn in the normal buffer, and leave the cursor on its first row.
+
+        What is written after it, by this program or by another one the terminal is handed to, starts where the
+        frame did, and the next :meth:`draw_screen` draws the whole frame again below that.
+        It does nothing in the alternate buffer, which the stop leaves, and while the screen is stopped.
+        A frame taller than the terminal has scrolled its first rows into the history, which it does not erase.
+        After a change of the terminal's width that no frame has been drawn at yet, the rows of the frame are no longer
+        known, so every visible row is scrolled into the history instead, and the cursor is left on the first row.
+
+        A hung-up terminal or a closed output pipe has nothing to erase, and the error is not raised,
+        so a stop that follows still restores the terminal settings.
+
+        :raises OSError: the terminal could not be written to, for another reason.
+        """
+        sequence = self._erase_frame_sequence() if self._start_complete else ""
+        if not sequence:
+            return
+        # an erase fills with the current background on some terminals, so the attributes are reset first
+        close = escape.HYPERLINK_CLOSE if self._terminal_properties.hyperlinks else ""
+        # part of the erase may have reached the terminal, so the frame is drawn whole again either way
+        self.screen_buf = None
+        self._screen_buf_canvas = None
+        self._rendition = None
+        try:
+            self.write(close + self._attrspec_to_escape(AttrSpec("", "")) + sequence)
+            self.flush()
+        except OSError as exc:
+            # after another error the frame's rows are kept, as after a draw that failed
+            if exc.errno not in HANG_UP_ERRNOS:
+                raise
+        # the next frame starts on the row the cursor is left on, as the first frame of a run does
+        self._rows_used = 0
+        self._cy = 0
+        self._frame_terminal_cols = None
 
     def _forget_stop_state(self) -> None:
         """Clear the state the stop steps clear, for a stop whose output failed before they all ran.

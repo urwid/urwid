@@ -328,3 +328,4 @@ MOUSE_TRACKING_OFF: typing.Final = "".join(mode.disable_seq for mode in reversed
 DESIGNATE_G1_SPECIAL: typing.Final = f"{ESC})0"
 
 ERASE_IN_LINE_RIGHT: typing.Final = f"{CSI}K"
+ERASE_IN_DISPLAY_BELOW: typing.Final = f"{CSI}J"

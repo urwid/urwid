@@ -41,7 +41,7 @@ def runs_canvas(
 class LineTerminal:
     """Terminal model that follows the cursor and the text of the normal buffer, for the rows a frame lands on.
 
-    It executes CR, LF (scrolling at the last row into :attr:`history`), BS, CUU, CUD, CUF, CUP, EL, SGR
+    It executes CR, LF (scrolling at the last row into :attr:`history`), BS, CUU, CUD, CUF, CUP, EL, ED, SGR
     and printable characters.
     Each cell records whether it was written or erased with attributes other than the default ones.
     Modes, queries and character set shifts are skipped.
@@ -128,9 +128,13 @@ class LineTerminal:
                 row, _, col = params.partition(";")
                 self.row = min(len(self.screen), max(int(row or 1), 1)) - 1
                 self.col = min(self.cols, max(int(col or 1), 1)) - 1
-            elif final == "K" and params in {"", "0"}:
+            elif final in {"J", "K"} and params in {"", "0"}:
                 self.screen[self.row][self.col :] = [" "] * (self.cols - self.col)
                 self.styled[self.row][self.col :] = [self.style] * (self.cols - self.col)
+                # ED goes on to the rows below
+                for row in range(self.row + 1, len(self.screen) if final == "J" else 0):
+                    self.screen[row] = [" "] * self.cols
+                    self.styled[row] = [self.style] * self.cols
             else:
                 raise ValueError(f"unknown control sequence {match.group()!r}")
             return match.end()
@@ -176,6 +180,30 @@ class LineTerminal:
     def styled_rows(self) -> list[int]:
         """Return the screen rows that have a cell written or erased with attributes other than the default ones."""
         return [number for number, cells in enumerate(self.styled) if any(cells)]
+
+
+def draw_letters(
+    screen: urwid.display.raw.Screen,
+    letters: str,
+    cols: int,
+    rows: int,
+    *,
+    cursor: bool = False,
+) -> None:
+    """Draw one row per letter of *letters* on the started *screen*, at the top of a frame.
+
+    :param screen: the screen to draw on.
+    :param letters: one letter per row.
+    :param cols: the width of the frame, and how many times each letter is repeated.
+    :param rows: the height of the frame.
+    :param cursor: show the cursor in the second column of the first row.
+    """
+    pile = urwid.Pile([urwid.Text(letter * cols) for letter in letters])
+    canvas = urwid.Filler(pile, "top").render((cols, rows))
+    if cursor:
+        canvas = urwid.CompositeCanvas(canvas)
+        canvas.cursor = (1, 0)
+    screen.draw_screen((cols, rows), canvas)
 
 
 def normal_buffer_runs(screen: urwid.display.raw.Screen, terminal: LineTerminal) -> list[str]:

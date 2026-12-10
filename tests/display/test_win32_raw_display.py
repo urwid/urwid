@@ -14,7 +14,13 @@ import unittest
 from unittest import mock
 
 import urwid
-from tests.display.raw_display.util import BUFFER_CHOICES, LineTerminal, normal_buffer_runs, started_buffers
+from tests.display.raw_display.util import (
+    BUFFER_CHOICES,
+    LineTerminal,
+    draw_letters,
+    normal_buffer_runs,
+    started_buffers,
+)
 from urwid import TextCanvas, signals
 from urwid.display import escape
 from urwid.display.common import INPUT_DESCRIPTORS_CHANGED, AttrSpec, InputClosedError, RealTerminal
@@ -503,6 +509,21 @@ class TestScreenInput(unittest.TestCase):
 
         self.assertEqual((lines + [""] * 12)[:12], terminal.text)
         self.assertEqual((len(lines) - 1, 0), (terminal.row, terminal.col))
+
+    def test_erase_on_exit_erases_the_last_frame(self) -> None:
+        """``erase_on_exit`` makes the stop erase the last frame and leave the cursor on its first row."""
+        s = _win32_raw_display.Screen(erase_on_exit=True)
+        terminal = LineTerminal(["shell 1", "shell 2"], 12, 10)
+        s.write = terminal.write
+        s.flush = lambda: None
+
+        with _console_with_redirected_input(s, None), mock.patch.object(s, "_read_cols_rows", return_value=(10, 12)):
+            s.start(alternate_buffer=False)
+            draw_letters(s, "abc", 10, 12)
+            s.stop()
+
+        self.assertEqual(["shell 1", "shell 2", *[""] * 10], terminal.text)
+        self.assertEqual((2, 0), (terminal.row, terminal.col))
 
     def test_buffer_of_a_start(self) -> None:
         """The argument of a start decides the buffer, then that of the last start given one, then the setting."""

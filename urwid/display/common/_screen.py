@@ -23,6 +23,7 @@
 from __future__ import annotations
 
 import abc
+import errno
 import logging
 import os
 import sys
@@ -79,6 +80,10 @@ IS_WINDOWS = sys.platform == "win32"
 UNPRINTABLE_TRANS_TABLE = bytes.maketrans(bytes(range(32)), b"?" * 32)
 # for replacing decoded C1 control characters (U+0080-U+009F) with '?'
 UNPRINTABLE_C1_TRANS_TABLE = str.maketrans(dict.fromkeys(range(0x80, 0xA0), "?"))
+
+# the errors of a write to a terminal that hung up (EIO, or ENXIO on FreeBSD) or to a closed output pipe (EPIPE),
+# which leave a screen nothing to restore or erase
+HANG_UP_ERRNOS: typing.Final = frozenset((errno.EIO, errno.ENXIO, errno.EPIPE))
 
 
 # signals sent by BaseScreen

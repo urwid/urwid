@@ -224,13 +224,8 @@ class Screen(_InputScreen):  # pylint: disable=abstract-method  # a platform scr
         # the terminal's size, read for every frame in the normal buffer; the application may draw at another one
         terminal_size = None if rows_used is None else self._read_cols_rows()
         if terminal_size is not None and self._frame_terminal_cols not in {None, terminal_size[0]}:
-            # Terminals that rewrap lines to a new width, such as kitty, tmux and VTE, moved the earlier frame's rows,
-            # so the rows above the cursor are no longer known.
-            # The visible rows are scrolled into the history, and the frame starts again on the first row.
-            terminal_rows = terminal_size[1]
-            output.append(
-                escape.set_cursor_position(0, terminal_rows - 1) + "\n" * terminal_rows + escape.CURSOR_HOME,
-            )
+            # the rows above the cursor are no longer known: the frame starts again on the first row
+            output.append(self._scroll_visible_rows_sequence(terminal_size[1]))
             cy = rows_used = 0
             osb = []
         # the last row of this frame that is not blank, kept in _rows_used once the frame is written
