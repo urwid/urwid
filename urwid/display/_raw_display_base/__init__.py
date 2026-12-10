@@ -36,6 +36,8 @@ from urwid.display._raw_display_base._detection import (
 from urwid.display._raw_display_base._detection import _is_linux_console as _is_linux_console
 from urwid.display._raw_display_base._detection import _parse_terminfo_extended_names as _parse_terminfo_extended_names
 from urwid.display._raw_display_base._input import _RESIZE_HOLD_PASSES as _RESIZE_HOLD_PASSES
+from urwid.display._raw_display_base._input import _STATUS_REPLY_KEPT as _STATUS_REPLY_KEPT
+from urwid.display._raw_display_base._input import _STATUS_REPLY_TIMEOUT as _STATUS_REPLY_TIMEOUT
 from urwid.display._raw_display_base._screen import Screen
 
 __all__ = (

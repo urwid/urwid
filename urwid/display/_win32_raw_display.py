@@ -526,6 +526,8 @@ class Screen(_raw_display_base.Screen):
                 or (fd is not None and select.select((fd,), (), (), 0)[0])
             )
             self._sigwinch_handler()
+            # an unreported resize of an earlier run is not a second one
+            self._resize_after_input = False
         # Console events are only translated for the input socket owned by this screen. signum is
         # left at its default (_raw_display_base._SIGWINCH): this class runs on Windows only,
         # which has no real SIGWINCH to report here anyway.

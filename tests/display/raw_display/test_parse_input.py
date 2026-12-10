@@ -306,6 +306,165 @@ class TestParseInput(unittest.TestCase):
                 self.assertFalse(s._resized)
                 self.assertFalse(s._resize_before_input)
 
+    def test_resize_made_while_stopped_goes_where_the_status_reply_is(self) -> None:
+        """Report a resize made while the screen was stopped where the reply to the start's status request is.
+
+        Input before the reply was sent by the terminal before the start, such as a click still on its way at the stop.
+        The reply itself is not passed on, and a window size report before it already stands for the resize.
+        """
+        click = [*b"\x1b[<0;3;2M"]
+        reply = [*b"\x1b[0n"]
+        report = [*escape.window_size_report(100, 30).encode()]
+        for label, codes, expected in (
+            ("click before the reply", [*click, *reply, ord("a")], [("mouse press", 1, 2, 1), "window resize", "a"]),
+            ("reply first", [*reply, *click], ["window resize", ("mouse press", 1, 2, 1)]),
+            ("window size report first", [*report, *reply, ord("a")], ["window resize", "a"]),
+        ):
+            with self.subTest(label):
+                s = urwid.display.raw.Screen()
+                s._in_band_resize = True
+                s._resized = s._resize_at_status_reply = True
+                s._status_requests = [time.monotonic()]
+
+                with mock.patch.object(s, "_cols_rows_before_report", return_value=(80, 24)):
+                    keys, _raw = s.parse_input(None, None, codes)
+
+                self.assertEqual(expected, keys)
+                self.assertFalse(s._resized)
+                self.assertFalse(s._resize_at_status_reply)
+                self.assertEqual([], s._status_requests)
+
+    def test_resize_made_while_stopped_waits_for_the_status_reply(self) -> None:
+        """Hold the resize while the reply has not come, with a wake-up at the end of its wait on an event loop."""
+        s = urwid.display.raw.Screen()
+        s._resized = s._resize_at_status_reply = True
+        s._status_requests = [time.monotonic()]
+        event_loop = mock.Mock()
+
+        keys, _raw = s.parse_input(event_loop, None, [ord("a")])
+        keys2, _raw = s.parse_input(event_loop, None, [ord("b")])
+
+        self.assertEqual((["a"], ["b"]), (keys, keys2))
+        self.assertTrue(s._resized)
+        event_loop.alarm.assert_called_once()
+        delay, callback = event_loop.alarm.call_args.args
+        self.assertLessEqual(delay, _raw_display_base._STATUS_REPLY_TIMEOUT)
+        callback()
+        self.assertEqual(b"R", s._resize_pipe_rd.recv(16))
+        event_loop.alarm.reset_mock()
+
+        keys, _raw = s.parse_input(event_loop, None, [ord("c")])
+        keys2, _raw = s.parse_input(event_loop, None, [*b"\x1b[0n"])
+
+        # a pass after the alarm went off sets the next one
+        self.assertEqual((["c"], ["window resize"]), (keys, keys2))
+        event_loop.remove_alarm.assert_called_once_with(event_loop.alarm.return_value)
+
+    def test_resize_made_while_stopped_without_a_status_reply(self) -> None:
+        """Report the resize before the keys once the reply is overdue; a late reply is still not passed on.
+
+        A status report after the reply was given up on for good is the application's own, and is passed on.
+        """
+        s = urwid.display.raw.Screen()
+        s._resized = s._resize_at_status_reply = True
+        now = [100.0]
+        s._status_requests = [now[0]]
+        with mock.patch("time.monotonic", side_effect=lambda: now[0]):
+            now[0] += _raw_display_base._STATUS_REPLY_TIMEOUT + 0.5
+            self.assertEqual(["window resize", "a"], s.parse_input(None, None, [ord("a")])[0])
+            self.assertEqual(["b"], s.parse_input(None, None, [*b"\x1b[0nb"])[0])
+            s._status_requests = [now[0]]
+            now[0] += _raw_display_base._STATUS_REPLY_KEPT + 0.5
+            self.assertEqual(["status ok"], s.parse_input(None, None, [*b"\x1b[0n"])[0])
+
+    def test_resize_made_while_stopped_after_a_lost_status_reply(self) -> None:
+        """Take the first reply after a start as its answer when an earlier request lost its reply to a stop.
+
+        The reply a second request still has coming is taken off the input as well.
+        """
+        s = urwid.display.raw.Screen()
+        s._resized = s._resize_at_status_reply = True
+        now = time.monotonic()
+        s._status_requests = [now - 1.0, now - 0.2]
+
+        keys, _raw = s.parse_input(None, None, [ord("a"), *b"\x1b[0nb"])
+        keys2, _raw = s.parse_input(None, None, [*b"\x1b[0nc"])
+
+        self.assertEqual((["a", "window resize", "b"], ["c"]), (keys, keys2))
+        self.assertEqual([], s._status_requests)
+
+    def test_resize_told_of_while_the_waiting_one_is_reported_is_not_lost(self) -> None:
+        """A resize the screen is told of while it reports the waiting one goes after the input, or to the next pass."""
+        s = urwid.display.raw.Screen()
+        s._resized = s._resize_at_status_reply = True
+        s._status_requests = [time.monotonic()]
+        take_replies = s._take_status_replies
+
+        def take_replies_then_resize(codes: list[typing.Any]) -> int | None:
+            """Take the replies, then let a SIGWINCH handler run, as it can at any bytecode boundary."""
+            reply_at = take_replies(codes)
+            s.notify_resize()
+            return reply_at
+
+        with mock.patch.object(s, "_take_status_replies", side_effect=take_replies_then_resize):
+            keys, _raw = s.parse_input(None, None, [ord("a"), *b"\x1b[0nb"])
+
+        self.assertEqual(["a", "window resize", "b", "window resize"], keys)
+
+    def test_unhook_removes_the_status_reply_alarm(self) -> None:
+        """An event loop that ends takes the alarm of the wait with it, and the next loop gets its own."""
+        s = urwid.display.raw.Screen()
+        s._resized = s._resize_at_status_reply = True
+        s._status_requests = [time.monotonic()]
+        first, second = mock.Mock(), mock.Mock()
+        s.parse_input(first, None, [ord("a")])
+
+        s.unhook_event_loop(first)
+        s.parse_input(second, None, [ord("b")])
+
+        first.remove_alarm.assert_called_once_with(first.alarm.return_value)
+        second.alarm.assert_called_once()
+
+    def test_get_input_waits_no_longer_than_the_status_reply(self) -> None:
+        """Wait for input no longer than the wait for the status reply, so an unanswered request ends the wait."""
+        s = urwid.display.raw.Screen()
+        s._started = True
+        s.max_wait = None
+        s._resized = s._resize_at_status_reply = True
+        s._status_requests = [time.monotonic()]
+        with (
+            mock.patch.object(s, "_wait_for_input_ready", return_value=[]) as wait,
+            mock.patch.object(s, "_get_input_codes", return_value=[]),
+        ):
+            s.get_input()
+
+        (timeout,) = wait.call_args.args
+        self.assertIsNotNone(timeout)
+        self.assertLessEqual(timeout, _raw_display_base._STATUS_REPLY_TIMEOUT)
+
+    def test_second_resize_while_the_first_waits_goes_after_the_keys(self) -> None:
+        """A resize the screen is told of while one made while stopped waits is reported again, after the keys.
+
+        The application then lays the keys out at the size between the two.
+        """
+        for label, at_reply, codes, expected in (
+            ("before the keys", False, [ord("a")], ["window resize", "a", "window resize"]),
+            ("at the status reply", True, [ord("a"), *b"\x1b[0nb"], ["a", "window resize", "b", "window resize"]),
+        ):
+            with self.subTest(label):
+                s = urwid.display.raw.Screen()
+                s._resized = True
+                s._resize_before_input = not at_reply
+                s._resize_at_status_reply = at_reply
+                s._status_requests = [time.monotonic()] if at_reply else []
+
+                s.notify_resize()
+                keys, _raw = s.parse_input(None, None, codes)
+
+                self.assertEqual(expected, keys)
+                self.assertFalse(s._resized)
+                self.assertFalse(s._resize_after_input)
+
     def test_window_size_report_is_a_resize_where_the_screen_sends_it(self) -> None:
         """Report a window size report as a resize in its place among the keys, on a screen that sends it.
 

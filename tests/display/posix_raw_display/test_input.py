@@ -1,11 +1,13 @@
 from __future__ import annotations
 
+import contextlib
 import errno
 import os
 import signal
 import stat
 import struct
 import subprocess
+import time
 import unittest
 from unittest import mock
 
@@ -676,8 +678,9 @@ class TestGetColsRows(unittest.TestCase):
 
         The resize counts when the size differs from the one the application read.
         No SIGWINCH handler of the screen runs while it is stopped, as while an external editor runs.
-        A key read with the report was typed after the resize, since the stop discards what a terminal holds.
-        Input that can be from before the stop keeps the resize after it.
+        On a terminal the start asks for a status report, and the resize goes where the reply is:
+        input before it was sent before the start, such as a click still on its way when the stop discarded the rest.
+        Input that can be from before the stop otherwise keeps the resize after it.
         That is the rest of a cut-short sequence, and anything waiting in input that is not a terminal.
         """
 
@@ -689,11 +692,32 @@ class TestGetColsRows(unittest.TestCase):
                 return cols, rows - 1
 
         x = ord("x")
+        reply = [*b"\x1b[0n"]
+        click = [*b"\x1b[<0;3;2M"]
         for label, screen_class, terminal, read_size, (cols, rows), pending, codes, expected in (
-            ("resized while stopped", Screen, True, True, (100, 30), [], [x], ["window resize", "x"]),
+            ("resized while stopped", Screen, True, True, (100, 30), [], [*reply, x], ["window resize", "x"]),
+            (
+                "click on its way at the stop",
+                Screen,
+                True,
+                True,
+                (100, 30),
+                [],
+                [*click, *reply, x],
+                [("mouse press", 1, 2, 1), "window resize", "x"],
+            ),
             ("unchanged", Screen, True, True, (80, 24), [], [x], ["x"]),
             ("size never read", Screen, True, False, (100, 30), [], [x], ["x"]),
-            ("subclass sizing from this screen", StatusLine, True, True, (100, 30), [], [x], ["window resize", "x"]),
+            (
+                "subclass sizing from this screen",
+                StatusLine,
+                True,
+                True,
+                (100, 30),
+                [],
+                [*reply, x],
+                ["window resize", "x"],
+            ),
             ("input not a terminal", Screen, False, True, (100, 30), [], [x], ["x", "window resize"]),
             (
                 "rest of a sequence from before",
@@ -713,7 +737,8 @@ class TestGetColsRows(unittest.TestCase):
                     master, input_fd = pty.openpty()
                     self.addCleanup(os.close, master)
                 s = make_screen(input_fd, screen_class=screen_class)
-                s.write = lambda _data: None
+                written: list[str] = []
+                s.write = written.append
                 s.flush = lambda: None
                 if read_size:
                     s.get_cols_rows()
@@ -722,15 +747,67 @@ class TestGetColsRows(unittest.TestCase):
                 s.stop()
                 s._partial_codes = pending
                 mock_ioctl.return_value = struct.pack("HHHH", rows, cols, 0, 0)
+                written.clear()
 
                 s.start()
                 keys, _raw = s.parse_input(None, None, codes)
                 s.stop()
 
                 self.assertEqual(expected, keys)
+                # the codes carry a reply where the start asks
+                self.assertEqual(bytes(reply) in bytes(codes), escape.REPORT_STATUS in "".join(written))
                 if read_size:
                     s.get_cols_rows()
                     self.assertEqual((cols, rows), s._last_cols_rows)
+
+    @mock.patch("fcntl.ioctl")
+    def test_start_after_a_run_that_reported_no_resize_reports_one(self, mock_ioctl):
+        """A resize a run stopped before reporting is merged with the next start's, and goes at that start's reply.
+
+        Both starts ask for a status report, and both replies are taken off the input.
+        """
+        mock_ioctl.return_value = struct.pack("HHHH", 24, 80, 0, 0)
+        master, input_fd = pty.openpty()
+        self.addCleanup(os.close, master)
+        s = make_screen(input_fd)
+        s.write = lambda _data: None
+        s.flush = lambda: None
+        s.get_cols_rows()
+        s.start()
+        self.addCleanup(s.stop)
+        for cols in (100, 120):
+            s.stop()
+            mock_ioctl.return_value = struct.pack("HHHH", 30, cols, 0, 0)
+            s.start()
+
+        keys, _raw = s.parse_input(None, None, [*b"\x1b[0n\x1b[0nx"])
+
+        self.assertEqual(["window resize", "x"], keys)
+
+    @mock.patch("fcntl.ioctl")
+    def test_start_wakes_the_input_loop_for_a_resize_an_earlier_run_left(self, mock_ioctl):
+        """A start of the same size wakes the input loop for a resize the earlier run stopped before reporting.
+
+        Without input nothing else makes a pass that reports it, or that sets the alarm of its wait again.
+        """
+        mock_ioctl.return_value = struct.pack("HHHH", 24, 80, 0, 0)
+        master, input_fd = pty.openpty()
+        self.addCleanup(os.close, master)
+        s = make_screen(input_fd)
+        s.write = lambda _data: None
+        s.flush = lambda: None
+        s.get_cols_rows()
+        s.start()
+        self.addCleanup(s.stop)
+        s._resized = s._resize_at_status_reply = True
+        s._status_requests = [time.monotonic()]
+        s.stop()
+        with contextlib.suppress(BlockingIOError):
+            s._resize_pipe_rd.recv(16)
+
+        s.start()
+
+        self.assertEqual(b"R", s._resize_pipe_rd.recv(16))
 
     @mock.patch("fcntl.ioctl")
     def test_run_that_never_read_the_size_moves_no_cursor(self, mock_ioctl):
