@@ -343,6 +343,18 @@ class _EditText(_EditCompletionState):
         self._sync_wrapped()
         self._invalidate()
 
+    @property
+    def mask(self) -> str | None:
+        """The character that hides the edit text, ``None`` while the text is shown.
+
+        Setting it calls :meth:`set_mask`, also an override of it in a subclass.
+        """
+        return self._mask
+
+    @mask.setter
+    def mask(self, mask: str | None) -> None:
+        self.set_mask(mask)
+
     def set_edit_text(self, text: str, *, edit_pos: int | None = None) -> None:
         """
         Set the edit text for this widget.
