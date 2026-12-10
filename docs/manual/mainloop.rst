@@ -175,8 +175,8 @@ columns to show by the width, passes ``resized`` and gets the new size::
 Dragging the edge of a terminal window resizes it many times a second,
 so the function is called once the size has stopped changing for ``resize_delay`` seconds, 0.1 by default,
 with the size reached then.
-A size that changed while :meth:`MainLoop.paused` handed the terminal to another
-program is reported the same way, once the screen has been drawn before the pause.
+A size that changed while :meth:`MainLoop.paused` or :meth:`MainLoop.pause` handed
+the terminal to another program is reported the same way, once the screen has been drawn before the pause.
 The function runs on the loop's thread like an alarm callback, and the loop handles no input while it runs.
 Work that takes longer, such as asking another program for its size,
 goes to a thread that hands its result back with :meth:`MainLoop.call_from_thread`, described below.
@@ -198,6 +198,17 @@ The screen is stopped for the block and started again afterwards, with the mouse
 tracking restored and the whole screen redrawn at the terminal's current size.
 The block holds the event loop until it ends, so no input, alarm or watched file
 is handled while the other program owns the terminal.
+
+:meth:`MainLoop.pause` does the same in two calls, without holding the event loop:
+it stops the screen and returns the function that takes the terminal back.
+Alarms, watched files and :meth:`MainLoop.call_from_thread` calls are served in
+between, so the terminal can go to another thread, such as a debugger, while the
+loop keeps serving its other channels. A screen that runs its own input loop, such
+as the curses display, is refused: only :meth:`MainLoop.paused` can hold that loop::
+
+    resume = loop.pause()
+    ...  # another thread owns the terminal; the loop's thread goes on
+    resume()  # on the loop's thread, once the other thread is done
 
 
 .. _event-loops:

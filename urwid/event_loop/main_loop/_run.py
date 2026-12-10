@@ -275,6 +275,7 @@ class _MainLoopRun(_MainLoopInput):
 
         The block runs in the event loop's thread and holds it until the block ends,
         so no input, alarm or watched file is handled meanwhile: the terminal belongs to the other program.
+        :meth:`pause` hands the terminal over without holding the thread.
 
         .. important::
             Call it only from the thread running the event loop, like every other widget and screen change.
@@ -283,21 +284,75 @@ class _MainLoopRun(_MainLoopInput):
             Do not use it with the web display, :class:`urwid.display.web.Screen`, which has no terminal to hand over:
             stopping it ends the browser session, and starting it again reads a new client request from standard input.
         """
-        self._end_mouse_drag()
-        was_started = self.screen.started
-        size_before = self.screen_size
-        if was_started:
-            self.screen.stop()
+        resume = self._pause()
         try:
             yield
         finally:
-            if was_started:
-                self.screen.start()
-                if self.handle_mouse:
-                    self.screen.set_mouse_tracking()
-                self.screen.clear()
-                self.screen_size = None
-                self._report_size_change_after_pause(size_before)
+            resume()
+
+    def pause(self) -> Callable[[], None]:
+        """Hand the terminal to another program until the returned function is called.
+
+        The steps are those of :meth:`paused`: this call does those of its entry, and the returned function those of
+        its exit. Unlike :meth:`paused`, the event loop goes on in between: alarms, watched files and
+        :meth:`call_from_thread` calls are served, while the screen reads no input and is not drawn on idle.
+        So the terminal can be handed to code in another thread, such as a debugger or a password prompt,
+        while the loop keeps serving its other channels.
+
+        The returned function takes the terminal back. It acts once: a later call does nothing, and so does a call
+        after the loop stopped, since the stop has given the terminal back already.
+
+        >>> import urwid.testing
+        >>> loop = urwid.MainLoop(urwid.SolidFill(), screen=urwid.testing.ScriptedScreen(inputs=None))
+        >>> with loop.start():
+        ...     resume = loop.pause()
+        ...     loop.screen.started
+        ...     resume()
+        ...     loop.screen.started
+        False
+        True
+
+        .. important::
+            Call it, and the function it returns, only from the thread running the event loop.
+            Do not call :meth:`draw_screen` in between: the screen is stopped.
+
+        .. warning::
+            Do not use it with the web display, :class:`urwid.display.web.Screen`, which has no terminal to hand over:
+            stopping it ends the browser session, and starting it again reads a new client request from standard input.
+
+        :returns: the function that takes the terminal back.
+        :raises CantUseExternalLoop: the screen runs its own input loop, such as the curses display, which would go on
+            drawing on the stopped screen and reading its input; :meth:`paused` holds that loop instead.
+        """
+        if not hasattr(self.screen, "hook_event_loop"):
+            raise CantUseExternalLoop(f"Screen {self.screen!r} runs its own input loop; use paused() instead")
+        return self._pause()
+
+    def _pause(self) -> Callable[[], None]:
+        """Do the steps of :meth:`pause`, for any screen; :meth:`paused` holds the thread until it resumes.
+
+        :returns: the function that takes the terminal back.
+        """
+        self._end_mouse_drag()
+        was_started = self.screen.started
+        size_before = self.screen_size
+        if not was_started:
+            return lambda: None
+        self.screen.stop()
+        # the stop of the loop takes the terminal back for good
+        stop_handle = self.subscribe_stop(lambda: None)
+
+        def resume() -> None:
+            if not self.unsubscribe_stop(stop_handle):
+                return
+            self.screen.start()
+            if self.handle_mouse:
+                self.screen.set_mouse_tracking()
+            self.screen.clear()
+            self.screen_size = None
+            self._report_size_change_after_pause(size_before)
+
+        return resume
 
     def _report_size_change_after_pause(self, size_before: tuple[int, int] | None) -> None:
         """Report the screen size to :meth:`resized` when it differs from *size_before*, the size before a pause.

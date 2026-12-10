@@ -567,6 +567,56 @@ class TestMainLoop(unittest.TestCase):
             self.assertEqual([False], ran)
             self.assertFalse(evl.screen.started)
 
+    def test_pause_serves_the_event_loop_until_resumed(self) -> None:
+        """pause() stops the screen and its input, alarms still run, and the returned function restarts it once."""
+        event_loop = urwid.testing.VirtualClockEventLoop()
+        with dummy_raw_main_loop(event_loop=event_loop) as evl, evl.start():
+            evl.handle_mouse = True
+            screen = typing.cast("urwid.display.raw.Screen", evl.screen)
+            input_fds = {fd if isinstance(fd, int) else fd.fileno() for fd in screen.get_input_descriptors()}
+            fired: list[bool] = []
+            with (
+                unittest.mock.patch.object(screen, "set_mouse_tracking") as set_mouse_tracking,
+                unittest.mock.patch.object(screen, "draw_screen") as draw_screen,
+            ):
+                resume = evl.pause()
+                self.assertFalse(screen.started)
+                self.assertFalse(input_fds & set(event_loop._watch_files))
+                evl.set_alarm_in(0, lambda _loop, _data: fired.append(screen.started))
+                event_loop.run_until_idle()
+                draw_screen.assert_not_called()
+
+                resume()
+                self.assertTrue(screen.started)
+                self.assertLessEqual(input_fds, set(event_loop._watch_files))
+                resume()
+
+            self.assertEqual([False], fired)
+            self.assertEqual([unittest.mock.call()], set_mouse_tracking.call_args_list)
+
+    def test_pause_resume_after_the_loop_stopped_does_nothing(self) -> None:
+        """The stop gave the terminal back, so a later resume starts nothing."""
+        with dummy_raw_main_loop() as evl:
+            with evl.start():
+                resume = evl.pause()
+            resume()
+            self.assertFalse(evl.screen.started)
+
+    def test_pause_refuses_a_screen_with_its_own_input_loop(self) -> None:
+        """pause() refuses a screen that drives its own loop, which would draw on it and read it while stopped."""
+        screen = NonExternalLoopScreen()
+        screen.start()
+        evl = urwid.MainLoop(urwid.SolidFill(), screen=screen, handle_mouse=False)
+        with self.assertRaises(main_loop_module.CantUseExternalLoop):
+            evl.pause()
+        self.assertTrue(screen.started)
+
+    def test_pause_leaves_a_stopped_screen_alone(self) -> None:
+        """pause() on a screen that was not started stops nothing, and its resume starts nothing."""
+        with dummy_raw_main_loop() as evl:
+            evl.pause()()
+            self.assertFalse(evl.screen.started)
+
     def test_paused_redraws_after_resume(self) -> None:
         """A change made while paused is drawn once the block ends."""
         text = urwid.Text("before")
