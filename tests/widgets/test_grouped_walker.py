@@ -435,6 +435,143 @@ class ViewportCostTest(unittest.TestCase):
                 self.assertLessEqual(counts["lookup"], 4 * 24)
 
 
+class PinnedRowTest(unittest.TestCase):
+    """The pinned row: first under its header while expanded, outside the rows and the bounds."""
+
+    def test_positions_and_walk(self) -> None:
+        """The pinned row follows its header in ``positions()`` and in the walk, in both directions."""
+        pinned = urwid.RowGroup.PINNED
+        walker = urwid.GroupedListWalker()
+        a = walker.add_group("A", rows=rows("a0"), pinned=urwid.Text("a pinned"), expanded=True)
+        b = walker.add_group("B", pinned=urwid.Text("b pinned"), expanded=True)
+        c = walker.add_group("C", rows=rows("c0"), pinned=urwid.Text("c pinned"))
+        expected = [(a, None), (a, pinned), (a, 0), (b, None), (b, pinned), (c, None)]
+        self.assertEqual(expected, list(walker.positions()))
+        self.assertEqual(expected[::-1], list(walker.positions(reverse=True)))
+        forward = [expected[0]]
+        while True:
+            try:
+                forward.append(walker.next_position(forward[-1]))
+            except IndexError:
+                break
+        self.assertEqual(expected, forward)
+        backward = [expected[-1]]
+        while True:
+            try:
+                backward.append(walker.prev_position(backward[-1]))
+            except IndexError:
+                break
+        self.assertEqual(expected[::-1], backward)
+        self.assertEqual(len(expected), len(walker))
+        self.assertEqual("b pinned", walker[b, pinned].text)  # type: ignore[attr-defined]
+        self.assertRaises(IndexError, walker.__getitem__, (c, pinned))
+        lb = urwid.ListBox(walker)
+        self.assertEqual(
+            ["- A", "a pinned", "a0", "- B", "b pinned", "+ C"],
+            render_text(lb, (10, 6), strip=True),
+        )
+
+    def test_bounds_leave_it(self) -> None:
+        """The bounds, ``len``, iteration and ``clear`` count and drop rows only, never the pinned row."""
+        walker = urwid.GroupedListWalker(maxlen=2, group_maxlen=1)
+        group = walker.add_group("G", pinned=urwid.Text("summary"), expanded=True)
+        other = walker.add_group("O", rows=rows("o0"))
+        group.extend(rows("a", "b"))
+        self.assertEqual((1, 1), (len(group), group.dropped))
+        self.assertEqual(["b"], [row.text for row in group])  # type: ignore[attr-defined]
+        self.assertEqual("summary", group.pinned.text)  # type: ignore[union-attr]
+        self.assertEqual((1, 0), (len(other), other.dropped))
+        walker.set_focus((group, urwid.RowGroup.PINNED))
+        group.clear()
+        self.assertEqual((group, urwid.RowGroup.PINNED), walker.get_focus()[1])
+        self.assertEqual([(group, None), (group, urwid.RowGroup.PINNED), (other, None)], list(walker.positions()))
+
+    def test_set_and_remove(self) -> None:
+        """Setting and removing it changes what is shown, and a focus on a removed one moves to the header."""
+        walker = urwid.GroupedListWalker()
+        group = walker.add_group("G", rows=rows("a"), expanded=True)
+        recorder = Recorder(walker)
+        group.pinned = urwid.Text("summary")
+        self.assertEqual(3, len(walker))
+        walker.set_focus((group, urwid.RowGroup.PINNED))
+        recorder.calls.clear()
+        group.pinned = None
+        self.assertEqual([("modified", (group, None), 2)], recorder.calls)
+        group.expanded = False
+        recorder.calls.clear()
+        group.pinned = urwid.Text("hidden")
+        self.assertEqual([], recorder.calls)
+        group.expanded = True
+        self.assertEqual(3, len(walker))
+        group.expanded = False
+        self.assertEqual(1, len(walker))
+        detached = urwid.GroupedListWalker().add_group("D")
+        detached.pinned = urwid.Text("alone")
+        self.assertEqual("alone", detached.pinned.text)
+
+    def test_refused(self) -> None:
+        """A pinned row that is no widget, or has no flow sizing, is refused and nothing changes."""
+        walker = urwid.GroupedListWalker()
+        group = walker.add_group("G", expanded=True)
+        for bad, error in (("text", TypeError), (urwid.SolidFill(), ValueError)):
+            with self.subTest(bad=bad):
+                with self.assertRaises(error):
+                    group.pinned = bad  # type: ignore[assignment]
+                with self.assertRaises(error):
+                    walker.add_group("H", pinned=bad)  # type: ignore[arg-type]
+        self.assertIsNone(group.pinned)
+        self.assertEqual([group], list(walker.groups))
+        self.assertEqual(1, len(walker))
+
+    def test_follow_end_from_the_pinned_row(self) -> None:
+        """With ``follow_end``, a focus on the pinned row of a group without rows follows the first row added."""
+        walker = urwid.GroupedListWalker(follow_end=True)
+        group = walker.add_group("G", pinned=urwid.Text("summary"), expanded=True)
+        walker.set_focus((group, urwid.RowGroup.PINNED))
+        group.append(urwid.Text("a"))
+        self.assertEqual((group, 0), walker.get_focus()[1])
+        # a group added at the end takes the focus from the last visible item, here the pinned row of the last group
+        last = walker.add_group("L", pinned=urwid.Text("last"), expanded=True)
+        walker.set_focus((last, urwid.RowGroup.PINNED))
+        added = walker.add_group("N")
+        self.assertEqual((added, None), walker.get_focus()[1])
+        # a group with a pinned row and no rows takes the focus on its pinned row, and passes it on to the next one
+        pinned_only = walker.add_group("P", pinned=urwid.Text("p"), expanded=True)
+        self.assertEqual((pinned_only, urwid.RowGroup.PINNED), walker.get_focus()[1])
+        after = walker.add_group("A")
+        self.assertEqual((after, None), walker.get_focus()[1])
+
+    def test_follow_end_keeps_the_pinned_row_when_no_row_stays(self) -> None:
+        """A bound that drops every row added leaves a focus on the pinned row."""
+        for bounds in ({"group_maxlen": 0}, {"maxlen": 0}):
+            with self.subTest(bounds=bounds):
+                walker = urwid.GroupedListWalker(follow_end=True, **bounds)
+                group = walker.add_group("G", pinned=urwid.Text("summary"), expanded=True)
+                walker.set_focus((group, urwid.RowGroup.PINNED))
+                recorder = Recorder(walker)
+                group.append(urwid.Text("x"))
+                self.assertEqual((group, urwid.RowGroup.PINNED), walker.get_focus()[1])
+                self.assertIn(("dropped", group, 1, 0), recorder.calls)
+
+    def test_collapse_and_replace(self) -> None:
+        """A collapse moves a focus on the pinned row to the header; a replacement keeps the focus and the count."""
+        walker = urwid.GroupedListWalker()
+        group = walker.add_group("G", rows=rows("a"), pinned=urwid.Text("one"), expanded=True)
+        walker.set_focus((group, urwid.RowGroup.PINNED))
+        recorder = Recorder(walker)
+        group.pinned = urwid.Text("two")
+        self.assertEqual([("modified", (group, urwid.RowGroup.PINNED), 3)], recorder.calls)
+        self.assertEqual("two", walker.get_focus()[0].text)  # type: ignore[union-attr]
+        group.expanded = False
+        self.assertEqual(((group, None), 1), (walker.get_focus()[1], len(walker)))
+        hidden = walker.add_group("H", pinned=urwid.Text("p"))
+        self.assertEqual(2, len(walker))
+        hidden.expanded = True
+        self.assertEqual(3, len(walker))
+        walker.remove_group(hidden)
+        self.assertEqual(1, len(walker))
+
+
 @unittest.skipUnless(sys.implementation.name == "cpython", "relies on reference counting")
 class LeakTest(unittest.TestCase):
     """Groups and headers do not keep the walker alive."""

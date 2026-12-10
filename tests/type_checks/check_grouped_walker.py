@@ -22,6 +22,10 @@ if typing.TYPE_CHECKING:
         assert_type(group.maxlen, int | None)
         group.append(urwid.Text("linking"))
         group.extend(urwid.Text(line) for line in ("a", "b"))
+        group.pinned = urwid.Text("summary")
+        group.pinned = None
+        assert_type(urwid.RowGroup.PINNED, int)
+        walker.add_group("Deploy", pinned=urwid.Text("3 of 5 nodes"))
         assert_type(walker.groups, tuple[urwid.RowGroup, ...])
         _widget, position = walker.get_focus()
         if position is not None:
