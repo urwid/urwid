@@ -19,23 +19,27 @@
 
 """Rendering shared by the screens that draw into a browser page.
 
-The page script that reads the row format lives in ``_web_common.js`` next to this module.
+The page script that reads the row format lives in ``common.js`` next to this module,
+and the style sheet of the pages in ``common.css``.
 """
 
 from __future__ import annotations
 
+import pathlib
 import typing
 import unicodedata
 
 import urwid.canvas
+from urwid.display import escape
+from urwid.display.common import AttrSpec, BaseScreen, _browser_href, attr_spec_to_css
 from urwid.str_util import calc_text_pos, calc_width, move_next_char
 from urwid.util import get_encoding
 
-from . import escape
-from .common import AttrSpec, BaseScreen, _browser_href, attr_spec_to_css
-
 if typing.TYPE_CHECKING:
     from urwid.canvas import Canvas, CursorShape
+
+#: the directory of the shared page script ``common.js`` and style sheet ``common.css``
+ASSET_DIR: typing.Final = pathlib.Path(__file__).parent
 
 MAX_COLS = 200
 MAX_ROWS = 100

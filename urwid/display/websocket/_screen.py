@@ -1,22 +1,4 @@
-"""Display that draws into a browser page over a WebSocket, whatever server library carries the connection.
-
-The screen knows nothing about HTTP or WebSocket libraries.
-An adapter written for the server library connects it to one WebSocket connection:
-
-- It serves the page from :func:`html_page` and the files in :data:`STATIC_FILES`.
-- It creates one :class:`Screen` and one :class:`~urwid.MainLoop` per connection,
-  on the event loop the server library runs on, and calls :meth:`~urwid.MainLoop.start`.
-  It wraps that event loop in a :class:`~urwid.GuardedEventLoop` per connection,
-  so an exception in one session closes that session instead of stopping the event loop.
-- It passes every message from the browser to :meth:`Screen.feed`,
-  and closes the connection when that raises :exc:`InvalidMessageError`.
-- It calls :meth:`~urwid.MainLoop.stop` when the connection closes.
-
-The screen sends through a :class:`Transport`, which the adapter implements over its connection.
-Several sessions run on one event loop, each with its own screen and main loop.
-
-The ``examples/websocket_tornado.py`` script is such an adapter for Tornado.
-"""
+"""The screen, its transport protocol and the page it draws into."""
 
 from __future__ import annotations
 
@@ -29,9 +11,10 @@ import string
 import types
 import typing
 
+from urwid.display import _browser
+from urwid.display._browser import BrowserScreen, is_key_name
+from urwid.display._browser._render import _MODIFIERS
 from urwid.event_loop.abstract_loop import ExitMainLoop
-
-from ._web_common import _MODIFIERS, BrowserScreen, is_key_name
 
 if typing.TYPE_CHECKING:
     from collections.abc import Callable, Mapping
@@ -61,7 +44,10 @@ MAX_MESSAGE_LENGTH: typing.Final = 256
 #: the most keys and mouse events received and not yet handed to the main loop
 MAX_PENDING_INPUT: typing.Final = 64
 
-_ASSET_DIR: typing.Final = pathlib.Path(__file__).parent
+# the urwid.display package, which StaticFile.source names its files in
+_ASSET_DIR: typing.Final = pathlib.Path(__file__).parent.parent
+# the directory of the shared page script and style sheet, relative to it
+_BROWSER_DIR: typing.Final = _browser.ASSET_DIR.relative_to(_ASSET_DIR).as_posix()
 
 # the mouse events the page script sends, without modifiers
 _MOUSE_EVENTS: typing.Final = frozenset({"mouse press", "mouse release", "mouse drag"})
@@ -102,7 +88,7 @@ class StaticFile:
     """A file the page loads from the directory it was served from."""
 
     content_type: str
-    source: str  # the file name in the urwid.display package
+    source: str  # the path of the file in the urwid.display package
 
     def read(self) -> bytes:
         """Return the content of the file."""
@@ -112,10 +98,10 @@ class StaticFile:
 #: the files the page loads, by the name the page uses relative to its own URL
 STATIC_FILES: typing.Final[Mapping[str, StaticFile]] = types.MappingProxyType(
     {
-        "web.css": StaticFile("text/css; charset=utf-8", "_web.css"),
-        "websocket.css": StaticFile("text/css; charset=utf-8", "_websocket.css"),
-        "web_common.js": StaticFile("text/javascript; charset=utf-8", "_web_common.js"),
-        "websocket.js": StaticFile("text/javascript; charset=utf-8", "_websocket.js"),
+        "web.css": StaticFile("text/css; charset=utf-8", f"{_BROWSER_DIR}/common.css"),
+        "websocket.css": StaticFile("text/css; charset=utf-8", "websocket/websocket.css"),
+        "web_common.js": StaticFile("text/javascript; charset=utf-8", f"{_BROWSER_DIR}/common.js"),
+        "websocket.js": StaticFile("text/javascript; charset=utf-8", "websocket/websocket.js"),
     }
 )
 
@@ -149,7 +135,7 @@ def html_page(
     """
     if max_cols < 1 or max_rows < 1:
         raise ValueError(f"largest screen size must be positive: {max_cols}x{max_rows}")
-    return string.Template((_ASSET_DIR / "_websocket.html").read_text("utf-8")).substitute(
+    return string.Template((_ASSET_DIR / "websocket" / "websocket.html").read_text("utf-8")).substitute(
         title=html.escape(title),
         websocket_path=html.escape(websocket_path),
         max_cols=max_cols,

@@ -9,7 +9,7 @@ import unittest
 from unittest import mock
 
 from tests.display.web.util import IS_WINDOWS, use_temporary_pipe_dir
-from urwid.display import web
+from urwid.display.web import _screen as web
 
 
 @unittest.skipIf(IS_WINDOWS, "The session directory check needs POSIX file ownership (os.geteuid)")

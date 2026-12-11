@@ -10,7 +10,8 @@ from unittest import mock
 
 import urwid
 from tests.display.web.util import IS_WINDOWS, use_temporary_pipe_dir
-from urwid.display import _web_common, web
+from urwid.display import _browser
+from urwid.display.web import _screen as web
 from urwid.display.common import AttrSpec, ScreenError
 
 
@@ -43,7 +44,7 @@ class ScreenGetInputTest(unittest.TestCase):
         """When no input available and raw_keys=False, returns empty list."""
         selector_mock = self._make_selector_mock(has_input=False)
 
-        with mock.patch("urwid.display.web.selectors.DefaultSelector", return_value=selector_mock):
+        with mock.patch("urwid.display.web._screen.selectors.DefaultSelector", return_value=selector_mock):
             result = self.screen.get_input(raw_keys=False)
 
         self.assertEqual(result, [])
@@ -52,7 +53,7 @@ class ScreenGetInputTest(unittest.TestCase):
         """When no input available and raw_keys=True, returns tuple of empty lists."""
         selector_mock = self._make_selector_mock(has_input=False)
 
-        with mock.patch("urwid.display.web.selectors.DefaultSelector", return_value=selector_mock):
+        with mock.patch("urwid.display.web._screen.selectors.DefaultSelector", return_value=selector_mock):
             result = self.screen.get_input(raw_keys=True)
 
         self.assertEqual(result, ([], []))
@@ -63,10 +64,10 @@ class ScreenGetInputTest(unittest.TestCase):
         keydata = "a\nb\nc\n"
 
         with (
-            mock.patch("urwid.display.web.selectors.DefaultSelector", return_value=selector_mock),
-            mock.patch("urwid.display.web.os.read", return_value=keydata.encode("utf-8")),
-            mock.patch("urwid.display.web.os.close"),
-            mock.patch("urwid.display.web.os.open", return_value=10),
+            mock.patch("urwid.display.web._screen.selectors.DefaultSelector", return_value=selector_mock),
+            mock.patch("urwid.display.web._screen.os.read", return_value=keydata.encode("utf-8")),
+            mock.patch("urwid.display.web._screen.os.close"),
+            mock.patch("urwid.display.web._screen.os.open", return_value=10),
         ):
             result = self.screen.get_input(raw_keys=False)
 
@@ -78,10 +79,10 @@ class ScreenGetInputTest(unittest.TestCase):
         calls = mock.Mock()
 
         with (
-            mock.patch("urwid.display.web.selectors.DefaultSelector", return_value=selector_mock),
-            mock.patch("urwid.display.web.os.read", return_value=b"a\n"),
-            mock.patch("urwid.display.web.os.close", calls.close),
-            mock.patch("urwid.display.web.os.open", calls.open),
+            mock.patch("urwid.display.web._screen.selectors.DefaultSelector", return_value=selector_mock),
+            mock.patch("urwid.display.web._screen.os.read", return_value=b"a\n"),
+            mock.patch("urwid.display.web._screen.os.close", calls.close),
+            mock.patch("urwid.display.web._screen.os.open", calls.open),
         ):
             calls.open.return_value = 11
             self.screen.get_input(raw_keys=False)
@@ -98,10 +99,10 @@ class ScreenGetInputTest(unittest.TestCase):
         keydata = "window resize 80 24\n"
 
         with (
-            mock.patch("urwid.display.web.selectors.DefaultSelector", return_value=selector_mock),
-            mock.patch("urwid.display.web.os.read", return_value=keydata.encode("utf-8")),
-            mock.patch("urwid.display.web.os.close"),
-            mock.patch("urwid.display.web.os.open", return_value=10),
+            mock.patch("urwid.display.web._screen.selectors.DefaultSelector", return_value=selector_mock),
+            mock.patch("urwid.display.web._screen.os.read", return_value=keydata.encode("utf-8")),
+            mock.patch("urwid.display.web._screen.os.close"),
+            mock.patch("urwid.display.web._screen.os.open", return_value=10),
         ):
             result = self.screen.get_input(raw_keys=False)
 
@@ -114,10 +115,10 @@ class ScreenGetInputTest(unittest.TestCase):
         keydata = "a\nwindow resize 120 40\nb\n"
 
         with (
-            mock.patch("urwid.display.web.selectors.DefaultSelector", return_value=selector_mock),
-            mock.patch("urwid.display.web.os.read", return_value=keydata.encode("utf-8")),
-            mock.patch("urwid.display.web.os.close"),
-            mock.patch("urwid.display.web.os.open", return_value=10),
+            mock.patch("urwid.display.web._screen.selectors.DefaultSelector", return_value=selector_mock),
+            mock.patch("urwid.display.web._screen.os.read", return_value=keydata.encode("utf-8")),
+            mock.patch("urwid.display.web._screen.os.close"),
+            mock.patch("urwid.display.web._screen.os.open", return_value=10),
         ):
             result = self.screen.get_input(raw_keys=False)
 
@@ -146,15 +147,15 @@ class ScreenGetInputTest(unittest.TestCase):
 
     def test_get_input_passes_every_key_name_the_page_script_sends(self) -> None:
         """Each named key and a sample of characters, alone and with each modifier combination, is a key."""
-        script = pathlib.Path(_web_common.__file__).with_name("_web_common.js").read_text("utf-8")
+        script = _browser.ASSET_DIR.joinpath("common.js").read_text("utf-8")
         table = re.search(r"const key_names = \{(.*?)\};", script, re.DOTALL)
         self.assertIsNotNone(table)
         named = re.findall(r'"[^"]+": "([^"]+)"', table.group(1))
         names = [*named, *(f"f{number}" for number in range(1, 13)), "a", " ", "\u00e9", "\u4e2d", "\U0001f600"]
         modifiers = [
             "".join(combination)
-            for count in range(len(_web_common._MODIFIERS) + 1)
-            for combination in itertools.combinations(_web_common._MODIFIERS, count)
+            for count in range(len(_browser._render._MODIFIERS) + 1)
+            for combination in itertools.combinations(_browser._render._MODIFIERS, count)
         ]
         keys = [prefix + name for prefix in modifiers for name in names]
 
@@ -167,10 +168,10 @@ class ScreenGetInputTest(unittest.TestCase):
         keydata = "up\nb\n"
 
         with (
-            mock.patch("urwid.display.web.selectors.DefaultSelector", return_value=selector_mock),
-            mock.patch("urwid.display.web.os.read", return_value=keydata.encode("utf-8")),
-            mock.patch("urwid.display.web.os.close"),
-            mock.patch("urwid.display.web.os.open", return_value=10),
+            mock.patch("urwid.display.web._screen.selectors.DefaultSelector", return_value=selector_mock),
+            mock.patch("urwid.display.web._screen.os.read", return_value=keydata.encode("utf-8")),
+            mock.patch("urwid.display.web._screen.os.close"),
+            mock.patch("urwid.display.web._screen.os.open", return_value=10),
         ):
             result = self.screen.get_input(raw_keys=False)
 
@@ -183,10 +184,10 @@ class ScreenGetInputTest(unittest.TestCase):
         keydata = "a\npage d"
 
         with (
-            mock.patch("urwid.display.web.selectors.DefaultSelector", return_value=selector_mock),
-            mock.patch("urwid.display.web.os.read", return_value=keydata.encode("utf-8")),
-            mock.patch("urwid.display.web.os.close"),
-            mock.patch("urwid.display.web.os.open", return_value=10),
+            mock.patch("urwid.display.web._screen.selectors.DefaultSelector", return_value=selector_mock),
+            mock.patch("urwid.display.web._screen.os.read", return_value=keydata.encode("utf-8")),
+            mock.patch("urwid.display.web._screen.os.close"),
+            mock.patch("urwid.display.web._screen.os.open", return_value=10),
         ):
             result = self.screen.get_input(raw_keys=False)
 
@@ -201,10 +202,10 @@ class ScreenGetInputTest(unittest.TestCase):
         selector_mock = self._make_selector_mock(has_input=True)
 
         with (
-            mock.patch("urwid.display.web.selectors.DefaultSelector", return_value=selector_mock),
-            mock.patch("urwid.display.web.os.read", side_effect=[b"a\n\xc3", b"\xa9\n"]),
-            mock.patch("urwid.display.web.os.close"),
-            mock.patch("urwid.display.web.os.open", return_value=10),
+            mock.patch("urwid.display.web._screen.selectors.DefaultSelector", return_value=selector_mock),
+            mock.patch("urwid.display.web._screen.os.read", side_effect=[b"a\n\xc3", b"\xa9\n"]),
+            mock.patch("urwid.display.web._screen.os.close"),
+            mock.patch("urwid.display.web._screen.os.open", return_value=10),
         ):
             first = self.screen.get_input(raw_keys=False)
             second = self.screen.get_input(raw_keys=False)
@@ -217,10 +218,10 @@ class ScreenGetInputTest(unittest.TestCase):
         selector_mock = self._make_selector_mock(has_input=True)
 
         with (
-            mock.patch("urwid.display.web.selectors.DefaultSelector", return_value=selector_mock),
-            mock.patch("urwid.display.web.os.read", side_effect=[chunk.encode("utf-8") for chunk in chunks]),
-            mock.patch("urwid.display.web.os.close"),
-            mock.patch("urwid.display.web.os.open", return_value=10),
+            mock.patch("urwid.display.web._screen.selectors.DefaultSelector", return_value=selector_mock),
+            mock.patch("urwid.display.web._screen.os.read", side_effect=[chunk.encode("utf-8") for chunk in chunks]),
+            mock.patch("urwid.display.web._screen.os.close"),
+            mock.patch("urwid.display.web._screen.os.open", return_value=10),
         ):
             return [self.screen.get_input(raw_keys=False) for _ in chunks]
 
@@ -457,13 +458,13 @@ class ScreenStartTest(unittest.TestCase):
 
 
 class SpanStyleTest(unittest.TestCase):
-    """Tests for web.code_span, which wraps common.attr_spec_to_css's inline CSS into the wire
+    """Tests for _browser.code_span, which wraps common.attr_spec_to_css's inline CSS into the wire
     format sent to the browser. The colour/attribute-to-CSS logic itself is covered by
     tests/display/test_common.py, since web and html_fragment now share it.
     """
 
     def test_code_span_wraps_style_and_text(self) -> None:
-        span = web.code_span("hi", AttrSpec("white", "black"))
+        span = _browser.code_span("hi", AttrSpec("white", "black"))
 
         self.assertEqual("color:#ffffff;background-color:#000000\x01hi\n", span)
 
@@ -473,10 +474,10 @@ class SpanStyleTest(unittest.TestCase):
             (" javascript:alert(1)", "color:#ffffff;background-color:#000000\x01hi\n"),
         ):
             with self.subTest(uri):
-                self.assertEqual(expected, web.code_span("hi", AttrSpec("white", "black", hyperlink=uri)))
+                self.assertEqual(expected, _browser.code_span("hi", AttrSpec("white", "black", hyperlink=uri)))
 
     def test_code_span_cursor_splits_into_three_pieces_with_swapped_colours(self) -> None:
-        span = web.code_span("abc", AttrSpec("white", "black"), cursor=1)
+        span = _browser.code_span("abc", AttrSpec("white", "black"), cursor=1)
 
         self.assertEqual(
             "color:#ffffff;background-color:#000000\x01a\n"
@@ -499,12 +500,12 @@ class SpanStyleTest(unittest.TestCase):
         }
         for shape, cursor_style in shapes.items():
             with self.subTest(shape):
-                span = web.code_span("abc", AttrSpec("white", "black"), cursor=1, shape=shape)
+                span = _browser.code_span("abc", AttrSpec("white", "black"), cursor=1, shape=shape)
                 self.assertEqual(f"{cursor_style}\x01b\n", span.splitlines(keepends=True)[1])
 
     def test_code_span_keeps_the_text_blink_on_a_blinking_cursor(self) -> None:
         """The cursor's animation replaces the one of blinking text, so it lists both."""
-        span = web.code_span("abc", AttrSpec("white,blink", "black"), cursor=1, shape="blinking bar")
+        span = _browser.code_span("abc", AttrSpec("white,blink", "black"), cursor=1, shape="blinking bar")
         cursor_piece = span.splitlines()[1]
         self.assertTrue(
             cursor_piece.split("\x01")[0].endswith(

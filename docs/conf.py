@@ -15,7 +15,14 @@
 from __future__ import annotations
 
 import ast
+import importlib.util
 import os
+import typing
+
+from sphinx import pycode
+
+if typing.TYPE_CHECKING:
+    from sphinx.application import Sphinx
 
 # If extensions (or modules to document with autodoc) are in another directory,
 # add these directories to sys.path here. If the directory is relative to the
@@ -354,3 +361,66 @@ autoclass_content = "both"
 autodoc_member_order = "alphabetical"
 
 autodoc_default_options = {"members": True}
+
+
+def _defining_module(module_name: str, attr: str) -> tuple[str, str] | None:
+    """Return the module whose source documents *attr*, and the name it has there.
+
+    The search follows the ``from ... import`` statements that re-export *attr*, renamed or not,
+    from one module to the next.
+
+    :returns: the module name and the attribute name in it,
+        or None when no module on the chain assigns the attribute with a ``#:`` comment.
+    :raises ImportError: a relative import on the chain goes beyond the top-level package.
+    """
+    seen: set[str] = set()
+    while module_name not in seen:
+        seen.add(module_name)
+        try:
+            analyzer = pycode.ModuleAnalyzer.for_module(module_name)
+        except pycode.PycodeError:
+            return None
+        if ("", attr) in analyzer.find_attr_docs():
+            return module_name, attr
+        spec = importlib.util.find_spec(module_name)
+        package = (
+            module_name if spec is not None and spec.submodule_search_locations else module_name.rpartition(".")[0]
+        )
+        for node in ast.parse(analyzer.code).body:
+            if not isinstance(node, ast.ImportFrom):
+                continue
+            source = next((alias.name for alias in node.names if (alias.asname or alias.name) == attr), None)
+            if source is not None:
+                module_name = importlib.util.resolve_name("." * node.level + (node.module or ""), package)
+                attr = source
+                break
+        else:
+            return None
+    return None
+
+
+def _reexported_constant_comment(
+    app: Sphinx,
+    what: str,
+    name: str,
+    obj: object,
+    options: object,
+    lines: list[str],
+) -> None:
+    """Document a constant a package re-exports with the ``#:`` comment next to its definition.
+
+    autodoc reads the comment only in the module it documents, which for a package is its ``__init__.py``.
+    """
+    if what != "data":
+        return
+    module_name, _, attr = name.rpartition(".")
+    found = _defining_module(module_name, attr)
+    if found is None or found == (module_name, attr):
+        return
+    source_module, source_attr = found
+    lines[:] = pycode.ModuleAnalyzer.for_module(source_module).find_attr_docs()[("", source_attr)]
+
+
+def setup(app: Sphinx) -> None:
+    """Connect the documentation build hooks."""
+    app.connect("autodoc-process-docstring", _reexported_constant_comment)
