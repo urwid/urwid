@@ -158,10 +158,10 @@ class DirectoryWidget(FlagFileWidget["DirectoryNode"]):
         self.update_expanded_icon()
 
     def get_display_text(self) -> str:
-        """Return the directory name to display, or ``/`` for the root."""
+        """Return the directory name to display, or the whole path for the root."""
         node = self.get_node()
         if node.get_depth() == 0:
-            return "/"
+            return node.get_value()
 
         return typing.cast("str", node.get_key())
 
@@ -171,7 +171,7 @@ class FileNode(urwid.TreeNode[str]):
 
     def __init__(self, path: str, parent: DirectoryNode | None = None) -> None:
         """Initialize with the key and depth derived from `path`."""
-        depth = path.count(dir_sep())
+        depth = os.path.splitdrive(path)[1].count(dir_sep())
         key = os.path.basename(path)
         super().__init__(path, key=key, parent=parent, depth=depth)
 
@@ -208,11 +208,12 @@ class DirectoryNode(urwid.ParentNode[str]):
 
     def __init__(self, path: str, parent: DirectoryNode | None = None) -> None:
         """Initialize with the key and depth derived from `path`, with no children read yet."""
-        if path == dir_sep():
+        # a root is its own parent: "/" on POSIX, a drive or a share such as "C:\" on Windows
+        if os.path.dirname(path) == path:
             depth = 0
             key = None
         else:
-            depth = path.count(dir_sep())
+            depth = os.path.splitdrive(path)[1].count(dir_sep())
             key = os.path.basename(path)
         super().__init__(path, key=key, parent=parent, depth=depth)
         self.dir_count = 0
@@ -415,7 +416,7 @@ def store_initial_cwd(name: str) -> None:
 
 def starts_expanded(name: str) -> bool:
     """Return True if directory is a parent of initial cwd."""
-    if name == "/":
+    if os.path.dirname(name) == name:
         return True
 
     path_elements = name.split(dir_sep())
