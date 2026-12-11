@@ -55,4 +55,5 @@ THEME: typing.Final = theming.Theme(
         _syntax.CATPPUCCIN,
     ),
     basic=_syntax.with_syntax_roles(_basic.DARK, _syntax.CATPPUCCIN),
+    syntax_roles=_syntax.CATPPUCCIN,
 )

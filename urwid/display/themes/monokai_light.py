@@ -53,4 +53,5 @@ THEME: typing.Final = theming.Theme(
         _syntax.MONOKAI,
     ),
     basic=_syntax.with_syntax_roles(_basic.DARK, _syntax.MONOKAI),
+    syntax_roles=_syntax.MONOKAI,
 )

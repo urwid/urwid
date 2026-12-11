@@ -328,6 +328,11 @@ A theme also styles syntax tokens.
 such as ``"keyword"``, ``"string"`` or ``"function"`` (see :data:`~urwid.display.theming.SYNTAX_ROLES`),
 and the theme gives each syntax role a color like any other role.
 A theme with its own code colors therefore changes the colors of those roles, not the token table.
+A theme can also record which color role a syntax role takes its color from
+(:attr:`Theme.syntax_roles <urwid.display.theming.Theme.syntax_roles>`);
+the theme's colors must then give the syntax role the colors of that role.
+A syntax role that takes the color of ``"text"``, such as ``"punctuation"`` in Monokai,
+then follows the surface the code is on, as a token styled ``"@text"`` does.
 :meth:`Theme.syntax_palette() <urwid.display.theming.Theme.syntax_palette>` returns a palette entry
 for each token type it styles, named by the ``pygments`` token type tuple, such as ``("Literal", "String")``,
 and :class:`~urwid.display.theming.Highlighter` colors the text of an :class:`Edit` with a ``pygments`` lexer

@@ -232,6 +232,13 @@ class Theme:
     #: A token type without a style of its own takes the style of its nearest parent, see :meth:`token_attr`.
     #: :data:`SYNTAX` unless given, which styles the tokens by the :data:`SYNTAX_ROLES`.
     syntax: Mapping[tuple[str, ...], SyntaxStyle] = dataclasses.field(default_factory=lambda: SYNTAX)
+    #: Color role each syntax role takes its color from, such as ``{"punctuation": "text"}``.
+    #: Empty unless given.
+    #: The colors of a syntax role still come from :attr:`colors` and :attr:`basic`, which must give it those of
+    #: its color role.
+    #: A syntax role that takes the color of ``"text"`` is drawn in the text role of the surface it is on,
+    #: see :meth:`syntax_palette`.
+    syntax_roles: Mapping[str, str] = dataclasses.field(default_factory=dict)
 
     def __post_init__(self) -> None:
         """Check every role and color, and keep read-only copies of the mappings.
@@ -239,7 +246,9 @@ class Theme:
         :raises ValueError: a role is missing or unknown, a color is not ``#rrggbb`` in lower case,
             a 16-color foreground is not one of the 16 basic colors,
             a 16-color background is not one of the 8 basic backgrounds,
-            a syntax style names an unknown role, or the background of a syntax style has settings.
+            a syntax style names an unknown role, the background of a syntax style has settings,
+            or :attr:`syntax_roles` maps a name that is not a syntax role, or to one that is not a color role,
+            or to a color role whose colors differ from those the theme gives the syntax role.
         """
         tables = {"basic": self.basic} if self.colors is None else {"colors": self.colors, "basic": self.basic}
         for field, table in tables.items():
@@ -259,10 +268,23 @@ class Theme:
                     raise ValueError(f"style of {token} in theme {self.name!r} names no role: {spec!r}")
             if style.background is not None and "," in style.background:
                 raise ValueError(f"background of {token} in theme {self.name!r} has settings: {style.background!r}")
+        for syntax_role, color_role in self.syntax_roles.items():
+            if syntax_role not in SYNTAX_ROLES or color_role not in ROLES or color_role in SYNTAX_ROLES:
+                raise ValueError(
+                    f"syntax_roles of theme {self.name!r} maps {syntax_role!r} to {color_role!r}: "
+                    "the keys are syntax roles, the values other roles"
+                )
+            for field, table in tables.items():
+                if table[syntax_role] != table[color_role]:
+                    raise ValueError(
+                        f"{field} of theme {self.name!r} gives {syntax_role!r} other colors than {color_role!r}, "
+                        "which syntax_roles says it takes"
+                    )
         if self.colors is not None:
             object.__setattr__(self, "colors", types.MappingProxyType(dict(self.colors)))
         object.__setattr__(self, "basic", types.MappingProxyType(dict(self.basic)))
         object.__setattr__(self, "syntax", types.MappingProxyType(dict(self.syntax)))
+        object.__setattr__(self, "syntax_roles", types.MappingProxyType(dict(self.syntax_roles)))
 
     def color(self, spec: str, *, background: bool = False) -> str:
         """Return *spec* with a role at its start replaced by the color of the role.
@@ -315,6 +337,7 @@ class Theme:
 
         A token styled ``"@text"`` without a background of its own is drawn in the text role of *background*,
         such as ``"@panel_text"`` on ``"@panel"``.
+        So is a token styled with a syntax role that :attr:`syntax_roles` maps to ``"text"``.
 
         :param background: role of the background of a token without a background of its own,
             the background of the text the tokens are drawn in.
@@ -328,7 +351,7 @@ class Theme:
         for token, (style_foreground, token_background, mono) in self.syntax.items():
             role = typing.cast("str", _role(style_foreground))
             _role_spec, comma, settings = style_foreground.partition(",")
-            if role == "text" and token_background is None:
+            if token_background is None and "text" in {role, self.syntax_roles.get(role)}:
                 role = _SURFACE_TEXT.get(background_role, role)
             back = typing.cast("str", _role(token_background)) if token_background else background_role
             entries.append(
