@@ -28,27 +28,31 @@ from urwid.display.themes import _basic, _catppuccin, _syntax
 
 THEME: typing.Final = theming.Theme(
     name="Catppuccin Mocha",
-    colors={
-        role: _catppuccin.MOCHA[name]
-        for role, name in (
-            ("background", "base"),
-            ("panel", "surface0"),
-            ("selection", "surface1"),
-            ("shadow", "crust"),
-            ("text", "text"),
-            ("comment", "overlay2"),
-            ("red", "red"),
-            ("maroon", "maroon"),
-            ("orange", "peach"),
-            ("yellow", "yellow"),
-            ("green", "green"),
-            ("teal", "teal"),
-            ("cyan", "sky"),
-            ("blue", "blue"),
-            ("purple", "mauve"),
-            ("pink", "pink"),
-        )
-    },
-    basic=_basic.DARK,
-    syntax=_syntax.CATPPUCCIN,
+    colors=_syntax.with_syntax_roles(
+        {
+            role: _catppuccin.MOCHA[name]
+            for role, name in (
+                ("background", "base"),
+                ("panel", "surface0"),
+                ("selection", "surface1"),
+                ("shadow", "crust"),
+                ("text", "text"),
+                ("panel_text", "text"),
+                ("selection_text", "text"),
+                ("comment", "overlay2"),
+                ("red", "red"),
+                ("maroon", "maroon"),
+                ("orange", "peach"),
+                ("yellow", "yellow"),
+                ("green", "green"),
+                ("teal", "teal"),
+                ("cyan", "sky"),
+                ("blue", "blue"),
+                ("purple", "mauve"),
+                ("pink", "pink"),
+            )
+        },
+        _syntax.CATPPUCCIN,
+    ),
+    basic=_syntax.with_syntax_roles(_basic.DARK, _syntax.CATPPUCCIN),
 )

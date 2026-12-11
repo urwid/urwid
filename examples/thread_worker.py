@@ -52,11 +52,11 @@ STEPS = 20
 # The dark Monokai theme: (name, 16-color fg, 16-color bg, monochrome settings, foreground role, background role).
 PALETTE: typing.Final = monokai_dark.THEME.palette(
     [
-        ("body", "light gray", "black", None, "text", "background"),
-        ("button normal", "light gray", "black", "standout", "text", "panel"),
-        ("button select", "black", "dark cyan", None, "background", "cyan"),
-        ("pg normal", "light gray", "black", "standout", "text", "panel"),
-        ("pg complete", "black", "dark green", None, "background", "green"),
+        ("body", "light gray", "black", None, "@text", "@background"),
+        ("button normal", "light gray", "black", "standout", "@panel_text", "@panel"),
+        ("button select", "black", "dark cyan", None, "@background", "@cyan"),
+        ("pg normal", "light gray", "black", "standout", "@panel_text", "@panel"),
+        ("pg complete", "black", "dark green", None, "@background", "@green"),
     ]
 )
 

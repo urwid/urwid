@@ -101,11 +101,11 @@ EXIT_QUESTION: typing.Final = "Exit the input test? Y exits, any other input goe
 # "key" and "mouse" set a foreground only and inherit the background of the list box around them.
 PALETTE: typing.Final = monokai_dark.THEME.palette(
     [
-        ("header", "black", "dark green", "standout", "background", "green"),
-        ("listbox", "light gray", "black", None, "text", "background"),
-        ("key", "yellow,bold", "inherit", "bold", "yellow,bold", "inherit"),
-        ("mouse", "light cyan,bold", "inherit", "bold,underline", "cyan,bold", "inherit"),
-        ("command", "light magenta", "inherit", None, "purple", "inherit"),
+        ("header", "black", "dark green", "standout", "@background", "@green"),
+        ("listbox", "light gray", "black", None, "@text", "@background"),
+        ("key", "yellow,bold", "inherit", "bold", "@yellow,bold", "inherit"),
+        ("mouse", "light cyan,bold", "inherit", "bold,underline", "@cyan,bold", "inherit"),
+        ("command", "light magenta", "inherit", None, "@purple", "inherit"),
     ]
 )
 

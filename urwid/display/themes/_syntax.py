@@ -14,85 +14,57 @@
 #    Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 #
 # Urwid web site: https://urwid.org/
-"""Syntax token styles by role, one table per color scheme, shared by the themes of that scheme."""
+"""The color role each color scheme gives the syntax roles, shared by the themes of that scheme."""
 
 from __future__ import annotations
 
 import typing
 
-from urwid.display.theming import SyntaxStyle
+if typing.TYPE_CHECKING:
+    from collections.abc import Mapping
 
-#: Style of each pygments token type in the Monokai color scheme, also used by the 16-color theme.
-#: A token type that is not listed takes the style of its nearest parent; one with no listed parent is plain text.
-MONOKAI: typing.Final[dict[tuple[str, ...], SyntaxStyle]] = {
-    ("Comment",): SyntaxStyle("comment"),
-    ("Comment", "Preproc"): SyntaxStyle("red"),
-    ("Comment", "PreprocFile"): SyntaxStyle("yellow"),
-    ("Keyword",): SyntaxStyle("red", mono="bold"),
-    ("Keyword", "Constant"): SyntaxStyle("purple"),
-    ("Keyword", "Declaration"): SyntaxStyle("cyan", mono="bold"),
-    ("Keyword", "Type"): SyntaxStyle("cyan"),
-    ("Name", "Attribute"): SyntaxStyle("green"),
-    ("Name", "Builtin"): SyntaxStyle("cyan"),
-    ("Name", "Builtin", "Pseudo"): SyntaxStyle("orange"),
-    ("Name", "Class"): SyntaxStyle("green", mono="underline"),
-    ("Name", "Constant"): SyntaxStyle("purple"),
-    ("Name", "Decorator"): SyntaxStyle("green"),
-    ("Name", "Entity"): SyntaxStyle("purple"),
-    ("Name", "Exception"): SyntaxStyle("green"),
-    ("Name", "Function"): SyntaxStyle("green"),
-    ("Name", "Label"): SyntaxStyle("orange"),
-    ("Name", "Tag"): SyntaxStyle("red"),
-    ("Name", "Variable", "Magic"): SyntaxStyle("cyan"),
-    ("Literal",): SyntaxStyle("purple"),
-    ("Literal", "Date"): SyntaxStyle("yellow"),
-    ("Literal", "String"): SyntaxStyle("yellow"),
-    ("Literal", "String", "Escape"): SyntaxStyle("purple"),
-    ("Literal", "String", "Interpol"): SyntaxStyle("purple"),
-    ("Literal", "String", "Regex"): SyntaxStyle("orange"),
-    ("Operator",): SyntaxStyle("red"),
-    ("Generic", "Deleted"): SyntaxStyle("red"),
-    ("Generic", "Emph"): SyntaxStyle("text,italics", mono="italics"),
-    ("Generic", "EmphStrong"): SyntaxStyle("text,bold,italics", mono="bold,italics"),
-    ("Generic", "Error"): SyntaxStyle("red", mono="bold"),
-    ("Generic", "Heading"): SyntaxStyle("text,bold", mono="bold"),
-    ("Generic", "Inserted"): SyntaxStyle("green"),
-    ("Generic", "Output"): SyntaxStyle("comment"),
-    ("Generic", "Prompt"): SyntaxStyle("comment", mono="bold"),
-    ("Generic", "Strong"): SyntaxStyle("text,bold", mono="bold"),
-    ("Generic", "Subheading"): SyntaxStyle("comment,bold", mono="bold"),
-    ("Generic", "Traceback"): SyntaxStyle("red"),
-    ("Error",): SyntaxStyle("text", "red", mono="standout"),
+_T = typing.TypeVar("_T")
+
+#: Color role of each syntax role in the Monokai color scheme, also used by the 16-color theme.
+MONOKAI: typing.Final[Mapping[str, str]] = {
+    "keyword": "red",
+    "type": "cyan",
+    "function": "green",
+    "attribute": "green",
+    "builtin": "cyan",
+    "constant": "purple",
+    "string": "yellow",
+    "escape": "purple",
+    "operator": "red",
+    "punctuation": "text",
+    "tag": "red",
+    "label": "orange",
+    "preprocessor": "red",
 }
 
-#: Style of each pygments token type after the code editor colors of the Catppuccin style guide:
+#: Color role of each syntax role after the code editor colors of the Catppuccin style guide:
 #: mauve keywords, green strings, peach constants, blue functions, sky operators, overlay 2 comments and delimiters.
-CATPPUCCIN: typing.Final[dict[tuple[str, ...], SyntaxStyle]] = {
-    ("Comment",): SyntaxStyle("comment"),
-    ("Comment", "Preproc"): SyntaxStyle("pink"),
-    ("Keyword",): SyntaxStyle("purple", mono="bold"),
-    ("Keyword", "Constant"): SyntaxStyle("orange"),
-    ("Keyword", "Type"): SyntaxStyle("yellow"),
-    ("Name", "Attribute"): SyntaxStyle("yellow"),
-    ("Name", "Builtin"): SyntaxStyle("red"),
-    ("Name", "Class"): SyntaxStyle("yellow", mono="underline"),
-    ("Name", "Constant"): SyntaxStyle("orange"),
-    ("Name", "Decorator"): SyntaxStyle("yellow"),
-    ("Name", "Entity"): SyntaxStyle("red"),
-    ("Name", "Exception"): SyntaxStyle("yellow"),
-    ("Name", "Function"): SyntaxStyle("blue"),
-    ("Name", "Property"): SyntaxStyle("blue"),
-    ("Name", "Tag"): SyntaxStyle("blue"),
-    ("Name", "Variable", "Magic"): SyntaxStyle("red"),
-    ("Literal",): SyntaxStyle("orange"),
-    ("Literal", "Date"): SyntaxStyle("green"),
-    ("Literal", "String"): SyntaxStyle("green"),
-    ("Literal", "String", "Escape"): SyntaxStyle("pink"),
-    ("Literal", "String", "Interpol"): SyntaxStyle("pink"),
-    ("Literal", "String", "Regex"): SyntaxStyle("pink"),
-    ("Literal", "String", "Symbol"): SyntaxStyle("red"),
-    ("Operator",): SyntaxStyle("cyan"),
-    ("Operator", "Word"): SyntaxStyle("purple", mono="bold"),
-    ("Punctuation",): SyntaxStyle("comment"),
-    **{token: style for token, style in MONOKAI.items() if token[0] in {"Generic", "Error"}},
+CATPPUCCIN: typing.Final[Mapping[str, str]] = {
+    "keyword": "purple",
+    "type": "yellow",
+    "function": "blue",
+    "attribute": "yellow",
+    "builtin": "red",
+    "constant": "orange",
+    "string": "green",
+    "escape": "pink",
+    "operator": "cyan",
+    "punctuation": "comment",
+    "tag": "blue",
+    "label": "text",
+    "preprocessor": "pink",
 }
+
+
+def with_syntax_roles(table: Mapping[str, _T], syntax_roles: Mapping[str, str]) -> dict[str, _T]:
+    """Return *table* with each syntax role added, with the value of the color role *syntax_roles* gives it.
+
+    :param table: value of each color role, such as the colors or the 16-color table of a theme.
+    :param syntax_roles: color role of each syntax role.
+    """
+    return {**table, **{role: table[color_role] for role, color_role in syntax_roles.items()}}

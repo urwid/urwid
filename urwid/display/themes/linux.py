@@ -27,4 +27,8 @@ import typing
 from urwid.display import theming
 from urwid.display.themes import _basic, _syntax
 
-THEME: typing.Final = theming.Theme(name="Linux", colors=None, basic=_basic.DARK, syntax=_syntax.MONOKAI)
+THEME: typing.Final = theming.Theme(
+    name="Linux",
+    colors=None,
+    basic=_syntax.with_syntax_roles(_basic.DARK, _syntax.MONOKAI),
+)

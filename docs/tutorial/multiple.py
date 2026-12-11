@@ -25,10 +25,10 @@ def on_submit(_edit: urwid.Edit, name: str, pile: urwid.Pile) -> None:
 # The dark Monokai theme: (name, 16-color fg, 16-color bg, monochrome settings, foreground role, background role).
 PALETTE = monokai_dark.THEME.palette(
     [
-        (None, "light gray", "black", "", "text", "background"),
-        ("I say", "light cyan", "black", "bold", "cyan,bold", "background"),
-        ("answer", "light green", "black", "", "green", "background"),
-        ("thumb", "dark gray", "black", "", "comment", "background"),
+        (None, "light gray", "black", "", "@text", "@background"),
+        ("I say", "light cyan", "black", "bold", "@cyan,bold", "@background"),
+        ("answer", "light green", "black", "", "@green", "@background"),
+        ("thumb", "dark gray", "black", "", "@comment", "@background"),
     ]
 )
 

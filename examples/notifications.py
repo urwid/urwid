@@ -87,13 +87,13 @@ def main() -> None:
     # The dark Monokai theme: (name, 16-color fg, 16-color bg, monochrome settings, foreground role, background role).
     palette = monokai_dark.THEME.palette(
         [
-            ("body", "light gray", "black", None, "text", "background"),
-            ("help", "black", "dark green", "standout", "background", "green"),
-            ("debug", "dark gray", "black", None, "comment", "panel"),
-            ("info", "light cyan", "black", None, "cyan", "panel"),
-            ("warning", "yellow", "black", "bold", "orange", "panel"),
-            ("error", "light red", "black", "bold", "red", "panel"),
-            ("critical", "white,bold", "dark red", "bold,standout", "background,bold", "red"),
+            ("body", "light gray", "black", None, "@text", "@background"),
+            ("help", "black", "dark green", "standout", "@background", "@green"),
+            ("debug", "dark gray", "black", None, "@comment", "@panel"),
+            ("info", "light cyan", "black", None, "@cyan", "@panel"),
+            ("warning", "yellow", "black", "bold", "@orange", "@panel"),
+            ("error", "light red", "black", "bold", "@red", "@panel"),
+            ("critical", "white,bold", "dark red", "bold,standout", "@background,bold", "@red"),
         ]
     )
     urwid.MainLoop(urwid.AttrMap(frame, "body"), palette, unhandled_input=unhandled).run()

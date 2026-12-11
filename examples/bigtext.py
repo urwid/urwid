@@ -86,15 +86,15 @@ class BigTextDisplay:
     # The dark Monokai theme: (name, 16-color fg, 16-color bg, monochrome settings, foreground role, background role).
     palette: typing.ClassVar = monokai_dark.THEME.palette(
         [
-            ("body", "light gray", "black", "standout", "text", "background"),
-            ("header", "black", "dark green", "bold", "background", "green"),
-            ("button normal", "light gray", "black", "standout", "text", "panel"),
-            ("button select", "black", "dark cyan", None, "background", "cyan"),
-            ("button disabled", "dark gray", "black", None, "comment", "panel"),
-            ("edit", "yellow", "black", None, "yellow", "panel"),
-            ("bigtext", "light red", "black", None, "red", "background"),
-            ("chars", "light gray", "black", None, "text", "background"),
-            ("exit", "black", "brown", None, "background", "orange"),
+            ("body", "light gray", "black", "standout", "@text", "@background"),
+            ("header", "black", "dark green", "bold", "@background", "@green"),
+            ("button normal", "light gray", "black", "standout", "@panel_text", "@panel"),
+            ("button select", "black", "dark cyan", None, "@background", "@cyan"),
+            ("button disabled", "dark gray", "black", None, "@comment", "@panel"),
+            ("edit", "yellow", "black", None, "@yellow", "@panel"),
+            ("bigtext", "light red", "black", None, "@red", "@background"),
+            ("chars", "light gray", "black", None, "@text", "@background"),
+            ("exit", "black", "brown", None, "@background", "@orange"),
         ]
     )
 

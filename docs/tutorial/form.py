@@ -51,16 +51,16 @@ def on_quit(_button: urwid.Button) -> typing.NoReturn:
 # The dark Monokai theme: (name, 16-color fg, 16-color bg, monochrome settings, foreground role, background role).
 PALETTE = monokai_dark.THEME.palette(
     [
-        (None, "light gray", "black", "", "text", "background"),
-        ("field", "black", "light gray", "underline", "text", "panel"),
-        ("field focus", "black", "dark cyan", "underline,bold", "background", "cyan"),
-        ("field error", "dark red", "light gray", "bold", "red,bold", "panel"),
-        ("field warning", "brown", "light gray", "bold", "orange,bold", "panel"),
-        ("button", "black", "light gray", "", "text", "selection"),
-        ("button focus", "black", "brown", "standout", "background", "orange"),
-        ("error", "light red", "black", "bold", "red,bold", "background"),
-        ("info", "light green", "black", "", "green", "background"),
-        ("hint", "dark gray", "black", "", "comment", "background"),
+        (None, "light gray", "black", "", "@text", "@background"),
+        ("field", "black", "light gray", "underline", "@panel_text", "@panel"),
+        ("field focus", "black", "dark cyan", "underline,bold", "@background", "@cyan"),
+        ("field error", "dark red", "light gray", "bold", "@red,bold", "@panel"),
+        ("field warning", "brown", "light gray", "bold", "@orange,bold", "@panel"),
+        ("button", "black", "light gray", "", "@selection_text", "@selection"),
+        ("button focus", "black", "brown", "standout", "@background", "@orange"),
+        ("error", "light red", "black", "bold", "@red,bold", "@background"),
+        ("info", "light green", "black", "", "@green", "@background"),
+        ("hint", "dark gray", "black", "", "@comment", "@background"),
     ]
 )
 VALIDATION_ATTR = {urwid.Severity.ERROR: "field error", urwid.Severity.WARNING: "field warning"}

@@ -88,10 +88,10 @@ def main() -> None:
     # The dark Monokai theme: (name, 16-color fg, 16-color bg, monochrome settings, foreground role, background role).
     palette = monokai_dark.THEME.palette(
         [
-            ("body", "light magenta", "black", None, "purple", "background"),
-            ("foot", "black", "dark green", "standout", "background", "green"),
-            ("key", "black,underline", "dark green", "standout,underline", "background,underline", "green"),
-            ("title", "black,bold", "dark green", "standout,bold", "background,bold", "green"),
+            ("body", "light magenta", "black", None, "@purple", "@background"),
+            ("foot", "black", "dark green", "standout", "@background", "@green"),
+            ("key", "black,underline", "dark green", "standout,underline", "@background,underline", "@green"),
+            ("title", "black,bold", "dark green", "standout,bold", "@background,bold", "@green"),
         ]
     )
 

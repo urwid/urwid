@@ -46,9 +46,9 @@ MAX_INTERVAL = 1.6
 # The dark Monokai theme: (name, 16-color fg, 16-color bg, monochrome settings, foreground role, background role).
 PALETTE: typing.Final = monokai_dark.THEME.palette(
     [
-        ("body", "light gray", "black", None, "text", "background"),
-        ("frame", "light cyan", "black", None, "cyan", "background"),
-        ("help", "black", "dark green", "standout", "background", "green"),
+        ("body", "light gray", "black", None, "@text", "@background"),
+        ("frame", "light cyan", "black", None, "@cyan", "@background"),
+        ("help", "black", "dark green", "standout", "@background", "@green"),
     ]
 )
 

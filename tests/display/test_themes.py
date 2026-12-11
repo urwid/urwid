@@ -101,10 +101,10 @@ class LoadingTest(unittest.TestCase):
 
 class ThemeTest(unittest.TestCase):
     def test_every_entry_is_a_valid_attribute(self) -> None:
-        entries = [("body", "light gray", "black", None, "text", "background")]
+        entries = [("body", "light gray", "black", None, "@text", "@background")]
         for name in theming.available():
             theme = theming.load(name)
-            for entry in (*theme.palette(entries), *theme.syntax_palette(), *theme.syntax_palette(background="panel")):
+            for entry in (*theme.palette(entries), *theme.syntax_palette(), *theme.syntax_palette(background="@panel")):
                 with self.subTest(theme=name, entry=entry[0]):
                     _name, foreground, background, mono, high_foreground, high_background = entry
                     urwid.AttrSpec(foreground, background, colors=16)
@@ -115,15 +115,52 @@ class ThemeTest(unittest.TestCase):
     def test_palette_replaces_roles_only(self) -> None:
         self.assertEqual(
             [("a", "black", "light gray", None, "#66d9ef,bold", "inherit")],
-            monokai_dark.THEME.palette([("a", "black", "light gray", None, "cyan,bold", "inherit")]),
+            monokai_dark.THEME.palette([("a", "black", "light gray", None, "@cyan,bold", "inherit")]),
         )
 
+    def test_only_a_prefixed_role_is_replaced(self) -> None:
+        theme = monokai_dark.THEME
+        for spec in ("yellow", "light red,bold", "#123456", "inherit", "text"):
+            with self.subTest(spec):
+                self.assertEqual(spec, theme.color(spec))
+        self.assertEqual("#e6db74", theme.color("@yellow"))
+        for spec in ("@magenta", "@", "@yellow_ish,bold"):
+            with self.subTest(spec), self.assertRaises(ValueError):
+                theme.color(spec)
+        with self.assertRaises(ValueError):
+            theme.syntax_palette(background="panel")
+        for theme_with_role_check in (monokai_dark.THEME, linux.THEME):
+            with self.subTest(theme_with_role_check.name), self.assertRaises(ValueError):
+                theme_with_role_check.palette([("a", "black", "light gray", None, "@nosuch", "@panel")])
+            with self.subTest(theme_with_role_check.name, field="background"), self.assertRaises(ValueError):
+                theme_with_role_check.palette([("a", "black", "light gray", None, "@text", "@nosuch")])
+
     def test_syntax_palette_background(self) -> None:
-        entries = {entry[0]: entry for entry in monokai_dark.THEME.syntax_palette(background="panel")}
+        entries = {entry[0]: entry for entry in monokai_dark.THEME.syntax_palette(background="@panel")}
         self.assertEqual((("Comment",), "dark gray", "black", "", "#75715e", "#3e3d32"), entries[("Comment",)])
         self.assertEqual((("Error",), "light gray", "dark red", "standout", "#f8f8f2", "#f92672"), entries[("Error",)])
         with self.assertRaises(ValueError):
             monokai_dark.THEME.syntax_palette(background="#000000")
+
+    def test_a_syntax_role_colors_every_token_type_mapped_to_it(self) -> None:
+        colors = {**dict(monokai_dark.THEME.colors or {}), "string": "#123456"}
+        theme = theming.Theme(name="test", colors=colors, basic=monokai_dark.THEME.basic)
+        self.assertEqual(dict(theming.SYNTAX), dict(theme.syntax))
+        entries = {entry[0]: entry for entry in theme.syntax_palette()}
+        for token in (("Literal", "String", "Double"), ("Literal", "Date"), ("Comment", "PreprocFile")):
+            with self.subTest(token=token):
+                self.assertEqual("#123456", entries[theme.token_attr(token)][4])
+
+    def test_syntax_text_takes_the_text_role_of_its_surface(self) -> None:
+        colors = {**dict(monokai_dark.THEME.colors or {}), "panel_text": "#000000", "selection_text": "#111111"}
+        theme = theming.Theme(
+            name="test", colors=colors, basic=monokai_dark.THEME.basic, syntax=monokai_dark.THEME.syntax
+        )
+        for background, text in (("@background", "#f8f8f2"), ("@panel", "#000000"), ("@selection", "#111111")):
+            entries = {entry[0]: entry for entry in theme.syntax_palette(background=background)}
+            with self.subTest(background):
+                self.assertEqual(text + ",bold", entries[("Generic", "Heading")][4])
+                self.assertEqual("#f8f8f2", entries[("Error",)][4], "a token on its own background keeps the text role")
 
     def test_invalid_theme(self) -> None:
         colors = dict(monokai_dark.THEME.colors or {})
@@ -134,19 +171,20 @@ class ThemeTest(unittest.TestCase):
             "named color": ({**colors, "red": "light red"}, basic, {}),
             "bright 16-color background": (colors, {**basic, "red": ("light red", "light red")}, {}),
             "unknown syntax role": (colors, basic, {("Keyword",): theming.SyntaxStyle("magenta")}),
-            "unknown syntax background": (colors, basic, {("Error",): theming.SyntaxStyle("text", "magenta")}),
+            "unknown syntax background": (colors, basic, {("Error",): theming.SyntaxStyle("@text", "magenta")}),
+            "syntax background with settings": (colors, basic, {("Error",): theming.SyntaxStyle("@text", "@red,bold")}),
         }
         for label, (theme_colors, theme_basic, syntax) in cases.items():
             with self.subTest(label), self.assertRaises(ValueError):
                 theming.Theme(name="test", colors=theme_colors, basic=theme_basic, syntax=syntax)
 
     def test_theme_without_high_colors(self) -> None:
-        entry = ("status", "black", "dark green", "standout", "background,bold", "green")
+        entry = ("status", "black", "dark green", "standout", "@background,bold", "@green")
         self.assertEqual(
             [("status", "black", "dark green", "standout", "black", "dark green")], linux.THEME.palette([entry])
         )
-        self.assertEqual("light red,bold", linux.THEME.color("red,bold"))
-        self.assertEqual("dark red", linux.THEME.color("red", background=True))
+        self.assertEqual("light red,bold", linux.THEME.color("@red,bold"))
+        self.assertEqual("dark red", linux.THEME.color("@red", background=True))
         entries = {entry[0]: entry for entry in linux.THEME.syntax_palette()}
         self.assertEqual(
             (("Error",), "light gray", "dark red", "standout", "light gray", "dark red"), entries[("Error",)]

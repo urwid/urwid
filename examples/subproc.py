@@ -49,8 +49,8 @@ RUN_ME: typing.Final = os.path.join(os.path.dirname(os.path.abspath(__file__)), 
 # The dark Monokai theme: (name, 16-color fg, 16-color bg, monochrome settings, foreground role, background role).
 PALETTE: typing.Final = monokai_dark.THEME.palette(
     [
-        ("body", "light gray", "black", None, "text", "background"),
-        ("header", "black", "dark green", "standout", "background", "green"),
+        ("body", "light gray", "black", None, "@text", "@background"),
+        ("header", "black", "dark green", "standout", "@background", "@green"),
     ]
 )
 

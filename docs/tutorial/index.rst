@@ -149,8 +149,8 @@ The programs that follow differ from this one in two ways:
 * A palette entry named ``None`` sets the attribute of everything that has no other one,
   so no :class:`AttrMap` is needed around the topmost widget to color the background.
 * They take the high colors from the dark Monokai theme instead of writing ``#rrggbb`` values.
-  In the last two fields, their palette entries name a role of the theme, such as ``"background"``, ``"panel"``
-  or ``"cyan,bold"``.
+  In the last two fields, their palette entries name a role of the theme after an ``@``, such as
+  ``"@background"``, ``"@panel"`` or ``"@cyan,bold"``.
   :meth:`THEME.palette() <display.theming.Theme.palette>` replaces each role with the color of the theme.
   The 16-color and monochrome fields stay as they are, so they are written out as in this program.
   The theme is a module of its own, :mod:`urwid.display.themes.monokai_dark`,
