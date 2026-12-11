@@ -61,7 +61,12 @@ if typing.TYPE_CHECKING:
     from twisted.internet.protocol import ProcessProtocol
 
     # Mirrors the private urwid.display._raw_display_base.Screen._DecodedInput alias, which isn't exported.
-    _DecodedInput = list[str | tuple[str, int, int, int] | tuple[typing.Literal["cursor position"], int, int]]
+    _DecodedInput = list[
+        str
+        | tuple[str, int, int, int]
+        | tuple[typing.Literal["cursor position"], int, int]
+        | tuple[typing.Literal["color scheme"], typing.Literal["dark", "light"]]
+    ]
 
     # Matches the (unexported) palette parameter type of urwid.MainLoop.__init__.
     _Palette = Iterable[
