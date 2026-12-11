@@ -34,6 +34,11 @@ A mouse button is shown by its number and its ``MouseButton`` name,
 and a key bound in the command map is shown with the command it runs.
 :kbd:`Q` asks whether to end the test: :kbd:`Y` ends it, and any other input goes on with it.
 
+With ``--mouse-pixels``, the raw display asks the terminal to report the mouse in pixels (DEC private mode 1016).
+A mouse event the terminal reports that way also shows the pointer's position inside its cell,
+and its position on the screen once the cell size is known.
+The option is off by default, because with it the terminal reports a drag at each pixel instead of at each cell.
+
 The display is chosen with ``--display``:
 
 - ``raw``, the default, and ``curses`` run in the terminal.
@@ -166,6 +171,12 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         action="store_true",
         help="ask the terminal to report keys the legacy encodings cannot tell apart, such as ctrl enter (raw only)",
     )
+    parser.add_argument(
+        "--mouse-pixels",
+        action="store_true",
+        help="ask the terminal to report the mouse position in pixels where it can; a drag is then reported at each "
+        "pixel (raw only)",
+    )
     advanced = parser.add_argument_group("advanced options")
     advanced.add_argument(
         "--event-loop",
@@ -177,16 +188,28 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     args = parser.parse_args(argv)
     if args.extended_keys and args.display != "raw":
         parser.error("--extended-keys needs the raw display")
+    if args.mouse_pixels and args.display != "raw":
+        parser.error("--mouse-pixels needs the raw display")
     if args.display == "websocket" and args.event_loop != "none":
         parser.error("--display websocket runs on Tornado's event loop and takes no --event-loop")
     return args
 
 
-def input_markup(keys: list[str | tuple[str, int, int, int]]) -> list[str | tuple[str, str]]:
+def input_markup(
+    keys: list[str | tuple[str, int, int, int]],
+    *,
+    cell_size: tuple[int, int] | None = None,
+) -> list[str | tuple[str, str]]:
     """Return the text markup that shows *keys*.
 
     A mouse button is shown by its number and its :class:`urwid.MouseButton` name,
     and a key bound in :data:`urwid.command_map` with the command it runs.
+    A :class:`urwid.display.PixelMouseEvent` also shows the pointer's position inside its cell in pixels.
+    With *cell_size*, the width and height of a cell, it shows the position on the screen in pixels as well.
+
+    >>> event = urwid.display.PixelMouseEvent("mouse press", 1, 3, 2, pixel_offset=(4, 7))
+    >>> "".join(text if isinstance(text, str) else text[1] for text in input_markup([event], cell_size=(10, 20)))
+    "('mouse press', 1 MouseButton.LEFT, 3, 2) in cell (4, 7) px, at (34, 47) px "
     """
     markup: list[str | tuple[str, str]] = []
     for key in keys:
@@ -207,6 +230,13 @@ def input_markup(keys: list[str | tuple[str, int, int, int]]) -> list[str | tupl
             markup += [" ", ("command", f"MouseButton.{urwid.MouseButton(button).name}")]
         markup.append(", ")
         markup += [("mouse", repr(col)), ", ", ("mouse", repr(row)), ") "]
+        if isinstance(key, urwid.display.PixelMouseEvent):
+            x, y = key.pixel_offset
+            markup += ["in cell ", ("mouse", f"({x}, {y})"), " px"]
+            if cell_size is not None:
+                width, height = cell_size
+                markup += [", at ", ("mouse", f"({col * width + x}, {row * height + y})"), " px"]
+            markup.append(" ")
     return markup
 
 
@@ -242,7 +272,10 @@ def build_loop(screen: urwid.display.BaseScreen, event_loop: urwid.EventLoop | N
             header_text.set_text(HEADER)
 
         raw_text = urwid.Text(", ".join(f"{code:d}" for code in raw))
-        rows.append(urwid.Columns([(urwid.WEIGHT, 2, urwid.Text(input_markup(keys))), raw_text]))
+        # read for each input, since a resize can change it
+        cell_size = screen.cell_size if isinstance(screen, urwid.display.raw.Screen) else None
+        markup = input_markup(keys, cell_size=cell_size)
+        rows.append(urwid.Columns([(urwid.WEIGHT, 2, urwid.Text(markup)), raw_text]))
         # keep the newest row at the bottom of the list box
         listbox.set_focus(len(rows) - 1, "above")
         if "q" in keys or "Q" in keys:
@@ -259,14 +292,20 @@ def build_loop(screen: urwid.display.BaseScreen, event_loop: urwid.EventLoop | N
     )
 
 
-def run_in_terminal(display: str, event_loop: urwid.EventLoop | None, *, extended_keys: bool) -> None:
+def run_in_terminal(
+    display: str,
+    event_loop: urwid.EventLoop | None,
+    *,
+    extended_keys: bool,
+    mouse_pixels: bool,
+) -> None:
     """Run the test in the terminal on the ``raw`` or ``curses`` *display*."""
     if display == "curses":
         from urwid.display import curses  # needs the curses extension module, which is optional
 
         screen: urwid.display.raw.Screen | curses.Screen = curses.Screen()
     else:
-        screen = urwid.display.raw.Screen(extended_keys=extended_keys)
+        screen = urwid.display.raw.Screen(extended_keys=extended_keys, mouse_pixels=mouse_pixels)
     loop = build_loop(screen, event_loop)
     # signal keys such as ctrl c reach the test as keys while it runs
     old_signal_keys = screen.tty_signal_keys("undefined", "undefined", "undefined", "undefined", "undefined")
@@ -530,6 +569,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         args.display,
         None if event_loop_class is None else event_loop_class(),
         extended_keys=args.extended_keys,
+        mouse_pixels=args.mouse_pixels,
     )
     return 0
 
