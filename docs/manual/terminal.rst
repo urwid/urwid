@@ -143,15 +143,10 @@ Features Shared by Both Modes
   set them.
   An :class:`AttrMap` around the widget and the application's palette entry for ``None`` do not change their colors.
   So a query of the default colors answers the colors drawn.
-* The cursor style a child sets with DECSCUSR becomes the shape of the widget's cursor, which the raw display draws
-  (:attr:`Canvas.cursor_shape`).
-  A style of 0 asks for the display's own default shape.
-  The curses, web and LCD displays, and the raw display on the Linux console, fbterm and ``dumb``, draw their usual
-  cursor.
-* Under ``xterm-256color``, while the child has also set a cursor color with OSC 12, the widget draws the cursor cell
-  itself instead of using the display's cursor, since a display does not take the color.
-  It draws the cursor in that color as described above, and a block or a bar in reverse video, or an underline
-  underlined, where the color would not stand out.
+* After the child sets a cursor style with DECSCUSR, the widget draws the cursor cell itself instead of using the
+  display's cursor.
+  It draws a block or a bar in reverse video, and an underline cursor underlined.
+  Under ``xterm-256color``, a cursor color set with OSC 12 is drawn as described above.
 * These queries are answered:
 
   * XTVERSION, with urwid and its version.

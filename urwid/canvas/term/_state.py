@@ -92,8 +92,8 @@ class TermModes:
     keypad_application: bool = False
     # the backarrow key sends BS rather than DEL (DECBKM)
     backarrow_sends_backspace: bool = False
-    # the cursor style DECSCUSR set, 0 to 6, the canvas cursor's shape; 0 asks for the display's default shape, as None
-    # does before a DECSCUSR and after DECSTR or RIS; with a cursor colour set, the canvas draws the cursor cell itself
+    # the cursor style DECSCUSR set, 1 to 6, which the canvas draws itself in place of the display's cursor; None
+    # before a DECSCUSR and after DECSTR or RIS, while the display's cursor is shown
     cursor_style: int | None = None
     # SPA selected ISO protection, until DECSCA, DECSTR or RIS: ED, EL and ECH keep the protected characters too, and
     # DECSERA erases them
