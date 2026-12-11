@@ -19,22 +19,27 @@
 
 """Rendering shared by the screens that draw into a browser page.
 
-The page script that reads the row format lives in ``_web_common.js`` next to this module.
+The page script that reads the row format lives in ``common.js`` next to this module,
+and the style sheet of the pages in ``common.css``.
 """
 
 from __future__ import annotations
 
+import pathlib
 import typing
 import unicodedata
 
+import urwid.canvas
+from urwid.display import escape
+from urwid.display.common import AttrSpec, BaseScreen, _browser_href, attr_spec_to_css
 from urwid.str_util import calc_text_pos, calc_width, move_next_char
 from urwid.util import get_encoding
 
-from . import escape
-from .common import AttrSpec, BaseScreen, _browser_href, attr_spec_to_css
-
 if typing.TYPE_CHECKING:
-    from urwid.canvas import Canvas
+    from urwid.canvas import Canvas, CursorShape
+
+#: the directory of the shared page script ``common.js`` and style sheet ``common.css``
+ASSET_DIR: typing.Final = pathlib.Path(__file__).parent
 
 MAX_COLS = 200
 MAX_ROWS = 100
@@ -54,8 +59,8 @@ _COLOUR_INDEX = {1: 1, 16: 0, 88: 2, 256: 3, 2**24: 4}
 _default_foreground = "black"
 _default_background = "light gray"
 
-# a row of a canvas with its attributes resolved, plus the cursor column when the cursor is on that row
-_RowSignature: typing.TypeAlias = tuple[tuple[AttrSpec, str] | int | None, ...]
+# a row of a canvas with its attributes resolved, plus the cursor column and shape when the cursor is on that row
+_RowSignature: typing.TypeAlias = tuple[tuple[AttrSpec, str] | int | str | None, ...]
 
 # the names urwid uses for the keys the page script sends by name, without modifiers
 _KEY_NAMES: typing.Final = frozenset(
@@ -99,24 +104,46 @@ def is_key_name(key: str) -> bool:
     return name in _KEY_NAMES or (len(name) == 1 and unicodedata.category(name) not in {"Cc", "Cs"})
 
 
-def code_span(s: str, aspec: AttrSpec, cursor: int = -1) -> str:
+def code_span(s: str, aspec: AttrSpec, cursor: int = -1, *, shape: CursorShape | None = None) -> str:
     """Return `s` wrapped in an HTML ``<code>`` span styled per `aspec`, with the cursor column highlighted.
 
     A piece is sent as ``css SEP text``, or as ``css SEP url SEP text`` when *aspec* has a hyperlink
     with a scheme a browser may follow (see :ref:`hyperlinks`).
+
+    The cursor is drawn in *shape*, one of :data:`urwid.canvas.CURSOR_SHAPES`.
+    None draws a steady block, the text in the background colour on the foreground colour.
+    An underline or a bar is a line in the foreground colour along the bottom or the left edge of the cell.
+    A blinking cursor shows the cell as it is without the cursor every other half second.
     """
     fg, bg, extra = attr_spec_to_css(aspec)
     href = _browser_href(aspec.hyperlink) if aspec.hyperlink is not None else None
     link = "" if href is None else f"{href}{_STYLE_SEP}"
 
-    def _piece(fg_: str, bg_: str, text: str) -> str:
-        return f"color:{fg_};background-color:{bg_}{extra}{_STYLE_SEP}{link}{text}\n"
+    def _piece(fg_: str, bg_: str, text: str, *, cursor_css: str = "") -> str:
+        return f"color:{fg_};background-color:{bg_}{extra}{cursor_css}{_STYLE_SEP}{link}{text}\n"
 
     if cursor >= 0:
         c_off, _ign = calc_text_pos(s, 0, len(s), cursor)
         c2_off = move_next_char(s, c_off, len(s))
+        # the page's urwid-cursor-blink animation draws the cell in these colours, without the cursor;
+        # it replaces the animation of blinking text, so that one is listed again after it
+        blink = (
+            f";--urwid-fg:{fg};--urwid-bg:{bg};animation:urwid-cursor-blink 1s step-start infinite"
+            f"{',urwid-blink 1s step-start infinite' if aspec.blink else ''}"
+            if shape is not None and shape.startswith("blinking ")
+            else ""
+        )
+        match shape:
+            case None | "block" | "blinking block":
+                cursor_piece = _piece(bg, fg, s[c_off:c2_off], cursor_css=blink)
+            case "underline" | "blinking underline":
+                cursor_piece = _piece(fg, bg, s[c_off:c2_off], cursor_css=f";box-shadow:inset 0 -2px {fg}{blink}")
+            case "bar" | "blinking bar":
+                cursor_piece = _piece(fg, bg, s[c_off:c2_off], cursor_css=f";box-shadow:inset 2px 0 {fg}{blink}")
+            case _:
+                typing.assert_never(shape)
 
-        return _piece(fg, bg, s[:c_off]) + _piece(bg, fg, s[c_off:c2_off]) + _piece(fg, bg, s[c2_off:])
+        return _piece(fg, bg, s[:c_off]) + cursor_piece + _piece(fg, bg, s[c2_off:])
 
     return _piece(fg, bg, s)
 
@@ -139,7 +166,22 @@ class BrowserScreen(BaseScreen):  # pylint: disable=abstract-method  # the subcl
         # the rows the browser shows, by signature, so an unchanged row is sent as a reference
         self.last_screen: dict[_RowSignature, list[int]] = {}
         self.last_screen_width = 0
+        # the shape of a cursor whose canvas gives none
+        self._cursor_shape: CursorShape | None = None
         self.register_palette_entry(None, _default_foreground, _default_background)
+
+    def set_cursor_shape(self, shape: CursorShape | None) -> None:
+        """Set the cursor shape for a cursor whose canvas does not give one, from the next draw on.
+
+        A widget gives its cursor a shape through :attr:`Canvas.cursor_shape`, and that shape wins.
+        None draws a steady block.
+
+        :param shape: one of :data:`urwid.canvas.CURSOR_SHAPES`, or None.
+        :raises ValueError: *shape* is none of the shapes.
+        """
+        if shape is not None and shape not in urwid.canvas.CURSOR_SHAPES:
+            raise ValueError(f"Unknown cursor shape {shape!r}; expected one of {urwid.canvas.CURSOR_SHAPES}")
+        self._cursor_shape = shape
 
     def set_terminal_properties(
         self,
@@ -184,6 +226,7 @@ class BrowserScreen(BaseScreen):  # pylint: disable=abstract-method  # the subcl
             cx, cy = canvas.cursor
         else:
             cx = cy = -1  # no cursor: matches no row
+        shape = canvas.cursor_shape or self._cursor_shape
 
         sendq: list[str] = []
         new_screen: dict[_RowSignature, list[int]] = {}
@@ -206,7 +249,7 @@ class BrowserScreen(BaseScreen):  # pylint: disable=abstract-method  # the subcl
 
             sig: _RowSignature = l_row
             if y == cy:
-                sig = (*sig, cx)
+                sig = (*sig, cx, shape)
             new_screen.setdefault(sig, []).append(y)
 
             if (old_line_numbers := self.last_screen.get(sig, None)) is not None:
@@ -220,7 +263,7 @@ class BrowserScreen(BaseScreen):  # pylint: disable=abstract-method  # the subcl
                 if y == cy and col <= cx:
                     run_width = calc_width(t_run, 0, len(t_run))
                     if col + run_width > cx:
-                        line.append(code_span(t_run, aspec, cx - col))
+                        line.append(code_span(t_run, aspec, cx - col, shape=shape))
                     else:
                         line.append(code_span(t_run, aspec))
                     col += run_width

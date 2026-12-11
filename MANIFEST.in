@@ -1,7 +1,7 @@
 include COPYING CHANGELOG README.rst
 include requirements.txt classifiers.txt
-include urwid/display/_web.js urwid/display/_web.css urwid/display/_web_common.js
-include urwid/display/_websocket.js urwid/display/_websocket.css urwid/display/_websocket.html
+include urwid/display/_browser/common.js urwid/display/_browser/common.css urwid/display/web/web.js
+include urwid/display/websocket/websocket.js urwid/display/websocket/websocket.css urwid/display/websocket/websocket.html
 prune tests
 prune docs
 prune examples

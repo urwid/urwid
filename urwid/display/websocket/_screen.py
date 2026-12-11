@@ -1,22 +1,4 @@
-"""Display that draws into a browser page over a WebSocket, whatever server library carries the connection.
-
-The screen knows nothing about HTTP or WebSocket libraries.
-An adapter written for the server library connects it to one WebSocket connection:
-
-- It serves the page from :func:`html_page` and the files in :data:`STATIC_FILES`.
-- It creates one :class:`Screen` and one :class:`~urwid.MainLoop` per connection,
-  on the event loop the server library runs on, and calls :meth:`~urwid.MainLoop.start`.
-  It wraps that event loop in a :class:`~urwid.GuardedEventLoop` per connection,
-  so an exception in one session closes that session instead of stopping the event loop.
-- It passes every message from the browser to :meth:`Screen.feed`,
-  and closes the connection when that raises :exc:`InvalidMessageError`.
-- It calls :meth:`~urwid.MainLoop.stop` when the connection closes.
-
-The screen sends through a :class:`Transport`, which the adapter implements over its connection.
-Several sessions run on one event loop, each with its own screen and main loop.
-
-The ``examples/websocket_tornado.py`` script is such an adapter for Tornado.
-"""
+"""The screen, its transport protocol and the page it draws into."""
 
 from __future__ import annotations
 
@@ -29,9 +11,10 @@ import string
 import types
 import typing
 
+from urwid.display import _browser
+from urwid.display._browser import BrowserScreen, is_key_name
+from urwid.display._browser._render import _MODIFIERS
 from urwid.event_loop.abstract_loop import ExitMainLoop
-
-from ._web_common import _MODIFIERS, BrowserScreen, is_key_name
 
 if typing.TYPE_CHECKING:
     from collections.abc import Callable, Mapping
@@ -61,7 +44,10 @@ MAX_MESSAGE_LENGTH: typing.Final = 256
 #: the most keys and mouse events received and not yet handed to the main loop
 MAX_PENDING_INPUT: typing.Final = 64
 
-_ASSET_DIR: typing.Final = pathlib.Path(__file__).parent
+# the urwid.display package, which StaticFile.source names its files in
+_ASSET_DIR: typing.Final = pathlib.Path(__file__).parent.parent
+# the directory of the shared page script and style sheet, relative to it
+_BROWSER_DIR: typing.Final = _browser.ASSET_DIR.relative_to(_ASSET_DIR).as_posix()
 
 # the mouse events the page script sends, without modifiers
 _MOUSE_EVENTS: typing.Final = frozenset({"mouse press", "mouse release", "mouse drag"})
@@ -69,6 +55,12 @@ _MOUSE_EVENTS: typing.Final = frozenset({"mouse press", "mouse release", "mouse 
 _MOUSE_BUTTONS: typing.Final = range(1, 10)
 # the wheel directions, which a browser reports many times a second while the wheel turns
 _WHEEL_BUTTONS: typing.Final = range(4, 8)
+
+
+# what feed() hands to the main loop: a key name, a mouse event, or a colour scheme report
+_Input: typing.TypeAlias = (
+    str | tuple[str, int, int, int] | tuple[typing.Literal["color scheme"], typing.Literal["dark", "light"]]
+)
 
 
 class InvalidMessageError(ValueError):
@@ -96,7 +88,7 @@ class StaticFile:
     """A file the page loads from the directory it was served from."""
 
     content_type: str
-    source: str  # the file name in the urwid.display package
+    source: str  # the path of the file in the urwid.display package
 
     def read(self) -> bytes:
         """Return the content of the file."""
@@ -106,10 +98,10 @@ class StaticFile:
 #: the files the page loads, by the name the page uses relative to its own URL
 STATIC_FILES: typing.Final[Mapping[str, StaticFile]] = types.MappingProxyType(
     {
-        "web.css": StaticFile("text/css; charset=utf-8", "_web.css"),
-        "websocket.css": StaticFile("text/css; charset=utf-8", "_websocket.css"),
-        "web_common.js": StaticFile("text/javascript; charset=utf-8", "_web_common.js"),
-        "websocket.js": StaticFile("text/javascript; charset=utf-8", "_websocket.js"),
+        "web.css": StaticFile("text/css; charset=utf-8", f"{_BROWSER_DIR}/common.css"),
+        "websocket.css": StaticFile("text/css; charset=utf-8", "websocket/websocket.css"),
+        "web_common.js": StaticFile("text/javascript; charset=utf-8", f"{_BROWSER_DIR}/common.js"),
+        "websocket.js": StaticFile("text/javascript; charset=utf-8", "websocket/websocket.js"),
     }
 )
 
@@ -143,7 +135,7 @@ def html_page(
     """
     if max_cols < 1 or max_rows < 1:
         raise ValueError(f"largest screen size must be positive: {max_cols}x{max_rows}")
-    return string.Template((_ASSET_DIR / "_websocket.html").read_text("utf-8")).substitute(
+    return string.Template((_ASSET_DIR / "websocket" / "websocket.html").read_text("utf-8")).substitute(
         title=html.escape(title),
         websocket_path=html.escape(websocket_path),
         max_cols=max_cols,
@@ -185,6 +177,8 @@ class Screen(BrowserScreen):
         rows: int = 24,
         max_cols: int = MAX_COLS,
         max_rows: int = MAX_ROWS,
+        focus_reporting: bool = False,
+        color_scheme_reporting: bool = False,
     ) -> None:
         """Initialize an unstarted screen that sends through *transport*.
 
@@ -193,6 +187,10 @@ class Screen(BrowserScreen):
         :param rows: the height until the page reports its own; at most *max_rows* is used.
         :param max_cols: the largest width the page may report; pass the same value to :func:`html_page`.
         :param max_rows: the largest height the page may report; pass the same value to :func:`html_page`.
+        :param focus_reporting: pass ``"focus in"`` and ``"focus out"`` to the main loop
+            when the page's window gains or loses the keyboard focus.
+        :param color_scheme_reporting: pass ``("color scheme", "dark")`` or ``("color scheme", "light")``
+            to the main loop when the page connects and when the browser's colour scheme changes.
         :raises ValueError: *cols*, *rows*, *max_cols* or *max_rows* is less than 1.
         """
         super().__init__()
@@ -202,9 +200,9 @@ class Screen(BrowserScreen):
         self._max_size = (max_cols, max_rows)
         self._size = (min(cols, max_cols), min(rows, max_rows))
         self._event_loop: EventLoop | None = None
-        self._callback: Callable[[list[str | tuple[str, int, int, int]], list[int]], typing.Any] | None = None
-        # input checked by feed() and not yet handed to the main loop: key names and mouse events
-        self._pending: list[str | tuple[str, int, int, int]] = []
+        self._callback: Callable[[list[_Input], list[int]], typing.Any] | None = None
+        # input checked by feed() and not yet handed to the main loop: key names, mouse events and colour scheme reports
+        self._pending: list[_Input] = []
         # the size each queued "window resize" brings, in order
         self._resize_sizes: list[tuple[int, int]] = []
         # the size after the last "window resize" handed to the main loop
@@ -213,6 +211,10 @@ class Screen(BrowserScreen):
         self._batch_size: tuple[int, int] | None = None
         # set by the main loop through set_mouse_tracking(); mouse messages are dropped while it is not
         self._mouse_tracking = False
+        self._focus_reporting = focus_reporting
+        self._color_scheme_reporting = color_scheme_reporting
+        # the window title set_title() asked for, shown while the screen runs
+        self._title: str | None = None
         # the alarm that hands the pending input to the main loop, while one is scheduled
         self._delivery: typing.Any = None
         self._closed = False
@@ -233,8 +235,36 @@ class Screen(BrowserScreen):
         return self._size
 
     def _start(self, *args: typing.Any, **kwargs: typing.Any) -> None:
-        """Send every row on the next draw, since the page may show rows the screen no longer knows."""
+        """Send every row on the next draw, since the page may show rows the screen no longer knows.
+
+        The page shows the title :meth:`set_title` asked for.
+        """
         self.clear()
+        if self._title is not None:
+            self._send_title(self._title)
+
+    def set_title(self, title: str | None) -> None:
+        """Set the title of the page, which the browser shows in its tab or window.
+
+        The title is shown while the screen runs.
+        One set before :meth:`start` is shown when the screen starts.
+        None gives the page back the title it was served with.
+        The page also shows that title again once the connection closes.
+
+        :param title: the title, or None.
+        """
+        self._title = title
+        if self.started:
+            self._send_title(title)
+
+    def _send_title(self, title: str | None) -> None:
+        """Ask the page to show *title*, or its own title for None.
+
+        Nothing is sent once the session is closed.
+        """
+        if self._closed:
+            return
+        self._transport.send(json.dumps({"type": "title", "title": title}))
 
     def set_mouse_tracking(self, enable: bool = True) -> None:
         """Pass the mouse events the page sends to the main loop, or drop them.
@@ -262,12 +292,13 @@ class Screen(BrowserScreen):
     def hook_event_loop(
         self,
         event_loop: EventLoop,
-        callback: Callable[[list[str | tuple[str, int, int, int]], list[int]], typing.Any],
+        callback: Callable[[list[_Input], list[int]], typing.Any],
     ) -> None:
         """Hand the input from :meth:`feed` to *callback* through alarms of *event_loop*.
 
         :param event_loop: the event loop the main loop runs on.
-        :param callback: called with the key names and mouse events, and an empty list of raw key codes.
+        :param callback: called with the key names, mouse events and colour scheme reports,
+            and an empty list of raw key codes.
         """
         if self._event_loop is not None and self._delivery is not None:
             self._event_loop.remove_alarm(self._delivery)
@@ -309,6 +340,12 @@ class Screen(BrowserScreen):
           A drag replaces a drag of the same button that still waits for the main loop,
           and a wheel press is dropped while ``MAX_PENDING_INPUT`` inputs wait,
           so a fast drag or wheel does not end the session.
+        - ``{"type": "focus", "focused": <bool>}``, sent when the page's window gains or loses the keyboard focus.
+          It reaches the main loop as ``"focus in"`` or ``"focus out"``, and is dropped without *focus_reporting*.
+        - ``{"type": "color scheme", "scheme": <name>}``, where the name is ``"dark"`` or ``"light"``,
+          sent when the page connects and when the browser's colour scheme changes.
+          It reaches the main loop as a ``("color scheme", <name>)`` tuple,
+          and is dropped without *color_scheme_reporting*.
 
         Messages that arrive after :meth:`close` are ignored.
 
@@ -366,6 +403,12 @@ class Screen(BrowserScreen):
                     self._pending[-1] = mouse
                 elif not (button in _WHEEL_BUTTONS and len(self._pending) >= MAX_PENDING_INPUT):
                     self._queue(mouse)
+            case {"type": "focus", "focused": bool() as focused} if len(data) == 2:
+                if self._focus_reporting:
+                    self._queue("focus in" if focused else "focus out")
+            case {"type": "color scheme", "scheme": "dark" | "light" as scheme} if len(data) == 2:
+                if self._color_scheme_reporting:
+                    self._queue(("color scheme", scheme))
             case _:
                 raise InvalidMessageError("unknown message")
 
@@ -378,8 +421,8 @@ class Screen(BrowserScreen):
         self._resize_sizes = []
         self._transport.close()
 
-    def _queue(self, key: str | tuple[str, int, int, int]) -> None:
-        """Queue *key*, a key name or a mouse event, for the main loop.
+    def _queue(self, key: _Input) -> None:
+        """Queue *key*, a key name, a mouse event or a colour scheme report, for the main loop.
 
         :raises InvalidMessageError: ``MAX_PENDING_INPUT`` inputs already wait for the main loop.
         """
@@ -405,7 +448,7 @@ class Screen(BrowserScreen):
         sizes = self._resize_sizes
         self._pending = []
         self._resize_sizes = []
-        batches: list[list[str | tuple[str, int, int, int]]] = [[]]
+        batches: list[list[_Input]] = [[]]
         for key in keys:
             batches[-1].append(key)
             if key == "window resize":

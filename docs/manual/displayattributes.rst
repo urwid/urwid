@@ -390,6 +390,8 @@ The mode stays off by default, because a report is an input item that code writt
 does not expect.
 Each report also makes the screen ask for the terminal's default colors, see :ref:`display-attributes`.
 The ps.py example program follows the color scheme this way.
+The WebSocket display reports the browser's color scheme the same way with ``color_scheme_reporting=True``,
+when the page connects and when the scheme changes; see :ref:`websocket-display`.
 Of the terminals checked, kitty, VTE (GNOME Terminal) and tmux, when the terminal around it reports, support the mode;
 xterm, Konsole, Alacritty and urxvt do not.
 

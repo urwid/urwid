@@ -1,15 +1,20 @@
 // Urwid WebSocket display: the page script's connection to urwid.display.websocket.Screen
 
 // Loaded after web_common.js, whose rendering and key names it uses.
-// Every message the server sends is a screen update in the row format of render_update().
-// The page sends JSON messages: {"type": "key", "key": <name>}, {"type": "resize", "cols": <n>, "rows": <n>}
-// and {"type": "mouse", "event": <name>, "button": <n>, "col": <n>, "row": <n>}.
+// A message from the server is a screen update in the row format of render_update(),
+// or a JSON object, which starts with "{" where a row never does: {"type": "title", "title": <text or null>}.
+// The page sends JSON messages: {"type": "key", "key": <name>}, {"type": "resize", "cols": <n>, "rows": <n>},
+// {"type": "mouse", "event": <name>, "button": <n>, "col": <n>, "row": <n>}, {"type": "focus", "focused": <bool>}
+// and {"type": "color scheme", "scheme": "dark" or "light"}.
 
 "use strict";
 
 const check_font_delay = 1000;
 
 let socket = null;
+// the title the page was served with, shown again when the server asks for none
+let page_title = null;
+const dark_scheme = window.matchMedia("(prefers-color-scheme: dark)");
 let screen_x = null;
 let screen_y = null;
 
@@ -203,27 +208,44 @@ function on_message(event) {
     if (typeof event.data !== "string") {
         return;
     }
+    if (event.data.startsWith("{")) {
+        const command = JSON.parse(event.data);
+        if (command.type === "title") {
+            document.title = command.title === null ? page_title : command.title;
+        }
+        return;
+    }
     // the newline that ends the last row
     render_update(event.data.endsWith("\n") ? event.data.slice(0, -1) : event.data);
 }
 
+function send_color_scheme() {
+    send_message({type: "color scheme", scheme: dark_scheme.matches ? "dark" : "light"});
+}
+
 function on_close() {
     socket = null;
+    document.title = page_title;
     set_status("Connection Closed");
 }
 
 function start() {
     set_status("Connecting");
+    page_title = document.title;
     socket = new WebSocket(websocket_url());
     socket.addEventListener("open", () => {
         set_status("Connected");
         on_resize(true);
+        send_color_scheme();
     });
     socket.addEventListener("message", on_message);
     socket.addEventListener("close", on_close);
 
     document.addEventListener("keydown", on_keydown);
     window.addEventListener("resize", on_resize);
+    window.addEventListener("focus", () => send_message({type: "focus", focused: true}));
+    window.addEventListener("blur", () => send_message({type: "focus", focused: false}));
+    dark_scheme.addEventListener("change", send_color_scheme);
 
     const text = document.getElementById('text');
     text.addEventListener("pointerdown", on_pointerdown);

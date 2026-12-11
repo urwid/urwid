@@ -25,11 +25,10 @@ from __future__ import annotations
 import functools
 import html
 import logging
-import pathlib
 import typing
 
 from urwid import str_util, util
-from urwid.display import escape
+from urwid.display import _browser, escape
 from urwid.display._raw_display_base._attributes import _ATTRSPEC_INDEX_BY_COLORS
 from urwid.display.common import AttrSpec, _browser_href, _layered, attr_spec_to_css
 
@@ -53,7 +52,7 @@ def _blink_keyframes() -> str:
     """
     return next(
         line
-        for line in pathlib.Path(__file__).with_name("_web.css").read_text("utf-8").splitlines()
+        for line in _browser.ASSET_DIR.joinpath("common.css").read_text("utf-8").splitlines()
         if line.startswith("@keyframes urwid-blink ")
     )
 

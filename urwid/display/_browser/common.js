@@ -19,7 +19,7 @@
 
 "use strict";
 
-// Separates the fields of a span within a wire-format line (see urwid.display._web_common._STYLE_SEP).
+// Separates the fields of a span within a wire-format line (see urwid.display._browser._render._STYLE_SEP).
 const style_separator = "";
 
 // KeyboardEvent.key values that urwid knows under a different name.
@@ -32,7 +32,7 @@ const key_names = {
 
 const function_key = /^F([1-9]|1[0-2])$/;
 
-// Draw the rows of an update (see urwid.display._web_common.BrowserScreen._render_rows)
+// Draw the rows of an update (see urwid.display._browser.BrowserScreen._render_rows)
 // without the newline that ends the last row.
 function render_update(text) {
     const container = document.getElementById('text');

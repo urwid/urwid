@@ -220,7 +220,8 @@ class Canvas:
         """The shape of the cursor.
 
         It is one of :data:`urwid.canvas.CURSOR_SHAPES`, or None for the display's default.
-        The raw display draws the cursor in this shape, see :meth:`display.raw.Screen.set_cursor_shape`.
+        The raw display and the web displays draw the cursor in this shape,
+        see :meth:`display.raw.Screen.set_cursor_shape`.
         A canvas built from others keeps the shape with the cursor it takes from them.
         It is None while the canvas has no cursor.
 

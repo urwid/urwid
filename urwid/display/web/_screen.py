@@ -18,7 +18,7 @@
 # Urwid web site: https://urwid.org/
 
 
-"""Urwid web application display module."""
+"""The CGI screen and the server process that holds its session."""
 
 from __future__ import annotations
 
@@ -42,15 +42,8 @@ import typing
 from contextlib import suppress
 from email.message import Message
 
+from urwid.display._browser import ASSET_DIR, MAX_COLS, MAX_ROWS, BrowserScreen, is_key_name
 from urwid.util import StoppingContext
-
-from ._web_common import (  # pylint: disable=unused-import  # code_span is a public name of this module
-    MAX_COLS,
-    MAX_ROWS,
-    BrowserScreen,
-    code_span,  # noqa: F401  # a public name of this module
-    is_key_name,
-)
 
 if typing.TYPE_CHECKING:
     from collections.abc import Collection
@@ -63,9 +56,7 @@ TEMP_DIR = tempfile.gettempdir()
 CURRENT_DIR = pathlib.Path(__file__).parent
 
 # the page script: the shared row rendering and key names, then the CGI transport
-_js_code = CURRENT_DIR.joinpath("_web_common.js").read_text("utf-8") + CURRENT_DIR.joinpath("_web.js").read_text(
-    "utf-8"
-)
+_js_code = ASSET_DIR.joinpath("common.js").read_text("utf-8") + CURRENT_DIR.joinpath("web.js").read_text("utf-8")
 
 ALARM_DELAY = 60
 POLL_CONNECT = 3
@@ -83,7 +74,7 @@ BUF_SZ = 16384
 _URWID_ID_CHARS = frozenset(string.ascii_letters + string.digits + "-_")
 _URWID_ID_MAX_LEN = 43  # len(secrets.token_urlsafe(32)); generous upper bound
 
-_css_style = CURRENT_DIR.joinpath("_web.css").read_text("utf-8")
+_css_style = ASSET_DIR.joinpath("common.css").read_text("utf-8")
 
 # HTML Initial Page
 _html_page = [

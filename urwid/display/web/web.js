@@ -17,9 +17,9 @@
 //
 // Urwid web site: https://urwid.org/
 
-// The CGI transport of the page script. web.py sends it after _web_common.js, which it uses.
+// The CGI transport of the page script. The CGI screen sends it after _browser/common.js, which it uses.
 
-// Boundary used by the multipart/x-mixed-replace stream sent by web.py.
+// Boundary used by the multipart/x-mixed-replace stream the CGI screen sends.
 const boundary = "ZZ";
 
 const check_font_delay = 1000;

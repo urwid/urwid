@@ -64,6 +64,7 @@ WEB display
 .. module:: urwid.display.web
 
 .. autoclass:: Screen
+    :members: set_cursor_shape
 
 .. autodata:: MAX_LINE_LENGTH
 
@@ -75,7 +76,7 @@ WebSocket display
 .. module:: urwid.display.websocket
 
 .. autoclass:: Screen
-    :members: feed, close, closed
+    :members: feed, close, closed, set_title, set_cursor_shape
 
 .. autoclass:: Transport
     :members:

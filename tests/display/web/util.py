@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from unittest import mock
 
-from urwid.display import web
+from urwid.display.web import _screen as web
 
 IS_WINDOWS = sys.platform == "win32"
 
