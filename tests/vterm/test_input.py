@@ -303,7 +303,7 @@ class TermKeysTest(TermTestBase):
         """Send the cursor, editing and function keys as xterm does under the xterm-256color terminal type.
 
         urwid's own input parser reads each one back as the same key, except F13 to F24, which it reads as F1 to F12
-        with shift, and F3 with modifiers, whose report it reads as a cursor position report.
+        with shift, and shift ctrl tab, which it reads as shift tab.
         """
         for mode, key, sent in (
             ("", "up", b"\x1b[A"),
@@ -343,7 +343,7 @@ class TermKeysTest(TermTestBase):
                 self.term.keygrab = True
                 self.assertIsNone(self.term.keypress(self.termsize, key))
                 self.assertEqual(bytes(self.pty.from_widget), sent)
-                if key not in {"f13", "ctrl f20", "ctrl f3", "shift ctrl tab"}:
+                if key not in {"f13", "ctrl f20", "shift ctrl tab"}:
                     self.assertEqual(
                         urwid.display.escape.process_keyqueue(list(sent), more_available=False), ([key], [])
                     )
