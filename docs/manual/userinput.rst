@@ -237,6 +237,8 @@ It does not wait for the answer.
 A terminal that does not answer never sends these keys.
 The screen turns both modes off when it stops.
 The curses display does not turn on either mode.
+The WebSocket display reports focus changes of the browser window with ``focus_reporting=True``,
+see :ref:`websocket-display`.
 
 These keys reach the widgets in the focus chain like any other key.
 Of the widgets that come with Urwid, only :class:`Terminal` handles them:

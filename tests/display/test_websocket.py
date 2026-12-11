@@ -178,12 +178,37 @@ class FeedTest(unittest.TestCase):
                 {"type": "mouse", "event": "mouse press", "button": 1, "col": 0, "row": 0, "x": 1}
             ),
             "mouse missing row": json.dumps({"type": "mouse", "event": "mouse press", "button": 1, "col": 0}),
+            "focus not a boolean": json.dumps({"type": "focus", "focused": 1}),
+            "focus extra key": json.dumps({"type": "focus", "focused": True, "x": 1}),
+            "unknown color scheme": json.dumps({"type": "color scheme", "scheme": "sepia"}),
+            "color scheme missing scheme": json.dumps({"type": "color scheme"}),
         }
         for label, message in invalid.items():
             with self.subTest(label), self.assertRaises(websocket.InvalidMessageError):
                 self.screen.feed(message)
         self.assertEqual([], self.screen._pending)
         self.assertEqual((80, 24), self.screen.get_cols_rows())
+
+    def test_focus_and_color_scheme_reports_are_queued_when_asked_for(self) -> None:
+        """A screen asked for the reports queues them as the raw display reports them."""
+        screen = websocket.Screen(self.transport, focus_reporting=True, color_scheme_reporting=True)
+        for message in (
+            {"type": "focus", "focused": False},
+            {"type": "focus", "focused": True},
+            {"type": "color scheme", "scheme": "dark"},
+            {"type": "color scheme", "scheme": "light"},
+        ):
+            screen.feed(json.dumps(message))
+        self.assertEqual(
+            ["focus out", "focus in", ("color scheme", "dark"), ("color scheme", "light")],
+            screen._pending,
+        )
+
+    def test_focus_and_color_scheme_reports_are_dropped_by_default(self) -> None:
+        """The page sends the reports to every screen, and a screen that did not ask for them drops them."""
+        self.screen.feed(json.dumps({"type": "focus", "focused": True}))
+        self.screen.feed(json.dumps({"type": "color scheme", "scheme": "dark"}))
+        self.assertEqual([], self.screen._pending)
 
     def test_mouse_events_are_queued_while_tracking(self) -> None:
         """Every mouse event the page script can send reaches the main loop as urwid's mouse tuple."""
@@ -384,6 +409,63 @@ class DrawTest(unittest.TestCase):
         """A closed session sends nothing."""
         self.screen.close()
         self.screen.draw_screen((5, 1), urwid.Text("ab").render((5,)))
+        self.screen.set_title("x")
+        self.assertEqual([], self.transport.sent)
+
+    def test_cursor_is_drawn_in_the_canvas_shape_or_the_screen_default(self) -> None:
+        """The canvas shape wins, the screen's shape is the default, and a new shape sends the row again."""
+        canvas = urwid.CompositeCanvas(urwid.Text("ab").render((5,)))
+        canvas.cursor = (1, 0)
+        self.screen.draw_screen((5, 1), canvas)
+        self.screen.set_cursor_shape("bar")
+        self.screen.draw_screen((5, 1), canvas)
+        canvas.cursor_shape = "underline"
+        self.screen.draw_screen((5, 1), canvas)
+        self.screen.draw_screen((5, 1), canvas)
+        block, bar, underline, unchanged = self.transport.sent
+        self.assertNotIn("box-shadow", block)
+        self.assertIn("box-shadow:inset 2px 0 ", bar)
+        self.assertIn("box-shadow:inset 0 -2px ", underline)
+        self.assertEqual("<0\n", unchanged)
+
+    def test_set_cursor_shape_rejects_an_unknown_shape(self) -> None:
+        """Only the canvas cursor shapes are accepted."""
+        with self.assertRaises(ValueError):
+            self.screen.set_cursor_shape("beam")  # type: ignore[arg-type]
+
+
+class TitleTest(unittest.TestCase):
+    """The title the page shows."""
+
+    def setUp(self) -> None:
+        """Create an unstarted screen."""
+        self.transport = FakeTransport()
+        self.screen = websocket.Screen(self.transport)
+
+    def sent_titles(self) -> list[str | None]:
+        """Return the titles the screen asked the page for, in order."""
+        return [json.loads(text)["title"] for text in self.transport.sent if text.startswith("{")]
+
+    def test_title_set_before_start_is_shown_at_start(self) -> None:
+        """A title waits for the start, and the stop sends nothing, since the connection may be closed by then."""
+        self.screen.set_title("<b>tab</b>")
+        self.assertEqual([], self.transport.sent)
+        self.screen.start()
+        self.screen.stop()
+        self.assertEqual(['{"type": "title", "title": "<b>tab</b>"}'], self.transport.sent)
+
+    def test_title_set_while_running_is_shown_at_once(self) -> None:
+        """A change while the screen runs reaches the page, and None gives the page its own title back."""
+        self.screen.start()
+        self.screen.set_title("a")
+        self.screen.set_title(None)
+        self.screen.stop()
+        self.assertEqual(["a", None], self.sent_titles())
+
+    def test_no_title_is_sent_without_one(self) -> None:
+        """A screen that never set a title sends no title message."""
+        self.screen.start()
+        self.screen.stop()
         self.assertEqual([], self.transport.sent)
 
 

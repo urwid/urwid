@@ -13,3 +13,5 @@ form { margin: 0 0 8px 0; }
 
 /* as in a terminal, the text and its lines blink and the background stays */
 @keyframes urwid-blink { 50% { color: transparent; text-decoration-color: transparent; } }
+/* a blinking cursor: the cell drawn without it, in the colours the span names */
+@keyframes urwid-cursor-blink { 50% { color: var(--urwid-fg); background-color: var(--urwid-bg); box-shadow: none; } }

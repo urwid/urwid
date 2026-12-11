@@ -485,6 +485,33 @@ class SpanStyleTest(unittest.TestCase):
             span,
         )
 
+    def test_code_span_draws_the_cursor_in_its_shape(self) -> None:
+        """A block swaps the colours, an underline or a bar is a line in the foreground colour."""
+        blink = ";--urwid-fg:#ffffff;--urwid-bg:#000000;animation:urwid-cursor-blink 1s step-start infinite"
+        shapes = {
+            None: "color:#000000;background-color:#ffffff",
+            "block": "color:#000000;background-color:#ffffff",
+            "blinking block": f"color:#000000;background-color:#ffffff{blink}",
+            "underline": "color:#ffffff;background-color:#000000;box-shadow:inset 0 -2px #ffffff",
+            "blinking underline": f"color:#ffffff;background-color:#000000;box-shadow:inset 0 -2px #ffffff{blink}",
+            "bar": "color:#ffffff;background-color:#000000;box-shadow:inset 2px 0 #ffffff",
+            "blinking bar": f"color:#ffffff;background-color:#000000;box-shadow:inset 2px 0 #ffffff{blink}",
+        }
+        for shape, cursor_style in shapes.items():
+            with self.subTest(shape):
+                span = web.code_span("abc", AttrSpec("white", "black"), cursor=1, shape=shape)
+                self.assertEqual(f"{cursor_style}\x01b\n", span.splitlines(keepends=True)[1])
+
+    def test_code_span_keeps_the_text_blink_on_a_blinking_cursor(self) -> None:
+        """The cursor's animation replaces the one of blinking text, so it lists both."""
+        span = web.code_span("abc", AttrSpec("white,blink", "black"), cursor=1, shape="blinking bar")
+        cursor_piece = span.splitlines()[1]
+        self.assertTrue(
+            cursor_piece.split("\x01")[0].endswith(
+                "animation:urwid-cursor-blink 1s step-start infinite,urwid-blink 1s step-start infinite"
+            )
+        )
+
 
 class ScreenPollingChildDrawTest(unittest.TestCase):
     """The polling child answers the browser over its update socket, which takes bytes."""

@@ -498,6 +498,8 @@ and the application's ``unhandled_input`` calls :meth:`~urwid.display.raw.Screen
 Other Display Modules
 =====================
 
+.. _websocket-display:
+
 WebSocket Display Module ``display.websocket``
 ----------------------------------------------
 
@@ -530,8 +532,8 @@ screen, give the same ``max_cols`` and ``max_rows`` to the
 
 Every session is a live connection.
 There are no files, pipes or session tokens on the server.
-The screen accepts only the messages its page script sends: a known key name, a window size, or a mouse event,
-in a message of limited length.
+The screen accepts only the messages its page script sends: a known key name, a window size, a mouse event,
+a focus change or a color scheme, in a message of limited length.
 :exc:`ExitMainLoop` raised by an input handler ends only the session it was raised in.
 
 The page reports mouse presses, releases and drags on the screen, and the scroll
@@ -540,6 +542,20 @@ mouse buttons on the screen area for the application, so text there cannot be
 selected with the mouse, and the right button does not open the browser's menu.
 The wheel turned with :kbd:`Ctrl` held is left to the browser, which zooms the
 page with it.
+
+The screen takes these terminal features over to the page:
+
+* :meth:`display.websocket.Screen.set_title` sets the title of the page, which the browser shows in its tab.
+  The page shows its own title again when the connection closes.
+* The cursor is drawn in the shape :attr:`Canvas.cursor_shape` or :meth:`display.websocket.Screen.set_cursor_shape`
+  gives it, see :ref:`the custom widgets section <custom-widgets-cursor>`.
+* With ``focus_reporting=True`` the screen sends ``'focus in'`` and ``'focus out'`` when the browser window gains
+  or loses the keyboard focus, as the raw display does, see :ref:`paste-and-focus`.
+* With ``color_scheme_reporting=True`` the screen sends ``('color scheme', 'dark')`` or
+  ``('color scheme', 'light')`` from the browser's ``prefers-color-scheme`` setting when the page connects and when
+  the setting changes, as the raw display does, see :ref:`color-scheme`.
+
+Both reports are off by default, because code written for key names and mouse events does not expect them.
 
 The page has no inline script or style, so it works under a strict ``Content-Security-Policy``.
 The screen itself does no access control.
