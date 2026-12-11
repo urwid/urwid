@@ -56,6 +56,7 @@ OSC 11).
 child's queries of the same colors with them.
 Like the other queries, they are not sent on the Linux console, nor when the application set both the number of
 colors and the underline styles.
+Each color scheme report (see :ref:`color-scheme`) makes the screen ask for them, also in that case.
 
 .. seealso::
    :meth:`register_palette() reference <BaseScreen.register_palette>`
@@ -343,6 +344,50 @@ A token type that the theme does not style takes the style of its nearest parent
 so every ``pygments`` token type is drawn in a style of the theme or as plain text.
 The themes do not import ``pygments`` themselves.
 
+.. _color-scheme:
+
+Following the Terminal's Color Scheme
+-------------------------------------
+
+A terminal can tell whether its colors are dark or light, and report when they change, for example when the
+desktop switches between a dark and a light style (DEC private mode 2031).
+With ``color_scheme_reporting``, the raw display turns the mode on and asks for the current scheme as it starts.
+Each report arrives in the input as ``('color scheme', 'dark')`` or ``('color scheme', 'light')``.
+No widget handles it, so the application takes it in its :meth:`MainLoop.input_filter`,
+for example to switch between a dark theme and a light one::
+
+    import urwid
+    from urwid.display.themes import monokai_dark, monokai_light
+
+    ENTRIES = [
+        ('body', 'light gray', 'black', '', '@text', '@background'),
+        ('status', 'black', 'dark green', 'standout', '@background,bold', '@green'),
+    ]
+    PALETTES = {
+        'dark': monokai_dark.THEME.palette(ENTRIES),
+        'light': monokai_light.THEME.palette(ENTRIES),
+    }
+    screen = urwid.display.raw.Screen(color_scheme_reporting=None)
+
+    def follow_color_scheme(keys, raw):
+        for key in keys:
+            match key:
+                case ('color scheme', scheme):
+                    screen.register_palette(PALETTES[scheme], replace=True)
+        return [key for key in keys if key[:1] != ('color scheme',)]
+
+    body = urwid.AttrMap(urwid.Filler(urwid.Text('Hello')), 'body')
+    loop = urwid.MainLoop(body, PALETTES['dark'], screen=screen, input_filter=follow_color_scheme)
+
+``None`` turns the mode on only once the terminal reported that it supports it, and ``True`` turns it on without
+asking.
+The mode stays off by default, because a report is an input item that code written for key names and mouse events
+does not expect.
+Each report also makes the screen ask for the terminal's default colors, see :ref:`display-attributes`.
+The ps.py example program follows the color scheme this way.
+Of the terminals checked, kitty, VTE (GNOME Terminal) and tmux, when the terminal around it reports, support the mode;
+xterm, Konsole, Alacritty and urxvt do not.
+
 .. _foreground-background:
 
 Foreground and Background Settings
@@ -397,6 +442,11 @@ Foreground and Background Settings
      - NO
      - NO
      - some support
+   * - :ref:`overline <bold-underline-standout>`
+     - gnome-term only
+     - NO
+     - NO
+     - Konsole, xterm.js, tmux
    * - :ref:`underline styles and color <underline-styles>`
      - gnome-term only
      - NO
@@ -561,6 +611,7 @@ Bold, Underline, Standout
 * ``'italics'``
 * ``'strikethrough'``
 * ``'faint'``
+* ``'overline'``
 
 These settings can be added to foreground colors with commas, for example
 ``'light gray,underline,bold,strikethrough'``.
@@ -575,6 +626,9 @@ To prevent this, try setting ``bright_is_bold=False`` with :meth:`display.raw.Sc
 but not every terminal supports it.
 
 ``'standout'`` is usually displayed as the foreground and background colors reversed.
+
+``'overline'`` draws a line above the text (SGR 53).
+The curses display has no attribute for it and draws the text without the line.
 
 .. _underline-styles:
 

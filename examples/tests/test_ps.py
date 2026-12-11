@@ -187,3 +187,10 @@ class TestProcessTable(unittest.TestCase):
         for other in ("x", "enter", ("mouse press", 1, 0, 0)):
             with self.subTest(key=other):
                 ps.ProcessTable.unhandled_input(other)
+
+    def test_color_scheme_switches_the_theme(self) -> None:
+        """A color scheme report draws the screen in that theme and is taken out of the input."""
+        screen = mock.Mock(spec=urwid.BaseScreen)
+        keys = ["x", ("color scheme", "light"), ("mouse press", 1, 0, 0)]
+        self.assertEqual(["x", ("mouse press", 1, 0, 0)], ps.follow_color_scheme(screen, keys))
+        screen.register_palette.assert_called_once_with(ps.PALETTES["light"], replace=True)

@@ -23,11 +23,12 @@
 from __future__ import annotations
 
 import base64
+import operator
 import re
 import time
 import typing
 
-from urwid import util
+from urwid import canvas, util
 from urwid.display import escape
 from urwid.display._raw_display_base._attributes import _AttributesScreen
 from urwid.display._raw_display_base._base import (
@@ -57,6 +58,8 @@ from urwid.display.common._screen import HANG_UP_ERRNOS
 if typing.TYPE_CHECKING:
     from collections.abc import Hashable, Mapping
 
+    from urwid.canvas import CursorShape
+
     _MouseInput = tuple[str, int, int, int]
     _CursorPosition = tuple[typing.Literal["cursor position"], int, int]
     _PrivateModeReport = tuple[typing.Literal["private mode report"], str, int]
@@ -67,18 +70,20 @@ if typing.TYPE_CHECKING:
     _TerminalCapabilitiesReport = tuple[typing.Literal["terminal capabilities"], tuple[tuple[str, str | None], ...]]
     _DefaultColorReport = tuple[typing.Literal["default color"], int, str]
     _SettingReport = tuple[typing.Literal["setting report"], bool, str]
+    _ColorSchemeReport = tuple[typing.Literal["color scheme"], typing.Literal["dark", "light"]]
     _TerminalReport = (
         _PrivateModeReport
         | _KeyboardProtocolReport
         | _ModifyKeysReport
         | _DeviceAttributesReport
+        | _ColorSchemeReport
         | _TerminalVersionReport
         | _TerminalCapabilitiesReport
         | _DefaultColorReport
         | _SettingReport
     )
     _WindowSizeReport = tuple[typing.Literal["window size report"], int, int]
-    _DecodedInput = list[str | _MouseInput | _CursorPosition]
+    _DecodedInput = list[str | _MouseInput | _CursorPosition | _ColorSchemeReport]
 
 
 # the DECRPM states of a mode that is set: set (1) and permanently set (3)
@@ -89,6 +94,12 @@ _PROBE_BACKGROUND: typing.Final = f"{escape.CSI}48:2::{':'.join(map(str, _PROBE_
 
 # C0 and C1 control characters and DEL: in a window title, BEL, ESC or ST would end the title and start a sequence
 _TITLE_CONTROLS = re.compile("[\x00-\x1f\x7f-\x9f]")
+# the sequence that removes the progress set_progress() showed
+_PROGRESS_REMOVE: typing.Final = f"{escape.SET_PROGRESS}0;0{escape.ST}"
+# DECSCUSR 0: the terminal's own cursor shape again
+_CURSOR_SHAPE_RESET: typing.Final = f"{escape.CSI}0 q"
+# the DECSCUSR number of each cursor shape
+_DECSCUSR_NUMBERS: typing.Final = {shape: number for number, shape in enumerate(canvas.CURSOR_SHAPES, start=1)}
 # C0 and C1 control characters and DEL, except tab and line feed:
 # in printed lines they would move the cursor or start a sequence
 _PRINTED_CONTROLS = re.compile("[\x00-\x08\x0b-\x1f\x7f-\x9f]")
@@ -140,6 +151,8 @@ class _ModesScreen(_AttributesScreen):  # pylint: disable=abstract-method  # a p
     _PRIVATE_MODE_ENABLE_SEQUENCE: typing.ClassVar[Mapping[str, str]] = {
         "bracketed_paste": escape.PrivateMode.BRACKETED_PASTE.enable_seq,
         "focus_reporting": escape.PrivateMode.FOCUS_REPORTING.enable_seq,
+        # the terminal reports the scheme only when it changes, so the scheme it has now is asked for
+        "color_scheme_reporting": escape.PrivateMode.COLOR_SCHEME_REPORTING.enable_seq + escape.REPORT_COLOR_SCHEME,
     }
 
     def _detect_terminal_modes(self) -> None:
@@ -172,6 +185,8 @@ class _ModesScreen(_AttributesScreen):  # pylint: disable=abstract-method  # a p
             modes.append(escape.PrivateMode.BRACKETED_PASTE)
         if self.modes.focus_reporting is None:
             modes.append(escape.PrivateMode.FOCUS_REPORTING)
+        if self.modes.color_scheme_reporting is None:
+            modes.append(escape.PrivateMode.COLOR_SCHEME_REPORTING)
         if self.modes.in_band_resize is None:
             modes.append(escape.PrivateMode.IN_BAND_RESIZE)
         if self.modes.alternate_scroll is not None and self._alternate_scroll_reported is None:
@@ -264,7 +279,7 @@ class _ModesScreen(_AttributesScreen):  # pylint: disable=abstract-method  # a p
 
     def _apply_window_size_reports(
         self,
-        decoded_codes: list[str | _MouseInput | _CursorPosition | _WindowSizeReport],
+        decoded_codes: list[str | _MouseInput | _CursorPosition | _WindowSizeReport | _ColorSchemeReport],
     ) -> _DecodedInput:
         """Replace the window size reports among *decoded_codes* with ``"window resize"`` at their place among the keys.
 
@@ -303,7 +318,7 @@ class _ModesScreen(_AttributesScreen):  # pylint: disable=abstract-method  # a p
     def _apply_terminal_reports(
         self,
         decoded_codes: list[str | _MouseInput | _CursorPosition | _TerminalReport | _WindowSizeReport],
-    ) -> list[str | _MouseInput | _CursorPosition | _WindowSizeReport]:
+    ) -> list[str | _MouseInput | _CursorPosition | _WindowSizeReport | _ColorSchemeReport]:
         """Apply the query replies among *decoded_codes* to the modes and terminal properties, and strip them out.
 
         A reply counts only as the answer to a query urwid sent and has no answer for yet.
@@ -315,14 +330,18 @@ class _ModesScreen(_AttributesScreen):  # pylint: disable=abstract-method  # a p
         - A terminal version or capabilities reply counts the same way after the capability queries.
           It only raises the colour count and turns the underline styles on, see `_raise_terminal_properties()`.
         - A default colour reply counts the same way, and sets `terminal_default_colors`.
+          It also counts after the default colour query a colour scheme report sends, until its Primary DA reply.
+        - A colour scheme report stays in the input while the screen has mode 2031 on,
+          and the default colours are asked for again, see `_send_default_color_query()`.
         - A DECRPSS reply counts while the rendition probe waits for its Primary DA reply,
           and sets the colour count it confirms.
 
         The rendition probe is sent once the whole of *decoded_codes* is applied, when it can be, see
         `_send_color_probe()`.
+        The default colour query a colour scheme report asks for follows it.
         """
         logger = self.logger.getChild("terminal_reports")
-        filtered: list[str | _MouseInput | _CursorPosition | _WindowSizeReport] = []
+        filtered: list[str | _MouseInput | _CursorPosition | _WindowSizeReport | _ColorSchemeReport] = []
         reports: list[tuple[str, int]] = []
         for item in decoded_codes:
             match item:
@@ -342,16 +361,22 @@ class _ModesScreen(_AttributesScreen):  # pylint: disable=abstract-method  # a p
                     logger.debug(f"Dropped a reply to a query urwid has no answer pending for: {item!r}")
                 case ("keyboard protocol report" | "modify keys report", *_) if not self._keyboard_query_pending:
                     logger.debug(f"Dropped a reply to a query urwid has no answer pending for: {item!r}")
-                case ("terminal version" | "terminal capabilities" | "default color", *_) if (
-                    not self._capability_query_pending
-                ):
+                case ("terminal version" | "terminal capabilities", *_) if not self._capability_query_pending:
+                    logger.debug(f"Dropped a reply to a query urwid has no answer pending for: {item!r}")
+                case ("default color", *_) if not (self._capability_query_pending or self._default_color_query_pending):
                     logger.debug(f"Dropped a reply to a query urwid has no answer pending for: {item!r}")
                 case ("device attributes", *_) if not (
                     self._keyboard_query_pending
                     or self._capability_query_pending
+                    or self._default_color_query_pending
                     or self._color_probe is _ColorProbe.PENDING
                 ):
                     logger.debug(f"Dropped a reply to a query urwid has no answer pending for: {item!r}")
+                case ("color scheme", *_) if not self.modes.color_scheme_reporting:
+                    logger.debug(f"Dropped a colour scheme report this screen did not ask for: {item!r}")
+                case ("color scheme", *_):
+                    filtered.append(item)
+                    self._default_colors_stale = True
                 case ("setting report", *_) if self._color_probe is not _ColorProbe.PENDING:
                     logger.debug(f"Dropped a reply to a query urwid has no answer pending for: {item!r}")
                 case ("setting report", bool() as valid, str() as setting):
@@ -373,6 +398,9 @@ class _ModesScreen(_AttributesScreen):  # pylint: disable=abstract-method  # a p
                     self._modify_other_keys_reported = value
                 case ("modify keys report", *_):
                     pass  # another key modifier resource, which urwid did not query
+                case ("device attributes", _attributes) if self._default_color_query_pending:
+                    # the default colour query is sent only while no other query waits for its Primary DA reply
+                    self._default_color_query_pending = False
                 case ("device attributes", _attributes):
                     # the Primary DA reply that ends the answers to the queries sent before it;
                     # the probe is sent after the startup reply was read, so a reply with no startup query pending is
@@ -403,7 +431,32 @@ class _ModesScreen(_AttributesScreen):  # pylint: disable=abstract-method  # a p
                 self.flush()
 
         self._send_color_probe()
+        self._send_default_color_query()
         return filtered
+
+    def _send_default_color_query(self) -> None:
+        """Ask for the default colours again after a colour scheme report, which says they changed.
+
+        The query ends with a Primary DA request, so it is sent only while no other query waits for that reply,
+        and later otherwise.
+        The replies update `terminal_default_colors`.
+
+        :raises OSError: the terminal could not be written to.
+        """
+        if not (self._default_colors_stale and self._started) or _is_linux_console(self.term):
+            return
+        if (
+            self._capability_query_pending
+            or self._keyboard_query_pending
+            or self._default_color_query_pending
+            or self._color_probe is _ColorProbe.PENDING
+        ):
+            return
+        # before the write: a write that fails part way may still have sent the query
+        self._default_colors_stale = False
+        self._default_color_query_pending = True
+        self.write(escape.REPORT_DEFAULT_COLORS + escape.REPORT_DEVICE_ATTRIBUTES)
+        self.flush()
 
     def _send_color_probe(self) -> None:
         """Ask the terminal how it stores a 24-bit background, once per run, when nothing else decides the colours.
@@ -416,7 +469,8 @@ class _ModesScreen(_AttributesScreen):  # pylint: disable=abstract-method  # a p
         - the terminal reported, in this run, that the alternate screen the screen switched to is set,
           so a terminal that ignores the switch does not get the probe on its normal screen;
         - neither the application nor the environment decided the colour count;
-        - the Primary DA replies of the startup queries were read, so the next one is the probe's;
+        - the Primary DA replies of the startup queries and of the default colour query a colour scheme report sends
+          were read, so the next one is the probe's;
         - the rendition a frame left is known;
         - the terminal is not the Linux console, which is never queried.
 
@@ -427,7 +481,12 @@ class _ModesScreen(_AttributesScreen):  # pylint: disable=abstract-method  # a p
         if not (self._alternate_buffer_reported and self._alternate_buffer and self._started):
             return
         colors_decided = "colors" in self._properties_set or self._colors_from_environment
-        if colors_decided or self._capability_query_pending or self._keyboard_query_pending:
+        if (
+            colors_decided
+            or self._capability_query_pending
+            or self._keyboard_query_pending
+            or self._default_color_query_pending
+        ):
             return
         # before the write: a write that fails part way may still have sent it
         self._color_probe = _ColorProbe.PENDING
@@ -469,6 +528,8 @@ class _ModesScreen(_AttributesScreen):  # pylint: disable=abstract-method  # a p
             self.write(sequence)
         self._keyboard_query_pending = False
         self._capability_query_pending = False
+        self._default_color_query_pending = False
+        self._default_colors_stale = False
         self._color_probe = _ColorProbe.FINISHED
 
     def _keyboard_protocol_restore_sequence(self) -> str:
@@ -639,7 +700,8 @@ class _ModesScreen(_AttributesScreen):  # pylint: disable=abstract-method  # a p
         It serves a program that gives up waiting for the thread that runs the screen, and so writes the sequences
         to the terminal itself.
         The sequences restore what the screen changed: the modes it set, the keyboard protocol, the palette entries,
-        the title on the terminal's title stack and the alternate screen.
+        the title on the terminal's title stack, the progress shown in the tab or the taskbar, the cursor shape and the
+        alternate screen.
         They also show the cursor again.
         Nothing in the screen changes, so a later :meth:`stop` still writes them.
         The terminal settings (termios), the signal handlers and what the console API sets on Windows, such as a
@@ -663,6 +725,8 @@ class _ModesScreen(_AttributesScreen):  # pylint: disable=abstract-method  # a p
             parts.append(escape.PrivateMode.BRACKETED_PASTE.disable_seq)
         if self.modes.focus_reporting:
             parts.append(escape.PrivateMode.FOCUS_REPORTING.disable_seq)
+        if self.modes.color_scheme_reporting:
+            parts.append(escape.PrivateMode.COLOR_SCHEME_REPORTING.disable_seq)
         parts.extend(
             (
                 self._in_band_resize_restore_sequence(),
@@ -676,6 +740,10 @@ class _ModesScreen(_AttributesScreen):  # pylint: disable=abstract-method  # a p
         )
         if self._title_saved:
             parts.append(self._saved_title_sequence())
+        if self._progress_shown:
+            parts.append(_PROGRESS_REMOVE)
+        if self._drawn_cursor_shape:
+            parts.append(_CURSOR_SHAPE_RESET)
         parts.extend((escape.MOUSE_TRACKING_OFF, self._restore_buffer_sequence()))
         return "".join(parts)
 
@@ -851,9 +919,13 @@ class _ModesScreen(_AttributesScreen):  # pylint: disable=abstract-method  # a p
         self._keyboard_protocol_enabled = None
         self._keyboard_query_pending = False
         self._capability_query_pending = False
+        self._default_color_query_pending = False
+        self._default_colors_stale = False
         self._color_probe = _ColorProbe.FINISHED
         self._modified_palette_entries.clear()
         self._title_saved = False
+        self._progress_shown = False
+        self._drawn_cursor_shape = 0
         self._alternate_buffer = False
         self._start_complete = False
         self._setup_G1_done = False
@@ -988,4 +1060,116 @@ class _ModesScreen(_AttributesScreen):  # pylint: disable=abstract-method  # a p
             return
         data = base64.b64encode(text.encode("utf-8", "replace")).decode("ascii")
         self.write(f"{escape.SET_CLIPBOARD}{data}{escape.BEL}")
+        self.flush()
+
+    def set_progress(
+        self,
+        state: typing.Literal["normal", "error", "indeterminate", "paused"] | None,
+        *,
+        percent: int = 0,
+    ) -> None:
+        """Show the progress of a task in the terminal's tab or taskbar.
+
+        The screen writes OSC 9;4, which ConEmu defined, and which Windows Terminal and other terminals read.
+        A terminal without it ignores the sequence.
+        A terminal that reads OSC 9 as a desktop notification and does not know 9;4 may show it as a notification.
+
+        The progress is shown while the screen runs.
+        One set before :meth:`start` is shown when the screen starts.
+        Stopping the screen removes it from the terminal, and the next start shows it again.
+        Nothing is sent to the Linux virtual console, fbterm or a ``dumb`` terminal outside Windows,
+        which would print the sequence as text.
+
+        :param state: ``"normal"``, ``"error"`` or ``"paused"`` with *percent*, ``"indeterminate"`` for a task whose
+            progress is not known, or None to remove the progress.
+        :param percent: how much of the task is done, from 0 to 100; ``"indeterminate"`` and None ignore it.
+        :raises TypeError: *percent* is not an integer, for a state that takes it.
+        :raises ValueError: *percent* is outside 0 to 100, for a state that takes it.
+            Also raised when *state* is none of the states.
+        """
+        match state:
+            case None:
+                self._progress = None
+            case "indeterminate":
+                self._progress = (escape.PROGRESS_STATES.index(state), 0)
+            case "normal" | "error" | "paused":
+                # a ratio times 100 is a float, which the sequence cannot carry, so it is refused before it is kept
+                percent = operator.index(percent)
+                if not 0 <= percent <= escape.PROGRESS_MAX:
+                    raise ValueError(f"The progress percent must be from 0 to {escape.PROGRESS_MAX}, not {percent!r}")
+                self._progress = (escape.PROGRESS_STATES.index(state), percent)
+            case _:
+                # a caller without type checking can pass any string
+                raise ValueError(f"Unknown progress state {state!r}")
+        if self._started:
+            self._show_progress()
+
+    def _show_progress(self) -> None:
+        """Show the progress :meth:`set_progress` asked for, or remove the one shown."""
+        if _rejects_osc(self.term):
+            return
+        if self._progress is None:
+            self._remove_progress()
+            return
+        state, percent = self._progress
+        self.write(f"{escape.SET_PROGRESS}{state:d};{percent:d}{escape.ST}")
+        self._progress_shown = True
+        self.flush()
+
+    def _remove_progress(self) -> None:
+        """Remove the progress :meth:`_show_progress` showed."""
+        if not self._progress_shown:
+            return
+        self._progress_shown = False
+        self.write(_PROGRESS_REMOVE)
+        self.flush()
+
+    def set_cursor_shape(self, shape: CursorShape | None) -> None:
+        """Set the cursor shape for a cursor whose canvas does not give one, from the next draw on.
+
+        A widget gives its cursor a shape through :attr:`Canvas.cursor_shape`, and that shape wins.
+        The screen writes DECSCUSR (``CSI Ps SP q``) when the shape of the cursor it draws changes,
+        and gives the terminal its own shape back (``CSI 0 SP q``) when it stops.
+        A terminal without DECSCUSR keeps its own shape.
+        Nothing is sent to the Linux virtual console, fbterm or a ``dumb`` terminal outside Windows.
+
+        :param shape: one of :data:`urwid.canvas.CURSOR_SHAPES`, or None for the terminal's own shape.
+        :raises ValueError: *shape* is none of the shapes.
+        """
+        if shape is not None and shape not in canvas.CURSOR_SHAPES:
+            raise ValueError(f"Unknown cursor shape {shape!r}; expected one of {canvas.CURSOR_SHAPES}")
+        self._cursor_shape = shape
+
+    def _cursor_shape_sequence(self, shape: CursorShape | None) -> tuple[str, int]:
+        """Return what draws the cursor in *shape*, and the DECSCUSR number the terminal then has.
+
+        *shape* is the canvas cursor's own shape, and None leaves it to :meth:`set_cursor_shape`.
+        The sequence is empty when the terminal already has the shape, or cannot take the sequence.
+        """
+        shape = shape or self._cursor_shape
+        if _rejects_osc(self.term):
+            return "", self._drawn_cursor_shape
+        number = 0 if shape is None else _DECSCUSR_NUMBERS[shape]
+        return ("" if number == self._drawn_cursor_shape else f"{escape.CSI}{number:d} q"), number
+
+    def _restore_cursor_shape(self) -> None:
+        """Give the terminal back its own cursor shape, when the screen changed it."""
+        if not self._drawn_cursor_shape:
+            return
+        self._drawn_cursor_shape = 0
+        self.write(_CURSOR_SHAPE_RESET)
+        self.flush()
+
+    def bell(self) -> None:
+        """Ring the terminal's bell.
+
+        The screen writes BEL.
+        The terminal decides what the bell does: it may sound, flash the window, or mark the window or the tab.
+        A terminal can also be set to ignore it.
+
+        :raises RuntimeError: the screen is not running.
+        """
+        if not self._started:
+            raise RuntimeError("Start the screen before ringing the bell")
+        self.write(escape.BEL)
         self.flush()

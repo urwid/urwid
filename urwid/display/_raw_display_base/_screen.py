@@ -29,7 +29,11 @@ import typing
 
 from urwid import str_util, util
 from urwid.display import escape
-from urwid.display._raw_display_base._base import _OriginRequest, _OriginRequestState
+from urwid.display._raw_display_base._base import (
+    _UNKNOWN_CURSOR_SHAPE,
+    _OriginRequest,
+    _OriginRequestState,
+)
 from urwid.display._raw_display_base._detection import IS_WINDOWS
 from urwid.display._raw_display_base._input import _InputScreen
 from urwid.display.common import (
@@ -357,9 +361,15 @@ class Screen(_InputScreen):  # pylint: disable=abstract-method  # a platform scr
         # the frame row the request is written on
         request_row = cy
 
+        # the cursor shape the terminal has once the frame is written
+        cursor_shape = self._drawn_cursor_shape
         if canvas.cursor is not None:
             x, y = canvas.cursor
-            output += [set_cursor_position(x, y), escape.SHOW_CURSOR]
+            shape_sequence, cursor_shape = self._cursor_shape_sequence(canvas.cursor_shape)
+            output += [set_cursor_position(x, y), shape_sequence, escape.SHOW_CURSOR]
+            if shape_sequence:
+                # before the write: a write that fails part way, or a stop during it, may leave the shape set
+                self._drawn_cursor_shape = _UNKNOWN_CURSOR_SHAPE
             cy = y
             # a cursor on a blank row below the text keeps that row in the frame
             last_row = max(last_row, y)
@@ -401,6 +411,7 @@ class Screen(_InputScreen):  # pylint: disable=abstract-method  # a platform scr
 
         self.screen_buf = sb
         self._drawn_rows = drawn_rows
+        self._drawn_cursor_shape = cursor_shape
         if terminal_size is not None:
             # a frame shorter than the one before erased the rows it gave up, so its height starts the next frame
             self._rows_used = last_row

@@ -86,6 +86,19 @@ TITLE_PUSH: typing.Final = f"{CSI}22;0t"
 TITLE_POP: typing.Final = f"{CSI}23;0t"
 # OSC 52 then the base64 text then BEL puts the text on the system clipboard ("c")
 SET_CLIPBOARD: typing.Final = f"{OSC}52;c;"
+# ConEmu's progress of a task, which Windows Terminal and other terminals show in the tab or the taskbar:
+# OSC 9 ; 4 ; state ; percent ST, state 0 removing it
+SET_PROGRESS: typing.Final = f"{OSC}9;4;"
+#: the progress each OSC 9;4 state number sets, None removing it
+PROGRESS_STATES: typing.Final[tuple[typing.Literal["normal", "error", "indeterminate", "paused"] | None, ...]] = (
+    None,
+    "normal",
+    "error",
+    "indeterminate",
+    "paused",
+)
+#: the highest percent of an OSC 9;4 progress
+PROGRESS_MAX: typing.Final = 100
 
 
 class PrivateMode(enum.StrEnum):
@@ -148,7 +161,7 @@ class PrivateMode(enum.StrEnum):
     # Reports and notifications the terminal sends in the input
     FOCUS_REPORTING = "1004"
     BRACKETED_PASTE = "2004"
-    # Colour scheme change notifications; not queried or turned on yet.
+    # Colour scheme notifications: the terminal reports a change between dark and light colours as CSI ? 997 ; Ps n.
     COLOR_SCHEME_REPORTING = "2031"
     # In-band resize notifications: the terminal reports each size change in the input, as CSI 48 ; rows ; cols t.
     IN_BAND_RESIZE = "2048"
@@ -193,6 +206,8 @@ REQUEST_RENDITION: typing.Final = f"{DCS}$qm{ST}"
 # the default foreground and background colors (OSC 10 and OSC 11 queries), replied as OSC 10 ; color ST and OSC 11 ;
 # color ST, or ended by BEL
 REPORT_DEFAULT_COLORS: typing.Final = f"{OSC}10;?{ST}{OSC}11;?{ST}"
+# whether the terminal's colours are dark or light, replied as CSI ? 997 ; 1 n (dark) or CSI ? 997 ; 2 n (light)
+REPORT_COLOR_SCHEME: typing.Final = f"{CSI}?996n"
 
 
 def request_capability(name: str) -> str:

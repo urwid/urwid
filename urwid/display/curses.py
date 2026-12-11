@@ -54,11 +54,13 @@ if typing.TYPE_CHECKING:
     _TerminalCapabilitiesReport = tuple[typing.Literal["terminal capabilities"], tuple[tuple[str, str | None], ...]]
     _DefaultColorReport = tuple[typing.Literal["default color"], int, str]
     _SettingReport = tuple[typing.Literal["setting report"], bool, str]
+    _ColorSchemeReport = tuple[typing.Literal["color scheme"], typing.Literal["dark", "light"]]
     _TerminalReport = (
         _PrivateModeReport
         | _KeyboardProtocolReport
         | _ModifyKeysReport
         | _DeviceAttributesReport
+        | _ColorSchemeReport
         | _WindowSizeReport
         | _TerminalVersionReport
         | _TerminalCapabilitiesReport
@@ -412,6 +414,7 @@ class Screen(BaseScreen, RealTerminal):
                     | "keyboard protocol report"
                     | "modify keys report"
                     | "device attributes"
+                    | "color scheme"
                     | "terminal version"
                     | "terminal capabilities"
                     | "setting report"
@@ -886,6 +889,17 @@ class Screen(BaseScreen, RealTerminal):
 
         self.s.refresh()
         self.keep_cache_alive_link = canvas
+
+    def bell(self) -> None:
+        """Ring the terminal's bell with ``curses.beep()``.
+
+        Where the terminal has no audible bell, curses flashes the screen instead.
+
+        :raises RuntimeError: the screen is not running.
+        """
+        if not self._started:
+            raise RuntimeError("Start the screen before ringing the bell")
+        curses.beep()
 
     def clear(self) -> None:
         """Force the screen to be completely repainted on the next call to draw_screen()."""

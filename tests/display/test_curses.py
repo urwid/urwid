@@ -589,6 +589,7 @@ class CursesGetInputTest(unittest.TestCase):
             ("keyboard protocol report", "\x1b[?1u"),
             ("modify keys report", "\x1b[>4;2m"),
             ("device attributes", "\x1b[?62;22c"),
+            ("color scheme", "\x1b[?997;1n"),
             ("terminal version", "\x1bP>|XTerm(390)\x1b\\"),
             ("terminal capabilities", "\x1bP1+r524742\x1b\\"),
         ):
@@ -681,3 +682,21 @@ class CursesMouseTest(unittest.TestCase):
         screen = curses_display.Screen()
         with mock.patch.object(curses, "getmouse", side_effect=curses.error("getmouse() returned ERR")):
             self.assertEqual([], screen._encode_mouse_event())
+
+
+@unittest.skipIf(curses_display is None, "the curses module is not available")
+class CursesBellTest(unittest.TestCase):
+    """Tests for the bell of the curses screen."""
+
+    def test_bell(self) -> None:
+        """Ring the bell through curses while the screen runs, and raise before it starts."""
+        screen = curses_display.Screen()
+        with mock.patch.object(curses_display.curses, "beep") as beep:
+            with self.assertRaises(RuntimeError):
+                screen.bell()
+            beep.assert_not_called()
+
+            screen._started = True
+            screen.bell()
+
+        beep.assert_called_once_with()

@@ -381,8 +381,8 @@ class TermResponsesTest(TermTestBase):
             ("DECRQSS reports the default SGR", rf"\eP$qm{ST}", b"\x1bP1$r0m\x1b\\"),
             (
                 "DECRQSS reports the SGR set, bold making the colour bright",
-                rf"\e[1;2;3;4;5;7;9;31;44m\eP$qm{ST}",
-                b"\x1bP1$r0;1;2;3;4;5;7;9;91;44m\x1b\\",
+                rf"\e[1;2;3;4;5;7;9;53;31;44m\eP$qm{ST}",
+                b"\x1bP1$r0;1;2;3;4;5;7;9;53;91;44m\x1b\\",
             ),
             (
                 "DECRQSS reports a 256-colour SGR",

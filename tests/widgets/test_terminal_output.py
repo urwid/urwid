@@ -17,7 +17,7 @@ if typing.TYPE_CHECKING:
     from collections.abc import Iterator
     from types import ModuleType
 
-_SIGNALS = ("beep", "leds", "title", "resize")
+_SIGNALS = ("beep", "leds", "title", "resize", "progress")
 
 
 def _recording(size: tuple[int, int] = (20, 4), **kwargs: typing.Any) -> tuple[urwid.TerminalOutput, list[tuple]]:
@@ -68,9 +68,9 @@ class TerminalOutputTest(unittest.TestCase):
         urwid.set_encoding("utf-8")
 
     def test_output_reaches_the_screen(self) -> None:
-        """Show text, SGR colors and cursor movement, and emit the bell, LED and title signals."""
+        """Show text, SGR colors and cursor movement, and emit the bell, LED, title and progress signals."""
         output, events = _recording()
-        output.write("\x1b[31mA\x1b[38;5;100mB\x1b[38;2;1;2;3mC\x1b[0m\x1b[2;3Hx\a\x1b[1q\x1b]2;title\a")
+        output.write("\x1b[31mA\x1b[38;5;100mB\x1b[38;2;1;2;3mC\x1b[0m\x1b[2;3Hx\a\x1b[1q\x1b]2;title\a\x1b]9;4;1;60\a")
         first, second = itertools.islice(output.render((20, 4)).content(), 2)
 
         self.assertEqual(
@@ -82,7 +82,18 @@ class TerminalOutputTest(unittest.TestCase):
             first[:3],
         )
         self.assertEqual((urwid.AttrSpec("default", "default"), None, b"x"), second[2])
-        self.assertEqual([("beep",), ("leds", "scroll_lock"), ("title", "title")], events)
+        self.assertEqual(
+            [("beep",), ("leds", "scroll_lock"), ("title", "title"), ("progress", "normal", 60)],
+            events,
+        )
+
+    def test_progress_in_the_xterm_mode(self) -> None:
+        """Emit the progress signal for OSC 9;4 also while the canvas follows xterm."""
+        output, events = _recording(term="xterm-256color")
+        output.write("\x1b]9;4;2;15\x1b\\x")
+        output.render((20, 4))
+
+        self.assertEqual([("progress", "error", 15)], events)
 
     def test_queries_are_not_answered(self) -> None:
         """Discard the replies to a status report and a device attributes query."""

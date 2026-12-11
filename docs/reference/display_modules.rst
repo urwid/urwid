@@ -20,6 +20,9 @@ RAW display
    .. automethod:: reset_default_terminal_palette
    .. automethod:: set_title
    .. automethod:: copy_to_clipboard
+   .. automethod:: set_progress
+   .. automethod:: set_cursor_shape
+   .. automethod:: bell
    .. automethod:: notify_resize
    .. automethod:: tty_signal_keys
 

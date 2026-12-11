@@ -317,6 +317,13 @@ class SgiParamsToAttrspecTest(unittest.TestCase):
                 [[9], [29], [9]],
                 AttrSpec("inherit,strikethrough", "inherit"),
             ),
+            (
+                "inherit: overline kept across colors",
+                "inherit",
+                [[53], [31, 44]],
+                AttrSpec("dark red,overline", "dark blue"),
+            ),
+            ("inherit: SGR 55 turns overline off", "inherit", [[53], [55]], AttrSpec("inherit,no-overline", "inherit")),
         ):
             with self.subTest(label):
                 attr = None
@@ -362,7 +369,16 @@ class RawDisplayRoundTripTest(unittest.TestCase):
             ("black", "light blue"),
             *(
                 (f"default,{setting}", "default")
-                for setting in ("bold", "faint", "italics", "underline", "blink", "standout", "strikethrough")
+                for setting in (
+                    "bold",
+                    "faint",
+                    "italics",
+                    "underline",
+                    "blink",
+                    "standout",
+                    "strikethrough",
+                    "overline",
+                )
             ),
         )
         for screen, cases in (

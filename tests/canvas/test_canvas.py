@@ -399,6 +399,38 @@ class TextCanvasErrorTest(unittest.TestCase):
         without_cursor = urwid.TextCanvas([b"hi"])
         self.assertIsNone(without_cursor.translated_coords(3, 3))
 
+    def test_cursor_shape(self):
+        """Keep the shape with the cursor when it moves and when canvases are combined, and refuse a bad shape."""
+        canv = urwid.CompositeCanvas(urwid.TextCanvas([b"hi"]))
+        self.assertIsNone(canv.cursor_shape)
+        with self.assertRaises(urwid.CanvasError):
+            canv.cursor_shape = "bar"
+        canv.cursor = (1, 0)
+        with self.assertRaises(ValueError):
+            canv.cursor_shape = "box"  # type: ignore[assignment]
+        canv.cursor_shape = "bar"
+        canv.cursor = (0, 0)
+        self.assertEqual(((0, 0), "bar"), (canv.cursor, canv.cursor_shape))
+
+        overlay = urwid.CanvasOverlay(canv, urwid.SolidCanvas(" ", 10, 3), 3, 1)
+        joined = urwid.CanvasJoin([(urwid.SolidCanvas(" ", 4, 1), None, False, 4), (canv, None, True, 2)])
+        combined = urwid.CanvasCombine([(urwid.SolidCanvas(" ", 2, 1), None, False), (canv, None, True)])
+        for name, combination, cursor in (
+            ("overlay", overlay, (3, 1)),
+            ("join", joined, (4, 0)),
+            ("combine", combined, (0, 1)),
+        ):
+            with self.subTest(name):
+                self.assertEqual((cursor, "bar"), (combination.cursor, combination.cursor_shape))
+
+        canv.cursor = None
+        self.assertIsNone(canv.cursor_shape)
+
+        canv.cursor = (0, 0)
+        canv.finalize(urwid.Text("hi"), (2,), False)
+        with self.assertRaises(urwid.CanvasError):
+            canv.cursor_shape = "block"
+
     def test_content_trim_top_out_of_range_raises(self):
         canv = urwid.TextCanvas([b"a", b"b"])
         with self.assertRaises(ValueError):

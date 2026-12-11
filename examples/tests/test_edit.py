@@ -423,6 +423,44 @@ class TestSelection(unittest.TestCase):
         self.assertEqual(self.app.edit.edit_text, "heorld")
 
 
+class TestOverwrite(unittest.TestCase):
+    """Insert switches to overwriting, and the cursor shape and the status line show the mode."""
+
+    def test_overwrite(self) -> None:
+        """A character typed replaces the one under the cursor, but not a line ending; Undo takes it back."""
+        app = edit.EditorApp(screen=mock.Mock(spec=urwid.display.raw.Screen))
+        app.edit.set_edit_text("abc\nd")
+        app.edit.set_edit_pos(1)
+        top = urwid.PopUpTarget(app.stack)
+        canvas = top.render(SIZE, focus=True)
+        self.assertEqual(("bar", False), (canvas.cursor_shape, "OVR" in app.status.text))
+
+        app.unhandled_input("insert")
+        canvas = top.render(SIZE, focus=True)
+        self.assertEqual(("block", True), (canvas.cursor_shape, "OVR" in app.status.text))
+        for key in "XYZ":
+            self.assertIsNone(top.keypress(SIZE, key))
+        self.assertEqual("aXYZ\nd", app.edit.edit_text)
+        app.edit.undo()
+        self.assertEqual("abc\nd", app.edit.edit_text)
+
+        # a no-break space overwrites as any other character, and a combining mark joins the character before it
+        for key, expected in (
+            ("\N{NO-BREAK SPACE}", "a\N{NO-BREAK SPACE}c\nd"),
+            ("\N{COMBINING ACUTE ACCENT}", "a\N{COMBINING ACUTE ACCENT}bc\nd"),
+        ):
+            app.edit.set_edit_text("abc\nd")
+            app.edit.set_edit_pos(1)
+            top.keypress(SIZE, key)
+            self.assertEqual(expected, app.edit.edit_text)
+
+        app.unhandled_input("insert")
+        app.edit.set_edit_text("abc\nd")
+        app.edit.set_edit_pos(1)
+        top.keypress(SIZE, "Q")
+        self.assertEqual("aQbc\nd", app.edit.edit_text)
+
+
 class TestScrolling(unittest.TestCase):
     """The text scrolls both ways and keeps its long lines whole."""
 

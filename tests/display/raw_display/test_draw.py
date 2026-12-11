@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+import errno
 import gc
 import itertools
+import re
 import sys
 import unittest
 import weakref
@@ -64,6 +66,7 @@ class TestRawDisplayDraw(unittest.TestCase):
         self.assertEqual("\x1b[0;33;42m", a2e(s.AttrSpec("brown", "dark green")))
         self.assertEqual("\x1b[0;38;5;229;4;48;5;164m", a2e(s.AttrSpec("#fea,underline", "#d0d")))
         self.assertEqual("\x1b[0;33;2;42m", a2e(s.AttrSpec("brown,faint", "dark green")))
+        self.assertEqual("\x1b[0;33;9;53;42m", a2e(s.AttrSpec("brown,overline,strikethrough", "dark green")))
 
     @unittest.skipUnless(
         sys.implementation.name == "cpython",
@@ -89,6 +92,18 @@ class TestRawDisplayDraw(unittest.TestCase):
             repr(urwid.AttrSpec("yellow,faint,bold", "dark blue")),
         )
         self.assertFalse(urwid.AttrSpec("dark red", "").faint)
+
+    def test_attrspec_overline(self):
+        """Keep overline as a setting of its own, also turned off, and next to an underline style."""
+        self.assertTrue(urwid.AttrSpec("dark red,overline", "").overline)
+        self.assertFalse(urwid.AttrSpec("dark red", "").overline)
+        self.assertEqual(
+            "AttrSpec('yellow,curly underline,overline', 'dark blue')",
+            repr(urwid.AttrSpec("yellow,overline,curly underline", "dark blue")),
+        )
+        self.assertEqual("inherit,no-overline", urwid.AttrSpec("inherit,no-overline", "inherit").foreground)
+        with self.assertRaises(urwid.AttrSpecError):
+            urwid.AttrSpec("dark red,overline,no-overline", "")
 
     def test_last_row_drawn_untouched(self):
         """A last row with nothing of any width before Z, or raw sequence bytes after Y or in Y or Z, is untouched."""
@@ -367,6 +382,69 @@ class TestRawDisplayDraw(unittest.TestCase):
         self.assertEqual((1, 0), canvas.cursor)
         self.assertIn(escape.SHOW_CURSOR, output)
         self.assertIn(escape.HIDE_CURSOR, output)
+
+    def test_draw_screen_writes_the_cursor_shape_when_it_changes(self):
+        """Write DECSCUSR for a changed shape only, the canvas cursor's own winning over the screen's default.
+
+        The stop gives the terminal its own shape back, and the Linux console gets no shape.
+        """
+        canvas = urwid.Edit("x").render((10,), focus=True)
+        shaped = urwid.CompositeCanvas(canvas)
+        shaped.cursor_shape = "bar"
+        for term, steps, expected, reset in (
+            ("xterm-256color", ((None, canvas), (None, canvas)), ["", ""], ""),
+            ("xterm-256color", (("underline", canvas), ("underline", canvas)), ["\x1b[4 q", ""], "\x1b[0 q"),
+            ("xterm-256color", (("underline", shaped), ("underline", canvas)), ["\x1b[6 q", "\x1b[4 q"], "\x1b[0 q"),
+            ("xterm-256color", (("block", canvas), (None, canvas)), ["\x1b[2 q", "\x1b[0 q"], ""),
+            ("linux", (("block", shaped),), [""], ""),
+        ):
+            with self.subTest(term=term, steps=steps):
+                s = urwid.display.raw.Screen()
+                s.term = term
+                written: list[str] = []
+                s.write = written.append
+                s.flush = lambda: None
+                s._started = True
+                shapes = []
+                for default, drawn in steps:
+                    s.set_cursor_shape(default)
+                    written.clear()
+                    s.screen_buf = None
+                    s.draw_screen((10, drawn.rows()), drawn)
+                    shapes.append("".join(re.findall(r"\x1b\[\d q", "".join(written))))
+                self.assertEqual(expected, shapes)
+
+                written.clear()
+                s._restore_cursor_shape()
+                self.assertEqual(reset, "".join(written))
+
+        with self.assertRaises(ValueError):
+            urwid.display.raw.Screen().set_cursor_shape("box")  # type: ignore[arg-type]
+
+        # a frame write that fails part way may have set the shape, so the stop resets it and the next frame sets it
+        for error in (errno.EINTR, errno.EIO):
+            with self.subTest(errno=errno.errorcode[error]):
+                s = urwid.display.raw.Screen()
+                s.term = "xterm-256color"
+                s.flush = lambda: None
+                s._started = True
+                s._terminal_changed = True
+
+                def write(data: str, error: int = error) -> None:
+                    if "\x1b[6 q" in data:
+                        raise OSError(error, "write failed")
+
+                s.write = write
+                if error == errno.EINTR:
+                    s.draw_screen((10, shaped.rows()), shaped)
+                else:
+                    with self.assertRaises(OSError):
+                        s.draw_screen((10, shaped.rows()), shaped)
+                self.assertIn("\x1b[0 q", s.stop_sequence())
+                written = []
+                s.write = written.append
+                s.draw_screen((10, shaped.rows()), shaped)
+                self.assertIn("\x1b[6 q", "".join(written))
 
     def test_draw_screen_replaces_control_characters(self):
         """Displayed text must not reach the terminal as C0 or C1 control sequences (e.g. OSC 52, CSI)."""

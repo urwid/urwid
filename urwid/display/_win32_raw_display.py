@@ -54,7 +54,8 @@ if typing.TYPE_CHECKING:
 
     _MouseInput = tuple[str, int, int, int]
     _CursorPosition = tuple[typing.Literal["cursor position"], int, int]
-    _DecodedInput = list[str | _MouseInput | _CursorPosition]
+    _ColorSchemeReport = tuple[typing.Literal["color scheme"], typing.Literal["dark", "light"]]
+    _DecodedInput = list[str | _MouseInput | _CursorPosition | _ColorSchemeReport]
 
 
 class Screen(_raw_display_base.Screen):
@@ -78,6 +79,7 @@ class Screen(_raw_display_base.Screen):
         alternate_buffer: bool = True,
         erase_on_exit: bool = False,
         install_signal_handlers: bool = True,
+        color_scheme_reporting: bool | None = False,
     ) -> None:
         """Initialize a screen that directly prints escape codes to an output terminal.
 
@@ -115,6 +117,12 @@ class Screen(_raw_display_base.Screen):
             so the cursor is left on the frame's first row.
             False (default) leaves the last frame on the terminal and the cursor below it.
             A hand-over to another program erases the frame either way; see :meth:`erase_frame`.
+        :param color_scheme_reporting: report whether the terminal's colours are dark or light
+            (``('color scheme', 'dark')`` or ``('color scheme', 'light')`` in the input), also when they change
+            (DEC private mode 2031); see :ref:`color-scheme`.
+            False (default) leaves the mode off.
+            None auto-detects via DECRQM and enables it once confirmed supported;
+            True enables it without probing.
         :param install_signal_handlers: accepted with no effect, so code that passes it to the POSIX screen also runs
             here. This screen installs no signal handler, starts in any thread,
             and learns about a resize from the console reader thread.
@@ -146,6 +154,7 @@ class Screen(_raw_display_base.Screen):
             underline_styles=underline_styles,
             alternate_buffer=alternate_buffer,
             erase_on_exit=erase_on_exit,
+            color_scheme_reporting=color_scheme_reporting,
         )
         # the console title before set_title() changed it, read through the console API
         self._saved_title: str | None = None
@@ -322,9 +331,13 @@ class Screen(_raw_display_base.Screen):
         if self.modes.focus_reporting:
             self.write(escape.PrivateMode.FOCUS_REPORTING.enable_seq)
 
+        if self.modes.color_scheme_reporting:
+            self.write(self._PRIVATE_MODE_ENABLE_SEQUENCE["color_scheme_reporting"])
+
         self._write_alternate_scroll(restore=False)
         self._enable_keyboard_protocol()
         self._show_title()
+        self._show_progress()
 
         signals.emit_signal(self, INPUT_DESCRIPTORS_CHANGED)
         # restore mouse tracking to previous state
@@ -364,6 +377,9 @@ class Screen(_raw_display_base.Screen):
                 if self.modes.focus_reporting:
                     self.write(escape.PrivateMode.FOCUS_REPORTING.disable_seq)
 
+                if self.modes.color_scheme_reporting:
+                    self.write(escape.PrivateMode.COLOR_SCHEME_REPORTING.disable_seq)
+
                 self._write_alternate_scroll(restore=True)
 
                 # before the alternate screen is left: the kitty keyboard flags are kept per screen
@@ -375,6 +391,8 @@ class Screen(_raw_display_base.Screen):
                 self._stop_restore_palette()
                 # before the console mode is restored: the title is saved through the console API while it is active
                 self._restore_title()
+                self._remove_progress()
+                self._restore_cursor_shape()
                 self._stop_mouse_restore_buffer()
         finally:
             self._console_without_vt = False
@@ -426,6 +444,10 @@ class Screen(_raw_display_base.Screen):
             signal_number = None
         if signal_number is None or signal.getsignal(signal_number) != signal.SIG_DFL:
             return
+        # pylint: disable-next=protected-access  # same package
+        remove_progress = _raw_display_base._PROGRESS_REMOVE if self._progress_shown else ""
+        # pylint: disable-next=protected-access  # same package
+        reset_cursor_shape = _raw_display_base._CURSOR_SHAPE_RESET if self._drawn_cursor_shape else ""
         reset = [
             "\x18",  # CAN: ends a sequence the screen was writing when the event came
             escape.HYPERLINK_CLOSE if self._terminal_properties.hyperlinks else "",
@@ -434,12 +456,15 @@ class Screen(_raw_display_base.Screen):
             escape.MOUSE_TRACKING_OFF,
             escape.PrivateMode.BRACKETED_PASTE.disable_seq if self.modes.bracketed_paste else "",
             escape.PrivateMode.FOCUS_REPORTING.disable_seq if self.modes.focus_reporting else "",
+            escape.PrivateMode.COLOR_SCHEME_REPORTING.disable_seq if self.modes.color_scheme_reporting else "",
             escape.KITTY_KEYBOARD_POP if self._keyboard_protocol_enabled == "kitty" else "",
             (
                 escape.set_modify_other_keys(self._modify_other_keys_reported)
                 if self._keyboard_protocol_enabled == "modify other keys"
                 else ""
             ),
+            remove_progress,
+            reset_cursor_shape,
             escape.PrivateMode.ALTERNATE_SCREEN_BUFFER.disable_seq if self._alternate_buffer else "",
             escape.SHOW_CURSOR,
         ]

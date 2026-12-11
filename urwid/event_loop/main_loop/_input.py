@@ -174,7 +174,12 @@ class _MainLoopInput(_MainLoopThreads):
     @contextmanager
     def _ending_mouse_drag(
         self,
-        key: str | tuple[str, int, int, int] | tuple[Literal["cursor position"], int, int],
+        key: (
+            str
+            | tuple[str, int, int, int]
+            | tuple[Literal["cursor position"], int, int]
+            | tuple[Literal["color scheme"], Literal["dark", "light"]]
+        ),
     ) -> Generator[None]:
         """Call the mouse release subscriptions that *key* ends, around its dispatch in the block.
 
@@ -251,7 +256,12 @@ class _MainLoopInput(_MainLoopThreads):
 
     def process_input(
         self,
-        keys: Iterable[str | tuple[str, int, int, int] | tuple[Literal["cursor position"], int, int]],
+        keys: Iterable[
+            str
+            | tuple[str, int, int, int]
+            | tuple[Literal["cursor position"], int, int]
+            | tuple[Literal["color scheme"], Literal["dark", "light"]]
+        ],
     ) -> bool:
         """Pass keyboard input and mouse events to :attr:`widget`.
 
@@ -261,12 +271,14 @@ class _MainLoopInput(_MainLoopThreads):
         *keys* is a list of input returned from :attr:`screen`'s get_input() method or its event loop hook.
         The input after a ``"window resize"`` is handled at the screen size read after it.
         The widgets handle it with this loop as the running loop, also when the loop is not started.
-        A cursor position report is skipped, since no widget handles it.
+        A cursor position report and a color scheme report are skipped, since no widget handles them.
         A mouse event that ends a drag calls the :meth:`subscribe_mouse_release` callbacks around its dispatch.
-        An application that queries the cursor position takes the report in its *input_filter*.
+        An application that queries the cursor position, or turns color scheme reports on, takes the report in its
+        *input_filter*.
 
         :returns: ``True`` if any key was handled by a widget or the :meth:`unhandled_input` method.
-        :raises TypeError: an item of *keys* is neither a key name, a mouse event tuple nor a cursor position report.
+        :raises TypeError: an item of *keys* is neither a key name, a mouse event tuple, a cursor position report
+            nor a color scheme report.
         """
         with self._as_running(explicit=True):
             self.logger.debug(f"Processing input: keys={keys!r}")
@@ -317,9 +329,14 @@ class _MainLoopInput(_MainLoopThreads):
                         self.logger.debug(f"Skipped a cursor position report no input filter took: {key!r}")
                         continue
 
+                    elif isinstance(key, tuple) and len(key) == 2 and key[0] == "color scheme":
+                        self.logger.debug(f"Skipped a color scheme report no input filter took: {key!r}")
+                        continue
+
                     else:
                         raise TypeError(
-                            f"{key!r} is neither a key name, a mouse event tuple nor a cursor position report"
+                            f"{key!r} is neither a key name, a mouse event tuple, a cursor position report "
+                            "nor a color scheme report"
                         )
 
                     if key:

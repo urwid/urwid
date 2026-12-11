@@ -32,6 +32,16 @@ from urwid.util import (
     get_encoding,
 )
 
+#: A cursor shape, see :data:`urwid.canvas.CURSOR_SHAPES`.
+CursorShape: typing.TypeAlias = typing.Literal[
+    "blinking block",
+    "block",
+    "blinking underline",
+    "underline",
+    "blinking bar",
+    "bar",
+]
+
 if typing.TYPE_CHECKING:
     from collections.abc import Callable, Hashable, Iterator, Mapping, Sequence
     from typing import Literal, NotRequired
@@ -81,9 +91,14 @@ if typing.TYPE_CHECKING:
             "pop up margin": NotRequired[tuple[int, int, tuple[AbstractWidget, int, int]]],
             # Same (x, y) as "pop up"; the data part is the pop-up widget and its alignments, None for an offset.
             "pop up align": NotRequired[tuple[int, int, tuple[AbstractWidget, str | None, str | None]]],
-            "cursor": NotRequired[tuple[int, int, None]],
+            # The data part is the cursor shape, None for the display's default shape.
+            "cursor": NotRequired[tuple[int, int, CursorShape | None]],
         },
     )
+
+
+#: The cursor shapes a canvas cursor can ask for, in the order DECSCUSR numbers them from 1.
+CURSOR_SHAPES: typing.Final[tuple[CursorShape, ...]] = typing.get_args(CursorShape)
 
 
 class CanvasError(Exception):
@@ -187,6 +202,8 @@ class Canvas:
         """
         Set the cursor position to ``(x, y)``, or remove it when *c* is ``None``.
 
+        A cursor that moves keeps its shape.
+
         :raises CanvasError: this canvas has already been finalized and can no longer be modified.
         """
         if self.widget_info and self.cacheable:
@@ -194,9 +211,37 @@ class Canvas:
         if c is None:
             self.coords.pop("cursor", None)
             return
-        self.coords["cursor"] = (*c, None)  # data part
+        self.coords["cursor"] = (*c, self.cursor_shape)
 
     cursor = property(get_cursor, set_cursor)
+
+    @property
+    def cursor_shape(self) -> CursorShape | None:
+        """The shape of the cursor.
+
+        It is one of :data:`urwid.canvas.CURSOR_SHAPES`, or None for the display's default.
+        The raw display draws the cursor in this shape, see :meth:`display.raw.Screen.set_cursor_shape`.
+        A canvas built from others keeps the shape with the cursor it takes from them.
+        It is None while the canvas has no cursor.
+
+        :raises CanvasError: on assignment, when the canvas has no cursor,
+            or has already been finalized and can no longer be modified.
+        :raises ValueError: on assignment, when the shape is not one of :data:`urwid.canvas.CURSOR_SHAPES`.
+        """
+        if c := self.coords.get("cursor", None):
+            return c[2]
+        return None
+
+    @cursor_shape.setter
+    def cursor_shape(self, shape: CursorShape | None) -> None:
+        """Set the shape of the cursor."""
+        if self.widget_info and self.cacheable:
+            raise CanvasError(self._finalized_message)
+        if shape is not None and shape not in CURSOR_SHAPES:
+            raise ValueError(f"Unknown cursor shape {shape!r}; expected one of {CURSOR_SHAPES}")
+        if (c := self.coords.get("cursor", None)) is None:
+            raise CanvasError("A canvas without a cursor has no cursor shape to set")
+        self.coords["cursor"] = (c[0], c[1], shape)
 
     def get_pop_up(self) -> tuple[int, int, tuple[AbstractWidget, PopUpSize, PopUpSize]] | None:
         """Return the pop-up info set on this canvas, or ``None`` if none was set."""

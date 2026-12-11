@@ -54,7 +54,12 @@ if typing.TYPE_CHECKING:
     from collections.abc import Callable, Sequence
 
     # Mirrors the private urwid.display._raw_display_base.Screen._DecodedInput alias, which isn't exported.
-    _DecodedInput = list[str | tuple[str, int, int, int] | tuple[typing.Literal["cursor position"], int, int]]
+    _DecodedInput = list[
+        str
+        | tuple[str, int, int, int]
+        | tuple[typing.Literal["cursor position"], int, int]
+        | tuple[typing.Literal["color scheme"], typing.Literal["dark", "light"]]
+    ]
 
 
 # -----------------------------------------------------------------------------

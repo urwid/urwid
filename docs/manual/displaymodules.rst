@@ -81,6 +81,9 @@ clipboard copy (OSC 52)        YES [6]_    no
 in-band resize (mode 2048)     YES [7]_    YES [8]_
 alternate scroll (mode 1007)   YES [9]_    no
 underline styles and color     YES [10]_   no
+bell                           YES [11]_   YES [11]_
+task progress (OSC 9;4)        YES [12]_   no
+cursor shape (DECSCUSR)        YES [13]_   no
 ============================== =========== ==============
 
 .. [1] if the terminfo entry exists and the TERM environment variable is set
@@ -97,6 +100,11 @@ underline styles and color     YES [10]_   no
 .. [9] with ``alternate_scroll=True`` or ``False``, see :ref:`mouse-input`;
        left to the terminal by default
 .. [10] on terminals that draw them, see :ref:`underline-styles`
+.. [11] with ``bell()`` while the screen runs; the terminal decides whether it sounds or flashes
+.. [12] with :meth:`display.raw.Screen.set_progress`, on terminals that show OSC 9;4 in the tab or the taskbar,
+       such as Windows Terminal
+.. [13] with :attr:`Canvas.cursor_shape` or :meth:`display.raw.Screen.set_cursor_shape`, see
+       :ref:`the custom widgets section <custom-widgets-cursor>`
 
 
 .. _raw-screen-options:
@@ -146,8 +154,12 @@ The first five can be passed by position, the rest by keyword only.
 - ``suspend_dispatch`` is called with a suspend that the application carries out in its main thread.
   It exists on POSIX systems only.
   See :ref:`suspend-off-main-thread`.
+- ``color_scheme_reporting`` reports whether the terminal's colors are dark or light (DEC private mode 2031).
+  It is ``False`` by default.
+  See :ref:`color-scheme`.
 
-``bracketed_paste_mode``, ``focus_reporting`` and ``in_band_resize`` are ``None`` by default.
+``bracketed_paste_mode``, ``focus_reporting`` and ``in_band_resize`` are ``None`` by default,
+and ``color_scheme_reporting`` can be ``None`` too.
 ``None`` asks the terminal with a DECRQM query when the screen starts, and turns the mode on once the terminal
 reports that it supports the mode.
 ``True`` or ``False`` sets the mode without asking.

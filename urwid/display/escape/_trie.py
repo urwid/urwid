@@ -71,6 +71,8 @@ if typing.TYPE_CHECKING:
     # the number of a dynamic color, 10 for the default foreground and 11 for the background, and its color as the
     # terminal described it in its reply to OSC 10 or OSC 11, an X11 color spec such as rgb:rrrr/gggg/bbbb
     _DefaultColorReport = tuple[typing.Literal["default color"], int, str]
+    # whether the terminal's colours are dark or light, from a reply to CSI ? 996 n or a mode 2031 notification
+    _ColorSchemeReport = tuple[typing.Literal["color scheme"], typing.Literal["dark", "light"]]
     # a DECRPSS reply: whether the terminal took the request as valid, and the setting it reported
     _SettingReport = tuple[typing.Literal["setting report"], bool, str]
     _TerminalReport = (
@@ -78,6 +80,7 @@ if typing.TYPE_CHECKING:
         | _KeyboardProtocolReport
         | _ModifyKeysReport
         | _DeviceAttributesReport
+        | _ColorSchemeReport
         | _WindowSizeReport
         | _TerminalVersionReport
         | _TerminalCapabilitiesReport
@@ -642,16 +645,22 @@ class KeyqueueTrie:
         self,
         keys: list[int],
         more_available: bool,
-    ) -> tuple[_KeyboardProtocolReport | _DeviceAttributesReport, list[int]] | None:
-        """Interpret a kitty keyboard protocol flags reply (CSI ? flags u) or a Primary DA reply (CSI ? Ps ; ... c).
+    ) -> tuple[_KeyboardProtocolReport | _DeviceAttributesReport | _ColorSchemeReport, list[int]] | None:
+        """Interpret a kitty keyboard protocol flags reply, a Primary DA reply or a colour scheme report.
 
-        An empty parameter of a Primary DA reply, which ECMA-48 allows, is left out of its parameters.
+        - Kitty keyboard protocol flags: CSI ? flags u.
+        - Primary DA: CSI ? Ps ; ... c.
+          An empty parameter, which ECMA-48 allows, is left out of its parameters.
+        - Colour scheme: CSI ? 997 ; 1 n for dark colours, CSI ? 997 ; 2 n for light ones.
 
         >>> from urwid.display.escape import input_trie
         >>> input_trie.read_private_report(list(b"[?62;52;c"), more_available=False)
         (('device attributes', (62, 52)), [])
+        >>> input_trie.read_private_report(list(b"[?997;2n"), more_available=False)
+        (('color scheme', 'light'), [])
 
-        :returns: ``('keyboard protocol report', flags)`` or ``('device attributes', parameters)``.
+        :returns: ``('keyboard protocol report', flags)``, ``('device attributes', parameters)``
+            or ``('color scheme', 'dark' or 'light')``.
         :raises MoreInputRequired: the codes end in the middle of a sequence and *more_available* is set.
         """
         if (result := self._read_private_report_at(keys, 0, more_available)) is None:
@@ -664,16 +673,24 @@ class KeyqueueTrie:
         codes: list[int],
         start: int,
         more_available: bool,
-    ) -> tuple[_KeyboardProtocolReport | _DeviceAttributesReport, int] | None:
+    ) -> tuple[_KeyboardProtocolReport | _DeviceAttributesReport | _ColorSchemeReport, int] | None:
         """Do what :meth:`read_private_report` does for ``codes[start:]``, returning the position after the reply.
 
         :raises MoreInputRequired: the codes end in the middle of a sequence and *more_available* is set.
         """
-        if (split := self._split_csi_at(codes, start, more_available, b"[?", (ord("u"), ord("c")))) is None:
+        if (split := self._split_csi_at(codes, start, more_available, b"[?", (ord("u"), ord("c"), ord("n")))) is None:
             return None
         fields, final, end = split
         if any(len(field) != 1 for field in fields):
             return None
+        if final == ord("n"):
+            match tuple(field[0] for field in fields):
+                case ("997", "1"):
+                    return ("color scheme", "dark"), end
+                case ("997", "2"):
+                    return ("color scheme", "light"), end
+                case _:
+                    return None
         if final == ord("c"):
             # an empty parameter names no attribute, as in kitty's CSI ? 62;52;c
             values = tuple(int(field[0]) for field in fields if field[0])

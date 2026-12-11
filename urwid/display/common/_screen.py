@@ -651,7 +651,7 @@ class BaseScreen(abc.ABC, metaclass=signals.MetaSignals):
             'light magenta', 'light cyan', 'white'
 
             Settings:
-            'bold', 'underline', 'blink', 'standout', 'strikethrough'
+            'bold', 'italics', 'underline', 'blink', 'standout', 'strikethrough', 'faint', 'overline'
 
             Some terminals use 'bold' for bright colors.  Most terminals
             ignore the 'blink' setting.  If the color is not given then

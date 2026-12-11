@@ -57,6 +57,7 @@ class TestStartStop(unittest.TestCase):
             read_fd,
             bracketed_paste_mode=True,
             focus_reporting=True,
+            color_scheme_reporting=True,
         )
         written: list[str] = []
         s.write = written.append
@@ -69,6 +70,7 @@ class TestStartStop(unittest.TestCase):
         self.assertIn(escape.PrivateMode.ALTERNATE_SCREEN_BUFFER.enable_seq, output)
         self.assertIn(escape.PrivateMode.BRACKETED_PASTE.enable_seq, output)
         self.assertIn(escape.PrivateMode.FOCUS_REPORTING.enable_seq, output)
+        self.assertIn(escape.PrivateMode.COLOR_SCHEME_REPORTING.enable_seq + escape.REPORT_COLOR_SCHEME, output)
         self.assertIsNone(s._old_termios_settings)
 
         written.clear()
@@ -76,6 +78,7 @@ class TestStartStop(unittest.TestCase):
         output = "".join(written)
         self.assertIn(escape.PrivateMode.BRACKETED_PASTE.disable_seq, output)
         self.assertIn(escape.PrivateMode.FOCUS_REPORTING.disable_seq, output)
+        self.assertIn(escape.PrivateMode.COLOR_SCHEME_REPORTING.disable_seq, output)
 
     def test_alternate_scroll_is_set_while_running_and_set_back(self) -> None:
         """Set alternate scroll mode on start, and set back the state the terminal reported on stop.
@@ -168,6 +171,12 @@ class TestStartStop(unittest.TestCase):
             self.enterContext(mock.patch.object(s, "_system_cols_rows", return_value=(10, 5)))
             draw_letters(s, "abc", 10, 5)
 
+        def drawn_cursor_shape(s: Screen) -> None:
+            """Draw a frame whose cursor has a shape."""
+            s.set_cursor_shape("bar")
+            canvas = urwid.Edit("x").render((10,), focus=True)
+            s.draw_screen((10, canvas.rows()), canvas)
+
         # name, screen options, set-up before start, set-up after start, a sequence the result must contain
         cases: tuple[
             tuple[str, dict[str, typing.Any], Callable[[Screen], None], Callable[[Screen], None], str], ...
@@ -175,15 +184,19 @@ class TestStartStop(unittest.TestCase):
             ("plain", {}, nothing, nothing, escape.SHOW_CURSOR),
             (
                 "modes",
-                {"bracketed_paste_mode": True, "focus_reporting": True},
+                {"bracketed_paste_mode": True, "focus_reporting": True, "color_scheme_reporting": True},
                 nothing,
                 nothing,
-                escape.PrivateMode.BRACKETED_PASTE.disable_seq + escape.PrivateMode.FOCUS_REPORTING.disable_seq,
+                escape.PrivateMode.BRACKETED_PASTE.disable_seq
+                + escape.PrivateMode.FOCUS_REPORTING.disable_seq
+                + escape.PrivateMode.COLOR_SCHEME_REPORTING.disable_seq,
             ),
             ("kitty keyboard", {"extended_keys": True}, kitty, nothing, escape.KITTY_KEYBOARD_POP),
             ("palette", {}, nothing, changed_palette, f"{escape.OSC}104;1{escape.ST}"),
             ("linux palette", {}, linux, changed_palette, escape.LINUX_RESET_PALETTE),
             ("title", {}, nothing, lambda s: s.set_title("app"), escape.TITLE_POP),
+            ("progress", {}, nothing, lambda s: s.set_progress("normal", percent=5), f"{escape.SET_PROGRESS}0;0"),
+            ("cursor shape", {}, nothing, drawn_cursor_shape, f"{escape.CSI}0 q"),
             (
                 "alternate scroll",
                 {"alternate_scroll": True},
@@ -839,7 +852,10 @@ class TestStartStop(unittest.TestCase):
         self.assertIsNone(s._rows_used)
 
     def test_title_is_shown_on_start_and_given_back_on_stop(self) -> None:
-        """A title set before start is shown on each start, and the terminal's own title comes back on each stop."""
+        """A title and a progress set before start are shown on each start, and each stop takes them back.
+
+        The terminal's own title comes back, and the progress is removed.
+        """
         s = make_screen()
         self.addCleanup(s._term_output_file.close)
         s.term = "xterm-256color"
@@ -847,15 +863,18 @@ class TestStartStop(unittest.TestCase):
         s.write = written.append
         s.flush = lambda: None
         s.set_title("app")
+        s.set_progress("paused", percent=30)
         self.assertEqual([], written)
 
         for _ in range(2):
             written.clear()
             s.start()
             self.assertIn(f"{escape.TITLE_PUSH}\x1b]2;app\x07", "".join(written))
+            self.assertIn(f"{escape.SET_PROGRESS}4;30{escape.ST}", "".join(written))
             written.clear()
             s.stop()
             self.assertEqual(1, "".join(written).count(escape.TITLE_POP))
+            self.assertEqual(1, "".join(written).count(f"{escape.SET_PROGRESS}0;0{escape.ST}"))
 
     def test_start_installs_signal_handlers_and_stop_restores_them(self):
         s = make_screen()

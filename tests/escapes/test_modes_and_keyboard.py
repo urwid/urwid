@@ -265,6 +265,9 @@ class ReadKeyboardQueryReplyTest(unittest.TestCase):
             (b"]10;rgb:0000/0000/0000\x1b\\", ("default color", 10, "rgb:0000/0000/0000")),
             (b"]11;rgb:ff/ff/ff\x07", ("default color", 11, "rgb:ff/ff/ff")),
             (b"]11;rgba:0000/0000/0000/dddd\x1b\\", ("default color", 11, "rgba:0000/0000/0000/dddd")),
+            # the colour scheme, 1 dark and 2 light
+            (b"[?997;1n", ("color scheme", "dark")),
+            (b"[?997;2n", ("color scheme", "light")),
         ):
             with self.subTest(sequence=sequence):
                 actual, rest = escape.process_keyqueue([27, *sequence, ord("x")], more_available=False)
@@ -272,7 +275,18 @@ class ReadKeyboardQueryReplyTest(unittest.TestCase):
                 self.assertEqual([ord("x")], rest)
 
     def test_malformed_replies_are_not_reports(self):
-        for sequence in (b"[?u", b"[?1;2u", b"[?1:2u", b"[?;c", b"[?;u", b"[?62:1;c"):
+        for sequence in (
+            b"[?u",
+            b"[?1;2u",
+            b"[?1:2u",
+            b"[?;c",
+            b"[?;u",
+            b"[?62:1;c",
+            b"[?997;3n",
+            b"[?997n",
+            b"[?996;1n",
+            b"[?997;1:2n",
+        ):
             with self.subTest(sequence=sequence):
                 self.assertIsNone(escape.input_trie.read_private_report(list(sequence), more_available=False))
         for sequence in (b"[>m", b"[>;2m", b"[>4;2;1m", b"[>4:1m"):

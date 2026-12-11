@@ -96,6 +96,10 @@ class _TerminalView(_TerminalSession):
         """Emit a "leds" signal asking the display to set keyboard LED state *which*."""
         self._emit("leds", which)
 
+    def progress(self, state: Literal["normal", "error", "indeterminate", "paused"] | None, percent: int) -> None:
+        """Emit a "progress" signal with the progress of a task the child set, None removing it."""
+        self._emit("progress", state, percent)
+
     def touch_term(self, width: int, height: int) -> None:
         """Spawn the child process if needed, then resize the pty and terminal canvas to *width* by *height*.
 

@@ -138,6 +138,7 @@ Features Shared by Both Modes
 * SGR reads the colors and the underline style given with sub-parameters, such as ``38:2::r:g:b`` and ``4:3``.
   It reads SGR 21 as a double underline, and reads the underline color of SGR 58 and 59.
   The display draws these as :ref:`underline-styles` describes.
+* SGR 53 and 55 turn overline on and off, and a DECRQSS query of the rendition reports it.
 * Cells in the default colors are drawn in the terminal's own default colors, the outer terminal's unless the child
   set them.
   An :class:`AttrMap` around the widget and the application's palette entry for ``None`` do not change their colors.
@@ -172,6 +173,30 @@ Features Shared by Both Modes
     width.
     urwid's width calculation draws the pair one column wide, so the widget drops the selector to keep the cell's
     width.
+
+
+Signals
+-------
+
+:class:`Terminal` passes on what the child asks of the terminal it runs in as signals,
+which the application connects with :func:`connect_signal`.
+The widget does not change the terminal the screen draws on itself.
+
+* ``"beep"``: the child wrote BEL.
+  The display's ``bell()`` rings the bell of the terminal the screen draws on::
+
+      urwid.connect_signal(term, "beep", lambda _widget: screen.bell())
+
+* ``"progress"`` takes the progress of a task the child set with ConEmu's OSC 9;4, as the arguments of
+  :meth:`display.raw.Screen.set_progress`: the state, ``None`` when the child removed the progress, and the percent::
+
+      urwid.connect_signal(term, "progress", lambda _widget, state, percent: screen.set_progress(state, percent=percent))
+
+* ``"title"`` takes the window title the child set.
+* ``"leds"`` takes the keyboard LED state the child set with DECLL: ``"clear"``, ``"scroll_lock"``,
+  ``"num_lock"`` or ``"caps_lock"``.
+* ``"resize"`` takes the new size, as ``(columns, rows)``.
+* ``"closed"``: the child's session ended.
 
 
 Showing Output Without a Child Process
