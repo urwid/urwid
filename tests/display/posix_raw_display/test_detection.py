@@ -596,6 +596,7 @@ class TestColorScheme(unittest.TestCase):
         self.assertEqual(([("color scheme", "light")], []), (keys, written))
 
 
+@unittest.skipIf(IS_WINDOWS, "_posix_raw_display is not importable on Windows (no fcntl/termios/tty)")
 class TestColorProbe(unittest.TestCase):
     """The rendition probe: sent once per run on the alternate screen, and its reply confirms the colour count."""
 
