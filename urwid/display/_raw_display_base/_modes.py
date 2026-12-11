@@ -70,18 +70,20 @@ if typing.TYPE_CHECKING:
     _TerminalCapabilitiesReport = tuple[typing.Literal["terminal capabilities"], tuple[tuple[str, str | None], ...]]
     _DefaultColorReport = tuple[typing.Literal["default color"], int, str]
     _SettingReport = tuple[typing.Literal["setting report"], bool, str]
+    _ColorSchemeReport = tuple[typing.Literal["color scheme"], typing.Literal["dark", "light"]]
     _TerminalReport = (
         _PrivateModeReport
         | _KeyboardProtocolReport
         | _ModifyKeysReport
         | _DeviceAttributesReport
+        | _ColorSchemeReport
         | _TerminalVersionReport
         | _TerminalCapabilitiesReport
         | _DefaultColorReport
         | _SettingReport
     )
     _WindowSizeReport = tuple[typing.Literal["window size report"], int, int]
-    _DecodedInput = list[str | _MouseInput | _CursorPosition]
+    _DecodedInput = list[str | _MouseInput | _CursorPosition | _ColorSchemeReport]
 
 
 # the DECRPM states of a mode that is set: set (1) and permanently set (3)
@@ -149,6 +151,8 @@ class _ModesScreen(_AttributesScreen):  # pylint: disable=abstract-method  # a p
     _PRIVATE_MODE_ENABLE_SEQUENCE: typing.ClassVar[Mapping[str, str]] = {
         "bracketed_paste": escape.PrivateMode.BRACKETED_PASTE.enable_seq,
         "focus_reporting": escape.PrivateMode.FOCUS_REPORTING.enable_seq,
+        # the terminal reports the scheme only when it changes, so the scheme it has now is asked for
+        "color_scheme_reporting": escape.PrivateMode.COLOR_SCHEME_REPORTING.enable_seq + escape.REPORT_COLOR_SCHEME,
     }
 
     def _detect_terminal_modes(self) -> None:
@@ -181,6 +185,8 @@ class _ModesScreen(_AttributesScreen):  # pylint: disable=abstract-method  # a p
             modes.append(escape.PrivateMode.BRACKETED_PASTE)
         if self.modes.focus_reporting is None:
             modes.append(escape.PrivateMode.FOCUS_REPORTING)
+        if self.modes.color_scheme_reporting is None:
+            modes.append(escape.PrivateMode.COLOR_SCHEME_REPORTING)
         if self.modes.in_band_resize is None:
             modes.append(escape.PrivateMode.IN_BAND_RESIZE)
         if self.modes.alternate_scroll is not None and self._alternate_scroll_reported is None:
@@ -273,7 +279,7 @@ class _ModesScreen(_AttributesScreen):  # pylint: disable=abstract-method  # a p
 
     def _apply_window_size_reports(
         self,
-        decoded_codes: list[str | _MouseInput | _CursorPosition | _WindowSizeReport],
+        decoded_codes: list[str | _MouseInput | _CursorPosition | _WindowSizeReport | _ColorSchemeReport],
     ) -> _DecodedInput:
         """Replace the window size reports among *decoded_codes* with ``"window resize"`` at their place among the keys.
 
@@ -312,7 +318,7 @@ class _ModesScreen(_AttributesScreen):  # pylint: disable=abstract-method  # a p
     def _apply_terminal_reports(
         self,
         decoded_codes: list[str | _MouseInput | _CursorPosition | _TerminalReport | _WindowSizeReport],
-    ) -> list[str | _MouseInput | _CursorPosition | _WindowSizeReport]:
+    ) -> list[str | _MouseInput | _CursorPosition | _WindowSizeReport | _ColorSchemeReport]:
         """Apply the query replies among *decoded_codes* to the modes and terminal properties, and strip them out.
 
         A reply counts only as the answer to a query urwid sent and has no answer for yet.
@@ -324,14 +330,18 @@ class _ModesScreen(_AttributesScreen):  # pylint: disable=abstract-method  # a p
         - A terminal version or capabilities reply counts the same way after the capability queries.
           It only raises the colour count and turns the underline styles on, see `_raise_terminal_properties()`.
         - A default colour reply counts the same way, and sets `terminal_default_colors`.
+          It also counts after the default colour query a colour scheme report sends, until its Primary DA reply.
+        - A colour scheme report stays in the input while the screen has mode 2031 on,
+          and the default colours are asked for again, see `_send_default_color_query()`.
         - A DECRPSS reply counts while the rendition probe waits for its Primary DA reply,
           and sets the colour count it confirms.
 
         The rendition probe is sent once the whole of *decoded_codes* is applied, when it can be, see
         `_send_color_probe()`.
+        The default colour query a colour scheme report asks for follows it.
         """
         logger = self.logger.getChild("terminal_reports")
-        filtered: list[str | _MouseInput | _CursorPosition | _WindowSizeReport] = []
+        filtered: list[str | _MouseInput | _CursorPosition | _WindowSizeReport | _ColorSchemeReport] = []
         reports: list[tuple[str, int]] = []
         for item in decoded_codes:
             match item:
@@ -351,16 +361,22 @@ class _ModesScreen(_AttributesScreen):  # pylint: disable=abstract-method  # a p
                     logger.debug(f"Dropped a reply to a query urwid has no answer pending for: {item!r}")
                 case ("keyboard protocol report" | "modify keys report", *_) if not self._keyboard_query_pending:
                     logger.debug(f"Dropped a reply to a query urwid has no answer pending for: {item!r}")
-                case ("terminal version" | "terminal capabilities" | "default color", *_) if (
-                    not self._capability_query_pending
-                ):
+                case ("terminal version" | "terminal capabilities", *_) if not self._capability_query_pending:
+                    logger.debug(f"Dropped a reply to a query urwid has no answer pending for: {item!r}")
+                case ("default color", *_) if not (self._capability_query_pending or self._default_color_query_pending):
                     logger.debug(f"Dropped a reply to a query urwid has no answer pending for: {item!r}")
                 case ("device attributes", *_) if not (
                     self._keyboard_query_pending
                     or self._capability_query_pending
+                    or self._default_color_query_pending
                     or self._color_probe is _ColorProbe.PENDING
                 ):
                     logger.debug(f"Dropped a reply to a query urwid has no answer pending for: {item!r}")
+                case ("color scheme", *_) if not self.modes.color_scheme_reporting:
+                    logger.debug(f"Dropped a colour scheme report this screen did not ask for: {item!r}")
+                case ("color scheme", *_):
+                    filtered.append(item)
+                    self._default_colors_stale = True
                 case ("setting report", *_) if self._color_probe is not _ColorProbe.PENDING:
                     logger.debug(f"Dropped a reply to a query urwid has no answer pending for: {item!r}")
                 case ("setting report", bool() as valid, str() as setting):
@@ -382,6 +398,9 @@ class _ModesScreen(_AttributesScreen):  # pylint: disable=abstract-method  # a p
                     self._modify_other_keys_reported = value
                 case ("modify keys report", *_):
                     pass  # another key modifier resource, which urwid did not query
+                case ("device attributes", _attributes) if self._default_color_query_pending:
+                    # the default colour query is sent only while no other query waits for its Primary DA reply
+                    self._default_color_query_pending = False
                 case ("device attributes", _attributes):
                     # the Primary DA reply that ends the answers to the queries sent before it;
                     # the probe is sent after the startup reply was read, so a reply with no startup query pending is
@@ -412,7 +431,32 @@ class _ModesScreen(_AttributesScreen):  # pylint: disable=abstract-method  # a p
                 self.flush()
 
         self._send_color_probe()
+        self._send_default_color_query()
         return filtered
+
+    def _send_default_color_query(self) -> None:
+        """Ask for the default colours again after a colour scheme report, which says they changed.
+
+        The query ends with a Primary DA request, so it is sent only while no other query waits for that reply,
+        and later otherwise.
+        The replies update `terminal_default_colors`.
+
+        :raises OSError: the terminal could not be written to.
+        """
+        if not (self._default_colors_stale and self._started) or _is_linux_console(self.term):
+            return
+        if (
+            self._capability_query_pending
+            or self._keyboard_query_pending
+            or self._default_color_query_pending
+            or self._color_probe is _ColorProbe.PENDING
+        ):
+            return
+        # before the write: a write that fails part way may still have sent the query
+        self._default_colors_stale = False
+        self._default_color_query_pending = True
+        self.write(escape.REPORT_DEFAULT_COLORS + escape.REPORT_DEVICE_ATTRIBUTES)
+        self.flush()
 
     def _send_color_probe(self) -> None:
         """Ask the terminal how it stores a 24-bit background, once per run, when nothing else decides the colours.
@@ -425,7 +469,8 @@ class _ModesScreen(_AttributesScreen):  # pylint: disable=abstract-method  # a p
         - the terminal reported, in this run, that the alternate screen the screen switched to is set,
           so a terminal that ignores the switch does not get the probe on its normal screen;
         - neither the application nor the environment decided the colour count;
-        - the Primary DA replies of the startup queries were read, so the next one is the probe's;
+        - the Primary DA replies of the startup queries and of the default colour query a colour scheme report sends
+          were read, so the next one is the probe's;
         - the rendition a frame left is known;
         - the terminal is not the Linux console, which is never queried.
 
@@ -436,7 +481,12 @@ class _ModesScreen(_AttributesScreen):  # pylint: disable=abstract-method  # a p
         if not (self._alternate_buffer_reported and self._alternate_buffer and self._started):
             return
         colors_decided = "colors" in self._properties_set or self._colors_from_environment
-        if colors_decided or self._capability_query_pending or self._keyboard_query_pending:
+        if (
+            colors_decided
+            or self._capability_query_pending
+            or self._keyboard_query_pending
+            or self._default_color_query_pending
+        ):
             return
         # before the write: a write that fails part way may still have sent it
         self._color_probe = _ColorProbe.PENDING
@@ -478,6 +528,8 @@ class _ModesScreen(_AttributesScreen):  # pylint: disable=abstract-method  # a p
             self.write(sequence)
         self._keyboard_query_pending = False
         self._capability_query_pending = False
+        self._default_color_query_pending = False
+        self._default_colors_stale = False
         self._color_probe = _ColorProbe.FINISHED
 
     def _keyboard_protocol_restore_sequence(self) -> str:
@@ -665,6 +717,8 @@ class _ModesScreen(_AttributesScreen):  # pylint: disable=abstract-method  # a p
             parts.append(escape.PrivateMode.BRACKETED_PASTE.disable_seq)
         if self.modes.focus_reporting:
             parts.append(escape.PrivateMode.FOCUS_REPORTING.disable_seq)
+        if self.modes.color_scheme_reporting:
+            parts.append(escape.PrivateMode.COLOR_SCHEME_REPORTING.disable_seq)
         parts.extend(
             (
                 self._in_band_resize_restore_sequence(),
@@ -857,6 +911,8 @@ class _ModesScreen(_AttributesScreen):  # pylint: disable=abstract-method  # a p
         self._keyboard_protocol_enabled = None
         self._keyboard_query_pending = False
         self._capability_query_pending = False
+        self._default_color_query_pending = False
+        self._default_colors_stale = False
         self._color_probe = _ColorProbe.FINISHED
         self._modified_palette_entries.clear()
         self._title_saved = False

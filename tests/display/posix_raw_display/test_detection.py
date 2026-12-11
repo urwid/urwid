@@ -41,6 +41,7 @@ class TestDetectTerminalModes(unittest.TestCase):
         focus_reporting=None,
         extended_keys=False,
         in_band_resize=None,
+        color_scheme_reporting=None,
     ):
         read_fd, write_fd = os.pipe()
         self.addCleanup(os.close, write_fd)
@@ -50,6 +51,7 @@ class TestDetectTerminalModes(unittest.TestCase):
             focus_reporting=focus_reporting,
             extended_keys=extended_keys,
             in_band_resize=in_band_resize,
+            color_scheme_reporting=color_scheme_reporting,
         )
         written: list[str] = []
         s.write = written.append
@@ -71,10 +73,16 @@ class TestDetectTerminalModes(unittest.TestCase):
         self.assertIn(escape.PrivateMode.BRACKETED_PASTE.query, output)
         self.assertIn(escape.PrivateMode.FOCUS_REPORTING.query, output)
         self.assertIn(escape.PrivateMode.IN_BAND_RESIZE.query, output)
+        self.assertIn(escape.PrivateMode.COLOR_SCHEME_REPORTING.query, output)
 
     @mock.patch("os.isatty", return_value=True)
     def test_skips_modes_given_an_explicit_preference(self, mock_isatty):
-        s, written = self._screen_over_pipe(bracketed_paste_mode=True, focus_reporting=False, in_band_resize=True)
+        s, written = self._screen_over_pipe(
+            bracketed_paste_mode=True,
+            focus_reporting=False,
+            in_band_resize=True,
+            color_scheme_reporting=False,
+        )
 
         s._detect_terminal_modes()
 
@@ -85,6 +93,7 @@ class TestDetectTerminalModes(unittest.TestCase):
         self.assertNotIn(escape.PrivateMode.BRACKETED_PASTE.query, output)
         self.assertNotIn(escape.PrivateMode.FOCUS_REPORTING.query, output)
         self.assertNotIn(escape.PrivateMode.IN_BAND_RESIZE.query, output)
+        self.assertNotIn(escape.PrivateMode.COLOR_SCHEME_REPORTING.query, output)
 
     @mock.patch("os.isatty", return_value=True)
     def test_in_band_resize_is_not_queried_on_iterm2_with_incomplete_reports(self, mock_isatty):
@@ -193,6 +202,22 @@ class TestApplyPrivateModeReports(unittest.TestCase):
 
         self.assertTrue(s.modes.bracketed_paste)
         self.assertIn(escape.PrivateMode.BRACKETED_PASTE.enable_seq, "".join(written))
+
+    def test_color_scheme_reporting_confirmed_from_the_sentinel_is_enabled_and_asked(self):
+        """The terminal reports only a change, so the screen asks for the scheme it has now."""
+        s = make_screen(color_scheme_reporting=None)
+        send_mode_queries(s)
+        written: list[str] = []
+        s.write = written.append
+        s.flush = lambda: None
+
+        s.parse_input(None, None, list(b"\x1b[?2031;2$y"))
+
+        self.assertTrue(s.modes.color_scheme_reporting)
+        self.assertEqual(
+            [escape.PrivateMode.COLOR_SCHEME_REPORTING.enable_seq + escape.REPORT_COLOR_SCHEME],
+            written,
+        )
 
     def test_in_band_resize_confirmed_on_a_started_screen_is_enabled_immediately(self):
         """A settable mode is turned on at once, and its reports count from then on."""
@@ -487,6 +512,90 @@ class TestTerminalCapabilities(unittest.TestCase):
 
 
 @unittest.skipIf(IS_WINDOWS, "_posix_raw_display is not importable on Windows (no fcntl/termios/tty)")
+class TestColorScheme(unittest.TestCase):
+    """A colour scheme report is input while mode 2031 is on, and the screen then asks for the default colours again."""
+
+    LIGHT = b"\x1b[?997;2n"
+    DEVICE_ATTRIBUTES = b"\x1b[?62;22c"
+    QUERY = escape.REPORT_DEFAULT_COLORS + escape.REPORT_DEVICE_ATTRIBUTES
+
+    def _screen(self, **options: typing.Any) -> tuple[Screen, list[str]]:
+        s = make_screen(**options)
+        s.term = "xterm-256color"
+        s._started = True
+        written: list[str] = []
+        s.write = written.append
+        s.flush = lambda: None
+        return s, written
+
+    def test_report_is_input_and_refreshes_the_default_colors(self):
+        s, written = self._screen(color_scheme_reporting=True)
+
+        keys, _raw = s.parse_input(None, None, [ord("a"), *self.LIGHT, ord("b")])
+
+        self.assertEqual(["a", ("color scheme", "light"), "b"], keys)
+        self.assertEqual([self.QUERY], written)
+        # the replies count up to the Primary DA reply that ends them
+        s.parse_input(None, None, [*b"\x1b]11;rgb:ffff/ffff/ffff\x1b\\", *self.DEVICE_ATTRIBUTES])
+        s.parse_input(None, None, list(b"\x1b]10;rgb:0/0/0\x1b\\"))
+        self.assertEqual((None, "rgb:ffff/ffff/ffff"), s.terminal_default_colors)
+
+    def test_report_is_dropped_while_the_mode_is_off(self):
+        for color_scheme_reporting in (False, None):
+            with self.subTest(color_scheme_reporting=color_scheme_reporting):
+                s, written = self._screen(color_scheme_reporting=color_scheme_reporting)
+
+                keys, _raw = s.parse_input(None, None, [*self.LIGHT, ord("a")])
+
+                self.assertEqual((["a"], []), (keys, written))
+
+    def test_query_waits_for_the_startup_replies(self):
+        """The query ends with a Primary DA request, so it waits until no other query waits for that reply."""
+        s, written = self._screen(color_scheme_reporting=True)
+        s._capability_query_pending = True
+
+        keys, _raw = s.parse_input(None, None, list(self.LIGHT))
+
+        self.assertEqual(([("color scheme", "light")], []), (keys, written))
+        s.parse_input(None, None, list(self.DEVICE_ATTRIBUTES))
+        self.assertEqual([self.QUERY], written)
+        self.assertTrue(s._default_color_query_pending)
+
+        # a second report while the query waits sends it once more after the reply
+        written.clear()
+        s.parse_input(None, None, list(self.LIGHT))
+        self.assertEqual([], written)
+        s.parse_input(None, None, list(self.DEVICE_ATTRIBUTES))
+        self.assertEqual([self.QUERY], written)
+
+    def test_stop_forgets_the_query(self):
+        """A query sent, or one still to be sent, ends with the run."""
+        for stop in ("_disable_keyboard_protocol", "_forget_stop_state"):
+            with self.subTest(stop=stop):
+                s, written = self._screen(color_scheme_reporting=True)
+                s.parse_input(None, None, list(self.LIGHT))
+                getattr(s, stop)()
+                s.parse_input(None, None, list(b"\x1b]11;rgb:0/0/0\x07"))
+                self.assertEqual((None, None), s.terminal_default_colors)
+
+                # a query waiting for the startup replies is not sent after a stop
+                s, written = self._screen(color_scheme_reporting=True)
+                s._capability_query_pending = True
+                s.parse_input(None, None, list(self.LIGHT))
+                getattr(s, stop)()
+                s._capability_query_pending = True
+                s.parse_input(None, None, list(self.DEVICE_ATTRIBUTES))
+                self.assertEqual([], written)
+
+    def test_linux_console_is_not_asked(self):
+        s, written = self._screen(color_scheme_reporting=True)
+        s.term = "linux"
+
+        keys, _raw = s.parse_input(None, None, list(self.LIGHT))
+
+        self.assertEqual(([("color scheme", "light")], []), (keys, written))
+
+
 class TestColorProbe(unittest.TestCase):
     """The rendition probe: sent once per run on the alternate screen, and its reply confirms the colour count."""
 
@@ -540,6 +649,21 @@ class TestColorProbe(unittest.TestCase):
         self.assertEqual([], self.feed(b"\x1bP1$r0;48:2::135:175:215m\x1b\\" + self.DEVICE_ATTRIBUTES))
         self.assertEqual(2**24, self.screen.colors)
         self.assertIs(raw_base._ColorProbe.FINISHED, self.screen._color_probe)
+
+    def test_waits_for_the_default_color_query_of_a_color_scheme_report(self):
+        """The probe's Primary DA request would end that query's replies, so the probe waits for its reply."""
+        self.screen.modes.color_scheme_reporting = True
+        self.start()
+        # no frame yet, so the startup reply sends no probe, and the report then sends its query
+        self.feed(self.ALTERNATE_SET + self.DEVICE_ATTRIBUTES + b"\x1b[?997;1n")
+        self.assertTrue(self.screen._default_color_query_pending)
+        self.frame()
+
+        self.assertEqual(["a"], self.feed(b"a"))
+        self.assertEqual(0, self.probes())
+        self.feed(self.DEVICE_ATTRIBUTES)
+        self.assertFalse(self.screen._default_color_query_pending)
+        self.assertEqual(self.PROBE + self.RENDITION, self.written[-1])
 
     def test_kitty_primary_da_reply_ends_the_startup_queries(self):
         """Read kitty's Primary DA reply, which ends its parameters with an empty one, as a reply.

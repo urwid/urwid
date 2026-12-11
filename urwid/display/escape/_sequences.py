@@ -161,7 +161,7 @@ class PrivateMode(enum.StrEnum):
     # Reports and notifications the terminal sends in the input
     FOCUS_REPORTING = "1004"
     BRACKETED_PASTE = "2004"
-    # Colour scheme change notifications; not queried or turned on yet.
+    # Colour scheme notifications: the terminal reports a change between dark and light colours as CSI ? 997 ; Ps n.
     COLOR_SCHEME_REPORTING = "2031"
     # In-band resize notifications: the terminal reports each size change in the input, as CSI 48 ; rows ; cols t.
     IN_BAND_RESIZE = "2048"
@@ -206,6 +206,8 @@ REQUEST_RENDITION: typing.Final = f"{DCS}$qm{ST}"
 # the default foreground and background colors (OSC 10 and OSC 11 queries), replied as OSC 10 ; color ST and OSC 11 ;
 # color ST, or ended by BEL
 REPORT_DEFAULT_COLORS: typing.Final = f"{OSC}10;?{ST}{OSC}11;?{ST}"
+# whether the terminal's colours are dark or light, replied as CSI ? 997 ; 1 n (dark) or CSI ? 997 ; 2 n (light)
+REPORT_COLOR_SCHEME: typing.Final = f"{CSI}?996n"
 
 
 def request_capability(name: str) -> str:

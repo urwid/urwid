@@ -173,6 +173,7 @@ class TermModes:
     mouse_sgr_mode: bool | None = None
     focus_reporting: bool | None = None
     bracketed_paste: bool | None = None
+    color_scheme_reporting: bool | None = None
     synchronized_output: bool | None = None
     grapheme_clustering: bool | None = None
     in_band_resize: bool | None = None
@@ -189,6 +190,7 @@ class TermModes:
         escape.PrivateMode.MOUSE_SGR_MODE: "mouse_sgr_mode",
         escape.PrivateMode.FOCUS_REPORTING: "focus_reporting",
         escape.PrivateMode.BRACKETED_PASTE: "bracketed_paste",
+        escape.PrivateMode.COLOR_SCHEME_REPORTING: "color_scheme_reporting",
         escape.PrivateMode.SYNCHRONIZED_OUTPUT: "synchronized_output",
         escape.PrivateMode.GRAPHEME_CLUSTERING: "grapheme_clustering",
         escape.PrivateMode.IN_BAND_RESIZE: "in_band_resize",
@@ -247,6 +249,8 @@ class _ScreenBase(BaseScreen, RealTerminal):
         "_colors_from_environment",
         "_cursor_shape",
         "_cy",
+        "_default_color_query_pending",
+        "_default_colors_stale",
         "_drawn_cursor_shape",
         "_drawn_rows",
         "_erase_on_exit",
@@ -335,6 +339,7 @@ class _ScreenBase(BaseScreen, RealTerminal):
         queries, or None when it did not answer.
         The screen sends the queries as it starts, with the capability queries: not on the Linux console, and not when
         the application set both the color count and the underline styles.
+        It sends them again after each color scheme report, see ``color_scheme_reporting``, also in that case.
         The :class:`~urwid.Terminal` widget answers its child's queries with them.
         """
         return self._terminal_default_colors.get(10), self._terminal_default_colors.get(11)
@@ -352,6 +357,7 @@ class _ScreenBase(BaseScreen, RealTerminal):
         underline_styles: bool | None = None,
         alternate_buffer: bool = True,
         erase_on_exit: bool = False,
+        color_scheme_reporting: bool | None = False,
     ) -> None:
         """Initialize a screen that directly prints escape codes to an output terminal.
 
@@ -390,6 +396,12 @@ class _ScreenBase(BaseScreen, RealTerminal):
             so the cursor is left on the frame's first row.
             False (default) leaves the last frame on the terminal and the cursor below it.
             A hand-over to another program erases the frame either way; see :meth:`erase_frame`.
+        :param color_scheme_reporting: report whether the terminal's colours are dark or light
+            (``('color scheme', 'dark')`` or ``('color scheme', 'light')`` in the input), also when they change
+            (DEC private mode 2031); see :ref:`color-scheme`.
+            False (default) leaves the mode off.
+            None auto-detects via DECRQM and enables it once confirmed supported;
+            True enables it without probing.
         """
         super().__init__()
         # the buffer a start without an alternate_buffer argument draws in
@@ -404,6 +416,7 @@ class _ScreenBase(BaseScreen, RealTerminal):
         self.modes = TermModes(
             bracketed_paste=bracketed_paste_mode,
             focus_reporting=focus_reporting,
+            color_scheme_reporting=color_scheme_reporting,
             in_band_resize=in_band_resize,
             alternate_scroll=alternate_scroll,
         )
@@ -416,6 +429,10 @@ class _ScreenBase(BaseScreen, RealTerminal):
         self._keyboard_query_pending = False
         # the XTVERSION and XTGETTCAP queries were sent and the Primary DA reply that ends their answers has not arrived
         self._capability_query_pending = False
+        # a colour scheme report changed the default colours, and the query for them is still to be sent
+        self._default_colors_stale = False
+        # the default colour query after a colour scheme report was sent, and its Primary DA reply has not arrived
+        self._default_color_query_pending = False
         # the Primary DA reply after those queries arrived, so the terminal answered what it could
         self._capabilities_answered = False
         # the terminal's default foreground (10) and background (11) colors, as its OSC 10 and OSC 11 replies give them

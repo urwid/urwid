@@ -60,7 +60,8 @@ if typing.TYPE_CHECKING:
     SignalHandler = Callable[[int, FrameType | None], typing.Any] | int | None
     _MouseInput = tuple[str, int, int, int]
     _CursorPosition = tuple[typing.Literal["cursor position"], int, int]
-    _DecodedInput = list[str | _MouseInput | _CursorPosition]
+    _ColorSchemeReport = tuple[typing.Literal["color scheme"], typing.Literal["dark", "light"]]
+    _DecodedInput = list[str | _MouseInput | _CursorPosition | _ColorSchemeReport]
 
 
 # GPM event-type bits, as reported by the `mev` helper on its `Ax<hex>` field.
@@ -165,6 +166,7 @@ class Screen(_raw_display_base.Screen):
         alternate_buffer: bool = True,
         erase_on_exit: bool = False,
         install_signal_handlers: bool = True,
+        color_scheme_reporting: bool | None = False,
         suspend_dispatch: Callable[[SuspendRequest], object] | None = None,
     ) -> None:
         """Initialize a screen that directly prints escape codes to an output terminal.
@@ -205,6 +207,12 @@ class Screen(_raw_display_base.Screen):
             so the cursor is left on the frame's first row.
             False (default) leaves the last frame on the terminal and the cursor below it.
             A hand-over to another program erases the frame either way; see :meth:`erase_frame`.
+        :param color_scheme_reporting: report whether the terminal's colours are dark or light
+            (``('color scheme', 'dark')`` or ``('color scheme', 'light')`` in the input), also when they change
+            (DEC private mode 2031); see :ref:`color-scheme`.
+            False (default) leaves the mode off.
+            None auto-detects via DECRQM and enables it once confirmed supported;
+            True enables it without probing.
         :param install_signal_handlers: whether the screen installs its ``SIGWINCH`` and ``SIGTSTP`` handlers.
             False leaves both signals to the application, and the screen then starts in any thread,
             since only the main thread can install a signal handler.
@@ -255,6 +263,7 @@ class Screen(_raw_display_base.Screen):
             underline_styles=underline_styles,
             alternate_buffer=alternate_buffer,
             erase_on_exit=erase_on_exit,
+            color_scheme_reporting=color_scheme_reporting,
         )
         self.gpm_mev: Popen[str] | None = None
         self.gpm_event_pending: bool = False
@@ -287,6 +296,7 @@ class Screen(_raw_display_base.Screen):
             f"output={self._term_output_file}, "
             f"bracketed_paste_mode={self.modes.bracketed_paste}, "
             f"focus_reporting={self.modes.focus_reporting}, "
+            f"color_scheme_reporting={self.modes.color_scheme_reporting}, "
             f"in_band_resize={self.modes.in_band_resize}, "
             f"alternate_scroll={self.modes.alternate_scroll})>"
         )
@@ -529,6 +539,9 @@ class Screen(_raw_display_base.Screen):
         if self.modes.focus_reporting:
             self.write(escape.PrivateMode.FOCUS_REPORTING.enable_seq)
 
+        if self.modes.color_scheme_reporting:
+            self.write(self._PRIVATE_MODE_ENABLE_SEQUENCE["color_scheme_reporting"])
+
         if self.modes.in_band_resize:
             self._set_in_band_resize(True)
 
@@ -617,6 +630,9 @@ class Screen(_raw_display_base.Screen):
 
                 if self.modes.focus_reporting:
                     self.write(escape.PrivateMode.FOCUS_REPORTING.disable_seq)
+
+                if self.modes.color_scheme_reporting:
+                    self.write(escape.PrivateMode.COLOR_SCHEME_REPORTING.disable_seq)
 
                 if self._in_band_resize:
                     self._set_in_band_resize(False)

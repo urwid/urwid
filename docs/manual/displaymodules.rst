@@ -154,8 +154,12 @@ The first five can be passed by position, the rest by keyword only.
 - ``suspend_dispatch`` is called with a suspend that the application carries out in its main thread.
   It exists on POSIX systems only.
   See :ref:`suspend-off-main-thread`.
+- ``color_scheme_reporting`` reports whether the terminal's colors are dark or light (DEC private mode 2031).
+  It is ``False`` by default.
+  See :ref:`color-scheme`.
 
-``bracketed_paste_mode``, ``focus_reporting`` and ``in_band_resize`` are ``None`` by default.
+``bracketed_paste_mode``, ``focus_reporting`` and ``in_band_resize`` are ``None`` by default,
+and ``color_scheme_reporting`` can be ``None`` too.
 ``None`` asks the terminal with a DECRQM query when the screen starts, and turns the mode on once the terminal
 reports that it supports the mode.
 ``True`` or ``False`` sets the mode without asking.

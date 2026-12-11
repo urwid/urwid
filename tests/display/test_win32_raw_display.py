@@ -456,6 +456,7 @@ class TestScreenInput(unittest.TestCase):
                 self.addCleanup(output.close)
                 s = _win32_raw_display.Screen(output=output)
                 s.modes.bracketed_paste = True
+                s.modes.color_scheme_reporting = True
                 s._alternate_buffer = True
                 s._progress_shown = True
                 s._drawn_cursor_shape = 2
@@ -476,6 +477,7 @@ class TestScreenInput(unittest.TestCase):
                         escape.SI,
                         escape.MOUSE_TRACKING_OFF,
                         escape.PrivateMode.BRACKETED_PASTE.disable_seq,
+                        escape.PrivateMode.COLOR_SCHEME_REPORTING.disable_seq,
                         escape.PrivateMode.ALTERNATE_SCREEN_BUFFER.disable_seq,
                         f"{escape.SET_PROGRESS}0;0{escape.ST}",
                         f"{escape.CSI}0 q",

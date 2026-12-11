@@ -57,6 +57,7 @@ class TestStartStop(unittest.TestCase):
             read_fd,
             bracketed_paste_mode=True,
             focus_reporting=True,
+            color_scheme_reporting=True,
         )
         written: list[str] = []
         s.write = written.append
@@ -69,6 +70,7 @@ class TestStartStop(unittest.TestCase):
         self.assertIn(escape.PrivateMode.ALTERNATE_SCREEN_BUFFER.enable_seq, output)
         self.assertIn(escape.PrivateMode.BRACKETED_PASTE.enable_seq, output)
         self.assertIn(escape.PrivateMode.FOCUS_REPORTING.enable_seq, output)
+        self.assertIn(escape.PrivateMode.COLOR_SCHEME_REPORTING.enable_seq + escape.REPORT_COLOR_SCHEME, output)
         self.assertIsNone(s._old_termios_settings)
 
         written.clear()
@@ -76,6 +78,7 @@ class TestStartStop(unittest.TestCase):
         output = "".join(written)
         self.assertIn(escape.PrivateMode.BRACKETED_PASTE.disable_seq, output)
         self.assertIn(escape.PrivateMode.FOCUS_REPORTING.disable_seq, output)
+        self.assertIn(escape.PrivateMode.COLOR_SCHEME_REPORTING.disable_seq, output)
 
     def test_alternate_scroll_is_set_while_running_and_set_back(self) -> None:
         """Set alternate scroll mode on start, and set back the state the terminal reported on stop.
@@ -181,10 +184,12 @@ class TestStartStop(unittest.TestCase):
             ("plain", {}, nothing, nothing, escape.SHOW_CURSOR),
             (
                 "modes",
-                {"bracketed_paste_mode": True, "focus_reporting": True},
+                {"bracketed_paste_mode": True, "focus_reporting": True, "color_scheme_reporting": True},
                 nothing,
                 nothing,
-                escape.PrivateMode.BRACKETED_PASTE.disable_seq + escape.PrivateMode.FOCUS_REPORTING.disable_seq,
+                escape.PrivateMode.BRACKETED_PASTE.disable_seq
+                + escape.PrivateMode.FOCUS_REPORTING.disable_seq
+                + escape.PrivateMode.COLOR_SCHEME_REPORTING.disable_seq,
             ),
             ("kitty keyboard", {"extended_keys": True}, kitty, nothing, escape.KITTY_KEYBOARD_POP),
             ("palette", {}, nothing, changed_palette, f"{escape.OSC}104;1{escape.ST}"),

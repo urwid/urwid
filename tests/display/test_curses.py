@@ -589,6 +589,7 @@ class CursesGetInputTest(unittest.TestCase):
             ("keyboard protocol report", "\x1b[?1u"),
             ("modify keys report", "\x1b[>4;2m"),
             ("device attributes", "\x1b[?62;22c"),
+            ("color scheme", "\x1b[?997;1n"),
             ("terminal version", "\x1bP>|XTerm(390)\x1b\\"),
             ("terminal capabilities", "\x1bP1+r524742\x1b\\"),
         ):
