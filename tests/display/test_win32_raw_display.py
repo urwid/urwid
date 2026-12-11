@@ -458,6 +458,7 @@ class TestScreenInput(unittest.TestCase):
                 s.modes.bracketed_paste = True
                 s._alternate_buffer = True
                 s._progress_shown = True
+                s._drawn_cursor_shape = 2
                 s._dwOriginalOutMode, s._dwOriginalInMode = 1, 2
                 self.addCleanup(signal.signal, signal_number, signal.signal(signal_number, handler))
 
@@ -477,6 +478,7 @@ class TestScreenInput(unittest.TestCase):
                         escape.PrivateMode.BRACKETED_PASTE.disable_seq,
                         escape.PrivateMode.ALTERNATE_SCREEN_BUFFER.disable_seq,
                         f"{escape.SET_PROGRESS}0;0{escape.ST}",
+                        f"{escape.CSI}0 q",
                         escape.SHOW_CURSOR,
                     ):
                         self.assertIn(sequence, written)
@@ -881,9 +883,11 @@ class TestTitle(unittest.TestCase):
                 s = _win32_raw_display.Screen()
                 s.term = "xterm-256color"
                 s._title_saved = True
+                s._drawn_cursor_shape = 6
                 with mock.patch.object(s, "_console_mode_active", console), mock.patch.object(s, "_started", True):
                     sequence = s.stop_sequence()
                 self.assertEqual(not console, escape.TITLE_POP in sequence)
+                self.assertIn(f"{escape.CSI}0 q", sequence)
                 self.assertIn(escape.SHOW_CURSOR, sequence)
                 # the console reader reports resizes, and the screen never sets the terminal's mode 2048
                 self.assertTrue(s._in_band_resize)

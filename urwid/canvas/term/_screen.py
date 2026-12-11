@@ -32,7 +32,7 @@ from urwid.ansi_parser import (
     ParseState,
     attrspec_with_hyperlink,
 )
-from urwid.canvas import Canvas
+from urwid.canvas import CURSOR_SHAPES, Canvas
 from urwid.canvas.term._cells import (
     _BLANK,
     _BLANK_CELL,
@@ -307,8 +307,15 @@ class _ScreenCanvas(Canvas):
             x = min(max(x, self.margin_left), self.margin_right)
         self.term_cursor = x, y
 
-        # with a cursor style set, content() draws the cursor and the display shows none
-        self.cursor = self._shown_cursor() if self.modes.cursor_style is None else None
+        style = self.modes.cursor_style
+        # with a cursor style and a cursor color, content() draws the cursor and the display shows none;
+        # otherwise the display draws its cursor in the style
+        if style is not None and _DYNAMIC_CURSOR in self._dynamic_colors:
+            self.cursor = None
+            return
+        self.cursor = self._shown_cursor()
+        if self.cursor is not None:
+            self.cursor_shape = CURSOR_SHAPES[style - 1] if style else None
 
     def _shown_cursor(self) -> tuple[int, int] | None:
         """Return the cursor's column and row in the view, or None while it is hidden, out of focus or scrolled away."""
@@ -1035,10 +1042,12 @@ class _ScreenCanvas(Canvas):
         it set with OSC 10 and OSC 11, are drawn with their new values as 24-bit colors, which the screen converts to
         the colors it draws; every other color keeps its kind and number.
         While the reverse video mode (DECSCNM) is on, every line is yielded with its attributes in standout.
-        After a DECSCUSR the shown cursor cell is drawn in reverse video for a block or a bar, or underlined for an
-        underline, and the blinking styles are drawn steady.
+        After a DECSCUSR the canvas cursor takes the style as its shape, which the display draws.
+        While the child has also set a cursor color with xterm's OSC 12, the canvas draws the cursor itself instead:
+        the shown cursor cell is drawn in reverse video for a block or a bar, or underlined for an underline, and the
+        blinking styles are drawn steady.
         A cell that is already in reverse video, or already underlined for an underline, is drawn without it.
-        A cursor color set with xterm's OSC 12 is drawn as xterm draws it instead:
+        The cursor color is drawn as xterm draws it:
         the underline in that color, or for a block or a bar the cell in that color with its text in the color the
         cell's background is shown in.
         On a cell that is already underlined, and where the cursor color is the color a block cursor has to stand out
@@ -1053,11 +1062,11 @@ class _ScreenCanvas(Canvas):
         if self._palette or self._dynamic_colors:
             lines = self._recolored(lines)
         style = self.modes.cursor_style
-        if style is None or (shown := self._shown_cursor()) is None:
+        cursor_color = self._dynamic_colors.get(_DYNAMIC_CURSOR)
+        if style is None or cursor_color is None or (shown := self._shown_cursor()) is None:
             yield from lines
             return
         cursor_x, cursor_y = shown
-        cursor_color = self._dynamic_colors.get(_DYNAMIC_CURSOR)
         for row, line in enumerate(lines):
             if row != cursor_y or cursor_x >= len(line):
                 yield line
@@ -1068,7 +1077,7 @@ class _ScreenCanvas(Canvas):
                 cursor_x -= 1
             cell_attr, charset, text = drawn[cursor_x]
             underline = style in _UNDERLINE_CURSOR_STYLES
-            if cursor_color is not None and self._shows_colored_cursor(cell_attr, cursor_color, underline=underline):
+            if self._shows_colored_cursor(cell_attr, cursor_color, underline=underline):
                 cell_attr = _colored_cursor(cell_attr, underline=underline, color=cursor_color)
             else:
                 # the flag is turned off on a cell that already has it, so the cursor stays visible there

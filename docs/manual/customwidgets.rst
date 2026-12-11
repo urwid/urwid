@@ -122,6 +122,8 @@ so that a :class:`ListBox` containing it behaves as the user expects
 and changes the focus or scrolls.
 
 
+.. _custom-widgets-cursor:
+
 Widget Displaying the Cursor
 ----------------------------
 
@@ -138,6 +140,11 @@ make sure that the cursor is visible within its focus widget.
 CursorPudding lets the user move the cursor through the widget by pressing :kbd:`Left` and :kbd:`Right`.
 The cursor must only be added to the canvas when the widget is in focus.
 The get_cursor_coords method must always return the same cursor coordinates that render does.
+
+A widget can give its cursor a shape, such as a bar while it inserts text and a block while it overwrites it,
+by setting :attr:`Canvas.cursor_shape` after the cursor, to one of :data:`urwid.canvas.CURSOR_SHAPES`.
+Containers keep the shape with the cursor, and the raw display draws it.
+Without a shape the cursor takes the one :meth:`display.raw.Screen.set_cursor_shape` sets, or the terminal's own.
 
 A widget displaying a cursor may implement :meth:`Widget.get_pref_col`.
 This method returns the preferred column for the cursor,

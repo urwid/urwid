@@ -168,6 +168,12 @@ class TestStartStop(unittest.TestCase):
             self.enterContext(mock.patch.object(s, "_system_cols_rows", return_value=(10, 5)))
             draw_letters(s, "abc", 10, 5)
 
+        def drawn_cursor_shape(s: Screen) -> None:
+            """Draw a frame whose cursor has a shape."""
+            s.set_cursor_shape("bar")
+            canvas = urwid.Edit("x").render((10,), focus=True)
+            s.draw_screen((10, canvas.rows()), canvas)
+
         # name, screen options, set-up before start, set-up after start, a sequence the result must contain
         cases: tuple[
             tuple[str, dict[str, typing.Any], Callable[[Screen], None], Callable[[Screen], None], str], ...
@@ -185,6 +191,7 @@ class TestStartStop(unittest.TestCase):
             ("linux palette", {}, linux, changed_palette, escape.LINUX_RESET_PALETTE),
             ("title", {}, nothing, lambda s: s.set_title("app"), escape.TITLE_POP),
             ("progress", {}, nothing, lambda s: s.set_progress("normal", percent=5), f"{escape.SET_PROGRESS}0;0"),
+            ("cursor shape", {}, nothing, drawn_cursor_shape, f"{escape.CSI}0 q"),
             (
                 "alternate scroll",
                 {"alternate_scroll": True},

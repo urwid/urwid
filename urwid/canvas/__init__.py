@@ -23,7 +23,7 @@ from __future__ import annotations
 
 import typing
 
-from urwid.canvas._base import BlankCanvas, Canvas, CanvasError, SolidCanvas, blank_canvas
+from urwid.canvas._base import CURSOR_SHAPES, BlankCanvas, Canvas, CanvasError, CursorShape, SolidCanvas, blank_canvas
 from urwid.canvas._cache import CanvasCache
 from urwid.canvas._cache import _walk_depends as _walk_depends
 from urwid.canvas._composite import (
@@ -61,6 +61,7 @@ if typing.TYPE_CHECKING:
     from urwid.canvas._base import PopUpTop as PopUpTop
 
 __all__ = (
+    "CURSOR_SHAPES",
     "BlankCanvas",
     "Canvas",
     "CanvasCache",
@@ -69,6 +70,7 @@ __all__ = (
     "CanvasJoin",
     "CanvasOverlay",
     "CompositeCanvas",
+    "CursorShape",
     "SolidCanvas",
     "TextCanvas",
     "apply_text_layout",

@@ -629,6 +629,7 @@ class Screen(_raw_display_base.Screen):
                 self._stop_restore_palette()
                 self._restore_title()
                 self._remove_progress()
+                self._restore_cursor_shape()
                 self._stop_mouse_restore_buffer()
             except OSError as exc:
                 # raising here would hide the error that ended the run, such as the closed input

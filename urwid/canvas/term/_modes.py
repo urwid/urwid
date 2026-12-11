@@ -42,7 +42,7 @@ if typing.TYPE_CHECKING:
 
 
 #: the cursor styles DECSCUSR sets: 1 and 2 a blinking and a steady block, 3 and 4 underline, 5 and 6 a bar
-_CURSOR_STYLES: typing.Final = range(1, 7)
+_CURSOR_STYLES: typing.Final = range(7)
 
 
 #: the states the DEC private modes this canvas keeps no flag for are reported in, by DECRQM:
@@ -350,10 +350,10 @@ class _ModesCanvas(_EditingCanvas):
     def csi_set_cursor_style(self, params: Sequence[int | None]) -> None:
         """Set the cursor style DECSCUSR (``CSI Ps SP q``) selects.
 
-        0 selects 1, as in xterm, and any value past 6 is ignored.
-        From then on :meth:`content` draws the cursor cell itself, see :attr:`TermModes.cursor_style`.
+        0, or no parameter, selects the terminal's default style, and any value past 6 is ignored.
+        The canvas cursor takes the shape, see :attr:`TermModes.cursor_style`.
         """
-        style = params[0] or 1
+        style = params[0] or 0
         if style in _CURSOR_STYLES:
             self.modes.cursor_style = style
             self.set_term_cursor()

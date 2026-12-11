@@ -377,6 +377,7 @@ class Screen(_raw_display_base.Screen):
                 # before the console mode is restored: the title is saved through the console API while it is active
                 self._restore_title()
                 self._remove_progress()
+                self._restore_cursor_shape()
                 self._stop_mouse_restore_buffer()
         finally:
             self._console_without_vt = False
@@ -430,6 +431,8 @@ class Screen(_raw_display_base.Screen):
             return
         # pylint: disable-next=protected-access  # same package
         remove_progress = _raw_display_base._PROGRESS_REMOVE if self._progress_shown else ""
+        # pylint: disable-next=protected-access  # same package
+        reset_cursor_shape = _raw_display_base._CURSOR_SHAPE_RESET if self._drawn_cursor_shape else ""
         reset = [
             "\x18",  # CAN: ends a sequence the screen was writing when the event came
             escape.HYPERLINK_CLOSE if self._terminal_properties.hyperlinks else "",
@@ -445,6 +448,7 @@ class Screen(_raw_display_base.Screen):
                 else ""
             ),
             remove_progress,
+            reset_cursor_shape,
             escape.PrivateMode.ALTERNATE_SCREEN_BUFFER.disable_seq if self._alternate_buffer else "",
             escape.SHOW_CURSOR,
         ]

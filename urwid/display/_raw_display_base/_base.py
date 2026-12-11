@@ -51,6 +51,7 @@ if typing.TYPE_CHECKING:
     from typing import Literal, Self
 
     from urwid import Canvas, EventLoop
+    from urwid.canvas import CursorShape
     from urwid.display import common
     from urwid.display.common import Hyperlink
 
@@ -126,6 +127,9 @@ _ORIGIN_REQUEST_TIMEOUT: typing.Final = 2.0
 _ORIGIN_REQUEST_KEPT: typing.Final = 30.0
 # the requests lost in a row after which the screen asks no more in the run, on a terminal that does not answer
 _ORIGIN_REQUESTS_LOST: typing.Final = 3
+
+#: the drawn cursor shape while a frame that changes it is written: no DECSCUSR number, and true, so a stop resets it
+_UNKNOWN_CURSOR_SHAPE: typing.Final = -1
 
 
 class _OriginRequestState(enum.Enum):
@@ -241,7 +245,9 @@ class _ScreenBase(BaseScreen, RealTerminal):
         "_color_probe",
         "_colors_confirmed",
         "_colors_from_environment",
+        "_cursor_shape",
         "_cy",
+        "_drawn_cursor_shape",
         "_drawn_rows",
         "_erase_on_exit",
         "_frame_origin",
@@ -451,6 +457,11 @@ class _ScreenBase(BaseScreen, RealTerminal):
         self._progress: tuple[int, int] | None = None
         # a progress is shown on the terminal, and is removed when the screen stops
         self._progress_shown = False
+        # the cursor shape set_cursor_shape() asked for a cursor without a shape of its own, None for the terminal's
+        self._cursor_shape: CursorShape | None = None
+        # the DECSCUSR number of the cursor shape last written, 0 while the terminal keeps its own,
+        # _UNKNOWN_CURSOR_SHAPE while a frame that changes it is written
+        self._drawn_cursor_shape = 0
         self.prev_input_resize = 0
         self.set_input_timeouts()
         self.screen_buf: list[list[tuple[Hashable, Literal["0", "U"] | None, bytes]]] | None = None

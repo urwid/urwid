@@ -53,45 +53,44 @@ class TermCharsetsAndCellsTest(TermTestBase):
         self.write("\\e7\\e(0\\e8\x0fq")
         self.expect([[(DEFAULT, None, b"q")]], raw=True)
 
-    def test_cursor_style_is_drawn_after_decscusr(self) -> None:
-        """Draw the cursor cell in the style DECSCUSR set instead of the display's cursor, until DECSTR or RIS."""
-        reverse = urwid.AttrSpec("default,standout", "default")
-        underline = urwid.AttrSpec("default,underline", "default")
-        red_reverse = urwid.AttrSpec("dark red,standout", "default")
-        for label, data, cell, cursor in (
-            ("the display's cursor before a DECSCUSR", r"AB\e[1;1H", (DEFAULT, None, b"A"), (0, 0)),
-            ("a block in reverse video", r"AB\e[1;1H\e[2 q", (reverse, None, b"A"), None),
-            ("a blinking underline drawn steady", r"AB\e[1;1H\e[3 q", (underline, None, b"A"), None),
-            ("a bar in reverse video", r"AB\e[1;1H\e[6 q", (reverse, None, b"A"), None),
-            (
-                "a reverse cell drawn back to normal",
-                r"\e[7mA\e[0mB\e[1;1H\e[2 q",
-                (urwid.AttrSpec("default", "default"), None, b"A"),
-                None,
-            ),
-            (
-                "an underlined cell drawn without the underline",
-                r"\e[4mA\e[0mB\e[1;1H\e[4 q",
-                (urwid.AttrSpec("default", "default"), None, b"A"),
-                None,
-            ),
-            ("the cell keeps its colour", r"\e[31mA\e[0mB\e[1;1H\e[2 q", (red_reverse, None, b"A"), None),
-            ("a hidden cursor is not drawn", r"AB\e[1;1H\e[2 q\e[?25l", (DEFAULT, None, b"A"), None),
-            ("DECSTR returns to the display's cursor", r"AB\e[1;1H\e[2 q\e[!p", (DEFAULT, None, b"A"), (0, 0)),
-            ("RIS returns to the display's cursor", r"\e[2 q\ecAB\e[1;1H", (DEFAULT, None, b"A"), (0, 0)),
+    def test_cursor_style_is_the_shape_of_the_canvas_cursor(self) -> None:
+        """Give the canvas cursor the shape DECSCUSR set, which the display draws, until DECSTR or RIS.
+
+        The cell under the cursor is drawn as it is, since the display draws the cursor.
+        """
+        for label, data, cursor, shape in (
+            ("no shape before a DECSCUSR", r"AB\e[1;1H", (0, 0), None),
+            ("a steady block", r"AB\e[1;1H\e[2 q", (0, 0), "block"),
+            ("0 asks for the display's default shape", r"AB\e[1;1H\e[2 q\e[0 q", (0, 0), None),
+            ("a blinking underline", r"AB\e[1;1H\e[3 q", (0, 0), "blinking underline"),
+            ("a steady bar", r"AB\e[1;1H\e[6 q", (0, 0), "bar"),
+            ("a style past 6 is ignored", r"AB\e[1;1H\e[4 q\e[7 q", (0, 0), "underline"),
+            ("a hidden cursor", r"AB\e[1;1H\e[2 q\e[?25l", None, None),
+            ("DECSTR gives the display's shape back", r"AB\e[1;1H\e[2 q\e[!p", (0, 0), None),
+            ("RIS gives the display's shape back", r"\e[2 q\ecAB\e[1;1H", (0, 0), None),
         ):
             with self.subTest(label):
                 self.restart(10, 3)
                 self.write(data)
                 self.term.wait_and_feed()
                 canvas = self.term.render(self.termsize, focus=True)
-                self.assertEqual(next(iter(canvas.content()))[0], cell)
+                self.assertEqual(next(iter(canvas.content()))[0], (DEFAULT, None, b"A"))
                 self.assertEqual(canvas.cursor, cursor)
-        # out of focus no cursor is drawn
+                self.assertEqual(canvas.cursor_shape, shape)
+        # with a cursor color the canvas draws the cursor itself, also when OSC 12 or OSC 112 is the last output
+        self.restart(10, 3, term="xterm-256color")
+        self.write(r"AB\e[1;1H\e[6 q\e]12;rgb:00/ff/00" + "\x07")
+        self.term.wait_and_feed()
+        self.assertIsNone(self.term.render(self.termsize, focus=True).cursor)
+        self.write(r"\e]112" + "\x07")
+        self.term.wait_and_feed()
+        canvas = self.term.render(self.termsize, focus=True)
+        self.assertEqual((canvas.cursor, canvas.cursor_shape), ((0, 0), "bar"))
+        # out of focus there is no cursor
         self.restart(10, 3)
         self.write(r"AB\e[1;1H\e[2 q")
         self.term.wait_and_feed()
-        self.assertEqual(next(iter(self.term.render(self.termsize, focus=False).content()))[0], (DEFAULT, None, b"A"))
+        self.assertIsNone(self.term.render(self.termsize, focus=False).cursor)
 
     def test_redefined_entries_keep_the_other_slots(self) -> None:
         """A palette entry beside a 24-bit color keeps its slot, and becomes the exact value OSC 4 gives it."""
@@ -201,7 +200,7 @@ class TermCharsetsAndCellsTest(TermTestBase):
                 "\\e[4mA\\e[0mB\\e[4 q",
                 urwid.AttrSpec("default", "default"),
             ),
-            ("reverse video after OSC 112", "AB\\e]112\x07", urwid.AttrSpec("default,standout", "default")),
+            ("the display's cursor again after OSC 112", "AB\\e]112\x07", urwid.AttrSpec("default", "default")),
         ):
             with self.subTest(label):
                 self.restart(10, 3, term="xterm-256color")
@@ -314,13 +313,14 @@ class TermCharsetsAndCellsTest(TermTestBase):
             self.resize(11, 3)
             self.assertEqual(self.read(), b"A" * 10, "a resize cutting a wide character in half leaves no half")
 
-            self.restart(12, 3)
-            self.write(rf"{wide}\e[D\e[2 q".encode().decode("iso8859-1"))
+            # the canvas draws the cursor itself in the color OSC 12 sets
+            self.restart(12, 3, term="xterm-256color")
+            self.write((rf"{wide}\e[D\e[2 q\e]12;rgb:00/ff/00" + "\x07").encode().decode("iso8859-1"))
             self.term.wait_and_feed()
             first = next(iter(self.term.render(self.termsize, focus=True).content()))[0]
             self.assertEqual(
                 first,
-                (urwid.AttrSpec("default,standout", "default"), None, wide.encode()),
+                (urwid.AttrSpec("#00ff00,standout", "default", 2**24), None, wide.encode()),
                 "the cursor on the second half is drawn on the first",
             )
 

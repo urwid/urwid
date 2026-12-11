@@ -83,6 +83,7 @@ alternate scroll (mode 1007)   YES [9]_    no
 underline styles and color     YES [10]_   no
 bell                           YES [11]_   YES [11]_
 task progress (OSC 9;4)        YES [12]_   no
+cursor shape (DECSCUSR)        YES [13]_   no
 ============================== =========== ==============
 
 .. [1] if the terminfo entry exists and the TERM environment variable is set
@@ -102,6 +103,8 @@ task progress (OSC 9;4)        YES [12]_   no
 .. [11] with ``bell()`` while the screen runs; the terminal decides whether it sounds or flashes
 .. [12] with :meth:`display.raw.Screen.set_progress`, on terminals that show OSC 9;4 in the tab or the taskbar,
        such as Windows Terminal
+.. [13] with :attr:`Canvas.cursor_shape` or :meth:`display.raw.Screen.set_cursor_shape`, see
+       :ref:`the custom widgets section <custom-widgets-cursor>`
 
 
 .. _raw-screen-options:

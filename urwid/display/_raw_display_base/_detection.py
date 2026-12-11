@@ -213,7 +213,9 @@ def _is_linux_console(term: str) -> bool:
 
 
 def _rejects_osc(term: str) -> bool:
-    """Tell whether the terminal a TERM value names cannot take a window title, clipboard or progress sequence.
+    """Tell whether the terminal a TERM value names cannot take the screen's optional sequences.
+
+    These are the window title, the clipboard, the task progress and the cursor shape.
 
     The Linux virtual console reads only its own palette sequences and prints the others as text.
     fbterm has neither a window title nor a clipboard.

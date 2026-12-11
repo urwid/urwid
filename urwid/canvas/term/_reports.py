@@ -157,7 +157,8 @@ class _ReportsCanvas(_EditingCanvas):
             case b" q":
                 # DECSCUSR: the cursor style
                 style = self.modes.cursor_style
-                setting = f"{_DEFAULT_CURSOR_STYLE if style is None else style:d} q"
+                # 0 is reported as 1, as xterm reports it
+                setting = f"{_DEFAULT_CURSOR_STYLE if style is None else max(style, 1):d} q"
             case _:
                 self.widget.respond(f"{DCS}0$r{ST}")
                 return

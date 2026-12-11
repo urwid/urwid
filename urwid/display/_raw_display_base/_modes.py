@@ -28,7 +28,7 @@ import re
 import time
 import typing
 
-from urwid import util
+from urwid import canvas, util
 from urwid.display import escape
 from urwid.display._raw_display_base._attributes import _AttributesScreen
 from urwid.display._raw_display_base._base import (
@@ -57,6 +57,8 @@ from urwid.display.common._screen import HANG_UP_ERRNOS
 
 if typing.TYPE_CHECKING:
     from collections.abc import Hashable, Mapping
+
+    from urwid.canvas import CursorShape
 
     _MouseInput = tuple[str, int, int, int]
     _CursorPosition = tuple[typing.Literal["cursor position"], int, int]
@@ -92,6 +94,10 @@ _PROBE_BACKGROUND: typing.Final = f"{escape.CSI}48:2::{':'.join(map(str, _PROBE_
 _TITLE_CONTROLS = re.compile("[\x00-\x1f\x7f-\x9f]")
 # the sequence that removes the progress set_progress() showed
 _PROGRESS_REMOVE: typing.Final = f"{escape.SET_PROGRESS}0;0{escape.ST}"
+# DECSCUSR 0: the terminal's own cursor shape again
+_CURSOR_SHAPE_RESET: typing.Final = f"{escape.CSI}0 q"
+# the DECSCUSR number of each cursor shape
+_DECSCUSR_NUMBERS: typing.Final = {shape: number for number, shape in enumerate(canvas.CURSOR_SHAPES, start=1)}
 # C0 and C1 control characters and DEL, except tab and line feed:
 # in printed lines they would move the cursor or start a sequence
 _PRINTED_CONTROLS = re.compile("[\x00-\x08\x0b-\x1f\x7f-\x9f]")
@@ -634,7 +640,8 @@ class _ModesScreen(_AttributesScreen):  # pylint: disable=abstract-method  # a p
         It serves a program that gives up waiting for the thread that runs the screen, and so writes the sequences
         to the terminal itself.
         The sequences restore what the screen changed: the modes it set, the keyboard protocol, the palette entries,
-        the title on the terminal's title stack, the progress shown in the tab or the taskbar and the alternate screen.
+        the title on the terminal's title stack, the progress shown in the tab or the taskbar, the cursor shape and the
+        alternate screen.
         They also show the cursor again.
         Nothing in the screen changes, so a later :meth:`stop` still writes them.
         The terminal settings (termios), the signal handlers and what the console API sets on Windows, such as a
@@ -673,6 +680,8 @@ class _ModesScreen(_AttributesScreen):  # pylint: disable=abstract-method  # a p
             parts.append(self._saved_title_sequence())
         if self._progress_shown:
             parts.append(_PROGRESS_REMOVE)
+        if self._drawn_cursor_shape:
+            parts.append(_CURSOR_SHAPE_RESET)
         parts.extend((escape.MOUSE_TRACKING_OFF, self._restore_buffer_sequence()))
         return "".join(parts)
 
@@ -852,6 +861,7 @@ class _ModesScreen(_AttributesScreen):  # pylint: disable=abstract-method  # a p
         self._modified_palette_entries.clear()
         self._title_saved = False
         self._progress_shown = False
+        self._drawn_cursor_shape = 0
         self._alternate_buffer = False
         self._start_complete = False
         self._setup_G1_done = False
@@ -1048,6 +1058,42 @@ class _ModesScreen(_AttributesScreen):  # pylint: disable=abstract-method  # a p
             return
         self._progress_shown = False
         self.write(_PROGRESS_REMOVE)
+        self.flush()
+
+    def set_cursor_shape(self, shape: CursorShape | None) -> None:
+        """Set the cursor shape for a cursor whose canvas does not give one, from the next draw on.
+
+        A widget gives its cursor a shape through :attr:`Canvas.cursor_shape`, and that shape wins.
+        The screen writes DECSCUSR (``CSI Ps SP q``) when the shape of the cursor it draws changes,
+        and gives the terminal its own shape back (``CSI 0 SP q``) when it stops.
+        A terminal without DECSCUSR keeps its own shape.
+        Nothing is sent to the Linux virtual console, fbterm or a ``dumb`` terminal outside Windows.
+
+        :param shape: one of :data:`urwid.canvas.CURSOR_SHAPES`, or None for the terminal's own shape.
+        :raises ValueError: *shape* is none of the shapes.
+        """
+        if shape is not None and shape not in canvas.CURSOR_SHAPES:
+            raise ValueError(f"Unknown cursor shape {shape!r}; expected one of {canvas.CURSOR_SHAPES}")
+        self._cursor_shape = shape
+
+    def _cursor_shape_sequence(self, shape: CursorShape | None) -> tuple[str, int]:
+        """Return what draws the cursor in *shape*, and the DECSCUSR number the terminal then has.
+
+        *shape* is the canvas cursor's own shape, and None leaves it to :meth:`set_cursor_shape`.
+        The sequence is empty when the terminal already has the shape, or cannot take the sequence.
+        """
+        shape = shape or self._cursor_shape
+        if _rejects_osc(self.term):
+            return "", self._drawn_cursor_shape
+        number = 0 if shape is None else _DECSCUSR_NUMBERS[shape]
+        return ("" if number == self._drawn_cursor_shape else f"{escape.CSI}{number:d} q"), number
+
+    def _restore_cursor_shape(self) -> None:
+        """Give the terminal back its own cursor shape, when the screen changed it."""
+        if not self._drawn_cursor_shape:
+            return
+        self._drawn_cursor_shape = 0
+        self.write(_CURSOR_SHAPE_RESET)
         self.flush()
 
     def bell(self) -> None:
