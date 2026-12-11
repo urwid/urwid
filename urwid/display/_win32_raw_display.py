@@ -478,6 +478,8 @@ class Screen(_raw_display_base.Screen):
             event_loop.remove_alarm(self._input_timeout)
             self._input_timeout = None
 
+        self._cancel_status_reply_alarm()
+
     def hook_event_loop(
         self,
         event_loop: EventLoop,
