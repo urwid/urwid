@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import enum
 import functools
+import operator
 import re
 import typing
 
@@ -89,8 +90,10 @@ SET_CLIPBOARD: typing.Final = f"{OSC}52;c;"
 # ConEmu's progress of a task, which Windows Terminal and other terminals show in the tab or the taskbar:
 # OSC 9 ; 4 ; state ; percent ST, state 0 removing it
 SET_PROGRESS: typing.Final = f"{OSC}9;4;"
+#: the progress states a screen shows
+ProgressState: typing.TypeAlias = typing.Literal["normal", "error", "indeterminate", "paused"]
 #: the progress each OSC 9;4 state number sets, None removing it
-PROGRESS_STATES: typing.Final[tuple[typing.Literal["normal", "error", "indeterminate", "paused"] | None, ...]] = (
+PROGRESS_STATES: typing.Final[tuple[ProgressState | None, ...]] = (
     None,
     "normal",
     "error",
@@ -99,6 +102,32 @@ PROGRESS_STATES: typing.Final[tuple[typing.Literal["normal", "error", "indetermi
 )
 #: the highest percent of an OSC 9;4 progress
 PROGRESS_MAX: typing.Final = 100
+
+
+def _checked_progress(state: ProgressState | None, percent: int) -> tuple[ProgressState, int] | None:
+    """Return the progress *state* and *percent* stand for.
+
+    None stands for no progress, and ``"indeterminate"`` ignores *percent* and gives 0.
+
+    :returns: ``(state, percent)``, or None for no progress.
+    :raises TypeError: *percent* is not an integer, for a state that takes it.
+    :raises ValueError: *percent* is outside 0 to 100, for a state that takes it.
+        Also raised when *state* is none of the states.
+    """
+    match state:
+        case None:
+            return None
+        case "indeterminate":
+            return state, 0
+        case "normal" | "error" | "paused":
+            # a ratio times 100 is a float, which a screen cannot show, so it is refused before it is kept
+            percent = operator.index(percent)
+            if not 0 <= percent <= PROGRESS_MAX:
+                raise ValueError(f"The progress percent must be from 0 to {PROGRESS_MAX}, not {percent!r}")
+            return state, percent
+        case _:
+            # a caller without type checking can pass any string
+            raise ValueError(f"Unknown progress state {state!r}")
 
 
 class PrivateMode(enum.StrEnum):

@@ -5,3 +5,12 @@
 /* The pointer on the screen goes to the application, not to scrolling or zooming the page. */
 /* It also cannot start a text selection, which a drag inside the application would otherwise do. */
 #text { touch-action: none; user-select: none; }
+
+/* The visual bell: the screen area flashes once. */
+#text.bell { animation: urwid-bell 0.15s; }
+@keyframes urwid-bell { from, to { filter: invert(1); } }
+
+/* The progress of a task, in the status line. */
+#progress { vertical-align: middle; }
+#progress.error { accent-color: #c00; }
+#progress.paused { accent-color: #c90; }

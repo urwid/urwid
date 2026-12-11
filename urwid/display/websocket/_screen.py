@@ -14,12 +14,15 @@ import typing
 from urwid.display import _browser
 from urwid.display._browser import BrowserScreen, is_key_name
 from urwid.display._browser._render import _MODIFIERS
+from urwid.display.common import PixelMouseEvent
+from urwid.display.escape import _checked_progress
 from urwid.event_loop.abstract_loop import ExitMainLoop
 
 if typing.TYPE_CHECKING:
     from collections.abc import Callable, Mapping
 
     from urwid.canvas import Canvas
+    from urwid.display.escape._sequences import ProgressState
     from urwid.event_loop import EventLoop
 
 __all__ = (
@@ -179,6 +182,7 @@ class Screen(BrowserScreen):
         max_rows: int = MAX_ROWS,
         focus_reporting: bool = False,
         color_scheme_reporting: bool = False,
+        mouse_pixels: bool = False,
     ) -> None:
         """Initialize an unstarted screen that sends through *transport*.
 
@@ -191,6 +195,8 @@ class Screen(BrowserScreen):
             when the page's window gains or loses the keyboard focus.
         :param color_scheme_reporting: pass ``("color scheme", "dark")`` or ``("color scheme", "light")``
             to the main loop when the page connects and when the browser's colour scheme changes.
+        :param mouse_pixels: pass mouse events as :class:`~urwid.display.PixelMouseEvent`,
+            with the position of the pointer inside its cell in pixels.
         :raises ValueError: *cols*, *rows*, *max_cols* or *max_rows* is less than 1.
         """
         super().__init__()
@@ -213,8 +219,16 @@ class Screen(BrowserScreen):
         self._mouse_tracking = False
         self._focus_reporting = focus_reporting
         self._color_scheme_reporting = color_scheme_reporting
+        self._mouse_pixels = mouse_pixels
+        # the width and height of a character cell in pixels, as the page reported them last
+        self._cell_size: tuple[int, int] | None = None
+        # the progress set_progress() asked for, shown while the screen runs
+        self._progress: tuple[ProgressState, int] | None = None
         # the window title set_title() asked for, shown while the screen runs
         self._title: str | None = None
+        # whether the page shows a title and a progress the screen sent, which a start without them removes
+        self._title_shown = False
+        self._progress_shown = False
         # the alarm that hands the pending input to the main loop, while one is scheduled
         self._delivery: typing.Any = None
         self._closed = False
@@ -223,6 +237,16 @@ class Screen(BrowserScreen):
     def closed(self) -> bool:
         """Return whether :meth:`close` has ended the session."""
         return self._closed
+
+    @property
+    def cell_size(self) -> tuple[int, int] | None:
+        """Return the width and height of a character cell in pixels.
+
+        It is None until the page reports them.
+        The page reports them when it connects, and again when they change, such as when the page is zoomed.
+        A browser lays out a cell in fractions of a pixel, and the page rounds them.
+        """
+        return self._cell_size
 
     def get_cols_rows(self) -> tuple[int, int]:
         """Return the size the page reported last, or the size given to the constructor.
@@ -237,11 +261,13 @@ class Screen(BrowserScreen):
     def _start(self, *args: typing.Any, **kwargs: typing.Any) -> None:
         """Send every row on the next draw, since the page may show rows the screen no longer knows.
 
-        The page shows the title :meth:`set_title` asked for.
+        The page shows the title :meth:`set_title` and the progress :meth:`set_progress` asked for.
         """
         self.clear()
-        if self._title is not None:
-            self._send_title(self._title)
+        if self._title is not None or self._title_shown:
+            self._send_title()
+        if self._progress is not None or self._progress_shown:
+            self._send_progress()
 
     def set_title(self, title: str | None) -> None:
         """Set the title of the page, which the browser shows in its tab or window.
@@ -255,16 +281,85 @@ class Screen(BrowserScreen):
         """
         self._title = title
         if self.started:
-            self._send_title(title)
+            self._send_title()
 
-    def _send_title(self, title: str | None) -> None:
-        """Ask the page to show *title*, or its own title for None.
+    def _send_title(self) -> None:
+        """Ask the page to show the title :meth:`set_title` asked for, or its own title."""
+        self._send({"type": "title", "title": self._title})
+        self._title_shown = self._title is not None and not self._closed
+
+    def bell(self) -> None:
+        """Flash the screen area of the page, as a terminal's visual bell does.
+
+        :raises RuntimeError: the screen is not running.
+        """
+        if not self.started:
+            raise RuntimeError("Start the screen before ringing the bell")
+        self._send({"type": "bell"})
+
+    def notify(self, title: str, body: str = "") -> None:
+        """Show a desktop notification with *title* and *body*, through the browser.
+
+        The browser shows it only on a page served over HTTPS or from ``localhost``,
+        and only with the user's permission.
+        The page asks for the permission at the next key press or click after a notification,
+        because a browser asks only after a user action.
+        Then it shows the latest notification that waited for it.
+        Without the permission nothing is shown.
+
+        :param title: the title of the notification.
+        :param body: its text, ``""`` for a notification with a title only.
+        :raises RuntimeError: the screen is not running.
+        """
+        if not self.started:
+            raise RuntimeError("Start the screen before sending a notification")
+        self._send({"type": "notify", "title": title, "body": body})
+
+    def copy_to_clipboard(self, text: str) -> None:
+        """Copy *text* to the system clipboard through the browser.
+
+        The browser copies it only on a page served over HTTPS or from ``localhost``,
+        and only shortly after a key press or a click on the page, such as the one the application acts on.
+        Otherwise nothing is copied.
+
+        :raises RuntimeError: the screen is not running.
+        """
+        if not self.started:
+            raise RuntimeError("Start the screen before copying to the clipboard")
+        self._send({"type": "clipboard", "text": text})
+
+    def set_progress(self, state: ProgressState | None, *, percent: int = 0) -> None:
+        """Show the progress of a task as a bar in the page's status line.
+
+        The progress is shown while the screen runs.
+        One set before :meth:`start` is shown when the screen starts.
+        The page removes it when the connection closes.
+
+        :param state: ``"normal"``, ``"error"`` or ``"paused"`` with *percent*, ``"indeterminate"`` for a task whose
+            progress is not known, or None to remove the progress.
+        :param percent: how much of the task is done, from 0 to 100; ``"indeterminate"`` and None ignore it.
+        :raises TypeError: *percent* is not an integer, for a state that takes it.
+        :raises ValueError: *percent* is outside 0 to 100, for a state that takes it.
+            Also raised when *state* is none of the states.
+        """
+        self._progress = _checked_progress(state, percent)
+        if self.started:
+            self._send_progress()
+
+    def _send_progress(self) -> None:
+        """Ask the page to show the progress :meth:`set_progress` asked for, or to remove it."""
+        state, percent = (None, 0) if self._progress is None else self._progress
+        self._send({"type": "progress", "state": state, "percent": percent})
+        self._progress_shown = self._progress is not None and not self._closed
+
+    def _send(self, command: dict[str, object]) -> None:
+        """Send *command* to the page as a JSON object.
 
         Nothing is sent once the session is closed.
         """
         if self._closed:
             return
-        self._transport.send(json.dumps({"type": "title", "title": title}))
+        self._transport.send(json.dumps(command))
 
     def set_mouse_tracking(self, enable: bool = True) -> None:
         """Pass the mouse events the page sends to the main loop, or drop them.
@@ -329,13 +424,19 @@ class Screen(BrowserScreen):
           after the modifiers ``"shift "``, ``"meta "`` and ``"ctrl "`` in that order.
         - ``{"type": "resize", "cols": <int>, "rows": <int>}`` with both sizes at least 1.
           A size above the screen's *max_cols* or *max_rows* is reduced to that limit.
+        - ``{"type": "cell size", "width": <int>, "height": <int>}`` with both at least 1,
+          sent when the page connects and when the size of a character cell changes; it sets :attr:`cell_size`.
         - ``{"type": "mouse", "event": <name>, "button": <int>, "col": <int>, "row": <int>}``,
+          optionally with ``"x": <int>, "y": <int>``,
           where the name is ``"mouse press"``, ``"mouse release"`` or ``"mouse drag"``
           after the same modifiers as a key name,
           the button is 1 to 9 as :class:`~urwid.MouseButton` numbers them,
-          and the column and row are at least 0.
+          the column and row are at least 0,
+          and *x* and *y* are the pixels from the left and the top edge of the cell, at least 0;
+          an offset beyond the cell size the page reported is moved to the cell's last pixel.
           A position outside the screen is moved to its nearest edge.
           It reaches the main loop as an ``(event, button, col, row)`` tuple,
+          or as a :class:`~urwid.display.PixelMouseEvent` with *mouse_pixels* when the message has *x* and *y*,
           and is dropped while mouse tracking is off.
           A drag replaces a drag of the same button that still waits for the main loop,
           and a wheel press is dropped while ``MAX_PENDING_INPUT`` inputs wait,
@@ -377,13 +478,17 @@ class Screen(BrowserScreen):
                 max_cols, max_rows = self._max_size
                 self._size = (min(cols, max_cols), min(rows, max_rows))
                 self._resize_sizes.append(self._size)
+            case {"type": "cell size", "width": int() as width, "height": int() as height} if len(data) == 3:
+                if isinstance(width, bool) or isinstance(height, bool) or width < 1 or height < 1:
+                    raise InvalidMessageError("cell size must be positive integers")
+                self._cell_size = (width, height)
             case {
                 "type": "mouse",
                 "event": str() as event,
                 "button": int() as button,
                 "col": int() as col,
                 "row": int() as row,
-            } if len(data) == 5:
+            } if len(data) == 5 or (len(data) == 7 and "x" in data and "y" in data):
                 name = event
                 for modifier in _MODIFIERS:
                     name = name.removeprefix(modifier)
@@ -394,10 +499,21 @@ class Screen(BrowserScreen):
                     raise InvalidMessageError("mouse button must be an integer from 1 to 9")
                 if col < 0 or row < 0:
                     raise InvalidMessageError("mouse position must be non-negative integers")
+                offset = (data.get("x"), data.get("y"))
+                if len(data) == 7 and not all(
+                    isinstance(value, int) and not isinstance(value, bool) and value >= 0 for value in offset
+                ):
+                    raise InvalidMessageError("mouse pixel offset must be non-negative integers")
                 if not self._mouse_tracking:
                     return
                 cols, rows = self._size
-                mouse = (event, button, min(col, cols - 1), min(row, rows - 1))
+                mouse: tuple[str, int, int, int] = (event, button, min(col, cols - 1), min(row, rows - 1))
+                if self._mouse_pixels and len(data) == 7:
+                    x, y = typing.cast("tuple[int, int]", offset)
+                    # inside the cell, as on the raw display, whatever a page sent
+                    if self._cell_size is not None:
+                        x, y = min(x, self._cell_size[0] - 1), min(y, self._cell_size[1] - 1)
+                    mouse = PixelMouseEvent(*mouse, pixel_offset=(x, y))
                 # a queued key name never starts with the (event, button) pair
                 if name == "mouse drag" and self._pending and self._pending[-1][:2] == (event, button):
                     self._pending[-1] = mouse
@@ -417,6 +533,9 @@ class Screen(BrowserScreen):
         if self._closed:
             return
         self._closed = True
+        # the page is gone with the connection
+        self._title_shown = False
+        self._progress_shown = False
         self._pending = []
         self._resize_sizes = []
         self._transport.close()

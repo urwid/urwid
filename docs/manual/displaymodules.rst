@@ -532,8 +532,8 @@ screen, give the same ``max_cols`` and ``max_rows`` to the
 
 Every session is a live connection.
 There are no files, pipes or session tokens on the server.
-The screen accepts only the messages its page script sends: a known key name, a window size, a mouse event,
-a focus change or a color scheme, in a message of limited length.
+The screen accepts only the messages its page script sends: a known key name, a window size, a cell size,
+a mouse event, a focus change or a color scheme, in a message of limited length.
 :exc:`ExitMainLoop` raised by an input handler ends only the session it was raised in.
 
 The page reports mouse presses, releases and drags on the screen, and the scroll
@@ -554,8 +554,23 @@ The screen takes these terminal features over to the page:
 * With ``color_scheme_reporting=True`` the screen sends ``('color scheme', 'dark')`` or
   ``('color scheme', 'light')`` from the browser's ``prefers-color-scheme`` setting when the page connects and when
   the setting changes, as the raw display does, see :ref:`color-scheme`.
+* :meth:`display.websocket.Screen.bell` flashes the screen area of the page, as a terminal's visual bell does.
+* :meth:`display.websocket.Screen.notify` shows a desktop notification through the browser.
+  The browser shows it only on a page served over HTTPS or from ``localhost``, and only with the user's
+  permission, which the page asks for at the next key press or click after a notification.
+  Then it shows the latest notification that waited for the permission.
+* :meth:`display.websocket.Screen.copy_to_clipboard` copies text to the system clipboard.
+  The browser copies only on a page served over HTTPS or from ``localhost``, shortly after a key press or a click.
+* :meth:`display.websocket.Screen.set_progress` shows the progress of a task as a bar in the page's status line,
+  with the states of the raw display's progress.
+* :attr:`display.websocket.Screen.cell_size` is the size of a character cell in pixels, which the page reports.
+  With ``mouse_pixels=True`` each mouse event arrives as a :class:`~urwid.display.PixelMouseEvent`,
+  with the position of the pointer inside its cell, see :ref:`mouse-pixels`.
 
-Both reports are off by default, because code written for key names and mouse events does not expect them.
+The focus and color scheme reports and the pixel offsets are off by default,
+because code written for key names and plain mouse events does not expect them.
+The websocket_tornado.py_ example below uses the title, the reports, the bell, notifications, the clipboard and
+the progress.
 
 The page has no inline script or style, so it works under a strict ``Content-Security-Policy``.
 The screen itself does no access control.

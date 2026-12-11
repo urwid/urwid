@@ -76,7 +76,8 @@ WebSocket display
 .. module:: urwid.display.websocket
 
 .. autoclass:: Screen
-    :members: feed, close, closed, set_title, set_cursor_shape
+    :members: feed, close, closed, set_title, set_cursor_shape, bell, notify, copy_to_clipboard, set_progress,
+        cell_size
 
 .. autoclass:: Transport
     :members:

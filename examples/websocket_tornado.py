@@ -101,6 +101,7 @@ import stat
 import sys
 import tempfile
 import time
+import types
 import typing
 import urllib.parse
 from contextlib import suppress
@@ -112,10 +113,10 @@ import tornado.websocket
 
 import urwid
 import urwid.display.websocket as urwid_websocket
-from urwid.display.themes import monokai_dark
+from urwid.display.themes import monokai_dark, monokai_light
 
 if typing.TYPE_CHECKING:
-    from collections.abc import Sequence
+    from collections.abc import Callable, Sequence
 
 LOG: typing.Final = logging.getLogger("websocket_tornado")
 
@@ -142,15 +143,23 @@ MAX_FAILURES_TOTAL: typing.Final = 100
 # Tornado caps the timeout at the interval
 PING_TIMEOUT: typing.Final = 20.0
 
-# The dark Monokai theme: (name, 16-color fg, 16-color bg, monochrome settings, foreground role, background role).
-PALETTE: typing.Final = monokai_dark.THEME.palette(
-    [
-        ("body", "light gray", "black", None, "@text", "@background"),
-        ("header", "black", "dark green", "standout", "@background", "@green"),
-        ("button", "light gray", "black", None, "@panel_text", "@panel"),
-        ("button focus", "black", "dark cyan", "standout", "@background", "@cyan"),
-    ]
+# The palette entries: (name, 16-color fg, 16-color bg, monochrome settings, foreground role, background role).
+PALETTE_ENTRIES: typing.Final = (
+    ("body", "light gray", "black", None, "@text", "@background"),
+    ("header", "black", "dark green", "standout", "@background", "@green"),
+    ("button", "light gray", "black", None, "@panel_text", "@panel"),
+    ("button focus", "black", "dark cyan", "standout", "@background", "@cyan"),
 )
+# The Monokai theme in the browser's color scheme, which the page reports when it connects and when it changes.
+PALETTES: typing.Final = types.MappingProxyType(
+    {
+        "dark": monokai_dark.THEME.palette(PALETTE_ENTRIES),
+        "light": monokai_light.THEME.palette(PALETTE_ENTRIES),
+    }
+)
+# The steps of the progress the Progress button advances, and a full bar, in percent.
+PROGRESS_STEP: typing.Final = 25
+PROGRESS_FULL: typing.Final = 100
 
 
 @dataclasses.dataclass(frozen=True, slots=True, weakref_slot=True)
@@ -578,11 +587,29 @@ class SessionHandler(tornado.websocket.WebSocketHandler):  # pylint: disable=abs
             Connection(self),
             max_cols=self.config.max_cols,
             max_rows=self.config.max_rows,
+            focus_reporting=True,
+            color_scheme_reporting=True,
         )
+        widget, focus_line = build_widget(self.screen)
+        screen = self.screen
+
+        def take_reports(keys: list[typing.Any], _raw: list[int]) -> list[typing.Any]:
+            """Follow the color scheme and show the focus; pass every other input on."""
+            for key in keys:
+                match key:
+                    case ("color scheme", scheme):
+                        screen.register_palette(PALETTES[scheme], replace=True)
+                    case "focus in" | "focus out":
+                        focus_line.set_text(
+                            f"The browser window has {'the' if key == 'focus in' else 'lost the'} focus."
+                        )
+            return [key for key in keys if key[:1] != ("color scheme",) and key not in {"focus in", "focus out"}]
+
         self.main_loop = urwid.MainLoop(
-            build_widget(),
-            PALETTE,
+            widget,
+            PALETTES["dark"],
             screen=self.screen,
+            input_filter=take_reports,
             # the IOLoop is shared by every session, so an error here ends this session only
             event_loop=urwid.GuardedEventLoop(urwid.TornadoEventLoop(), self._on_application_error),
         )
@@ -633,25 +660,44 @@ class SessionHandler(tornado.websocket.WebSocketHandler):  # pylint: disable=abs
         self.idle_timer = io_loop.call_later(self.config.idle_timeout, self.close, 1000, "idle timeout")
 
 
-def build_widget() -> urwid.Widget:
-    """Return the widget of one session.
+def build_widget(screen: urwid_websocket.Screen) -> tuple[urwid.Widget, urwid.Text]:
+    """Return the widget of one session, and the line that shows whether the browser window has the focus.
 
+    The name typed becomes the title of the browser tab.
+    The buttons ring the bell, send a desktop notification, copy the name, and advance a progress bar.
     Selecting :guilabel:`Exit` raises :exc:`urwid.ExitMainLoop`, which ends this session only.
     """
     reply = urwid.Text("")
+    focus_line = urwid.Text("")
     name = urwid.Edit("What is your name? ")
+    progress = 0
 
     def on_name_change(edit: urwid.Edit, _old_text: str) -> None:
         reply.set_text(f"Nice to meet you, {edit.edit_text}." if edit.edit_text else "")
+        screen.set_title(f"{edit.edit_text} - {TITLE}" if edit.edit_text else None)
+
+    def on_progress(_button: urwid.Button) -> None:
+        nonlocal progress
+        progress = 0 if progress >= PROGRESS_FULL else progress + PROGRESS_STEP
+        screen.set_progress("normal" if progress else None, percent=progress)
 
     def on_exit(_button: urwid.Button) -> typing.NoReturn:
         raise urwid.ExitMainLoop
 
     urwid.connect_signal(name, "postchange", on_name_change)
-    exit_button = urwid.AttrMap(urwid.Button("Exit", on_exit), "button", "button focus")
-    body = urwid.ListBox(urwid.SimpleFocusListWalker([name, reply, urwid.Divider(), exit_button]))
+    actions: tuple[tuple[str, Callable[[urwid.Button], object]], ...] = (
+        ("Bell", lambda _button: screen.bell()),
+        ("Notify", lambda _button: screen.notify(TITLE, f"Hello, {name.edit_text or 'stranger'}.")),
+        ("Copy name", lambda _button: screen.copy_to_clipboard(name.edit_text)),
+        ("Progress", on_progress),
+        ("Exit", on_exit),
+    )
+    buttons = [urwid.AttrMap(urwid.Button(label, on_press), "button", "button focus") for label, on_press in actions]
+    body = urwid.ListBox(
+        urwid.SimpleFocusListWalker([name, reply, urwid.Divider(), *buttons, urwid.Divider(), focus_line])
+    )
     header = urwid.AttrMap(urwid.Text(f"{TITLE}: each browser tab is a session of its own"), "header")
-    return urwid.AttrMap(urwid.Frame(body, header=header), "body")
+    return urwid.AttrMap(urwid.Frame(body, header=header), "body"), focus_line
 
 
 def make_app(config: Config, sessions: set[SessionHandler]) -> tornado.web.Application:
