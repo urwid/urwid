@@ -38,6 +38,7 @@ from urwid.display._raw_display_base._base import (
     _ORIGIN_REQUEST_TIMEOUT,
     _ORIGIN_REQUESTS_LOST,
     _ColorProbe,
+    _MousePixels,
     _OriginRequestState,
 )
 from urwid.display._raw_display_base._detection import (
@@ -53,6 +54,7 @@ from urwid.display._raw_display_base._detection import (
 from urwid.display.common import (
     AttrSpec,
 )
+from urwid.display.common._mouse_event import PixelMouseEvent
 from urwid.display.common._screen import HANG_UP_ERRNOS
 
 if typing.TYPE_CHECKING:
@@ -145,8 +147,41 @@ class _ModesScreen(_AttributesScreen):  # pylint: disable=abstract-method  # a p
         if enable and self.modes.mouse_reporting is False:
             self._mouse_tracking_enabled = False
             return
-        self.write(escape.MOUSE_TRACKING_ON if enable else escape.MOUSE_TRACKING_OFF)
-        self._mouse_tracking_enabled = enable
+        if enable:
+            self.write(escape.MOUSE_TRACKING_ON)
+            self._mouse_tracking_enabled = True
+            self._enable_mouse_pixels()
+            return
+        sequence = escape.MOUSE_TRACKING_OFF
+        if self._mouse_pixels is not _MousePixels.OFF:
+            sequence = escape.PrivateMode.MOUSE_SGR_PIXEL_MODE.disable_seq + sequence
+        # before the write: a write that fails part way may still have turned the mode off
+        self._mouse_pixels = _MousePixels.OFF
+        self.write(sequence)
+        self._mouse_tracking_enabled = False
+
+    def _enable_mouse_pixels(self) -> None:
+        """Turn on the mouse reports in pixels while the mouse is tracked, when the application asked for them.
+
+        Mode 1016 is set after mode 1006, as a terminal without it would otherwise send X10 reports.
+        It is set only when the terminal reported both modes as recognised, and the cell size is known.
+        A cell size that only the reply to the text area query gives turns it on when that reply comes.
+        A DECRQM query follows it: the reports before its reply carry cells, and those after it pixels.
+        The caller flushes the output.
+        """
+        if not (
+            self._mouse_pixels_requested
+            and self._mouse_tracking_enabled
+            and self._mouse_pixels is _MousePixels.OFF
+            and self.modes.mouse_sgr_pixel_mode
+            and self.modes.mouse_sgr_mode is not False
+            and self.cell_size is not None
+        ):
+            return
+        mode = escape.PrivateMode.MOUSE_SGR_PIXEL_MODE
+        # before the write: a write that fails part way may still have turned the mode on
+        self._mouse_pixels = _MousePixels.CONFIRMING
+        self.write(mode.enable_seq + mode.query)
 
     # TermModes field -> the sequence that enables it, once confirmed supported from a sentinel.
     _PRIVATE_MODE_ENABLE_SEQUENCE: typing.ClassVar[Mapping[str, str]] = {
@@ -195,6 +230,8 @@ class _ModesScreen(_AttributesScreen):  # pylint: disable=abstract-method  # a p
             modes.append(escape.PrivateMode.COLOR_SCHEME_REPORTING)
         if self.modes.in_band_resize is None:
             modes.append(escape.PrivateMode.IN_BAND_RESIZE)
+        if self._mouse_pixels_requested and self.modes.mouse_sgr_pixel_mode is None:
+            modes.append(escape.PrivateMode.MOUSE_SGR_PIXEL_MODE)
         if self.modes.alternate_scroll is not None and self._alternate_scroll_reported is None:
             modes.append(escape.PrivateMode.ALTERNATE_SCROLL)
 
@@ -350,6 +387,8 @@ class _ModesScreen(_AttributesScreen):  # pylint: disable=abstract-method  # a p
           and sets the colour count it confirms.
         - A text area size reply counts while the text area query waits for its Primary DA reply,
           and sets the cell size, see `_send_text_area_query()`.
+        - The DECRPM reply for mode 1016 that follows turning the mode on ends the mouse reports in cells.
+          The mouse reports after it carry pixels, and become :class:`~urwid.display.PixelMouseEvent` items.
 
         The rendition probe is sent once the whole of *decoded_codes* is applied, when it can be, see
         `_send_color_probe()`.
@@ -358,8 +397,24 @@ class _ModesScreen(_AttributesScreen):  # pylint: disable=abstract-method  # a p
         logger = self.logger.getChild("terminal_reports")
         filtered: list[str | _MouseInput | _CursorPosition | _WindowSizeReport | _ColorSchemeReport] = []
         reports: list[tuple[str, int]] = []
+        # read once per call, and only for a mouse report in pixels
+        cell_size: tuple[int, int] | None = None
+        cols_rows = (0, 0)
         for item in decoded_codes:
             match item:
+                case ("private mode report", escape.PrivateMode.MOUSE_SGR_PIXEL_MODE, int() as value) if (
+                    self._mouse_pixels is _MousePixels.CONFIRMING
+                ):
+                    self._mouse_pixels = _MousePixels.ON if value in _DECRQM_SET_VALUES else _MousePixels.OFF
+                case (str() as event, int() as button, int() as x, int() as y) if (
+                    self._mouse_pixels is _MousePixels.ON and "mouse" in event
+                ):
+                    if cell_size is None:
+                        if (cell_size := self.cell_size) is None:
+                            logger.debug(f"Dropped a mouse report in pixels with no cell size known: {item!r}")
+                            continue
+                        cols_rows = self._read_cols_rows()
+                    filtered.append(self._pixel_mouse_event(event, button, x, y, cell_size, cols_rows))
                 case ("private mode report", escape.PrivateMode.ALTERNATE_SCROLL, int() as value) if (
                     escape.PrivateMode.ALTERNATE_SCROLL in self._mode_queries_pending
                 ):
@@ -454,13 +509,38 @@ class _ModesScreen(_AttributesScreen):  # pylint: disable=abstract-method  # a p
                 self.write("".join(enable))
             if enable_in_band_resize:
                 self._set_in_band_resize(True)
-            if enable or enable_in_band_resize:
+            enable_mouse_pixels = "mouse_sgr_pixel_mode" in newly_supported and self._started
+            if enable_mouse_pixels:
+                self._enable_mouse_pixels()
+            if enable or enable_in_band_resize or enable_mouse_pixels:
                 self.flush()
 
         self._send_color_probe()
         self._send_default_color_query()
         self._send_text_area_query()
         return filtered
+
+    def _pixel_mouse_event(
+        self,
+        event: str,
+        button: int,
+        x: int,
+        y: int,
+        cell_size: tuple[int, int],
+        cols_rows: tuple[int, int],
+    ) -> PixelMouseEvent:
+        """Return the mouse event at the cell that holds pixel (*x*, *y*), with the pixel's offset inside that cell.
+
+        *x* and *y* count from 0, as the decoder made them from xterm's pixels, which count from 1.
+        A pixel past the last of the *cols_rows* columns or rows, such as in the window's padding, is in the last cell.
+        """
+        width, height = cell_size
+        cols, rows = cols_rows
+        # kitty 0.45 counts its pixels from 0, which the decoder makes -1
+        x, y = max(x, 0), max(y, 0)
+        col, row = max(min(x // width, cols - 1), 0), max(min(y // height, rows - 1), 0)
+        offset = min(x - col * width, width - 1), min(y - row * height, height - 1)
+        return PixelMouseEvent(event, button, col, row, pixel_offset=offset)
 
     def _set_reported_cell_size(self, width: int, height: int) -> None:
         """Take the cell size from a reply to the text area query, which gives *width* and *height* in pixels.
@@ -474,6 +554,9 @@ class _ModesScreen(_AttributesScreen):  # pylint: disable=abstract-method  # a p
         cols, rows = self._text_area_asked_for
         if width >= cols and height >= rows:
             self._reported_cell_size = width // cols, height // rows
+            if self._mouse_pixels is _MousePixels.OFF and self._mouse_tracking_enabled:
+                self._enable_mouse_pixels()
+                self.flush()
 
     def _send_text_area_query(self) -> None:
         """Ask the terminal for the size of its text area in pixels.
@@ -753,7 +836,10 @@ class _ModesScreen(_AttributesScreen):  # pylint: disable=abstract-method  # a p
                     if row is None or not 0 <= row <= last_row:
                         logger.debug(f"Dropped a mouse event outside the frame, or before its row is known: {code!r}")
                         continue
-                    result.append((event, button, x, row))
+                    if isinstance(code, PixelMouseEvent):
+                        result.append(PixelMouseEvent(event, button, x, row, pixel_offset=code.pixel_offset))
+                    else:
+                        result.append((event, button, x, row))
                 case _:
                     result.append(code)
         return result
@@ -826,6 +912,8 @@ class _ModesScreen(_AttributesScreen):  # pylint: disable=abstract-method  # a p
             parts.append(_PROGRESS_REMOVE)
         if self._drawn_cursor_shape:
             parts.append(_CURSOR_SHAPE_RESET)
+        if self._mouse_pixels is not _MousePixels.OFF:
+            parts.append(escape.PrivateMode.MOUSE_SGR_PIXEL_MODE.disable_seq)
         parts.extend((escape.MOUSE_TRACKING_OFF, self._restore_buffer_sequence()))
         return "".join(parts)
 
@@ -1005,6 +1093,7 @@ class _ModesScreen(_AttributesScreen):  # pylint: disable=abstract-method  # a p
         self._default_colors_stale = False
         self._text_area_query_pending = False
         self._color_probe = _ColorProbe.FINISHED
+        self._mouse_pixels = _MousePixels.OFF
         self._modified_palette_entries.clear()
         self._title_saved = False
         self._progress_shown = False

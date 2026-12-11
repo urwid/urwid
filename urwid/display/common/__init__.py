@@ -140,6 +140,7 @@ from urwid.display.common._css import _default_fg_rgb as _default_fg_rgb
 from urwid.display.common._css import _style_to_css as _style_to_css
 from urwid.display.common._css import _underline_css as _underline_css
 from urwid.display.common._css import attr_spec_to_css
+from urwid.display.common._mouse_event import PixelMouseEvent
 from urwid.display.common._screen import (
     INPUT_DESCRIPTORS_CHANGED,
     IS_WINDOWS,
@@ -188,6 +189,7 @@ __all__ = (
     "Hyperlink",
     "InputClosedError",
     "PaletteEntrySpecs",
+    "PixelMouseEvent",
     "RealTerminal",
     "ScreenError",
     "attr_spec_to_css",

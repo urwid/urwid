@@ -167,6 +167,7 @@ class Screen(_raw_display_base.Screen):
         erase_on_exit: bool = False,
         install_signal_handlers: bool = True,
         color_scheme_reporting: bool | None = False,
+        mouse_pixels: bool = False,
         suspend_dispatch: Callable[[SuspendRequest], object] | None = None,
     ) -> None:
         """Initialize a screen that directly prints escape codes to an output terminal.
@@ -213,6 +214,11 @@ class Screen(_raw_display_base.Screen):
             False (default) leaves the mode off.
             None auto-detects via DECRQM and enables it once confirmed supported;
             True enables it without probing.
+        :param mouse_pixels: read the mouse position in pixels where the terminal reports it
+            (DEC private mode 1016), so each mouse event is a :class:`~urwid.display.PixelMouseEvent`
+            with the position of the pointer inside its cell; see :ref:`mouse-pixels`.
+            The mode is turned on only when the terminal reports it, and only while the cell size is known.
+            False (default) reads cells, as every mouse event does.
         :param install_signal_handlers: whether the screen installs its ``SIGWINCH`` and ``SIGTSTP`` handlers.
             False leaves both signals to the application, and the screen then starts in any thread,
             since only the main thread can install a signal handler.
@@ -264,6 +270,7 @@ class Screen(_raw_display_base.Screen):
             alternate_buffer=alternate_buffer,
             erase_on_exit=erase_on_exit,
             color_scheme_reporting=color_scheme_reporting,
+            mouse_pixels=mouse_pixels,
         )
         self.gpm_mev: Popen[str] | None = None
         self.gpm_event_pending: bool = False

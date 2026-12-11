@@ -157,6 +157,8 @@ class PrivateMode(enum.StrEnum):
     # The urxvt encoding is recognised, but never turned on or used.
     # xterm's documentation advises against it, because a report looks like CSI Pn M, which is the delete-lines command.
     MOUSE_URXVT_MODE = "1015"
+    # SGR reports with the position in pixels instead of cells; a Terminal does not act on it.
+    MOUSE_SGR_PIXEL_MODE = "1016"
 
     # Reports and notifications the terminal sends in the input
     FOCUS_REPORTING = "1004"

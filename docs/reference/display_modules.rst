@@ -7,6 +7,8 @@ Display Modules
 
 .. autoclass:: urwid.display.PaletteEntrySpecs
 
+.. autoclass:: urwid.display.PixelMouseEvent
+
 RAW display
 -----------
 

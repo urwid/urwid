@@ -116,6 +116,17 @@ class _ColorProbe(enum.Enum):
     FINISHED = enum.auto()
 
 
+class _MousePixels(enum.Enum):
+    """Whether the mouse reports carry pixels (DEC private mode 1016), as the screen switched the mode."""
+
+    #: the mode is off, so the reports carry cells
+    OFF = enum.auto()
+    #: the mode was switched on, and the DECRPM reply that ends the reports in cells has not arrived
+    CONFIRMING = enum.auto()
+    #: the terminal reported the mode set, so the reports after that reply carry pixels
+    ON = enum.auto()
+
+
 # the first column (from 0) the screen asks for the cursor position from: a reply from columns 1 to 16 of row 1 has
 # the form of F3 with modifiers up to super, which the key decoder reads as a key
 _ORIGIN_REQUEST_COLUMN: typing.Final = 16
@@ -179,6 +190,8 @@ class TermModes:
     synchronized_output: bool | None = None
     grapheme_clustering: bool | None = None
     in_band_resize: bool | None = None
+    # Queried only for Screen(mouse_pixels=True), and set from its reply.
+    mouse_sgr_pixel_mode: bool | None = None
     # Set by Screen(alternate_scroll=...) only: None leaves the mode to the terminal, and no reply changes it.
     alternate_scroll: bool | None = None
     # Resolved by the replies to the keyboard protocol queries, which are sent only for Screen(extended_keys=True).
@@ -196,6 +209,7 @@ class TermModes:
         escape.PrivateMode.SYNCHRONIZED_OUTPUT: "synchronized_output",
         escape.PrivateMode.GRAPHEME_CLUSTERING: "grapheme_clustering",
         escape.PrivateMode.IN_BAND_RESIZE: "in_band_resize",
+        escape.PrivateMode.MOUSE_SGR_PIXEL_MODE: "mouse_sgr_pixel_mode",
     }
 
     def set_from_codes(self, *response: tuple[str, int]) -> frozenset[str]:
@@ -268,6 +282,8 @@ class _ScreenBase(BaseScreen, RealTerminal):
         "_mode_queries_pending",
         "_modified_palette_entries",
         "_modify_other_keys_reported",
+        "_mouse_pixels",
+        "_mouse_pixels_requested",
         "_mouse_tracking_enabled",
         "_origin_requests",
         "_origin_requests_lost",
@@ -382,6 +398,7 @@ class _ScreenBase(BaseScreen, RealTerminal):
         alternate_buffer: bool = True,
         erase_on_exit: bool = False,
         color_scheme_reporting: bool | None = False,
+        mouse_pixels: bool = False,
     ) -> None:
         """Initialize a screen that directly prints escape codes to an output terminal.
 
@@ -426,6 +443,11 @@ class _ScreenBase(BaseScreen, RealTerminal):
             False (default) leaves the mode off.
             None auto-detects via DECRQM and enables it once confirmed supported;
             True enables it without probing.
+        :param mouse_pixels: read the mouse position in pixels where the terminal reports it
+            (DEC private mode 1016), so each mouse event is a :class:`~urwid.display.PixelMouseEvent`
+            with the position of the pointer inside its cell; see :ref:`mouse-pixels`.
+            The mode is turned on only when the terminal reports it, and only while the cell size is known.
+            False (default) reads cells, as every mouse event does.
         """
         super().__init__()
         # the buffer a start without an alternate_buffer argument draws in
@@ -540,6 +562,9 @@ class _ScreenBase(BaseScreen, RealTerminal):
         self._start_complete = False
         self._alternate_buffer = False
         self._mouse_tracking_enabled = False
+        # Screen(mouse_pixels=...): mode 1016 is queried, and turned on with mouse tracking where it is supported
+        self._mouse_pixels_requested = mouse_pixels
+        self._mouse_pixels = _MousePixels.OFF
         # the cell size the last reply to the text area query gave, None while there was none
         self._reported_cell_size: tuple[int, int] | None = None
         # the size, in columns and rows, of the last text area query of this run, so each size is asked for once

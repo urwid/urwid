@@ -767,6 +767,134 @@ class TestCellSize(unittest.TestCase):
 
 
 @unittest.skipIf(IS_WINDOWS, "_posix_raw_display is not importable on Windows (no fcntl/termios/tty)")
+class TestMousePixels(unittest.TestCase):
+    """Mode 1016 is turned on where the terminal reports it, and its reports become cells with a pixel offset."""
+
+    MODE = escape.PrivateMode.MOUSE_SGR_PIXEL_MODE
+    SUPPORTED = b"\x1b[?1016;2$y\x1b[?1006;2$y\x1b[?62;22c"
+    CONFIRMED = b"\x1b[?1016;1$y"
+
+    def _screen(self, *, mouse_pixels: bool = True) -> tuple[Screen, list[str]]:
+        """Build a started screen with mouse tracking on, on an 80x24 terminal of 6x13 cells, after its queries."""
+        s = make_screen(mouse_pixels=mouse_pixels)
+        s.term = "xterm-256color"
+        s._started = True
+        written: list[str] = []
+        s.write = written.append
+        s.flush = lambda: None
+        patcher = mock.patch.object(s, "_system_window_size", return_value=(24, 80, 484, 316))
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        send_mode_queries(s)
+        s.get_cols_rows()
+        s.set_mouse_tracking()
+        return s, written
+
+    def feed(self, s: Screen, data: bytes) -> list:
+        return s.parse_input(None, None, list(data))[0]
+
+    def test_reports_after_the_confirmation_carry_pixels(self):
+        s, written = self._screen()
+        self.assertIn(self.MODE.query, written[0])
+        self.assertEqual(escape.MOUSE_TRACKING_ON, written[-1])
+
+        # a report the terminal sent before it read the mode carries cells
+        self.assertEqual([("mouse press", 1, 2, 1)], self.feed(s, self.SUPPORTED + b"\x1b[<0;3;2M"))
+        self.assertEqual(self.MODE.enable_seq + self.MODE.query, written[-1])
+        self.assertEqual([("mouse press", 1, 2, 1)], self.feed(s, b"\x1b[<0;3;2M"))
+
+        keys = self.feed(s, self.CONFIRMED + b"\x1b[<0;14;28M\x1b[<0;1;1m\x1b[<0;0;0M\x1b[<32;9999;9999M")
+        self.assertEqual(
+            [
+                ("mouse press", 1, 2, 2, (1, 1)),
+                # xterm's first pixel is 1, kitty's 0
+                ("mouse release", 1, 0, 0, (0, 0)),
+                ("mouse press", 1, 0, 0, (0, 0)),
+                # past the last cell, such as in the border
+                ("mouse drag", 1, 79, 23, (5, 12)),
+            ],
+            [(*key, key.pixel_offset) for key in keys],
+        )
+        self.assertTrue(all(isinstance(key, urwid.display.PixelMouseEvent) for key in keys))
+
+    def test_tracking_off_and_stop_turn_the_mode_off(self):
+        s, written = self._screen()
+        s._terminal_changed = True
+        self.feed(s, self.SUPPORTED + self.CONFIRMED)
+        self.assertIn(self.MODE.disable_seq + escape.MOUSE_TRACKING_OFF, s.stop_sequence())
+
+        s.set_mouse_tracking(False)
+        self.assertEqual(self.MODE.disable_seq + escape.MOUSE_TRACKING_OFF, written[-1])
+        self.assertNotIn(self.MODE.disable_seq, s.stop_sequence())
+        self.assertEqual([("mouse press", 1, 2, 1)], self.feed(s, b"\x1b[<0;3;2M"))
+
+        # turned on again, the reports carry cells until the new confirmation
+        s.set_mouse_tracking()
+        self.assertEqual(self.MODE.enable_seq + self.MODE.query, written[-1])
+        self.assertEqual([("mouse press", 1, 2, 1)], self.feed(s, b"\x1b[<0;3;2M"))
+
+    def test_mode_stays_off_where_it_cannot_be_used(self):
+        for label, mouse_pixels, replies in (
+            ("not asked for", False, self.SUPPORTED),
+            ("not recognised", True, b"\x1b[?1016;0$y\x1b[?1006;2$y\x1b[?62;22c"),
+            ("no SGR reports", True, b"\x1b[?1016;2$y\x1b[?1006;0$y\x1b[?62;22c"),
+            ("not set when asked", True, self.SUPPORTED + b"\x1b[?1016;2$y"),
+        ):
+            with self.subTest(label):
+                s, written = self._screen(mouse_pixels=mouse_pixels)
+                self.assertEqual(mouse_pixels, self.MODE.query in written[0])
+
+                self.feed(s, replies)
+
+                self.assertEqual([("mouse press", 1, 2, 1)], [tuple(key) for key in self.feed(s, b"\x1b[<0;3;2M")])
+                self.assertNotIsInstance(self.feed(s, b"\x1b[<0;3;2M")[0], urwid.display.PixelMouseEvent)
+
+    def test_text_area_reply_turns_the_mode_on(self):
+        """A cell size that only the reply to the text area query gives turns the mode on when the reply comes."""
+        s, written = self._screen()
+        s._system_window_size.return_value = (24, 80, 0, 0)
+        s._is_real_terminal = lambda: True
+
+        self.feed(s, self.SUPPORTED)
+        self.assertNotIn(self.MODE.enable_seq, "".join(written))
+        self.assertEqual(escape.REPORT_TEXT_AREA_SIZE + escape.REPORT_DEVICE_ATTRIBUTES, written[-1])
+
+        self.feed(s, b"\x1b[4;312;480t\x1b[?62;22c")
+        self.assertEqual(self.MODE.enable_seq + self.MODE.query, written[-1])
+        keys = self.feed(s, self.CONFIRMED + b"\x1b[<0;14;28M")
+        self.assertEqual([(1, 1)], [key.pixel_offset for key in keys])
+
+    def test_restart_turns_the_mode_on_without_asking_again(self):
+        s, written = self._screen()
+        self.feed(s, self.SUPPORTED + self.CONFIRMED)
+        s.set_mouse_tracking(False)
+        written.clear()
+
+        send_mode_queries(s)
+        s.set_mouse_tracking()
+
+        self.assertNotIn(self.MODE.query, written[0])
+        self.assertEqual(self.MODE.enable_seq + self.MODE.query, written[-1])
+
+    def test_normal_buffer_keeps_the_offset(self):
+        s, _written = self._screen()
+        s._rows_used = 4
+        s._frame_origin = 10
+
+        (event,) = s._apply_frame_origin([urwid.display.PixelMouseEvent("mouse press", 1, 2, 12, pixel_offset=(1, 3))])
+
+        self.assertEqual((("mouse press", 1, 2, 2), (1, 3)), (event, event.pixel_offset))
+
+    def test_no_cell_size_keeps_the_mode_off(self):
+        s, written = self._screen()
+        s._system_window_size.return_value = (24, 80, 0, 0)
+
+        self.feed(s, self.SUPPORTED)
+
+        self.assertNotIn(self.MODE.enable_seq, "".join(written))
+
+
+@unittest.skipIf(IS_WINDOWS, "_posix_raw_display is not importable on Windows (no fcntl/termios/tty)")
 class TestColorProbe(unittest.TestCase):
     """The rendition probe: sent once per run on the alternate screen, and its reply confirms the colour count."""
 

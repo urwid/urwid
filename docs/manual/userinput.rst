@@ -583,3 +583,34 @@ button 1 on it, so a press made over another widget does not move its cursor.
 The curses screen receives no drag reports from a terminal, only the press and
 the release. :class:`Edit` with ``allow_select=True`` selects from the press
 and the release alone in that case.
+
+.. _mouse-pixels:
+
+Mouse Position in Pixels
+------------------------
+
+Some terminals can report the mouse position in pixels instead of character cells (DEC private mode 1016).
+xterm and kitty do; VTE-based terminals, Konsole, Alacritty and urxvt do not.
+The raw display uses the mode when it is created with ``mouse_pixels=True``::
+
+    screen = urwid.display.raw.Screen(mouse_pixels=True)
+
+The screen asks the terminal whether it supports the mode, and turns it on with mouse tracking where it does.
+It needs the size of a character cell in pixels to turn the positions back into cells,
+so it keeps the mode off while :attr:`~urwid.display.raw.Screen.cell_size` is ``None``.
+Widgets still get cells.
+Each mouse event the terminal reports in pixels arrives as a :class:`~urwid.display.PixelMouseEvent`:
+the same (*event*, *button*, *x*, *y*) tuple, with a ``pixel_offset`` attribute that gives the position of the
+pointer inside the cell, ``(0, 0)`` at its top-left corner.
+:meth:`MainLoop.input_filter` and :meth:`MainLoop.unhandled_input` see it; ``mouse_event()`` gets the cell only.
+A mouse report the terminal sent before it turned the mode on carries a cell, and stays a plain tuple.
+
+With the mode on, xterm and kitty report a drag at each pixel, where they otherwise report it at each cell.
+xterm counts its pixels from 1, as it counts its cells, and kitty 0.45 from 0.
+The screen follows xterm, so in kitty the offset is one pixel left of and above the pointer.
+
+The cell size comes from the size of the terminal device where it has pixels, as in xterm, kitty, Konsole,
+Alacritty and urxvt.
+Where it has none, as in VTE-based terminals and on Windows, the screen asks the terminal for the size of its text
+area in pixels (``CSI 14 t``) after it starts and after each resize, and divides it by the columns and rows.
+Not every terminal answers: xterm does only when its ``allowWindowOps`` resource allows it, and screen never does.
