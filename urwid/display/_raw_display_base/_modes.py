@@ -530,22 +530,30 @@ class _ModesScreen(_AttributesScreen):  # pylint: disable=abstract-method  # a p
     def _next_origin_request_column(self, cols: int) -> int | None:
         """Return the column (from 0) to send a cursor position request from, or None when none is to be sent.
 
-        A request with no reply when its time is up counts as lost, also one that went stale before,
-        except one sent before a start, whose reply the stop and the start can have discarded.
-        Its reply is still recognised for a while, so that a late one is taken and not passed on.
-        None is returned while an awaited request is pending, after too many requests of this run were lost,
+        A request with no reply when its time is up counts as lost, also one that went stale before. Two are lost
+        without counting:
+
+        - One sent before a start, whose reply the stop and the start can have discarded.
+        - One whose write failed, which may not have reached the terminal.
+
+        A lost request is kept for a while, so that a late reply is taken and not passed on.
+        While the screen asks no more, it is kept until its reply, so that a late reply makes the screen ask again.
+        None is returned while an awaited request is pending, after too many requests were lost in a row,
         on a terminal narrower than nine columns, and while every column a request can take is awaited.
 
         :param cols: the terminal's width.
         """
         now = time.monotonic()
-        for column, request in list(self._origin_requests.items()):
-            if now - request.sent > _ORIGIN_REQUEST_KEPT:
-                del self._origin_requests[column]
-            elif now - request.sent > _ORIGIN_REQUEST_TIMEOUT and request.state is not _OriginRequestState.LOST:
+        for request in self._origin_requests.values():
+            if now - request.sent > _ORIGIN_REQUEST_TIMEOUT and request.state is not _OriginRequestState.LOST:
                 # a request made stale before its time was up is lost all the same when no reply came
                 request.state = _OriginRequestState.LOST
                 self._origin_requests_lost += 1
+        # kept while the screen asks no more, so that a late reply still shows that the terminal answers
+        if self._origin_requests_lost < _ORIGIN_REQUESTS_LOST:
+            for column, request in list(self._origin_requests.items()):
+                if now - request.sent > _ORIGIN_REQUEST_KEPT:
+                    del self._origin_requests[column]
         if self._origin_requests_lost >= _ORIGIN_REQUESTS_LOST or any(
             request.state is _OriginRequestState.AWAITED for request in self._origin_requests.values()
         ):

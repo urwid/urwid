@@ -122,9 +122,10 @@ _ORIGIN_REQUEST_COLUMN: typing.Final = 8
 _ORIGIN_REQUEST_COLUMNS: typing.Final = 8
 # the seconds a request is awaited before it counts as lost and the screen may ask again
 _ORIGIN_REQUEST_TIMEOUT: typing.Final = 2.0
-# the seconds a lost request is still recognised by its reply, which is then taken and ignored
+# the seconds a lost request is still recognised by its reply, which is then taken and ignored;
+# while the screen asks no more, the request is kept until its reply or the next start
 _ORIGIN_REQUEST_KEPT: typing.Final = 30.0
-# the requests lost in a row after which the screen asks no more in the run, on a terminal that does not answer
+# the requests lost in a row after which the screen asks no more until a start or a late reply
 _ORIGIN_REQUESTS_LOST: typing.Final = 3
 
 
@@ -135,8 +136,8 @@ class _OriginRequestState(enum.Enum):
     AWAITED = enum.auto()
     #: the frame moved in a way the reply cannot account for, so the reply is taken and ignored
     STALE = enum.auto()
-    #: its time for a reply was up and it was counted as lost, or a start made its reply unreliable;
-    #: the reply is taken and ignored, as for a stale one
+    #: its time for a reply was up and it was counted as lost, or a start or a failed write made its reply
+    #: unreliable without counting it; the reply is taken and ignored, as for a stale one
     LOST = enum.auto()
 
 
@@ -145,7 +146,8 @@ class _OriginRequest:
     """A cursor position request the screen sent to learn the terminal row of its frame in the normal buffer.
 
     It is mutable because the frames drawn before its reply arrives narrow :attr:`limit`,
-    and :attr:`state` changes when the frame moves where the reply cannot tell, when its time is up, and at a start.
+    and :attr:`state` changes when the frame moves where the reply cannot tell, when its time is up, at a start,
+    and when the write that carried it fails.
     """
 
     #: the frame row the cursor was on when the request was written

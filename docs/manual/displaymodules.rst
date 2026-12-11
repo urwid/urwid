@@ -230,7 +230,8 @@ Mouse events then arrive on the frame's rows, as on the alternate screen.
   because it ends a press or a drag.
 - Until the reply is in, mouse events are dropped, and a release arrives on the frame's first row.
   A request with no reply within two seconds is sent again, and after three of them the screen stops asking until
-  the next start. A terminal that does not answer gives no mouse events.
+  the next start, or until a late reply shows that the terminal answers.
+  A terminal that does not answer gives no mouse events.
 - The screen asks from the ninth column or a later one, a column per request, so the column of a reply tells which
   request it answers. A reply from the first eight columns of the terminal's first row has the form of F3 with
   modifiers. On a terminal narrower than nine columns the screen does not ask.

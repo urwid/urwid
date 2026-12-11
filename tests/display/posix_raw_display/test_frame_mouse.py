@@ -295,6 +295,79 @@ class TestFrameMouse(unittest.TestCase):
                 # the reply's column names its request
                 self.assertEqual(["9R", "10R", "11R"], [reply.rsplit(";", 1)[1] for reply in terminal.replies])
 
+    def test_a_late_reply_after_lost_requests_asks_again(self) -> None:
+        """Ask again after three lost requests once a late reply shows that the terminal answers.
+
+        The requests are kept past their usual time while the screen asks no more, so the reply is still taken.
+        """
+        terminal = LineTerminal(["shell"], HEIGHT, 20)
+        s = self._screen(terminal)
+        now = [100.0]
+        self.enterContext(mock.patch("time.monotonic", side_effect=lambda: now[0]))
+        for _ in range(4):
+            draw_letters(s, "abc", 20, HEIGHT)
+            s.screen_buf = None
+            now[0] += 2.5
+        self.assertEqual(3, len(terminal.replies))
+
+        # drawing on past the usual time a request is kept keeps the requests, still without asking
+        now[0] += 30.0
+        draw_letters(s, "abc", 20, HEIGHT)
+        s.screen_buf = None
+        self.assertEqual(3, len(terminal.replies))
+
+        self.assertEqual([], self._keys(s, terminal.replies[0]))
+        draw_letters(s, "abc", 20, HEIGHT)
+
+        self.assertEqual(4, len(terminal.replies))
+
+    def test_an_awaited_request_kept_while_not_asking_counts_as_lost(self) -> None:
+        """Count a request awaited when the screen stopped asking as lost, and do not trust its reply later.
+
+        Lines printed above make the third request stale, so a fourth one is sent and still awaited when the third
+        counts as lost and the screen stops asking.
+        """
+        terminal = LineTerminal(["shell"], HEIGHT, 20)
+        s = self._screen(terminal)
+        now = [100.0]
+        self.enterContext(mock.patch("time.monotonic", side_effect=lambda: now[0]))
+        for step in (2.5, 2.5, 0.5):
+            draw_letters(s, "abc", 20, HEIGHT)
+            s.screen_buf = None
+            now[0] += step
+        s.print_above("printed")
+        draw_letters(s, "abc", 20, HEIGHT)
+        s.screen_buf = None
+        now[0] += 1.6
+        draw_letters(s, "abc", 20, HEIGHT)
+        s.screen_buf = None
+        self.assertEqual(4, len(terminal.replies))
+
+        now[0] += 40.0
+        draw_letters(s, "abc", 20, HEIGHT)
+
+        # F3 with modifier 12 has the form of a reply from the fourth request's column on the first row
+        self.assertEqual([], self._keys(s, f"{escape.CSI}1;12R" + click(1)))
+
+    def test_requests_in_interrupted_writes_are_not_lost(self) -> None:
+        """Do not count a request whose draw write was interrupted as lost: it may not have reached the terminal."""
+        terminal = LineTerminal(["shell"], HEIGHT, 20)
+        s = self._screen(terminal)
+        now = [100.0]
+        self.enterContext(mock.patch("time.monotonic", side_effect=lambda: now[0]))
+
+        def interrupted(data: str) -> None:
+            terminal.write(data)
+            if escape.REPORT_CURSOR_POSITION in data:
+                raise InterruptedError(errno.EINTR, "Interrupted system call")
+
+        with mock.patch.object(s, "write", side_effect=interrupted):
+            for _ in range(5):
+                draw_letters(s, "abc", 20, HEIGHT)
+                now[0] += 2.5
+
+        self.assertEqual(5, len(terminal.replies))
+
     def test_a_request_of_an_earlier_run_is_not_lost_to_this_one(self) -> None:
         """Do not count a request left unanswered at a stop as lost in the next run.
 
