@@ -1183,15 +1183,35 @@ class Screen(_raw_display_base.Screen):
 
         A size report the terminal sent is not consulted, also while one is kept.
         """
+        if (size := self._system_window_size()) is None:
+            return None
+        y, x, _, _ = size
+        return x, y
+
+    def _system_cell_size(self) -> tuple[int, int] | None:
+        """Return the cell size the system's terminal size gives, None where it has no pixels.
+
+        xterm counts its internal border in the pixels; the division leaves it out
+        while the border is narrower in pixels than the terminal is in columns and rows.
+        """
+        if (size := self._system_window_size()) is None:
+            return None
+        rows, cols, width, height = size
+        if not (rows and cols and width >= cols and height >= rows):
+            return None
+        return width // cols, height // rows
+
+    def _system_window_size(self) -> tuple[int, int, int, int] | None:
+        """Return the rows, columns, width and height in pixels the system reports, None when it cannot be read."""
         if not isinstance(self._term_output_file, _raw_display_base.SupportsFileno):
             return None
         try:
             buf = fcntl.ioctl(self._term_output_file.fileno(), termios.TIOCGWINSZ, b" " * 8)
         except OSError:  # Term size could not be determined
             return None
-        # struct winsize holds unsigned shorts
-        y, x, _, _ = struct.unpack("HHHH", buf)
-        return x, y
+        # struct winsize holds unsigned shorts: ws_row, ws_col, ws_xpixel, ws_ypixel
+        rows, cols, width, height = struct.unpack("HHHH", buf)
+        return rows, cols, width, height
 
 
 def _test() -> None:

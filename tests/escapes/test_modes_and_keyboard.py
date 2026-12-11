@@ -251,6 +251,8 @@ class ReadKeyboardQueryReplyTest(unittest.TestCase):
             (b"[48;24;80;1234567;7654321t", ("window size report", 80, 24)),
             (b"[48;24:1;80:2:3;0:4;0t", ("window size report", 80, 24)),
             (b"[48;65535;65535;0;0t", ("window size report", 65535, 65535)),
+            # the text area in pixels, height first, as VTE 0.84 answers CSI 14 t
+            (b"[4;408;640t", ("text area report", 640, 408)),
             (b"P>|XTerm(390)\x1b\\", ("terminal version", "XTerm(390)")),
             (b"P>|\x1b\\", ("terminal version", "")),
             (b"P1+r636f6c6f7273=323536\x1b\\", ("terminal capabilities", (("colors", "256"),))),
@@ -333,6 +335,11 @@ class ReadKeyboardQueryReplyTest(unittest.TestCase):
             b"[48;24;0;0;0t",
             b"[48;65536;80;0;0t",
             b"[48;24;65536t",
+            b"[4;408t",
+            b"[4;408;640;1t",
+            b"[4;0;640t",
+            b"[4;408:1;640t",
+            b"[4;408;65536t",
         ):
             with self.subTest(sequence=sequence):
                 actual, _rest = escape.process_keyqueue([27, *sequence], more_available=False)

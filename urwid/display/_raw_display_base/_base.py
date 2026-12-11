@@ -279,6 +279,7 @@ class _ScreenBase(BaseScreen, RealTerminal):
         "_progress_shown",
         "_properties_set",
         "_rendition",
+        "_reported_cell_size",
         "_reported_cols_rows",
         "_resize_after_input",
         "_resize_at_status_reply",
@@ -297,6 +298,9 @@ class _ScreenBase(BaseScreen, RealTerminal):
         "_term_output_file",
         "_terminal_default_colors",
         "_terminal_properties",
+        "_text_area_asked_for",
+        "_text_area_check",
+        "_text_area_query_pending",
         "_title",
         "_title_saved",
         "_use_alternate_buffer",
@@ -333,6 +337,22 @@ class _ScreenBase(BaseScreen, RealTerminal):
     underline_styles = _TerminalProperty[bool]()
 
     hyperlinks = _TerminalProperty[bool]()
+
+    @property
+    def cell_size(self) -> tuple[int, int] | None:
+        """Return the width and height of a character cell in pixels, None while nothing gave them.
+
+        The system's terminal size gives it where it has pixels (``TIOCGWINSZ`` on POSIX).
+        Elsewhere the terminal's reply to a text area size query (``CSI 14 t``) gives it:
+        the screen sends that query with the input after it starts and after each resize, but not on the Linux console.
+        Until the reply comes, the cell size the last reply gave in this run stands.
+        A font change that keeps the columns and rows is not asked about, so the old cell size stands then.
+        """
+        return self._system_cell_size() or self._reported_cell_size
+
+    def _system_cell_size(self) -> tuple[int, int] | None:
+        """Return the cell size the system's terminal size gives, None where it has no pixels."""
+        return None
 
     @property
     def terminal_default_colors(self) -> tuple[str | None, str | None]:
@@ -520,6 +540,14 @@ class _ScreenBase(BaseScreen, RealTerminal):
         self._start_complete = False
         self._alternate_buffer = False
         self._mouse_tracking_enabled = False
+        # the cell size the last reply to the text area query gave, None while there was none
+        self._reported_cell_size: tuple[int, int] | None = None
+        # the size, in columns and rows, of the last text area query of this run, so each size is asked for once
+        self._text_area_asked_for: tuple[int, int] | None = None
+        # the start or a resize may have changed the size since the last text area query, which the next input checks
+        self._text_area_check = False
+        # the text area query was sent and the Primary DA reply that ends its answer has not arrived
+        self._text_area_query_pending = False
         self.last_bstate = 0
         self._setup_G1_done = False
         self._rows_used: int | None = None

@@ -83,6 +83,7 @@ if typing.TYPE_CHECKING:
         | _SettingReport
     )
     _WindowSizeReport = tuple[typing.Literal["window size report"], int, int]
+    _TextAreaReport = tuple[typing.Literal["text area report"], int, int]
     _DecodedInput = list[str | _MouseInput | _CursorPosition | _ColorSchemeReport]
 
 
@@ -172,6 +173,10 @@ class _ModesScreen(_AttributesScreen):  # pylint: disable=abstract-method  # a p
         self._alternate_buffer_reported = False
         self._rendition = None
         self._default_colors_startup_query = False
+        # the terminal may have been resized, or its font changed, while the screen was stopped
+        self._text_area_asked_for = None
+        self._reported_cell_size = None
+        self._text_area_check = True
         if not self._is_real_terminal():
             return
 
@@ -308,6 +313,7 @@ class _ModesScreen(_AttributesScreen):  # pylint: disable=abstract-method  # a p
                     if not resized:
                         continue
                     self.screen_buf = None
+                    self._text_area_check = True
                     # adjacent resizes are one, as the resize flag merges them, so get_input can throttle them
                     if filtered[-1:] != ["window resize"]:
                         filtered.append("window resize")
@@ -315,11 +321,14 @@ class _ModesScreen(_AttributesScreen):  # pylint: disable=abstract-method  # a p
                     logger.debug(f"Dropped a window size report this screen did not send: {item!r}")
                 case _:
                     filtered.append(item)
+        self._send_text_area_query()
         return filtered
 
     def _apply_terminal_reports(
         self,
-        decoded_codes: list[str | _MouseInput | _CursorPosition | _TerminalReport | _WindowSizeReport],
+        decoded_codes: list[
+            str | _MouseInput | _CursorPosition | _TerminalReport | _WindowSizeReport | _TextAreaReport
+        ],
     ) -> list[str | _MouseInput | _CursorPosition | _WindowSizeReport | _ColorSchemeReport]:
         """Apply the query replies among *decoded_codes* to the modes and terminal properties, and strip them out.
 
@@ -339,10 +348,12 @@ class _ModesScreen(_AttributesScreen):  # pylint: disable=abstract-method  # a p
           when the start of the run asked for the default colours.
         - A DECRPSS reply counts while the rendition probe waits for its Primary DA reply,
           and sets the colour count it confirms.
+        - A text area size reply counts while the text area query waits for its Primary DA reply,
+          and sets the cell size, see `_send_text_area_query()`.
 
         The rendition probe is sent once the whole of *decoded_codes* is applied, when it can be, see
         `_send_color_probe()`.
-        The default colour query a colour scheme report asks for follows it.
+        The default colour query a colour scheme report asks for follows it, and then the text area query.
         """
         logger = self.logger.getChild("terminal_reports")
         filtered: list[str | _MouseInput | _CursorPosition | _WindowSizeReport | _ColorSchemeReport] = []
@@ -373,6 +384,7 @@ class _ModesScreen(_AttributesScreen):  # pylint: disable=abstract-method  # a p
                     self._keyboard_query_pending
                     or self._capability_query_pending
                     or self._default_color_query_pending
+                    or self._text_area_query_pending
                     or self._color_probe is _ColorProbe.PENDING
                 ):
                     logger.debug(f"Dropped a reply to a query urwid has no answer pending for: {item!r}")
@@ -385,6 +397,10 @@ class _ModesScreen(_AttributesScreen):  # pylint: disable=abstract-method  # a p
                         self._default_colors_startup_query = False
                     else:
                         self._default_colors_stale = True
+                case ("text area report", *_) if not self._text_area_query_pending:
+                    logger.debug(f"Dropped a reply to a query urwid has no answer pending for: {item!r}")
+                case ("text area report", int() as width, int() as height):
+                    self._set_reported_cell_size(width, height)
                 case ("setting report", *_) if self._color_probe is not _ColorProbe.PENDING:
                     logger.debug(f"Dropped a reply to a query urwid has no answer pending for: {item!r}")
                 case ("setting report", bool() as valid, str() as setting):
@@ -406,6 +422,9 @@ class _ModesScreen(_AttributesScreen):  # pylint: disable=abstract-method  # a p
                     self._modify_other_keys_reported = value
                 case ("modify keys report", *_):
                     pass  # another key modifier resource, which urwid did not query
+                case ("device attributes", _attributes) if self._text_area_query_pending:
+                    # the text area query is sent only while no other query waits for its Primary DA reply
+                    self._text_area_query_pending = False
                 case ("device attributes", _attributes) if self._default_color_query_pending:
                     # the default colour query is sent only while no other query waits for its Primary DA reply
                     self._default_color_query_pending = False
@@ -440,7 +459,59 @@ class _ModesScreen(_AttributesScreen):  # pylint: disable=abstract-method  # a p
 
         self._send_color_probe()
         self._send_default_color_query()
+        self._send_text_area_query()
         return filtered
+
+    def _set_reported_cell_size(self, width: int, height: int) -> None:
+        """Take the cell size from a reply to the text area query, which gives *width* and *height* in pixels.
+
+        The reply answers for the size in columns and rows the query was sent at.
+        It is dropped when the terminal has another size now, as a resize may have come before the terminal read the
+        query; the check after that resize asks again.
+        """
+        if self._text_area_asked_for is None or self._read_cols_rows() != self._text_area_asked_for:
+            return
+        cols, rows = self._text_area_asked_for
+        if width >= cols and height >= rows:
+            self._reported_cell_size = width // cols, height // rows
+
+    def _send_text_area_query(self) -> None:
+        """Ask the terminal for the size of its text area in pixels.
+
+        It is asked once for each size, and only where nothing else gives the cell size.
+        The size is checked with the input after the start, and after each resize, see `_text_area_check`.
+        A font change that keeps the columns and rows is not asked about.
+        The query is sent only when all of these hold:
+
+        - the screen runs, and its size differs from the one asked for last;
+        - the system's terminal size has no pixels, see `cell_size`;
+        - no other query waits for its Primary DA reply, as this one ends with a Primary DA request;
+        - the terminal is not the Linux console, which is never queried.
+
+        :raises OSError: the terminal could not be written to.
+        """
+        if not (self._text_area_check and self._started):
+            return
+        if (
+            self._capability_query_pending
+            or self._keyboard_query_pending
+            or self._default_color_query_pending
+            or self._text_area_query_pending
+            or self._color_probe is _ColorProbe.PENDING
+        ):
+            # checked again with the input that ends the query waiting
+            return
+        self._text_area_check = False
+        if _is_linux_console(self.term) or not self._is_real_terminal() or self._system_cell_size() is not None:
+            return
+        cols_rows = self._read_cols_rows()
+        if cols_rows == self._text_area_asked_for:
+            return
+        # before the write: a write that fails part way may still have sent the query
+        self._text_area_asked_for = cols_rows
+        self._text_area_query_pending = True
+        self.write(escape.REPORT_TEXT_AREA_SIZE + escape.REPORT_DEVICE_ATTRIBUTES)
+        self.flush()
 
     def _send_default_color_query(self) -> None:
         """Ask for the default colours again after a colour scheme report, which says they changed.
@@ -457,6 +528,7 @@ class _ModesScreen(_AttributesScreen):  # pylint: disable=abstract-method  # a p
             self._capability_query_pending
             or self._keyboard_query_pending
             or self._default_color_query_pending
+            or self._text_area_query_pending
             or self._color_probe is _ColorProbe.PENDING
         ):
             return
@@ -477,8 +549,8 @@ class _ModesScreen(_AttributesScreen):  # pylint: disable=abstract-method  # a p
         - the terminal reported, in this run, that the alternate screen the screen switched to is set,
           so a terminal that ignores the switch does not get the probe on its normal screen;
         - neither the application nor the environment decided the colour count;
-        - the Primary DA replies of the startup queries and of the default colour query a colour scheme report sends
-          were read, so the next one is the probe's;
+        - the Primary DA replies of the startup queries, of the default colour query a colour scheme report sends and
+          of the text area query were read, so the next one is the probe's;
         - the rendition a frame left is known;
         - the terminal is not the Linux console, which is never queried.
 
@@ -494,6 +566,7 @@ class _ModesScreen(_AttributesScreen):  # pylint: disable=abstract-method  # a p
             or self._capability_query_pending
             or self._keyboard_query_pending
             or self._default_color_query_pending
+            or self._text_area_query_pending
         ):
             return
         # before the write: a write that fails part way may still have sent it
@@ -538,6 +611,7 @@ class _ModesScreen(_AttributesScreen):  # pylint: disable=abstract-method  # a p
         self._capability_query_pending = False
         self._default_color_query_pending = False
         self._default_colors_stale = False
+        self._text_area_query_pending = False
         self._color_probe = _ColorProbe.FINISHED
 
     def _keyboard_protocol_restore_sequence(self) -> str:
@@ -929,6 +1003,7 @@ class _ModesScreen(_AttributesScreen):  # pylint: disable=abstract-method  # a p
         self._capability_query_pending = False
         self._default_color_query_pending = False
         self._default_colors_stale = False
+        self._text_area_query_pending = False
         self._color_probe = _ColorProbe.FINISHED
         self._modified_palette_entries.clear()
         self._title_saved = False

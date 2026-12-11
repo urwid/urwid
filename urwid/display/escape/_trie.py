@@ -64,6 +64,8 @@ if typing.TYPE_CHECKING:
     _DeviceAttributesReport = tuple[typing.Literal["device attributes"], tuple[int, ...]]
     # the text area size in columns and rows, from an in-band resize notification (mode 2048)
     _WindowSizeReport = tuple[typing.Literal["window size report"], int, int]
+    # the width and height of the text area in pixels, from the reply to CSI 14 t
+    _TextAreaReport = tuple[typing.Literal["text area report"], int, int]
     # the terminal's name and version, as its XTVERSION reply gives them
     _TerminalVersionReport = tuple[typing.Literal["terminal version"], str]
     # the capabilities of an XTGETTCAP reply by name: their value, "" for a boolean one, None for one the terminal lacks
@@ -82,6 +84,7 @@ if typing.TYPE_CHECKING:
         | _DeviceAttributesReport
         | _ColorSchemeReport
         | _WindowSizeReport
+        | _TextAreaReport
         | _TerminalVersionReport
         | _TerminalCapabilitiesReport
         | _DefaultColorReport
@@ -216,6 +219,7 @@ class KeyqueueTrie:
             self._read_private_report_at,
             self._read_modify_keys_report_at,
             self._read_window_size_report_at,
+            self._read_text_area_report_at,
             self._read_string_report_at,
         ):
             if (result := read_report(codes, start, more_available)) is not None:
@@ -758,6 +762,30 @@ class KeyqueueTrie:
         if not (0 < rows <= _WINDOW_SIZE_MAX and 0 < cols <= _WINDOW_SIZE_MAX):
             return None
         return ("window size report", cols, rows), end
+
+    def _read_text_area_report_at(
+        self,
+        codes: list[int],
+        start: int,
+        more_available: bool,
+    ) -> tuple[_TextAreaReport, int] | None:
+        """Interpret the reply to a text area size query (CSI 4 ; height ; width t) at *start*.
+
+        A size of 0 or above 65535 makes the reply invalid, as for an in-band resize notification.
+
+        :returns: ``('text area report', width, height)`` in pixels and the position after the reply,
+            or None when the codes at *start* are not such a reply.
+        :raises MoreInputRequired: the codes end in the middle of a sequence and *more_available* is set.
+        """
+        if (split := self._split_csi_at(codes, start, more_available, b"[4;", (ord("t"),))) is None:
+            return None
+        fields, _final, end = split
+        if len(fields) != 2 or not all(len(field) == 1 and field[0] for field in fields):
+            return None
+        height, width = int(fields[0][0]), int(fields[1][0])
+        if not (0 < height <= _WINDOW_SIZE_MAX and 0 < width <= _WINDOW_SIZE_MAX):
+            return None
+        return ("text area report", width, height), end
 
     def read_string_report(
         self,

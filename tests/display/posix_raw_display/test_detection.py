@@ -629,6 +629,144 @@ class TestColorScheme(unittest.TestCase):
 
 
 @unittest.skipIf(IS_WINDOWS, "_posix_raw_display is not importable on Windows (no fcntl/termios/tty)")
+class TestCellSize(unittest.TestCase):
+    """The cell size comes from the system's pixels, or else from the reply to a text area query sent per size."""
+
+    QUERY = escape.REPORT_TEXT_AREA_SIZE + escape.REPORT_DEVICE_ATTRIBUTES
+    DEVICE_ATTRIBUTES = b"\x1b[?62;22c"
+    # VTE 0.84 answers for 80x24 cells of 8x17 pixels
+    VTE_REPLY = b"\x1b[4;408;640t"
+
+    def _screen(self, window_size: tuple[int, int, int, int]) -> tuple[Screen, list[str]]:
+        """Build a screen just started on a terminal whose system size is *window_size*: rows, columns, pixels."""
+        s = make_screen()
+        s.term = "xterm-256color"
+        s._started = True
+        written: list[str] = []
+        s.write = written.append
+        s.flush = lambda: None
+        for name, value in (("_system_window_size", window_size), ("_is_real_terminal", True)):
+            patcher = mock.patch.object(s, name, return_value=value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        # what the start sets, without its other queries
+        s._text_area_check = True
+        return s, written
+
+    def feed(self, s: Screen, data: bytes = b"a") -> list:
+        return s.parse_input(None, None, list(data))[0]
+
+    def resize(self, s: Screen, window_size: tuple[int, int, int, int], report: bytes = b"") -> None:
+        """Resize the terminal, reported by SIGWINCH, or by *report* when it is given, with no key after it."""
+        s._system_window_size.return_value = window_size
+        if report:
+            s._in_band_resize = True
+        else:
+            s._resized = True
+        self.assertEqual(["window resize"], self.feed(s, report))
+
+    def test_system_pixels_give_it_without_a_query(self):
+        # xterm 407 with its 2-pixel border: 80 columns of 6 pixels and 24 rows of 13
+        s, written = self._screen((24, 80, 484, 316))
+
+        self.feed(s)
+
+        self.assertEqual(((6, 13), []), (s.cell_size, written))
+
+    def test_text_area_reply_gives_it_once_per_size(self):
+        s, written = self._screen((24, 80, 0, 0))
+        self.assertIsNone(s.cell_size)
+
+        self.assertEqual(["a"], self.feed(s))
+        self.assertEqual([self.QUERY], written)
+        self.assertEqual(["a"], self.feed(s, self.VTE_REPLY + self.DEVICE_ATTRIBUTES + b"a"))
+        self.assertEqual((8, 17), s.cell_size)
+
+        # a resize to the same size asks nothing, one to a new size asks again; the last cell size stands meanwhile
+        self.resize(s, (24, 80, 0, 0))
+        self.feed(s)
+        self.assertEqual([self.QUERY], written)
+        self.resize(s, (30, 100, 0, 0))
+        self.assertEqual(([self.QUERY, self.QUERY], (8, 17)), (written, s.cell_size))
+
+    def test_in_band_resize_asks_again(self):
+        """A window size report, which is how a Windows console reports a resize, asks as a SIGWINCH does."""
+        s, written = self._screen((24, 80, 0, 0))
+        self.feed(s)
+        self.feed(s, self.VTE_REPLY + self.DEVICE_ATTRIBUTES)
+
+        self.resize(s, (30, 100, 0, 0), escape.window_size_report(100, 30).encode())
+
+        self.assertEqual([self.QUERY, self.QUERY], written)
+
+    def test_reply_for_another_size_is_dropped(self):
+        for label, window_size, reply in (
+            ("resized before the terminal read the query", (30, 100, 0, 0), self.VTE_REPLY),
+            ("fewer pixels than cells", (24, 80, 0, 0), b"\x1b[4;20;40t"),
+        ):
+            with self.subTest(label):
+                s, _written = self._screen((24, 80, 0, 0))
+                self.feed(s)
+                s._system_window_size.return_value = window_size
+
+                self.feed(s, reply + self.DEVICE_ATTRIBUTES)
+
+                self.assertIsNone(s.cell_size)
+
+    def test_reply_counts_only_while_the_query_waits(self):
+        s, written = self._screen((24, 80, 0, 0))
+        s._text_area_check = False
+
+        self.assertEqual([], self.feed(s, self.VTE_REPLY))
+        self.assertIsNone(s.cell_size)
+        # a terminal that answers nothing is asked once for the size, and its Primary DA reply ends the wait
+        s._text_area_check = True
+        self.feed(s)
+        self.feed(s, self.DEVICE_ATTRIBUTES)
+        self.feed(s, self.VTE_REPLY)
+        self.assertEqual(([self.QUERY], None), (written, s.cell_size))
+
+    def test_query_waits_for_the_other_queries(self):
+        for pending in ("_capability_query_pending", "_default_color_query_pending"):
+            with self.subTest(pending):
+                s, written = self._screen((24, 80, 0, 0))
+                setattr(s, pending, True)
+
+                self.feed(s)
+                self.assertEqual([], written)
+                self.feed(s, self.DEVICE_ATTRIBUTES)
+                self.assertEqual([self.QUERY], written)
+
+    def test_start_and_stop_forget_the_run(self):
+        s, written = self._screen((24, 80, 0, 0))
+        self.feed(s)
+        s._disable_keyboard_protocol()
+        self.assertFalse(s._text_area_query_pending)
+
+        self.feed(s, self.VTE_REPLY + self.DEVICE_ATTRIBUTES)
+        self.assertIsNone(s.cell_size)
+        s._text_area_query_pending = True
+        self.feed(s, self.VTE_REPLY + self.DEVICE_ATTRIBUTES)
+        self.assertEqual((8, 17), s.cell_size)
+
+        # another terminal may answer the next start, so its cell size is asked for again
+        s._capabilities_answered = True
+        send_mode_queries(s)
+        written.clear()
+        self.assertIsNone(s.cell_size)
+        self.feed(s)
+        self.assertEqual([self.QUERY], written)
+
+    def test_linux_console_is_not_asked(self):
+        s, written = self._screen((24, 80, 0, 0))
+        s.term = "linux"
+
+        self.feed(s)
+
+        self.assertEqual(([], None), (written, s.cell_size))
+
+
+@unittest.skipIf(IS_WINDOWS, "_posix_raw_display is not importable on Windows (no fcntl/termios/tty)")
 class TestColorProbe(unittest.TestCase):
     """The rendition probe: sent once per run on the alternate screen, and its reply confirms the colour count."""
 

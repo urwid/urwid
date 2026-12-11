@@ -394,6 +394,8 @@ class _InputScreen(_ModesScreen):
             # was attached to, reports its size this way only.
             self._reported_cols_rows = None
             self.screen_buf = None
+            self._text_area_check = True
+            self._send_text_area_query()
             if at_reply:
                 # A window size report up to the reply's place stands for this resize. A reply overdue puts it first.
                 position = reply_at or 0
