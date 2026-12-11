@@ -115,9 +115,9 @@ class _ColorProbe(enum.Enum):
     FINISHED = enum.auto()
 
 
-# the first column (from 0) the screen asks for the cursor position from: a reply from columns 1 to 8 of row 1 has the
-# form of F3 with modifiers, which the key decoder reads as a key
-_ORIGIN_REQUEST_COLUMN: typing.Final = 8
+# the first column (from 0) the screen asks for the cursor position from: a reply from columns 1 to 16 of row 1 has
+# the form of F3 with modifiers up to super, which the key decoder reads as a key
+_ORIGIN_REQUEST_COLUMN: typing.Final = 16
 # the columns from _ORIGIN_REQUEST_COLUMN on that requests take in turn, so the column of a reply names its request
 _ORIGIN_REQUEST_COLUMNS: typing.Final = 8
 # the seconds a request is awaited before it counts as lost and the screen may ask again

@@ -26,9 +26,10 @@ A terminal's reply to a cursor position query (``CSI 6 n``) is returned as a
 ``("cursor position", x, y)`` item, where ``(0, 0)`` is the top left of the
 screen.
 The raw screen sends this query itself in the terminal's normal buffer, to put mouse events on the frame's rows
-(see :ref:`raw-screen-buffer`), and takes its own replies: those from the column, 9 or a later one,
+(see :ref:`raw-screen-buffer`), and takes its own replies: those from the column, 17 or a later one,
 that one of its queries was sent from.
-Every other reply is returned.
+Every other reply is returned, except one from the first 16 columns of the first row:
+it has the form of F3 with modifiers, ``CSI 1 ; m R``, and is returned as that key.
 An application that sends it takes the reply in its input filter.
 :class:`MainLoop` passes the item to no widget and skips it.
 

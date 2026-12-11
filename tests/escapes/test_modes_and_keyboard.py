@@ -152,6 +152,9 @@ class KeyReportTest(unittest.TestCase):
             (b"[3;133~", "ctrl delete"),
             (b"[15;9~", "super f5"),
             (b"[1;9P", "super f1"),
+            # F3 shares CSI 1 ; modifiers R with a cursor position report from the first row
+            (b"[1;9R", "super f3"),
+            (b"[1;16R", "shift meta ctrl super f3"),
         ):
             with self.subTest(sequence=sequence):
                 actual, rest = escape.process_keyqueue([27, *sequence, ord("x")], more_available=False)
@@ -167,6 +170,9 @@ class KeyReportTest(unittest.TestCase):
             b"[;5u",
             b"[99;5~",
             b"[2;5A",
+            b"[1;17R",  # a cursor position report from the first row: xterm sends F3 with modifiers up to super
+            b"[1;257R",  # a cursor position report: the bits past the modifier flags count as well
+            b"[2;9R",  # a cursor position report: F3 is CSI 1 ; modifiers R
             b"[27;5~",
             b"[27;5;~",
             b"[97;5:x",
