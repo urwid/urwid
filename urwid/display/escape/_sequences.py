@@ -210,6 +210,9 @@ REQUEST_RENDITION: typing.Final = f"{DCS}$qm{ST}"
 # the default foreground and background colors (OSC 10 and OSC 11 queries), replied as OSC 10 ; color ST and OSC 11 ;
 # color ST, or ended by BEL
 REPORT_DEFAULT_COLORS: typing.Final = f"{OSC}10;?{ST}{OSC}11;?{ST}"
+# the query of kitty's desktop notifications (OSC 99),
+# replied as OSC 99 ; i=urwid:p=? ; ... ST by a terminal that has them
+REPORT_NOTIFICATIONS: typing.Final = f"{OSC}99;i=urwid:p=?;{ST}"
 # whether the terminal's colours are dark or light, replied as CSI ? 997 ; 1 n (dark) or CSI ? 997 ; 2 n (light)
 REPORT_COLOR_SCHEME: typing.Final = f"{CSI}?996n"
 

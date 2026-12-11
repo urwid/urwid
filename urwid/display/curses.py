@@ -55,6 +55,7 @@ if typing.TYPE_CHECKING:
     _TerminalCapabilitiesReport = tuple[typing.Literal["terminal capabilities"], tuple[tuple[str, str | None], ...]]
     _DefaultColorReport = tuple[typing.Literal["default color"], int, str]
     _SettingReport = tuple[typing.Literal["setting report"], bool, str]
+    _NotificationReport = tuple[typing.Literal["notification report"], str]
     _ColorSchemeReport = tuple[typing.Literal["color scheme"], typing.Literal["dark", "light"]]
     _TerminalReport = (
         _PrivateModeReport
@@ -68,6 +69,7 @@ if typing.TYPE_CHECKING:
         | _TerminalCapabilitiesReport
         | _DefaultColorReport
         | _SettingReport
+        | _NotificationReport
     )
     _DecodedInput = list[str | _MouseInput | _CursorPosition]
 
@@ -421,7 +423,8 @@ class Screen(BaseScreen, RealTerminal):
                     | "terminal capabilities"
                     | "setting report"
                     | "default color"
-                    | "text area report",
+                    | "text area report"
+                    | "notification report",
                     *_,
                 ):
                     logger.debug(f"Dropped a reply to a query this screen did not send: {item!r}")

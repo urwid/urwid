@@ -352,8 +352,10 @@ class TestTerminalCapabilities(unittest.TestCase):
         send_mode_queries(s)
 
         output = "".join(written)
-        capability_queries = escape.REPORT_TERMINAL_VERSION + "".join(
-            escape.request_capability(name) for name in ("colors", "RGB", "Tc", "Smulx", "Setulc")
+        capability_queries = (
+            escape.REPORT_TERMINAL_VERSION
+            + escape.REPORT_NOTIFICATIONS
+            + "".join(escape.request_capability(name) for name in ("colors", "RGB", "Tc", "Smulx", "Setulc"))
         )
         self.assertIn(escape.REPORT_DEFAULT_COLORS + capability_queries + escape.REPORT_DEVICE_ATTRIBUTES, output)
         # sent once while the answer is pending
@@ -509,6 +511,112 @@ class TestTerminalCapabilities(unittest.TestCase):
         send_mode_queries(s)
 
         self.assertIn(escape.REPORT_TERMINAL_VERSION, "".join(written))
+
+
+@unittest.skipIf(IS_WINDOWS, "_posix_raw_display is not importable on Windows (no fcntl/termios/tty)")
+class TestNotify(unittest.TestCase):
+    """notify() writes OSC 99 where the terminal answered its query, OSC 9 to iTerm2 and OSC 777 elsewhere."""
+
+    DEVICE_ATTRIBUTES = b"\x1b[?62;22c"
+    # the process each OSC 99 identifier names
+    PID = os.getpid()
+
+    def _screen(self, *, environ: dict[str, str] | None = None) -> tuple[Screen, list[str]]:
+        """Build a started screen after its startup queries, on a terminal named by *environ*."""
+        clean = {name: value for name, value in os.environ.items() if name != "TERM_PROGRAM"}
+        with mock.patch.dict(os.environ, {**clean, **(environ or {})}, clear=True):
+            s = make_screen()
+        s.term = "xterm-256color"
+        written: list[str] = []
+        s.write = written.append
+        s.flush = lambda: None
+        send_mode_queries(s)
+        s._started = True
+        written.clear()
+        return s, written
+
+    def test_sequence_by_terminal(self):
+        for label, environ, replies, expected in (
+            # kitty 0.45 and Konsole 25.12, whose answer has ";" after the identifier
+            (
+                "kitty",
+                None,
+                b"\x1b]99;i=urwid:p=?;a=focus,report:p=title,body\x1b\\",
+                f"\x1b]99;i=urwid{self.PID}-1:d=0;Build\x1b\\\x1b]99;i=urwid{self.PID}-1:p=body;done; 3 tests\x1b\\",
+            ),
+            (
+                "Konsole",
+                None,
+                b"\x1b]99;i=urwid;p=?;p=title,body\x1b\\",
+                f"\x1b]99;i=urwid{self.PID}-1:d=0;Build\x1b\\\x1b]99;i=urwid{self.PID}-1:p=body;done; 3 tests\x1b\\",
+            ),
+            ("iTerm2 by its version", None, b"\x1bP>|iTerm2 3.5.0\x1b\\", "\x1b]9;Build: done; 3 tests\x1b\\"),
+            ("iTerm2 by TERM_PROGRAM", {"TERM_PROGRAM": "iTerm.app"}, b"", "\x1b]9;Build: done; 3 tests\x1b\\"),
+            ("iTerm2 and a subcommand", {"TERM_PROGRAM": "iTerm.app"}, b"", "\x1b]9; 4;1: done; 3 tests\x1b\\"),
+            ("no answer", None, b"\x1bP>|XTerm(407)\x1b\\", "\x1b]777;notify;Build;done; 3 tests\x1b\\"),
+        ):
+            with self.subTest(label):
+                s, written = self._screen(environ=environ)
+                s.parse_input(None, None, [*replies, *self.DEVICE_ATTRIBUTES])
+
+                s.notify("4;1" if "subcommand" in label else "Build", "done; 3 tests")
+
+                self.assertEqual([expected], written)
+
+    def test_reply_counts_only_while_the_startup_queries_wait(self):
+        s, written = self._screen()
+        s.parse_input(None, None, list(self.DEVICE_ATTRIBUTES))
+
+        s.parse_input(None, None, list(b"\x1b]99;i=urwid:p=?;p=title\x1b\\"))
+        s.notify("Build")
+
+        self.assertEqual(["\x1b]777;notify;Build;\x1b\\"], written)
+
+    def test_each_osc_99_notification_has_its_own_identifier(self):
+        s, written = self._screen()
+        s.parse_input(None, None, [*b"\x1b]99;i=urwid:p=?;\x1b\\", *self.DEVICE_ATTRIBUTES])
+
+        s.notify("One")
+        s.notify("Two")
+
+        self.assertEqual([f"\x1b]99;i=urwid{self.PID}-1;One\x1b\\", f"\x1b]99;i=urwid{self.PID}-2;Two\x1b\\"], written)
+
+    def test_controls_are_removed(self):
+        s, written = self._screen()
+        s.parse_input(None, None, list(self.DEVICE_ATTRIBUTES))
+
+        s.notify("a;b\x07c\x1b[7m", "d\te\x9bf\nok")
+
+        self.assertEqual(["\x1b]777;notify;abc[7m;def" + "ok\x1b\\"], written)
+
+    def test_encoding_controls_and_gaps_are_replaced(self):
+        """In a single-byte encoding, a character written as a C1 control byte, or not at all, becomes ``?``."""
+        s, written = self._screen()
+        s.parse_input(None, None, list(self.DEVICE_ATTRIBUTES))
+
+        with (
+            mock.patch.object(urwid.util, "get_encoding_mode", return_value="narrow"),
+            mock.patch.object(urwid.util, "get_encoding", return_value="cp1252"),
+        ):
+            # cp1252 writes œ as 0x9c, ST, and has no Ж
+            s.notify("C\u0153ur", "\u0416")
+
+        self.assertEqual(["\x1b]777;notify;C?ur;?\x1b\\"], written)
+
+    def test_not_sent_where_it_would_print(self):
+        s, written = self._screen()
+        s.term = "linux"
+
+        s.notify("Build")
+
+        self.assertEqual([], written)
+
+    def test_refused_before_the_start(self):
+        s, _written = self._screen()
+        s._started = False
+
+        with self.assertRaises(RuntimeError):
+            s.notify("Build")
 
 
 @unittest.skipIf(IS_WINDOWS, "_posix_raw_display is not importable on Windows (no fcntl/termios/tty)")

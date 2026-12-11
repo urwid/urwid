@@ -75,6 +75,8 @@ if typing.TYPE_CHECKING:
     _DefaultColorReport = tuple[typing.Literal["default color"], int, str]
     # whether the terminal's colours are dark or light, from a reply to CSI ? 996 n or a mode 2031 notification
     _ColorSchemeReport = tuple[typing.Literal["color scheme"], typing.Literal["dark", "light"]]
+    # the reply to the OSC 99 query of kitty's desktop notifications: its metadata, which lists what the terminal has
+    _NotificationReport = tuple[typing.Literal["notification report"], str]
     # a DECRPSS reply: whether the terminal took the request as valid, and the setting it reported
     _SettingReport = tuple[typing.Literal["setting report"], bool, str]
     _TerminalReport = (
@@ -89,6 +91,7 @@ if typing.TYPE_CHECKING:
         | _TerminalCapabilitiesReport
         | _DefaultColorReport
         | _SettingReport
+        | _NotificationReport
     )
     # the keyboard protocol the terminal has on, beyond the legacy key encoding
     _KeyboardProtocol = typing.Literal["kitty", "modify other keys"]
@@ -114,6 +117,10 @@ _XTGETTCAP_INTRODUCERS: typing.Final = (_XTGETTCAP_VALID_INTRODUCER, b"P0+r")
 _DECRPSS_INTRODUCERS: typing.Final = types.MappingProxyType({b"P1$r": True, b"P0$r": False})
 # the codes after ESC that start the OSC replies urwid reads, by the dynamic color they describe: OSC 10 and OSC 11
 _DEFAULT_COLOR_INTRODUCERS: typing.Final = types.MappingProxyType({b"]10;": 10, b"]11;": 11})
+# the codes after ESC that start the reply to the query of kitty's desktop notifications, OSC 99
+_NOTIFICATION_INTRODUCER: typing.Final = b"]99;"
+# the start of the metadata of that reply, the identifier of urwid's query, which tells the reply from typed keys
+_NOTIFICATION_PREFIX: typing.Final = "i=urwid"
 # the starts of the color in an OSC 10 or OSC 11 reply: terminals answer in these X11 forms, rxvt-unicode with alpha
 # in the second, and a body that starts otherwise is typed keys, as Alt+] followed by text
 _DEFAULT_COLOR_PREFIXES: typing.Final = ("rgb:", "rgba:")
@@ -792,10 +799,17 @@ class KeyqueueTrie:
         keys: list[int],
         more_available: bool,
     ) -> (
-        tuple[_TerminalVersionReport | _TerminalCapabilitiesReport | _DefaultColorReport | _SettingReport, list[int]]
+        tuple[
+            _TerminalVersionReport
+            | _TerminalCapabilitiesReport
+            | _DefaultColorReport
+            | _SettingReport
+            | _NotificationReport,
+            list[int],
+        ]
         | None
     ):
-        r"""Interpret an XTVERSION, XTGETTCAP, DECRPSS, or OSC 10 or OSC 11 reply.
+        r"""Interpret an XTVERSION, XTGETTCAP, DECRPSS, OSC 10, OSC 11 or OSC 99 reply.
 
         - XTVERSION: DCS > | text ST.
         - XTGETTCAP: DCS 1 + r ... ST or DCS 0 + r ... ST, listing ``name=value`` pairs separated by ``;``, each part
@@ -805,6 +819,8 @@ class KeyqueueTrie:
         - OSC 10 or OSC 11: OSC 10 ; color ST or OSC 11 ; color ST, the default foreground or background color as an
           X11 color spec in the ``rgb:`` or ``rgba:`` form terminals answer with; BEL may end it instead of ST. A color
           in another form is no reply, so the codes are keys.
+        - OSC 99: OSC 99 ; metadata ST, the reply to urwid's query of kitty's desktop notifications,
+          whose metadata starts with the query's identifier ``i=urwid``. Other codes are keys.
 
         >>> from urwid.display.escape import input_trie
         >>> input_trie.read_string_report(list(b"P>|XTerm(390)\x1b\\"), more_available=False)
@@ -820,7 +836,7 @@ class KeyqueueTrie:
         :param more_available: raise MoreInputRequired when the codes end in the middle of a reply.
         :returns: ``('terminal version', text)``, ``('terminal capabilities', ((name, value), ...))``,
             with value None for a capability the terminal does not know, ``('setting report', valid, setting)``,
-            or ``('default color', number, color)``.
+            ``('default color', number, color)``, or ``('notification report', metadata)``.
             A complete XTGETTCAP reply whose body cannot be read lists no capability, so it is not read as keys.
         :raises MoreInputRequired: the codes end in the middle of a reply and *more_available* is set.
         """
@@ -834,7 +850,17 @@ class KeyqueueTrie:
         codes: list[int],
         start: int,
         more_available: bool,
-    ) -> tuple[_TerminalVersionReport | _TerminalCapabilitiesReport | _DefaultColorReport | _SettingReport, int] | None:
+    ) -> (
+        tuple[
+            _TerminalVersionReport
+            | _TerminalCapabilitiesReport
+            | _DefaultColorReport
+            | _SettingReport
+            | _NotificationReport,
+            int,
+        ]
+        | None
+    ):
         """Do what :meth:`read_string_report` does for ``codes[start:]``, returning the position after the reply.
 
         Codes cut short after ``P`` or ``]`` alone are not waited for, since ESC P and ESC ] are also the keys
@@ -847,6 +873,7 @@ class KeyqueueTrie:
             *_XTGETTCAP_INTRODUCERS,
             *_DECRPSS_INTRODUCERS,
             *_DEFAULT_COLOR_INTRODUCERS,
+            _NOTIFICATION_INTRODUCER,
         ):
             head = codes[start : start + len(introducer)]
             if head == list(introducer):
@@ -865,10 +892,11 @@ class KeyqueueTrie:
         body_start = start + len(introducer)
         # the body, its ESC and the backslash of ST are the most this reads
         keys = codes[body_start : body_start + _STRING_REPORT_MAX_LEN + 2]
-        if introducer in _DEFAULT_COLOR_INTRODUCERS:
+        if introducer in _DEFAULT_COLOR_INTRODUCERS or introducer == _NOTIFICATION_INTRODUCER:
+            prefixes = (_NOTIFICATION_PREFIX,) if introducer == _NOTIFICATION_INTRODUCER else _DEFAULT_COLOR_PREFIXES
             # chr(), as the codes include the curses key codes above 255
-            seen = "".join(map(chr, keys[: max(map(len, _DEFAULT_COLOR_PREFIXES))]))
-            if not any(seen.startswith(prefix) or prefix.startswith(seen) for prefix in _DEFAULT_COLOR_PREFIXES):
+            seen = "".join(map(chr, keys[: max(map(len, prefixes))]))
+            if not any(seen.startswith(prefix) or prefix.startswith(seen) for prefix in prefixes):
                 # not waited for: the codes are keys
                 return None
         if (esc := next((pos for pos, code in enumerate(keys) if not 0x20 <= code <= 0x7E), None)) is None:
@@ -900,6 +928,8 @@ class KeyqueueTrie:
             return ("setting report", _DECRPSS_INTRODUCERS[introducer], body), end
         if introducer in _DEFAULT_COLOR_INTRODUCERS:
             return ("default color", _DEFAULT_COLOR_INTRODUCERS[introducer], body), end
+        if introducer == _NOTIFICATION_INTRODUCER:
+            return ("notification report", body), end
 
         valid = introducer == _XTGETTCAP_VALID_INTRODUCER
         capabilities: list[tuple[str, str | None]] = []

@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import base64
 import operator
+import os
 import re
 import time
 import typing
@@ -72,6 +73,7 @@ if typing.TYPE_CHECKING:
     _TerminalCapabilitiesReport = tuple[typing.Literal["terminal capabilities"], tuple[tuple[str, str | None], ...]]
     _DefaultColorReport = tuple[typing.Literal["default color"], int, str]
     _SettingReport = tuple[typing.Literal["setting report"], bool, str]
+    _NotificationReport = tuple[typing.Literal["notification report"], str]
     _ColorSchemeReport = tuple[typing.Literal["color scheme"], typing.Literal["dark", "light"]]
     _TerminalReport = (
         _PrivateModeReport
@@ -83,6 +85,7 @@ if typing.TYPE_CHECKING:
         | _TerminalCapabilitiesReport
         | _DefaultColorReport
         | _SettingReport
+        | _NotificationReport
     )
     _WindowSizeReport = tuple[typing.Literal["window size report"], int, int]
     _TextAreaReport = tuple[typing.Literal["text area report"], int, int]
@@ -97,6 +100,8 @@ _PROBE_BACKGROUND: typing.Final = f"{escape.CSI}48:2::{':'.join(map(str, _PROBE_
 
 # C0 and C1 control characters and DEL: in a window title, BEL, ESC or ST would end the title and start a sequence
 _TITLE_CONTROLS = re.compile("[\x00-\x1f\x7f-\x9f]")
+# OSC 9 text that ConEmu and the terminals following it read as a subcommand, such as 9;4 for the progress
+_OSC9_SUBCOMMAND = re.compile(r"\d+;")
 # the sequence that removes the progress set_progress() showed
 _PROGRESS_REMOVE: typing.Final = f"{escape.SET_PROGRESS}0;0{escape.ST}"
 # DECSCUSR 0: the terminal's own cursor shape again
@@ -251,7 +256,7 @@ class _ModesScreen(_AttributesScreen):  # pylint: disable=abstract-method  # a p
             and not self._properties_set.issuperset(("colors", "underline_styles"))
             and not _is_linux_console(self.term)
         ):
-            queries += escape.REPORT_DEFAULT_COLORS + escape.REPORT_TERMINAL_VERSION
+            queries += escape.REPORT_DEFAULT_COLORS + escape.REPORT_TERMINAL_VERSION + escape.REPORT_NOTIFICATIONS
             queries += "".join(escape.request_capability(name) for name in _QUERIED_CAPABILITIES)
             self._capability_query_pending = True
             self._default_colors_startup_query = True
@@ -376,6 +381,7 @@ class _ModesScreen(_AttributesScreen):  # pylint: disable=abstract-method  # a p
         - A keyboard protocol reply counts between the keyboard protocol queries and the Primary DA reply sent
           after them.
         - A terminal version or capabilities reply counts the same way after the capability queries.
+          So does the reply to the query of kitty's desktop notifications, see :meth:`notify`.
           It only raises the colour count and turns the underline styles on, see `_raise_terminal_properties()`.
         - A default colour reply counts the same way, and sets `terminal_default_colors`.
           It also counts after the default colour query a colour scheme report sends, until its Primary DA reply.
@@ -431,7 +437,9 @@ class _ModesScreen(_AttributesScreen):  # pylint: disable=abstract-method  # a p
                     logger.debug(f"Dropped a reply to a query urwid has no answer pending for: {item!r}")
                 case ("keyboard protocol report" | "modify keys report", *_) if not self._keyboard_query_pending:
                     logger.debug(f"Dropped a reply to a query urwid has no answer pending for: {item!r}")
-                case ("terminal version" | "terminal capabilities", *_) if not self._capability_query_pending:
+                case ("terminal version" | "terminal capabilities" | "notification report", *_) if (
+                    not self._capability_query_pending
+                ):
                     logger.debug(f"Dropped a reply to a query urwid has no answer pending for: {item!r}")
                 case ("default color", *_) if not (self._capability_query_pending or self._default_color_query_pending):
                     logger.debug(f"Dropped a reply to a query urwid has no answer pending for: {item!r}")
@@ -461,7 +469,13 @@ class _ModesScreen(_AttributesScreen):  # pylint: disable=abstract-method  # a p
                 case ("setting report", bool() as valid, str() as setting):
                     if valid and (colors := _colors_from_rendition(setting)) is not None:
                         self._raise_terminal_properties(colors, False, confirmed=True)
+                case ("notification report", str() as metadata):
+                    # Konsole 25.12 answers in a form of its own, so only the query's answer is looked for
+                    if "p=?" in metadata:
+                        self._notification_sequence = "osc99"
                 case ("terminal version", str() as version):
+                    if version.startswith("iTerm2") and self._notification_sequence == "osc777":
+                        self._notification_sequence = "osc9"
                     self._raise_terminal_properties(
                         _colors_from_version(version),
                         _underline_styles_from_version(version),
@@ -1344,4 +1358,65 @@ class _ModesScreen(_AttributesScreen):  # pylint: disable=abstract-method  # a p
         if not self._started:
             raise RuntimeError("Start the screen before ringing the bell")
         self.write(escape.BEL)
+        self.flush()
+
+    def notify(self, title: str, body: str = "") -> None:
+        """Show a desktop notification with *title* and *body*.
+
+        The terminal shows it, through the desktop's notification service. The screen writes:
+
+        - kitty's OSC 99, where the terminal answered its query at the start, such as kitty and Konsole;
+        - OSC 9 with the title and the body joined, to iTerm2, known by its version reply or ``TERM_PROGRAM``;
+          a space goes before text that starts as a ConEmu subcommand such as ``4;``;
+        - OSC 777 ``notify``, elsewhere.
+
+        The query and the version request go with the capability queries,
+        which a screen whose application set both terminal properties does not send.
+
+        A terminal without the sequence ignores it, as xterm, VTE, Alacritty and urxvt do.
+        tmux and screen drop it.
+        Control characters are removed from the title and the body, and ``;`` from the title of OSC 777,
+        where it would end the title.
+        So is any character the terminal's encoding writes as a control byte, or cannot write.
+        Nothing is sent to the Linux virtual console, fbterm or a ``dumb`` terminal outside Windows.
+
+        .. note::
+            Konsole 25.12 drops a notification sent within a few seconds of the one before,
+            or of opening its window.
+
+        :param title: the title of the notification.
+        :param body: its text, ``""`` for a notification with a title only.
+        :raises RuntimeError: the screen is not running.
+        """
+        if not self._started:
+            raise RuntimeError("Start the screen before sending a notification")
+        if _rejects_osc(self.term):
+            return
+        encoding = util.get_encoding()
+        # as for the window title: no control character, and no character the encoding writes as a C1 control byte
+        title, body = (
+            _without_c1_bytes(_TITLE_CONTROLS.sub("", text), encoding).encode(encoding, "replace").decode(encoding)
+            for text in (title, body)
+        )
+        match self._notification_sequence:
+            case "osc99":
+                self._notifications_sent += 1
+                # with the process, so a notification of another program in the same terminal does not replace it
+                identifier = f"urwid{os.getpid():d}-{self._notifications_sent:d}"
+                if body:
+                    sequence = (
+                        f"{escape.OSC}99;i={identifier}:d=0;{title}{escape.ST}"
+                        f"{escape.OSC}99;i={identifier}:p=body;{body}{escape.ST}"
+                    )
+                else:
+                    sequence = f"{escape.OSC}99;i={identifier};{title}{escape.ST}"
+            case "osc9":
+                text = f"{title}: {body}" if body else title
+                # a space before text that would read as a subcommand
+                sequence = f"{escape.OSC}9;{' ' if _OSC9_SUBCOMMAND.match(text) else ''}{text}{escape.ST}"
+            case "osc777":
+                sequence = f"{escape.OSC}777;notify;{title.replace(';', '')};{body}{escape.ST}"
+            case _:
+                typing.assert_never(self._notification_sequence)
+        self.write(sequence)
         self.flush()

@@ -261,6 +261,12 @@ class ReadKeyboardQueryReplyTest(unittest.TestCase):
             (b"P1+r536D756C78=1B5B343A257031256D\x1b\\", ("terminal capabilities", (("Smulx", "\x1b[4:%p1%m"),))),
             (b"P0+r536574756C63\x1b\\", ("terminal capabilities", (("Setulc", None),))),
             (b"P0+r\x1b\\", ("terminal capabilities", ())),
+            # kitty 0.45 and Konsole 25.12 answer the query of desktop notifications
+            (
+                b"]99;i=urwid:p=?;a=focus:p=title,body\x1b\\",
+                ("notification report", "i=urwid:p=?;a=focus:p=title,body"),
+            ),
+            (b"]99;i=urwid;p=?;p=title,body\x1b\\", ("notification report", "i=urwid;p=?;p=title,body")),
             # the Terminal widget ends each name it answers with ";"
             (b"P1+r524742;;\x1b\\", ("terminal capabilities", (("RGB", ""),))),
             # the default colors, ended by ST or by BEL
