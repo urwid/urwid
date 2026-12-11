@@ -26,6 +26,7 @@ RAW display
    .. automethod:: set_progress
    .. automethod:: set_cursor_shape
    .. automethod:: bell
+   .. automethod:: notify
    .. automethod:: notify_resize
    .. automethod:: tty_signal_keys
 

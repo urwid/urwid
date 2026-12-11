@@ -126,6 +126,9 @@ class InputEscapeSequenceParserTest(unittest.TestCase):
             # a curses key code after the start of an OSC 10 reply
             ([*b"\x1b]10;", 259], ["meta ]", "1", "0", ";", "up"]),
             ([*b"\x1b]10;r", 259], ["meta ]", "1", "0", ";", "r", "up"]),
+            # text typed after the start of an OSC 99 reply, which only urwid's identifier starts
+            ([*b"\x1b]99;ab\x1b\\"], ["meta ]", "9", "9", ";", "a", "b", "meta \\"]),
+            ([*b"\x1b]99;i=u", 259], ["meta ]", "9", "9", ";", "i", "=", "u", "up"]),
         ):
             with self.subTest(codes=codes):
                 for more_available in (False, True):

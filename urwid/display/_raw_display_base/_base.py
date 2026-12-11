@@ -285,6 +285,8 @@ class _ScreenBase(BaseScreen, RealTerminal):
         "_mouse_pixels",
         "_mouse_pixels_requested",
         "_mouse_tracking_enabled",
+        "_notification_sequence",
+        "_notifications_sent",
         "_origin_requests",
         "_origin_requests_lost",
         "_origin_requests_sent",
@@ -485,6 +487,12 @@ class _ScreenBase(BaseScreen, RealTerminal):
         self._capabilities_answered = False
         # the terminal's default foreground (10) and background (11) colors, as its OSC 10 and OSC 11 replies give them
         self._terminal_default_colors: dict[int, str] = {}
+        # the sequence notify() sends: kitty's OSC 99 where the terminal answers its query, iTerm2's OSC 9, OSC 777
+        self._notification_sequence: Literal["osc99", "osc9", "osc777"] = (
+            "osc9" if os.environ.get("TERM_PROGRAM") == "iTerm.app" else "osc777"
+        )
+        # the notifications sent with OSC 99, which numbers each one, so a new one does not replace the last
+        self._notifications_sent = 0
         # the terminal properties the application set, which no terminal reply changes
         self._properties_set: set[str] = set()
         # the private modes queried by the last start and not answered yet

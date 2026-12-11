@@ -84,6 +84,7 @@ underline styles and color     YES [10]_   no
 bell                           YES [11]_   YES [11]_
 task progress (OSC 9;4)        YES [12]_   no
 cursor shape (DECSCUSR)        YES [13]_   no
+desktop notification           YES [14]_   no
 ============================== =========== ==============
 
 .. [1] if the terminfo entry exists and the TERM environment variable is set
@@ -105,6 +106,8 @@ cursor shape (DECSCUSR)        YES [13]_   no
        such as Windows Terminal
 .. [13] with :attr:`Canvas.cursor_shape` or :meth:`display.raw.Screen.set_cursor_shape`, see
        :ref:`the custom widgets section <custom-widgets-cursor>`
+.. [14] with :meth:`display.raw.Screen.notify`, on terminals that show OSC 99, OSC 9 or OSC 777 notifications,
+        such as kitty and Konsole
 
 
 .. _raw-screen-options:

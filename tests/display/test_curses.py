@@ -593,6 +593,7 @@ class CursesGetInputTest(unittest.TestCase):
             ("terminal version", "\x1bP>|XTerm(390)\x1b\\"),
             ("terminal capabilities", "\x1bP1+r524742\x1b\\"),
             ("text area report", "\x1b[4;408;640t"),
+            ("notification report", "\x1b]99;i=urwid:p=?;\x1b\\"),
         ):
             with self.subTest(label):
                 screen = curses_display.Screen()
