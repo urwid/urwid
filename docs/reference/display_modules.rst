@@ -144,6 +144,13 @@ Themes
 
 .. autodata:: ROLES
 
+.. autodata:: ROLE_PREFIX
+
+.. autodata:: SYNTAX_ROLES
+
+.. autodata:: SYNTAX
+   :no-value:
+
 .. autodata:: PaletteEntry
 
 .. autoclass:: Theme

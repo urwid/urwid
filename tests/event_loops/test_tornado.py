@@ -3,8 +3,10 @@ from __future__ import annotations
 import asyncio
 import gc
 import sys
+import threading
 import typing
 import unittest
+import warnings
 import weakref
 
 import urwid
@@ -40,9 +42,9 @@ class TornadoEventLoopTest(unittest.TestCase, EventLoopTestMixin, MainLoopTestMi
         self.addCleanup(native.close)
         self.evl = urwid.TornadoEventLoop(native)
 
-    def _asyncio_loop(self) -> asyncio.AbstractEventLoop:
-        """Return the asyncio loop under the event loop's IOLoop."""
-        return self.evl._loop.asyncio_loop
+    def _asyncio_loop(self, evl: urwid.TornadoEventLoop | None = None) -> asyncio.AbstractEventLoop:
+        """Return the asyncio loop under the IOLoop of `evl`, or of the test's event loop."""
+        return (evl or self.evl)._loop.asyncio_loop  # pylint: disable=protected-access
 
     _expected_idle_handle = None
 
@@ -115,6 +117,85 @@ class TornadoEventLoopTest(unittest.TestCase, EventLoopTestMixin, MainLoopTestMi
 
         evl.alarm(0, error_coro)
         self.assertRaises(ZeroDivisionError, evl.run)
+
+    def test_finalizer_closes_the_created_asyncio_loop(self) -> None:
+        """Close the asyncio loop an instance made without a loop created, and leave the thread without a loop."""
+        from tornado.ioloop import IOLoop
+
+        # The tests leave no current loop rather than the one before: reading that one can create a loop before 3.14.
+        self.addCleanup(asyncio.set_event_loop, None)
+        evl = urwid.TornadoEventLoop()
+        created = self._asyncio_loop(evl)
+        self.assertFalse(created.is_closed())
+
+        del evl
+        gc.collect()
+
+        self.assertTrue(created.is_closed())
+        with self.assertRaises(RuntimeError):
+            asyncio.get_event_loop()
+        # Tornado keeps a record per asyncio loop until the IOLoop is closed.
+        self.assertNotIn(created, IOLoop._ioloop_for_asyncio)  # pylint: disable=protected-access
+
+    def test_finalizer_closes_a_created_loop_that_is_no_longer_current(self) -> None:
+        """Close the created loop and keep the thread's current loop once another loop is current."""
+        self.addCleanup(asyncio.set_event_loop, None)
+        evl = urwid.TornadoEventLoop()
+        created = self._asyncio_loop(evl)
+        other = asyncio.new_event_loop()
+        self.addCleanup(other.close)
+        asyncio.set_event_loop(other)
+
+        evl.__del__()  # pylint: disable=unnecessary-dunder-call
+
+        self.assertTrue(created.is_closed())
+        self.assertIs(other, asyncio.get_event_loop())
+
+    @unittest.skipIf(sys.version_info >= (3, 14), "asyncio.get_event_loop() creates no loop from Python 3.14 on")
+    def test_finalizer_leaves_a_created_loop_open_under_another_policy(self) -> None:
+        """Leave the created loop open once the asyncio policy was replaced, so that a lookup creates no loop."""
+        self.addCleanup(asyncio.set_event_loop, None)
+        self.addCleanup(asyncio.set_event_loop_policy, None)
+        evl = urwid.TornadoEventLoop()
+        created = self._asyncio_loop(evl)
+        self.addCleanup(created.close)
+        asyncio.set_event_loop_policy(asyncio.DefaultEventLoopPolicy())
+
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", DeprecationWarning)
+            evl.__del__()  # pylint: disable=unnecessary-dunder-call
+
+        self.assertFalse(created.is_closed())
+
+    def test_finalizer_leaves_a_created_loop_open_where_closing_is_unsafe(self) -> None:
+        """Leave the created loop open while a loop runs on the thread, and when finalized on another thread."""
+        self.addCleanup(asyncio.set_event_loop, None)
+        evl = urwid.TornadoEventLoop()
+        created = self._asyncio_loop(evl)
+        self.addCleanup(created.close)
+
+        async def finalize() -> None:
+            # A direct call stands in for a cycle collection while a second instance runs the same loop.
+            evl.__del__()  # pylint: disable=unnecessary-dunder-call
+
+        with self.subTest("running"):
+            created.run_until_complete(finalize())
+            self.assertFalse(created.is_closed())
+
+        with self.subTest("another loop running"):
+            other = asyncio.new_event_loop()
+            self.addCleanup(other.close)
+            other.run_until_complete(finalize())
+            self.assertFalse(created.is_closed())
+            self.assertIs(created, asyncio.get_event_loop())
+
+        with self.subTest("another thread"):
+            thread = threading.Thread(target=evl.__del__)
+            thread.start()
+            thread.join(timeout=5)
+            self.assertFalse(thread.is_alive())
+            self.assertFalse(created.is_closed())
+            self.assertIs(created, asyncio.get_event_loop())
 
 
 @unittest.skipUnless(TORNADO_AVAILABLE, "Tornado is not available")

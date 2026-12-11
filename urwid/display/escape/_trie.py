@@ -31,6 +31,7 @@ from urwid.display.escape._keys import (
     _CSI_LETTER_KEYS,
     _CSI_TILDE_KEYS,
     _CSI_U_KEYS,
+    _F3_MODIFIERS,
     _MODIFY_OTHER_KEYS_NUMBER,
     _modified_key_name,
     _text_key_name,
@@ -905,6 +906,8 @@ class KeyqueueTrie:
         These are the kitty keyboard protocol's CSI u reports, xterm's modifyOtherKeys reports
         (CSI 27 ; modifiers ; code ~), and the legacy CSI number ; modifiers ~ and CSI 1 ; modifiers letter forms
         with modifiers beyond shift, alt and ctrl.
+        F3's CSI 1 ; modifiers R is read with modifiers up to super only:
+        with more, it is a cursor position report from the first row.
 
         :param keys: the codes after the ESC that starts the sequence.
         :param more_available: raise MoreInputRequired when the codes end in the middle of a sequence.
@@ -936,7 +939,7 @@ class KeyqueueTrie:
 
         :raises MoreInputRequired: the codes end in the middle of a sequence and *more_available* is set.
         """
-        final_bytes = (ord("u"), ord("~"), *_CSI_LETTER_KEYS)
+        final_bytes = (ord("u"), ord("~"), ord("R"), *_CSI_LETTER_KEYS)
         if codes[start + 1 : start + 2] and not _ORD_0 <= codes[start + 1] <= _ORD_9:
             # a key report starts with its key's number; a private parameter starts a terminal reply instead
             return None
@@ -965,6 +968,9 @@ class KeyqueueTrie:
                 name = _text_key_name(key_code, None, modifiers, shift_applied=True)
         elif final == ord("~"):
             name = _modified_key_name(_CSI_TILDE_KEYS[code], modifiers) if code in _CSI_TILDE_KEYS else None
+        elif final == ord("R"):
+            # any other CSI number ; number R is a cursor position report, which the caller reads next
+            name = _modified_key_name("f3", modifiers) if code == 1 and not modifiers & ~int(_F3_MODIFIERS) else None
         else:
             name = _modified_key_name(_CSI_LETTER_KEYS[final], modifiers) if code == 1 else None
 

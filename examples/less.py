@@ -63,8 +63,8 @@ if typing.TYPE_CHECKING:
 # The dark Monokai theme: (name, 16-color fg, 16-color bg, monochrome settings, foreground role, background role).
 PALETTE: typing.Final = monokai_dark.THEME.palette(
     [
-        ("body", "light gray", "black", None, "text", "background"),
-        ("status", "black", "dark green", "standout", "background", "green"),
+        ("body", "light gray", "black", None, "@text", "@background"),
+        ("status", "black", "dark green", "standout", "@background", "@green"),
     ]
 )
 # Most digits a line number may have; more are ignored.

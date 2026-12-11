@@ -160,8 +160,8 @@ _CSI_TILDE_KEYS: typing.Final[dict[int, str]] = {
 _TILDE_KEY_NUMBERS: typing.Final = types.MappingProxyType(
     {key: number for number, key in reversed(_CSI_TILDE_KEYS.items())}
 )
-#: the key of each CSI 1 ; modifiers letter report, by its final byte; F3 is CSI 13 ~ only, since CSI R is a cursor
-#: position report
+#: the key of each CSI 1 ; modifiers letter report, by its final byte; F3 is left out, since CSI R is also a cursor
+#: position report, and the kitty keyboard protocol sends F3 as CSI 13 ~ only
 _CSI_LETTER_KEYS: typing.Final[dict[int, str]] = {
     ord(letter): key
     for letter, key in zip(
@@ -170,6 +170,10 @@ _CSI_LETTER_KEYS: typing.Final[dict[int, str]] = {
         strict=True,
     )
 }
+
+#: the modifier bits CSI 1 ; modifiers R is read as F3 with: shift to super, which xterm sends;
+#: with more bits it is a cursor position report from the first row, past column 16
+_F3_MODIFIERS: typing.Final = KeyModifier.SHIFT | KeyModifier.ALT | KeyModifier.CTRL | KeyModifier.SUPER
 
 #: the number xterm's modifyOtherKeys puts before the modifiers and the key's code in CSI 27 ; modifiers ; code ~
 _MODIFY_OTHER_KEYS_NUMBER: typing.Final = 27

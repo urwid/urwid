@@ -431,16 +431,17 @@ class TestParseInput(unittest.TestCase):
         s._started = True
         s.max_wait = None
         s._resized = s._resize_at_status_reply = True
-        s._status_requests = [time.monotonic()]
+        # a fixed clock keeps the expected wait exact: with real clock values, sent + 2.0 - now can round above 2.0
+        s._status_requests = [99.5]
         with (
+            mock.patch.object(time, "monotonic", return_value=100.0),
             mock.patch.object(s, "_wait_for_input_ready", return_value=[]) as wait,
             mock.patch.object(s, "_get_input_codes", return_value=[]),
         ):
             s.get_input()
 
         (timeout,) = wait.call_args.args
-        self.assertIsNotNone(timeout)
-        self.assertLessEqual(timeout, _raw_display_base._STATUS_REPLY_TIMEOUT)
+        self.assertEqual(_raw_display_base._STATUS_REPLY_TIMEOUT - 0.5, timeout)
 
     def test_second_resize_while_the_first_waits_goes_after_the_keys(self) -> None:
         """A resize the screen is told of while one made while stopped waits is reported again, after the keys.

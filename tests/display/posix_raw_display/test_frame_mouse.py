@@ -63,14 +63,14 @@ class TestFrameMouse(unittest.TestCase):
         """A click on each row of the frame reaches that frame row, wherever the frame starts.
 
         Clicks above and below the frame are dropped, and the screen's own reply is not passed on,
-        also when it comes from the terminal's first row, where columns 1 to 8 would read as F3 with modifiers.
+        also when it comes from the terminal's first row, where columns 1 to 16 would read as F3 with modifiers.
         """
         for shell_lines in (0, 4):
             with self.subTest(shell_lines=shell_lines):
                 terminal = LineTerminal([f"shell {n}" for n in range(shell_lines)], HEIGHT, 20)
                 s = self._screen(terminal)
                 draw_letters(s, "abc", 20, HEIGHT)
-                self.assertEqual([f"{escape.CSI}{shell_lines + 3};9R"], terminal.replies)
+                self.assertEqual([f"{escape.CSI}{shell_lines + 3};17R"], terminal.replies)
 
                 keys = self._keys(s, terminal.replies[0] + ALL_ROWS)
 
@@ -134,6 +134,19 @@ class TestFrameMouse(unittest.TestCase):
         keys = self._keys(s, f"{escape.CSI}5;12R" + terminal.replies[0] + f"{escape.CSI}7;9R")
 
         self.assertEqual([("cursor position", 11, 4), ("cursor position", 8, 6)], keys)
+
+    def test_f3_with_super_is_a_key_while_a_request_is_awaited(self) -> None:
+        """Pass F3 with the super modifier on as a key, without setting the frame's first row from it.
+
+        Its report has the form of a cursor position report from the first row, in a column the screen does not ask
+        from.
+        """
+        terminal = LineTerminal([], HEIGHT, 20)
+        s = self._screen(terminal)
+        draw_letters(s, "abc", 20, HEIGHT)
+
+        self.assertEqual(["shift meta super f3"], self._keys(s, f"{escape.CSI}1;12R" + click(1)))
+        self.assertEqual(presses(1, 3), self._keys(s, terminal.replies[0] + ALL_ROWS))
 
     def test_origin_follows_a_frame_that_scrolls_the_terminal(self) -> None:
         """A frame that grows past the terminal's last row scrolls it, and the frame's first row moves up with it.
@@ -210,11 +223,11 @@ class TestFrameMouse(unittest.TestCase):
         self.assertEqual([], self._keys(s, click(3)))
         self.assertEqual([press(0, 3)], self._keys(s, terminal.replies[1] + click(3)))
 
-    def test_no_request_on_a_terminal_narrower_than_nine_columns(self) -> None:
-        """A reply from column 1 to 8 of the first row would read as a key, so a narrow terminal is not asked."""
-        terminal = LineTerminal(["shell"], HEIGHT, 8)
+    def test_no_request_on_a_terminal_narrower_than_17_columns(self) -> None:
+        """A reply from column 1 to 16 of the first row would read as a key, so a narrow terminal is not asked."""
+        terminal = LineTerminal(["shell"], HEIGHT, 16)
         s = self._screen(terminal)
-        draw_letters(s, "abc", 8, HEIGHT)
+        draw_letters(s, "abc", 16, HEIGHT)
 
         self.assertEqual([], terminal.replies)
         self.assertEqual([], self._keys(s, click(2)))
@@ -245,7 +258,7 @@ class TestFrameMouse(unittest.TestCase):
         draw_letters(s, "abc", 20, HEIGHT + 1)
 
         self.assertEqual([], self._keys(s, click(2)))
-        self.assertEqual(f"{escape.CSI}2;10R", terminal.replies[1])
+        self.assertEqual(f"{escape.CSI}2;18R", terminal.replies[1])
         self.assertEqual([press(0, 2)], self._keys(s, terminal.replies[1] + click(2)))
 
     def test_a_reply_from_before_a_restart_is_ignored(self) -> None:
@@ -293,7 +306,83 @@ class TestFrameMouse(unittest.TestCase):
                     now[0] += 2.0
 
                 # the reply's column names its request
-                self.assertEqual(["9R", "10R", "11R"], [reply.rsplit(";", 1)[1] for reply in terminal.replies])
+                self.assertEqual(["17R", "18R", "19R"], [reply.rsplit(";", 1)[1] for reply in terminal.replies])
+
+    def test_a_late_reply_after_lost_requests_asks_again(self) -> None:
+        """Ask again after three lost requests once a late reply shows that the terminal answers.
+
+        The requests are kept past their usual time while the screen asks no more, so the reply is still taken.
+        """
+        terminal = LineTerminal(["shell"], HEIGHT, 20)
+        s = self._screen(terminal)
+        now = [100.0]
+        self.enterContext(mock.patch("time.monotonic", side_effect=lambda: now[0]))
+        for _ in range(4):
+            draw_letters(s, "abc", 20, HEIGHT)
+            s.screen_buf = None
+            now[0] += 2.5
+        self.assertEqual(3, len(terminal.replies))
+
+        # drawing on past the usual time a request is kept keeps the requests, still without asking
+        now[0] += 30.0
+        draw_letters(s, "abc", 20, HEIGHT)
+        s.screen_buf = None
+        self.assertEqual(3, len(terminal.replies))
+
+        self.assertEqual([], self._keys(s, terminal.replies[0]))
+        draw_letters(s, "abc", 20, HEIGHT)
+
+        self.assertEqual(4, len(terminal.replies))
+
+    def test_an_awaited_request_kept_while_not_asking_counts_as_lost(self) -> None:
+        """Count a request awaited when the screen stopped asking as lost, and do not trust its reply later.
+
+        Lines printed above make the third request stale, so a fourth one is sent and still awaited when the third
+        counts as lost and the screen stops asking.
+        """
+        terminal = LineTerminal(["shell"], HEIGHT, 20)
+        s = self._screen(terminal)
+        now = [100.0]
+        self.enterContext(mock.patch("time.monotonic", side_effect=lambda: now[0]))
+        for step in (2.5, 2.5, 0.5):
+            draw_letters(s, "abc", 20, HEIGHT)
+            s.screen_buf = None
+            now[0] += step
+        s.print_above("printed")
+        draw_letters(s, "abc", 20, HEIGHT)
+        s.screen_buf = None
+        now[0] += 1.6
+        draw_letters(s, "abc", 20, HEIGHT)
+        s.screen_buf = None
+        self.assertEqual(4, len(terminal.replies))
+
+        now[0] += 40.0
+        draw_letters(s, "abc", 20, HEIGHT)
+
+        # the reply comes from the fourth request's column on the first row
+        self.assertEqual([], self._keys(s, f"{escape.CSI}1;20R" + click(1)))
+
+    def test_requests_in_interrupted_writes_are_not_lost(self) -> None:
+        """Do not count a request whose draw write was interrupted as lost: it may not have reached the terminal.
+
+        The terminal is wide enough for the five requests to take a column each.
+        """
+        terminal = LineTerminal(["shell"], HEIGHT, 24)
+        s = self._screen(terminal)
+        now = [100.0]
+        self.enterContext(mock.patch("time.monotonic", side_effect=lambda: now[0]))
+
+        def interrupted(data: str) -> None:
+            terminal.write(data)
+            if escape.REPORT_CURSOR_POSITION in data:
+                raise InterruptedError(errno.EINTR, "Interrupted system call")
+
+        with mock.patch.object(s, "write", side_effect=interrupted):
+            for _ in range(5):
+                draw_letters(s, "abc", 24, HEIGHT)
+                now[0] += 2.5
+
+        self.assertEqual(5, len(terminal.replies))
 
     def test_a_request_of_an_earlier_run_is_not_lost_to_this_one(self) -> None:
         """Do not count a request left unanswered at a stop as lost in the next run.
@@ -314,7 +403,7 @@ class TestFrameMouse(unittest.TestCase):
             s.screen_buf = None
 
         # the reply's column names its request
-        self.assertEqual(["9R", "10R", "11R", "12R"], [reply.rsplit(";", 1)[1] for reply in terminal.replies])
+        self.assertEqual(["17R", "18R", "19R", "20R"], [reply.rsplit(";", 1)[1] for reply in terminal.replies])
 
     def test_a_request_in_a_failed_write_is_not_trusted(self) -> None:
         """A write interrupted part way may have sent the request, so its reply is ignored and a new one is sent."""
@@ -383,4 +472,4 @@ class TestFrameMouse(unittest.TestCase):
         frame = "".join(written)
         self.assertLess(frame.index(escape.REPORT_CURSOR_POSITION), frame.index(escape.SHOW_CURSOR))
         self.assertEqual((1, 1), (terminal.row, terminal.col))
-        self.assertEqual([f"{escape.CSI}4;9R"], terminal.replies)
+        self.assertEqual([f"{escape.CSI}4;17R"], terminal.replies)

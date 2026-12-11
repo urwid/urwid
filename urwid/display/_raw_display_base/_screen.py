@@ -32,6 +32,7 @@ from urwid.display import escape
 from urwid.display._raw_display_base._base import (
     _UNKNOWN_CURSOR_SHAPE,
     _OriginRequest,
+    _OriginRequestState,
 )
 from urwid.display._raw_display_base._detection import IS_WINDOWS
 from urwid.display._raw_display_base._input import _InputScreen
@@ -337,7 +338,7 @@ class Screen(_InputScreen):  # pylint: disable=abstract-method  # a platform scr
             past_first_column = canvas_cols > stripped
 
         # Ask for the cursor position while the frame's first row is not known, before the cursor is shown.
-        # It is asked from column 9 or a later one, a column per request: a reply from columns 1 to 8 of row 1 is
+        # It is asked from column 17 or a later one, a column per request: a reply from columns 1 to 16 of row 1 is
         # read as F3 with modifiers. The carriage return keeps the reply on the cursor's row where the cursor is past
         # the last column.
         request_column = (
@@ -398,6 +399,9 @@ class Screen(_InputScreen):  # pylint: disable=abstract-method  # a platform scr
             self._rendition = None
             # the part of the frame that was written may have scrolled the terminal
             self._forget_frame_origin()
+            if request_column is not None:
+                # the request may not have reached the terminal, so a missing reply does not count against it
+                self._origin_requests[request_column].state = _OriginRequestState.LOST
             self.screen_buf = None
             self._screen_buf_canvas = None
             # ignore interrupted syscall

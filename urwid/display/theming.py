@@ -43,6 +43,9 @@ if typing.TYPE_CHECKING:
 __all__ = (
     "PACKAGE",
     "ROLES",
+    "ROLE_PREFIX",
+    "SYNTAX",
+    "SYNTAX_ROLES",
     "BasicColors",
     "Highlighter",
     "Lexer",
@@ -53,13 +56,39 @@ __all__ = (
     "load",
 )
 
-#: The roles a theme gives a color to; palette entries name a role instead of a color.
+#: The roles of syntax tokens, named after the highlight captures of tree-sitter.
+#: :data:`SYNTAX` maps the token types to them, and each theme gives them a color.
+SYNTAX_ROLES: typing.Final = (
+    "keyword",
+    "type",  # type and class names
+    "function",  # function and property names
+    "attribute",  # attributes and decorators
+    "builtin",  # built-in names
+    "constant",  # constants and literals other than strings
+    "string",
+    "escape",  # escapes, interpolation and regular expressions in strings
+    "operator",
+    "punctuation",
+    "tag",  # markup tags and the keys of data files
+    "label",
+    "preprocessor",
+)
+
+#: The prefix of a role in a color spec, such as ``"@panel"`` or ``"@red,bold"``.
+#: No color spec starts with it, so a role never reads as a color and a color never reads as a role,
+#: whatever color names urwid accepts.
+ROLE_PREFIX: typing.Final = "@"
+
+#: The roles a theme gives a color to; palette entries name a role, written after :data:`ROLE_PREFIX`,
+#: instead of a color.
 ROLES: typing.Final = (
     "background",  # the screen
     "panel",  # bars, dialogs and buttons on the background
     "selection",  # selected text, and buttons on a panel
     "shadow",  # shadows, darker than the background in a dark theme
-    "text",
+    "text",  # text on the background
+    "panel_text",  # text on a panel
+    "selection_text",  # text on the selection
     "comment",  # text of less importance
     "red",
     "maroon",  # a softer red
@@ -71,6 +100,7 @@ ROLES: typing.Final = (
     "blue",
     "purple",
     "pink",
+    *SYNTAX_ROLES,
 )
 
 #: A palette entry as :meth:`BaseScreen.register_palette <urwid.BaseScreen.register_palette>` takes it:
@@ -90,12 +120,60 @@ class BasicColors(typing.NamedTuple):
 class SyntaxStyle(typing.NamedTuple):
     """The style of a syntax token type in a theme."""
 
-    #: Role of the foreground, with settings after a comma, such as ``"text,bold"``.
+    #: Role of the foreground, with settings after a comma, such as ``"@text,bold"``.
     foreground: str
-    #: Role of the background, ``None`` for the background of the text the token is in.
+    #: Role of the background, such as ``"@red"``; ``None`` for the background of the text the token is in.
     background: str | None = None
     #: Settings on a monochrome display.
     mono: str = ""
+
+
+#: Style of each pygments token type, by syntax role, for the themes urwid ships and as the default of a theme.
+#: A token type that is not listed takes the style of its nearest parent; one with no listed parent is plain text.
+#: The diff and markup tokens of ``Generic`` and ``Error`` name color roles.
+SYNTAX: typing.Final[Mapping[tuple[str, ...], SyntaxStyle]] = types.MappingProxyType(
+    {
+        ("Comment",): SyntaxStyle("@comment"),
+        ("Comment", "Preproc"): SyntaxStyle("@preprocessor"),
+        ("Comment", "PreprocFile"): SyntaxStyle("@string"),
+        ("Keyword",): SyntaxStyle("@keyword", mono="bold"),
+        ("Keyword", "Constant"): SyntaxStyle("@constant"),
+        ("Keyword", "Type"): SyntaxStyle("@type"),
+        ("Name", "Attribute"): SyntaxStyle("@attribute"),
+        ("Name", "Builtin"): SyntaxStyle("@builtin"),
+        ("Name", "Class"): SyntaxStyle("@type", mono="underline"),
+        ("Name", "Constant"): SyntaxStyle("@constant"),
+        ("Name", "Decorator"): SyntaxStyle("@attribute"),
+        ("Name", "Entity"): SyntaxStyle("@constant"),
+        ("Name", "Exception"): SyntaxStyle("@type"),
+        ("Name", "Function"): SyntaxStyle("@function"),
+        ("Name", "Label"): SyntaxStyle("@label"),
+        ("Name", "Property"): SyntaxStyle("@function"),
+        ("Name", "Tag"): SyntaxStyle("@tag"),
+        ("Name", "Variable", "Magic"): SyntaxStyle("@builtin"),
+        ("Literal",): SyntaxStyle("@constant"),
+        ("Literal", "Date"): SyntaxStyle("@string"),
+        ("Literal", "String"): SyntaxStyle("@string"),
+        ("Literal", "String", "Escape"): SyntaxStyle("@escape"),
+        ("Literal", "String", "Interpol"): SyntaxStyle("@escape"),
+        ("Literal", "String", "Regex"): SyntaxStyle("@escape"),
+        ("Operator",): SyntaxStyle("@operator"),
+        ("Operator", "Word"): SyntaxStyle("@keyword", mono="bold"),
+        ("Punctuation",): SyntaxStyle("@punctuation"),
+        ("Generic", "Deleted"): SyntaxStyle("@red"),
+        ("Generic", "Emph"): SyntaxStyle("@text,italics", mono="italics"),
+        ("Generic", "EmphStrong"): SyntaxStyle("@text,bold,italics", mono="bold,italics"),
+        ("Generic", "Error"): SyntaxStyle("@red", mono="bold"),
+        ("Generic", "Heading"): SyntaxStyle("@text,bold", mono="bold"),
+        ("Generic", "Inserted"): SyntaxStyle("@green"),
+        ("Generic", "Output"): SyntaxStyle("@comment"),
+        ("Generic", "Prompt"): SyntaxStyle("@comment", mono="bold"),
+        ("Generic", "Strong"): SyntaxStyle("@text,bold", mono="bold"),
+        ("Generic", "Subheading"): SyntaxStyle("@comment,bold", mono="bold"),
+        ("Generic", "Traceback"): SyntaxStyle("@red"),
+        ("Error",): SyntaxStyle("@text", "@red", mono="standout"),
+    }
+)
 
 
 class Lexer(typing.Protocol):
@@ -109,7 +187,17 @@ class Lexer(typing.Protocol):
 #: the namespace package the theme modules are in
 PACKAGE: typing.Final = "urwid.display.themes"
 
+#: the role of the text drawn on each role that is a surface for text
+_SURFACE_TEXT: typing.Final = {"background": "text", "panel": "panel_text", "selection": "selection_text"}
 _HIGH_COLOR: typing.Final = re.compile(r"#[0-9a-f]{6}")
+
+
+def _role(spec: str) -> str | None:
+    """Return the role a color spec names after :data:`ROLE_PREFIX`, ``None`` for a color or an unknown role."""
+    role = spec.partition(",")[0].removeprefix(ROLE_PREFIX)
+    return role if spec.startswith(ROLE_PREFIX) and role in ROLES else None
+
+
 #: the 16 basic foreground colors, and the 8 of them every terminal has as a background
 _BASIC_FOREGROUNDS: typing.Final = frozenset(_BASIC_COLORS)
 _BASIC_BACKGROUNDS: typing.Final = frozenset(_BASIC_COLORS[:8])
@@ -119,14 +207,14 @@ _BASIC_BACKGROUNDS: typing.Final = frozenset(_BASIC_COLORS[:8])
 class Theme:
     """The colors of one color scheme, by role, and the styles of syntax tokens in it.
 
-    A palette entry of a program names a role, such as ``"panel"`` or ``"cyan,bold"``, in its high-color fields.
+    A palette entry of a program names a role, such as ``"@panel"`` or ``"@cyan,bold"``, in its high-color fields.
     :meth:`palette` replaces each role with the color of the theme,
     so one list of entries draws the program in any theme.
     A theme without high colors, such as :mod:`urwid.display.themes.linux`, uses the 16-color fields
     of each entry on every terminal instead.
 
     >>> from urwid.display.themes import monokai_dark
-    >>> monokai_dark.THEME.palette([("status", "black", "dark green", "standout", "background,bold", "green")])
+    >>> monokai_dark.THEME.palette([("status", "black", "dark green", "standout", "@background,bold", "@green")])
     [('status', 'black', 'dark green', 'standout', '#272822,bold', '#a6e22e')]
     """
 
@@ -139,9 +227,11 @@ class Theme:
     #: The 16-color fields of a program's own palette entries assume a black terminal background,
     #: so a light theme uses the same table as a dark one, and its syntax palette matches them.
     basic: Mapping[str, BasicColors]
+    # The default is a factory: a mapping proxy is not hashable before Python 3.12, so it cannot be a default there.
     #: Style of each syntax token type, as a pygments token type tuple such as ``("Literal", "String")``.
     #: A token type without a style of its own takes the style of its nearest parent, see :meth:`token_attr`.
-    syntax: Mapping[tuple[str, ...], SyntaxStyle]
+    #: :data:`SYNTAX` unless given, which styles the tokens by the :data:`SYNTAX_ROLES`.
+    syntax: Mapping[tuple[str, ...], SyntaxStyle] = dataclasses.field(default_factory=lambda: SYNTAX)
 
     def __post_init__(self) -> None:
         """Check every role and color, and keep read-only copies of the mappings.
@@ -149,7 +239,7 @@ class Theme:
         :raises ValueError: a role is missing or unknown, a color is not ``#rrggbb`` in lower case,
             a 16-color foreground is not one of the 16 basic colors,
             a 16-color background is not one of the 8 basic backgrounds,
-            or a syntax style names an unknown role.
+            a syntax style names an unknown role, or the background of a syntax style has settings.
         """
         tables = {"basic": self.basic} if self.colors is None else {"colors": self.colors, "basic": self.basic}
         for field, table in tables.items():
@@ -164,9 +254,11 @@ class Theme:
             if background not in _BASIC_BACKGROUNDS:
                 raise ValueError(f"16-color background of {role!r} in theme {self.name!r} is not basic: {background!r}")
         for token, style in self.syntax.items():
-            for named in (style.foreground.partition(",")[0], style.background):
-                if named is not None and named not in ROLES:
-                    raise ValueError(f"style of {token} in theme {self.name!r} names an unknown role {named!r}")
+            for spec in (style.foreground, style.background):
+                if spec is not None and _role(spec) is None:
+                    raise ValueError(f"style of {token} in theme {self.name!r} names no role: {spec!r}")
+            if style.background is not None and "," in style.background:
+                raise ValueError(f"background of {token} in theme {self.name!r} has settings: {style.background!r}")
         if self.colors is not None:
             object.__setattr__(self, "colors", types.MappingProxyType(dict(self.colors)))
         object.__setattr__(self, "basic", types.MappingProxyType(dict(self.basic)))
@@ -175,17 +267,23 @@ class Theme:
     def color(self, spec: str, *, background: bool = False) -> str:
         """Return *spec* with a role at its start replaced by the color of the role.
 
-        A spec that does not start with a role, such as ``"inherit"`` or ``"#000000"``, is returned as it is.
+        A spec that does not start with :data:`ROLE_PREFIX`, such as ``"inherit"``, ``"yellow"`` or ``"#000000"``,
+        is a color and is returned as it is.
         A theme without high colors gives the 16-color foreground of the role,
         or its background when *background* is set.
 
         >>> from urwid.display.themes import monokai_dark
-        >>> monokai_dark.THEME.color("cyan,bold"), monokai_dark.THEME.color("inherit")
-        ('#66d9ef,bold', 'inherit')
+        >>> monokai_dark.THEME.color("@cyan,bold"), monokai_dark.THEME.color("yellow")
+        ('#66d9ef,bold', 'yellow')
+
+        :raises ValueError: *spec* starts with :data:`ROLE_PREFIX` but names none of the :data:`ROLES`.
         """
-        role, comma, settings = spec.partition(",")
-        if role not in self.basic:
+        role = _role(spec)
+        if role is None:
+            if spec.startswith(ROLE_PREFIX):
+                raise ValueError(f"unknown role in {spec!r}; the roles are {', '.join(ROLES)}")
             return spec
+        _role_name, comma, settings = spec.partition(",")
         if self.colors is None:
             basic = self.basic[role]
             return (basic.background if background else basic.foreground) + comma + settings
@@ -200,36 +298,47 @@ class Theme:
         :param entries: palette entries whose last two fields name roles.
         """
         if self.colors is None:
-            return [
-                (name, foreground, background, mono, foreground, background)
-                for name, foreground, background, mono, _high_foreground, _high_background in entries
-            ]
+            palette: list[PaletteEntry] = []
+            for name, foreground, background, mono, high_foreground, high_background in entries:
+                # Checked as a theme with high colors would, so an unknown role fails in every theme.
+                self.color(high_foreground)
+                self.color(high_background, background=True)
+                palette.append((name, foreground, background, mono, foreground, background))
+            return palette
         return [
             (name, foreground, background, mono, self.color(high_foreground), self.color(high_background))
             for name, foreground, background, mono, high_foreground, high_background in entries
         ]
 
-    def syntax_palette(self, *, background: str = "background") -> list[PaletteEntry]:
+    def syntax_palette(self, *, background: str = "@background") -> list[PaletteEntry]:
         """Return a palette entry for each syntax token type that has a style, named by the token type tuple.
+
+        A token styled ``"@text"`` without a background of its own is drawn in the text role of *background*,
+        such as ``"@panel_text"`` on ``"@panel"``.
 
         :param background: role of the background of a token without a background of its own,
             the background of the text the tokens are drawn in.
-        :raises ValueError: *background* is not one of the :data:`ROLES`.
+        :raises ValueError: *background* is not one of the roles, written after :data:`ROLE_PREFIX` such as
+            ``"@panel"``, or has settings after a comma.
         """
-        if background not in ROLES:
-            raise ValueError(f"unknown role {background!r}")
+        background_role = _role(background)
+        if background_role is None or "," in background:
+            raise ValueError(f"not a role: {background!r}")
         entries: list[PaletteEntry] = []
-        for token, (foreground, token_background, mono) in self.syntax.items():
-            role, comma, settings = foreground.partition(",")
-            back = token_background or background
+        for token, (style_foreground, token_background, mono) in self.syntax.items():
+            role = typing.cast("str", _role(style_foreground))
+            _role_spec, comma, settings = style_foreground.partition(",")
+            if role == "text" and token_background is None:
+                role = _SURFACE_TEXT.get(background_role, role)
+            back = typing.cast("str", _role(token_background)) if token_background else background_role
             entries.append(
                 (
                     token,
                     self.basic[role].foreground + comma + settings,
                     self.basic[back].background,
                     mono,
-                    self.color(foreground),
-                    self.color(back, background=True),
+                    self.color(ROLE_PREFIX + role + comma + settings),
+                    self.color(ROLE_PREFIX + back, background=True),
                 )
             )
         return entries

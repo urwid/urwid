@@ -145,10 +145,10 @@ PING_TIMEOUT: typing.Final = 20.0
 # The dark Monokai theme: (name, 16-color fg, 16-color bg, monochrome settings, foreground role, background role).
 PALETTE: typing.Final = monokai_dark.THEME.palette(
     [
-        ("body", "light gray", "black", None, "text", "background"),
-        ("header", "black", "dark green", "standout", "background", "green"),
-        ("button", "light gray", "black", None, "text", "panel"),
-        ("button focus", "black", "dark cyan", "standout", "background", "cyan"),
+        ("body", "light gray", "black", None, "@text", "@background"),
+        ("header", "black", "dark green", "standout", "@background", "@green"),
+        ("button", "light gray", "black", None, "@panel_text", "@panel"),
+        ("button focus", "black", "dark cyan", "standout", "@background", "@cyan"),
     ]
 )
 

@@ -71,10 +71,10 @@ if typing.TYPE_CHECKING:
 
 # (name, 16-color fg, 16-color bg, monochrome settings, foreground role, background role)
 ENTRIES: typing.Final = (
-    ("body", "light gray", "black", None, "text", "background"),
-    ("header", "black", "dark cyan", "standout", "background", "cyan"),
-    ("focus", "black", "light gray", "standout", "background", "text"),
-    ("status", "black", "dark green", "standout", "background", "green"),
+    ("body", "light gray", "black", None, "@text", "@background"),
+    ("header", "black", "dark cyan", "standout", "@background", "@cyan"),
+    ("focus", "black", "light gray", "standout", "@background", "@text"),
+    ("status", "black", "dark green", "standout", "@background", "@green"),
 )
 # The palette for each color scheme the terminal reports: the dark and the light Monokai theme.
 PALETTES: typing.Final = types.MappingProxyType(

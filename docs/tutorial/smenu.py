@@ -32,10 +32,10 @@ def exit_program(_button: urwid.Button) -> typing.NoReturn:
 # The dark Monokai theme: (name, 16-color fg, 16-color bg, monochrome settings, foreground role, background role).
 PALETTE = monokai_dark.THEME.palette(
     [
-        (None, "light gray", "black", "", "text", "panel"),
-        ("title", "yellow", "black", "bold", "yellow,bold", "panel"),
-        ("focus", "black", "dark cyan", "standout", "background", "cyan"),
-        ("shade", "dark gray", "black", "", "selection", "background"),
+        (None, "light gray", "black", "", "@panel_text", "@panel"),
+        ("title", "yellow", "black", "bold", "@yellow,bold", "@panel"),
+        ("focus", "black", "dark cyan", "standout", "@background", "@cyan"),
+        ("shade", "dark gray", "black", "", "@selection", "@background"),
     ]
 )
 

@@ -29,6 +29,8 @@ DARK: typing.Final = {
     "selection": theming.BasicColors("dark gray", "dark blue"),
     "shadow": theming.BasicColors("black", "black"),
     "text": theming.BasicColors("light gray", "light gray"),
+    "panel_text": theming.BasicColors("light gray", "light gray"),
+    "selection_text": theming.BasicColors("light gray", "light gray"),
     "comment": theming.BasicColors("dark gray", "black"),
     "red": theming.BasicColors("light red", "dark red"),
     "maroon": theming.BasicColors("light red", "dark red"),

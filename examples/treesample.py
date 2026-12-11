@@ -116,15 +116,15 @@ class ExampleTreeBrowser:
     # The dark Monokai theme: (name, 16-color fg, 16-color bg, monochrome settings, foreground role, background role).
     palette: typing.ClassVar = monokai_dark.THEME.palette(
         [
-            ("body", "light gray", "black", None, "text", "background"),
-            ("line", "dark gray", "black", None, "comment", "background"),
-            ("focus", "black", "dark cyan", "standout", "background", "cyan"),
-            ("head", "black", "dark green", "standout", "background", "green"),
-            ("foot", "light gray", "black", None, "text", "panel"),
-            ("key", "light cyan", "black", "underline", "cyan", "panel"),
-            ("title", "yellow,bold", "black", "bold", "yellow,bold", "panel"),
-            ("flag", "dark gray", "black", None, "comment", "background"),
-            ("error", "light red", "black", None, "red", "background"),
+            ("body", "light gray", "black", None, "@text", "@background"),
+            ("line", "dark gray", "black", None, "@comment", "@background"),
+            ("focus", "black", "dark cyan", "standout", "@background", "@cyan"),
+            ("head", "black", "dark green", "standout", "@background", "@green"),
+            ("foot", "light gray", "black", None, "@panel_text", "@panel"),
+            ("key", "light cyan", "black", "underline", "@cyan", "@panel"),
+            ("title", "yellow,bold", "black", "bold", "@yellow,bold", "@panel"),
+            ("flag", "dark gray", "black", None, "@comment", "@background"),
+            ("error", "light red", "black", None, "@red", "@background"),
         ]
     )
 

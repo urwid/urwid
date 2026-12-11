@@ -283,16 +283,22 @@ Themes
 
 A theme gives a color to each of a fixed set of roles, such as ``"background"``, ``"panel"`` or ``"cyan"``
 (see :data:`~urwid.display.theming.ROLES`).
-A palette entry can name roles in its high-color fields instead of colors,
+Each of the three surfaces has a text role of its own:
+``"text"`` on ``"background"``, ``"panel_text"`` on ``"panel"`` and ``"selection_text"`` on ``"selection"``,
+so a theme can draw dark text on a light panel over a dark background.
+A palette entry can name roles in its high-color fields instead of colors, each written after an ``@``,
+such as ``"@panel"`` or ``"@cyan,bold"``,
 and :meth:`Theme.palette() <urwid.display.theming.Theme.palette>` replaces them with the colors of the theme.
+No color starts with ``@``, so a role is never read as a color, and a color such as ``"yellow"`` stays that color
+(see :data:`~urwid.display.theming.ROLE_PREFIX`).
 The 16-color and monochrome fields are written out, as in any palette entry,
 so one list of entries draws the program in every theme::
 
     from urwid.display.themes import monokai_dark
 
     palette = monokai_dark.THEME.palette([
-        ('body', 'light gray', 'black', '', 'text', 'background'),
-        ('status', 'black', 'dark green', 'standout', 'background,bold', 'green'),
+        ('body', 'light gray', 'black', '', '@text', '@background'),
+        ('status', 'black', 'dark green', 'standout', '@background,bold', '@green'),
     ])
 
 Each theme is a module of its own in the namespace package ``urwid.display.themes``,
@@ -318,6 +324,10 @@ The distribution is installed where urwid is, such as the same virtual environme
 because the package directory of urwid is where the theme modules are looked for.
 
 A theme also styles syntax tokens.
+:data:`~urwid.display.theming.SYNTAX` maps the ``pygments`` token types to syntax roles,
+such as ``"keyword"``, ``"string"`` or ``"function"`` (see :data:`~urwid.display.theming.SYNTAX_ROLES`),
+and the theme gives each syntax role a color like any other role.
+A theme with its own code colors therefore changes the colors of those roles, not the token table.
 :meth:`Theme.syntax_palette() <urwid.display.theming.Theme.syntax_palette>` returns a palette entry
 for each token type it styles, named by the ``pygments`` token type tuple, such as ``("Literal", "String")``,
 and :class:`~urwid.display.theming.Highlighter` colors the text of an :class:`Edit` with a ``pygments`` lexer
@@ -350,8 +360,8 @@ for example to switch between a dark theme and a light one::
     from urwid.display.themes import monokai_dark, monokai_light
 
     ENTRIES = [
-        ('body', 'light gray', 'black', '', 'text', 'background'),
-        ('status', 'black', 'dark green', 'standout', 'background,bold', 'green'),
+        ('body', 'light gray', 'black', '', '@text', '@background'),
+        ('status', 'black', 'dark green', 'standout', '@background,bold', '@green'),
     ]
     PALETTES = {
         'dark': monokai_dark.THEME.palette(ENTRIES),

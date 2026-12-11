@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import json
 import os
 import pathlib
@@ -121,6 +122,44 @@ class ConPtyWindowsTest(unittest.TestCase):
         transport.close()
         self.assertLess(time.monotonic() - started, 3.0)
         self.assertIsNotNone(transport.exit_status)
+
+    def test_terminal_on_event_loops(self) -> None:
+        """Run a program in a Terminal watched by each event loop that can watch the transport, and read it to the end.
+
+        The transport's descriptor is a socket. The default asyncio loop on Windows, the proactor, cannot watch one,
+        so the asyncio case runs on a selector loop.
+        """
+
+        def select_loop() -> urwid.EventLoop:
+            return urwid.SelectEventLoop()
+
+        def asyncio_selector_loop() -> urwid.EventLoop:
+            loop = asyncio.SelectorEventLoop()
+            self.addCleanup(loop.close)
+            return urwid.AsyncioEventLoop(loop=loop)
+
+        def closed(_term: urwid.Terminal) -> None:
+            raise urwid.ExitMainLoop
+
+        def no_end(*_args: object) -> None:
+            raise AssertionError("the program's output did not end")
+
+        for make_loop in (select_loop, asyncio_selector_loop):
+            with self.subTest(event_loop=make_loop.__name__):
+                event_loop = make_loop()
+                term = urwid.Terminal(
+                    [sys.executable, "-c", "print('\\n'.join(f'line {n}' for n in range(200)))"],
+                    main_loop=event_loop,
+                )
+                self.addCleanup(term.terminate)
+                urwid.connect_signal(term, "closed", closed)
+                term.render((80, 24))
+                guard = event_loop.alarm(WAIT, no_end)
+                event_loop.run()
+                event_loop.remove_alarm(guard)
+                self.assertTrue(term.terminated)
+                rows = [row.decode().rstrip() for row in term.render((80, 24)).text]
+                self.assertIn("line 199", rows)
 
     def test_win32_input_records_match_the_xterm_keys(self) -> None:
         """Give a program the same key records for a key sent as win32 input records as for its xterm form.
