@@ -30,6 +30,8 @@ import asyncio
 import functools
 import inspect
 import logging
+import sys
+import threading
 import typing
 import weakref
 
@@ -63,18 +65,33 @@ class TornadoEventLoop(EventLoop):
     """
 
     def __init__(self, loop: ioloop.IOLoop | None = None) -> None:
-        """Wrap `loop`, or Tornado's current IOLoop when none is given."""
+        """Wrap `loop`, or the IOLoop of the thread's asyncio loop when none is given.
+
+        Without `loop`, outside a running asyncio loop, a new asyncio loop is made the thread's current loop and
+        wrapped. The instance owns it, and :meth:`__del__` closes it where that is safe.
+        """
         super().__init__()
         self.logger = logging.getLogger(__name__).getChild(self.__class__.__name__)
+        self._owned_asyncio_loop: asyncio.AbstractEventLoop | None = None
+        # The thread on which the owned loop was made the current loop.
+        self._owner_thread: int | None = None
+        # The asyncio policy of that thread then, recorded only where get_event_loop() can create a loop.
+        self._owner_policy: object | None = None
         if loop:
             self._loop: ioloop.IOLoop = loop
         else:
             try:
                 asyncio.get_running_loop()
             except RuntimeError:
-                asyncio.set_event_loop(asyncio.new_event_loop())
-
-            self._loop = ioloop.IOLoop.current()
+                created = asyncio.new_event_loop()
+                asyncio.set_event_loop(created)
+                self._loop = ioloop.IOLoop.current()
+                self._owned_asyncio_loop = created
+                self._owner_thread = threading.get_ident()
+                if sys.version_info < (3, 14):
+                    self._owner_policy = asyncio.get_event_loop_policy()
+            else:
+                self._loop = ioloop.IOLoop.current()
 
         self._pending_alarms: weakref.WeakSet[asyncio.TimerHandle] = weakref.WeakSet()
         self._pending_custom_alarms: set[object] = set()
@@ -86,6 +103,44 @@ class TornadoEventLoop(EventLoop):
         self._idle_handle: int = 0
         self._idle_callbacks: dict[int, Callable[[], typing.Any]] = {}
         self._background_tasks: set[asyncio.Task[typing.Any]] = set()
+
+    def __del__(self) -> None:
+        """Close the asyncio loop this instance created, where that is safe.
+
+        It is closed only when all of these hold:
+
+        - It is finalized on the thread the loop was made current on.
+        - No asyncio loop runs on that thread, and the loop does not run elsewhere.
+        - Before Python 3.14, the thread's asyncio policy is still the one of that time,
+          so that looking up the current loop does not create one.
+
+        Otherwise the loop is left open.
+        While the loop is still the thread's current loop, the thread is left with no current loop first,
+        as :meth:`asyncio.Runner.close` does.
+        ``IOLoop.current()`` and :func:`asyncio.get_event_loop` then do not return a closed loop.
+        Any other user of the loop, such as a second :class:`TornadoEventLoop` wrapping it, finds it closed.
+        """
+        owned = self._owned_asyncio_loop
+        # The loop can be closed already, by a call to the IOLoop's close() or by a second instance's finalizer.
+        if owned is None or owned.is_closed() or owned.is_running() or threading.get_ident() != self._owner_thread:
+            return
+        if sys.version_info < (3, 14) and asyncio.get_event_loop_policy() is not self._owner_policy:
+            return
+        try:
+            asyncio.get_running_loop()
+        except RuntimeError:
+            pass
+        else:
+            return
+        try:
+            # With the policy that set it, no loop is created on this thread: the call returns the loop or raises.
+            current = asyncio.get_event_loop()
+        except RuntimeError:
+            current = None
+        if current is owned:
+            asyncio.set_event_loop(None)
+        # Tornado's close also drops its record of the asyncio loop, which it would keep until it next wraps a loop.
+        self._loop.close()
 
     def _also_call_idle(self, callback: Callable[_Spec, _T]) -> Callable[_Spec, _T | None]:
         """Wrap the callback to also call _entering_idle."""
