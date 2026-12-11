@@ -122,9 +122,10 @@ _ORIGIN_REQUEST_COLUMN: typing.Final = 8
 _ORIGIN_REQUEST_COLUMNS: typing.Final = 8
 # the seconds a request is awaited before it counts as lost and the screen may ask again
 _ORIGIN_REQUEST_TIMEOUT: typing.Final = 2.0
-# the seconds a lost request is still recognised by its reply, which is then taken and ignored
+# the seconds a lost request is still recognised by its reply, which is then taken and ignored;
+# while the screen asks no more, the request is kept until its reply or the next start
 _ORIGIN_REQUEST_KEPT: typing.Final = 30.0
-# the requests lost in a row after which the screen asks no more in the run, on a terminal that does not answer
+# the requests lost in a row after which the screen asks no more until a start or a late reply
 _ORIGIN_REQUESTS_LOST: typing.Final = 3
 
 
