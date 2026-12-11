@@ -50,15 +50,15 @@ def menu(label: str, items: list[urwid.MenuItem | None]) -> urwid.ActionMenu:
 # The dark Monokai theme: (name, 16-color fg, 16-color bg, monochrome settings, foreground role, background role).
 PALETTE = monokai_dark.THEME.palette(
     [
-        (None, "light gray", "black", "", "text", "background"),
-        ("title", "yellow", "black", "bold", "yellow,bold", "background"),
-        ("menu", "black", "light gray", "", "text", "panel"),
-        ("menu focus", "black", "dark cyan", "standout", "background", "cyan"),
-        ("menu disabled", "dark gray", "light gray", "", "comment", "panel"),
-        ("dialog", "black", "light gray", "", "text", "panel"),
-        ("button", "black", "light gray", "", "text", "selection"),
-        ("button focus", "black", "brown", "standout", "background", "orange"),
-        ("status", "black", "dark green", "standout", "background", "green"),
+        (None, "light gray", "black", "", "@text", "@background"),
+        ("title", "yellow", "black", "bold", "@yellow,bold", "@background"),
+        ("menu", "black", "light gray", "", "@panel_text", "@panel"),
+        ("menu focus", "black", "dark cyan", "standout", "@background", "@cyan"),
+        ("menu disabled", "dark gray", "light gray", "", "@comment", "@panel"),
+        ("dialog", "black", "light gray", "", "@panel_text", "@panel"),
+        ("button", "black", "light gray", "", "@selection_text", "@selection"),
+        ("button focus", "black", "brown", "standout", "@background", "@orange"),
+        ("status", "black", "dark green", "standout", "@background", "@green"),
     ]
 )
 

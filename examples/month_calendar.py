@@ -65,19 +65,19 @@ if typing.TYPE_CHECKING:
 # The dark Monokai theme: (name, 16-color fg, 16-color bg, monochrome settings, foreground role, background role).
 PALETTE: typing.Final = monokai_dark.THEME.palette(
     [
-        ("body", "light gray", "black", None, "text", "background"),
-        ("title", "yellow,bold", "black", "bold", "yellow,bold", "background"),
-        ("header", "black", "dark green", "standout", "background", "green"),
-        ("week", "light cyan", "black", None, "cyan", "background"),
-        ("past", "dark gray", "black", None, "comment", "background"),
-        ("past focus", "black", "dark cyan", "standout", "background", "cyan"),
-        ("today", "white,bold", "dark red", "bold", "background,bold", "red"),
-        ("today focus", "dark red,bold", "dark cyan", "bold,standout", "red,bold", "cyan"),
-        ("future", "light gray", "black", None, "text", "background"),
-        ("future focus", "black,bold", "dark cyan", "bold,standout", "background,bold", "cyan"),
-        ("clock", "light green,bold", "black", "bold", "green,bold", "background"),
-        ("button", "light gray", "black", None, "text", "panel"),
-        ("button focus", "black", "dark cyan", "standout", "background", "cyan"),
+        ("body", "light gray", "black", None, "@text", "@background"),
+        ("title", "yellow,bold", "black", "bold", "@yellow,bold", "@background"),
+        ("header", "black", "dark green", "standout", "@background", "@green"),
+        ("week", "light cyan", "black", None, "@cyan", "@background"),
+        ("past", "dark gray", "black", None, "@comment", "@background"),
+        ("past focus", "black", "dark cyan", "standout", "@background", "@cyan"),
+        ("today", "white,bold", "dark red", "bold", "@background,bold", "@red"),
+        ("today focus", "dark red,bold", "dark cyan", "bold,standout", "@red,bold", "@cyan"),
+        ("future", "light gray", "black", None, "@text", "@background"),
+        ("future focus", "black,bold", "dark cyan", "bold,standout", "@background,bold", "@cyan"),
+        ("clock", "light green,bold", "black", "bold", "@green,bold", "@background"),
+        ("button", "light gray", "black", None, "@panel_text", "@panel"),
+        ("button focus", "black", "dark cyan", "standout", "@background", "@cyan"),
     ]
 )
 #: The width of the panel on the right of the table.

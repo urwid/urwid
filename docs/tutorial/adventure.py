@@ -80,11 +80,11 @@ class AdventureGame:
 # The dark Monokai theme: (name, 16-color fg, 16-color bg, monochrome settings, foreground role, background role).
 PALETTE = monokai_dark.THEME.palette(
     [
-        (None, "light gray", "black", "", "text", "background"),
-        ("place", "yellow", "black", "bold", "yellow,bold", "background"),
-        ("thing", "light green", "black", "", "green", "background"),
-        ("taken", "dark gray", "black", "", "comment", "background"),
-        ("focus", "black", "dark cyan", "standout", "background", "cyan"),
+        (None, "light gray", "black", "", "@text", "@background"),
+        ("place", "yellow", "black", "bold", "@yellow,bold", "@background"),
+        ("thing", "light green", "black", "", "@green", "@background"),
+        ("taken", "dark gray", "black", "", "@comment", "@background"),
+        ("focus", "black", "dark cyan", "standout", "@background", "@cyan"),
     ]
 )
 

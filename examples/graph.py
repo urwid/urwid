@@ -113,20 +113,20 @@ class GraphView(urwid.WidgetWrap[urwid.Widget]):
     # The dark Monokai theme: (name, 16-color fg, 16-color bg, monochrome settings, foreground role, background role).
     palette: typing.ClassVar = monokai_dark.THEME.palette(
         [
-            ("body", "light gray", "black", "standout", "text", "background"),
-            ("screen edge", "dark gray", "black", None, "selection", "panel"),
-            ("main shadow", "black", "black", None, "shadow", "shadow"),
-            ("line", "dark gray", "black", "standout", "comment", "background"),
-            ("bg background", "light gray", "black", None, "text", "background"),
-            ("bg 1", "black", "dark green", "standout", "background", "green"),
-            ("bg 1 smooth", "dark green", "black", None, "green", "background"),
-            ("bg 2", "black", "dark magenta", "standout", "background", "purple"),
-            ("bg 2 smooth", "dark magenta", "black", None, "purple", "background"),
-            ("button normal", "light gray", "black", "standout", "text", "panel"),
-            ("button select", "black", "dark cyan", None, "background", "cyan"),
-            ("pg normal", "light gray", "black", "standout", "text", "panel"),
-            ("pg complete", "black", "brown", None, "background", "orange"),
-            ("pg smooth", "brown", "black", None, "orange", "panel"),
+            ("body", "light gray", "black", "standout", "@text", "@background"),
+            ("screen edge", "dark gray", "black", None, "@selection", "@panel"),
+            ("main shadow", "black", "black", None, "@shadow", "@shadow"),
+            ("line", "dark gray", "black", "standout", "@comment", "@background"),
+            ("bg background", "light gray", "black", None, "@text", "@background"),
+            ("bg 1", "black", "dark green", "standout", "@background", "@green"),
+            ("bg 1 smooth", "dark green", "black", None, "@green", "@background"),
+            ("bg 2", "black", "dark magenta", "standout", "@background", "@purple"),
+            ("bg 2 smooth", "dark magenta", "black", None, "@purple", "@background"),
+            ("button normal", "light gray", "black", "standout", "@panel_text", "@panel"),
+            ("button select", "black", "dark cyan", None, "@background", "@cyan"),
+            ("pg normal", "light gray", "black", "standout", "@panel_text", "@panel"),
+            ("pg complete", "black", "brown", None, "@background", "@orange"),
+            ("pg smooth", "brown", "black", None, "@orange", "@panel"),
         ]
     )
 

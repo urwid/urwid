@@ -118,12 +118,12 @@ class DialogDisplay:
     # It draws the 16-color fields on every terminal, as dialog(1) does; the roles serve a theme with high colors.
     palette: typing.ClassVar = linux.THEME.palette(
         [
-            ("body", "black", "light gray", "standout", "background", "text"),
-            ("border", "black", "dark blue", "", "background", "blue"),
-            ("shadow", "white", "black", "", "text", "shadow"),
-            ("selectable", "black", "dark cyan", "", "background", "cyan"),
-            ("focus", "white", "dark blue", "bold", "text,bold", "blue"),
-            ("focustext", "light gray", "dark blue", "", "text", "blue"),
+            ("body", "black", "light gray", "standout", "@background", "@text"),
+            ("border", "black", "dark blue", "", "@background", "@blue"),
+            ("shadow", "white", "black", "", "@text", "@shadow"),
+            ("selectable", "black", "dark cyan", "", "@background", "@cyan"),
+            ("focus", "white", "dark blue", "bold", "@text,bold", "@blue"),
+            ("focustext", "light gray", "dark blue", "", "@text", "@blue"),
         ]
     )
 

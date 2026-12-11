@@ -402,10 +402,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     # The dark Monokai theme: (name, 16-color fg, 16-color bg, monochrome settings, foreground role, background role).
     palette = monokai_dark.THEME.palette(
         [
-            ("body", "light gray", "black", "", "text", "background"),
-            ("header", "black,underline", "dark green", "standout,underline", "background,underline", "green"),
-            ("panel", "light gray", "black", "", "text", "panel"),
-            ("focus", "black", "dark cyan", "standout", "background", "cyan"),
+            ("body", "light gray", "black", "", "@text", "@background"),
+            ("header", "black,underline", "dark green", "standout,underline", "@background,underline", "@green"),
+            ("panel", "light gray", "black", "", "@panel_text", "@panel"),
+            ("focus", "black", "dark cyan", "standout", "@background", "@cyan"),
         ]
     )
 

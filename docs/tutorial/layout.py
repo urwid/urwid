@@ -21,15 +21,15 @@ def exit_on_q(key: str | tuple[str, int, int, int]) -> None:
 # The dark Monokai theme: (name, 16-color fg, 16-color bg, monochrome settings, foreground role, background role).
 PALETTE = monokai_dark.THEME.palette(
     [
-        (None, "light gray", "black", "", "text", "background"),
-        ("header", "black", "light gray", "bold", "text,bold", "panel"),
-        ("footer", "black", "light gray", "", "comment", "panel"),
-        ("tab", "dark gray", "black", "", "comment", "background"),
-        ("tab selected", "light green", "black", "bold", "green,bold", "background"),
-        ("focus", "black", "dark cyan", "standout", "background", "cyan"),
-        ("column", "yellow", "black", "bold", "yellow,bold", "background"),
-        ("down", "light red", "black", "", "red", "background"),
-        ("thumb", "dark gray", "black", "", "comment", "background"),
+        (None, "light gray", "black", "", "@text", "@background"),
+        ("header", "black", "light gray", "bold", "@panel_text,bold", "@panel"),
+        ("footer", "black", "light gray", "", "@comment", "@panel"),
+        ("tab", "dark gray", "black", "", "@comment", "@background"),
+        ("tab selected", "light green", "black", "bold", "@green,bold", "@background"),
+        ("focus", "black", "dark cyan", "standout", "@background", "@cyan"),
+        ("column", "yellow", "black", "bold", "@yellow,bold", "@background"),
+        ("down", "light red", "black", "", "@red", "@background"),
+        ("thumb", "dark gray", "black", "", "@comment", "@background"),
     ]
 )
 
