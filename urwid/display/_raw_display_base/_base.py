@@ -50,7 +50,7 @@ if typing.TYPE_CHECKING:
     from types import FrameType
     from typing import Literal, Self
 
-    from urwid import Canvas
+    from urwid import Canvas, EventLoop
     from urwid.display import common
     from urwid.display.common import Hyperlink
 
@@ -254,6 +254,8 @@ class _ScreenBase(BaseScreen, RealTerminal):
         "_properties_set",
         "_rendition",
         "_reported_cols_rows",
+        "_resize_after_input",
+        "_resize_at_status_reply",
         "_resize_before_input",
         "_resize_held_passes",
         "_resize_pipe_rd",
@@ -263,6 +265,8 @@ class _ScreenBase(BaseScreen, RealTerminal):
         "_screen_buf_canvas",
         "_setup_G1_done",
         "_start_complete",
+        "_status_reply_alarm",
+        "_status_requests",
         "_term_input_file",
         "_term_output_file",
         "_terminal_default_colors",
@@ -441,6 +445,15 @@ class _ScreenBase(BaseScreen, RealTerminal):
         # the pending resize was made while the screen was stopped, with no input from before the stop still waiting,
         # so it comes before all input read with it
         self._resize_before_input = False
+        # the pending resize was made while the screen was stopped, and goes where the reply to the last status request
+        # is in the input: input before the reply was sent before the start
+        self._resize_at_status_reply = False
+        # the screen was told of a resize again while one made while it was stopped waited, so it goes after the input
+        self._resize_after_input = False
+        # the times the screen's own status requests were sent, oldest first, until their replies come
+        self._status_requests: list[float] = []
+        # the event loop and the alarm that wakes the input loop when the wait for the status reply ends
+        self._status_reply_alarm: tuple[EventLoop, typing.Any] | None = None
         # set by the last read of terminal input: a resize may have input typed before it still waiting
         self._hold_resize = False
         # the input carries window size reports in order with the keys:
@@ -513,6 +526,9 @@ class _ScreenBase(BaseScreen, RealTerminal):
         An application that made the screen with ``install_signal_handlers=False`` calls it from its own ``SIGWINCH``
         handler.
         """
+        if self._resized and (self._resize_before_input or self._resize_at_status_reply):
+            # the waiting resize has its own place in the input, which is not where this one goes
+            self._resize_after_input = True
         self._resized = True
         self._wake_input_loop()
 

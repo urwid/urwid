@@ -1354,19 +1354,28 @@ class TestSignalHandlers(unittest.TestCase):
         self.assertTrue(s.started)
 
     def test_resize_during_a_suspend_follows_the_keys_read_before_it(self):
-        """Report a resize made while the process was suspended after the keys read in the pass that suspended it."""
-        s = self._started_screen()
-        sizes = [(80, 24)]
-        with mock.patch.object(s, "_read_cols_rows", side_effect=lambda: sizes[-1]):
-            s.get_cols_rows()
-            signal.getsignal(signal.SIGTSTP)(signal.SIGTSTP, None)
-            with (
-                mock.patch("os.kill", side_effect=lambda _pid, _signum: sizes.append((100, 30))),
-                mock.patch.object(s, "_get_input_codes", return_value=[ord("a")]),
-            ):
-                keys, _raw = s.parse_input(None, None, s.get_available_raw_input())
+        """Report a resize made while the process was suspended after the keys read in the pass that suspended it.
 
-        self.assertEqual(["a", "window resize"], keys)
+        On a terminal the restart asks for a status report, and the resize does not wait for its reply.
+        """
+        for terminal in (False, True):
+            with self.subTest(terminal=terminal):
+                s = self._started_screen()
+                sizes = [(80, 24)]
+                with (
+                    mock.patch.object(s, "_read_cols_rows", side_effect=lambda sizes=sizes: sizes[-1]),
+                    mock.patch.object(s, "_is_real_terminal", return_value=terminal),
+                ):
+                    s.get_cols_rows()
+                    signal.getsignal(signal.SIGTSTP)(signal.SIGTSTP, None)
+                    with (
+                        mock.patch("os.kill", side_effect=lambda _pid, _signum, sizes=sizes: sizes.append((100, 30))),
+                        mock.patch.object(s, "_get_input_codes", return_value=[ord("a")]),
+                    ):
+                        keys, _raw = s.parse_input(None, None, s.get_available_raw_input())
+
+                self.assertEqual(["a", "window resize"], keys)
+                self.assertEqual(terminal, bool(s._status_requests))
 
     @mock.patch("os.kill")
     def test_suspend_requested_while_reading_input_is_not_lost(self, mock_kill):

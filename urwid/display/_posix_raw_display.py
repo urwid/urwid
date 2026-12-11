@@ -549,10 +549,22 @@ class Screen(_raw_display_base.Screen):
             if self.maxrow is not None and type(self).get_cols_rows is Screen.get_cols_rows:
                 self.maxrow = size[1]
             if self._last_cols_rows not in {None, size}:
-                # It goes before the input read with it when no input from before the stop can wait.
-                # The stop discards what a terminal holds, but not the rest of a sequence already read.
-                self._resize_before_input = not self._partial_codes and fd is not None and os.isatty(fd)
+                # Set after the notification, which would take an unreported resize of an earlier run as a second one.
                 self.notify_resize()
+                self._resize_before_input = self._resize_after_input = False
+                # The stop and the start discard what a terminal holds, but input the terminal sent before the start
+                # can still be on its way, such as a click over a slow connection.
+                # The terminal answers a status request after it, so the resize goes where the reply is.
+                # The rest of a sequence already read is from before the stop, and keeps the resize after the input.
+                self._resize_at_status_reply = not self._partial_codes and self._is_real_terminal()
+                if self._resize_at_status_reply:
+                    self.write(escape.REPORT_STATUS)
+                    self.flush()
+                    self._status_requests.append(time.monotonic())
+        if self._resized:
+            # A resize of an earlier run can still wait, and the alarm that ended its wait went with that run's loop.
+            # The next pass reports it, or waits for the reply again.
+            self._wake_input_loop()
         self._start_complete = True
 
         super()._start(*args, **kwargs)  # type: ignore[safe-super]
@@ -723,6 +735,8 @@ class Screen(_raw_display_base.Screen):
         if self._suspend_alarm is not None:
             event_loop.remove_alarm(self._suspend_alarm)
             self._suspend_alarm = None
+
+        self._cancel_status_reply_alarm()
 
     def hook_event_loop(
         self,
@@ -916,7 +930,7 @@ class Screen(_raw_display_base.Screen):
         # so no input typed before it can still be waiting, and it is not held back.
         # It goes after this pass's keys, also when the terminal was resized during the suspend.
         self._resized = True
-        self._resize_before_input = False
+        self._resize_before_input = self._resize_at_status_reply = self._resize_after_input = False
         self._hold_resize = False
 
     def _on_control_watch(self) -> None:
@@ -990,7 +1004,7 @@ class Screen(_raw_display_base.Screen):
         self._lifecycle = _Lifecycle(_State.ACTIVE, _Run())
         signals.emit_signal(self, INPUT_DESCRIPTORS_CHANGED)
         self._resized = True
-        self._resize_before_input = False
+        self._resize_before_input = self._resize_at_status_reply = self._resize_after_input = False
         self._hold_resize = False
         self._wake_input_loop()
 

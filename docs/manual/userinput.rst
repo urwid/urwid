@@ -381,7 +381,12 @@ carries no ``SIGWINCH`` and no size of the terminal device: a serial console,
 telnet, or a raw socket. On Windows the console reports every resize in its
 place among the keys without the mode. A resize made while the screen was
 stopped, as while an external program used the terminal, is reported when the
-screen starts again.
+screen starts again. On a terminal, except on Windows, the start that finds
+such a resize asks for a status report (``CSI 5 n``), and the resize is reported
+where the reply is among the keys. Input the terminal sent before the start,
+such as a click still on its way over a slow connection, then comes before the
+resize. The reply is not passed on. Without a reply within two seconds the
+resize is reported before the next input.
 
 The screen asks the terminal whether it supports the mode, and turns the mode on
 when the terminal answers that it does. It does not wait for the answer. The raw

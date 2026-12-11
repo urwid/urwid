@@ -45,6 +45,10 @@ if typing.TYPE_CHECKING:
 
 # most input passes a resize waits for the input typed before it, so input that keeps coming cannot hold it forever
 _RESIZE_HOLD_PASSES = 64
+# seconds a resize made while the screen was stopped waits for the reply to the status request of the start
+_STATUS_REPLY_TIMEOUT = 2.0
+# seconds a reply to a status request is still taken off the input, also once the resize stopped waiting for it
+_STATUS_REPLY_KEPT = 5.0
 
 
 class _InputScreen(_ModesScreen):
@@ -125,6 +129,10 @@ class _InputScreen(_ModesScreen):
         elif partial:
             # the rest of a sequence cut short is waited for only until its deadline
             left = max(0.0, partial_deadline - now)
+            wait = left if wait is None else min(wait, left)
+        if self._resize_at_status_reply and self._status_requests:
+            # a resize that waits for the status reply is reported once the wait ends, with or without input
+            left = max(0.0, self._status_requests[-1] + _STATUS_REPLY_TIMEOUT - now)
             wait = left if wait is None else min(wait, left)
         self._wait_for_input_ready(wait)
         codes = self.get_available_raw_input()
@@ -303,10 +311,26 @@ class _InputScreen(_ModesScreen):
         and setting a timeout when an incomplete one is detected.
 
         A terminal resize is reported as ``"window resize"`` after the input typed before it.
-        A resize made while the screen was stopped is reported before all the input read with it,
-        unless input from before the stop was still waiting.
         When the last read of this screen's own input can have left such input waiting,
         the resize is held for a later call and the input loop is woken to read it.
+
+        A resize made while the screen was stopped has its own place:
+
+        - where the reply to the status request of the start is, when the start sent one;
+          it is held until the reply is read, and goes before the input once the reply is overdue;
+        - otherwise before all the input read with it, unless input from before the stop was still waiting.
+
+        A resize the screen is told of while such a resize waits is reported again, after the input read with it.
+
+        Where a pending resize goes::
+
+            no resize pending ............................................ the keys as decoded
+            waits for the status reply, none read yet, not overdue ........ held; an alarm ends the wait
+            input typed before it can still wait, passes left ............. held; the input loop is woken
+            made while stopped, the start sent a status request ........... at the reply, or first when overdue
+            made while stopped, no request ................................ first
+            otherwise ..................................................... last
+            and a second resize told of while it waited ................... again, last
 
         `codes` is a list of keycodes: the integer values of the input bytes, or curses key codes.
         """
@@ -339,23 +363,49 @@ class _InputScreen(_ModesScreen):
         # read once: a resize recorded between two reads would skip the hold below
         resized = self._resized
         before_input = self._resize_before_input
-        if resized and self._hold_resize and not before_input and self._resize_held_passes < _RESIZE_HOLD_PASSES:
+        at_reply = self._resize_at_status_reply
+        reply_at = self._take_status_replies(output_codes)
+        waiting = bool(self._status_requests) and (
+            time.monotonic() - self._status_requests[-1] <= _STATUS_REPLY_TIMEOUT
+        )
+        if resized and at_reply and reply_at is None and waiting:
+            # Input the terminal sent before the start can still come: report the resize where the reply is.
+            if event_loop is not None and self._status_reply_alarm is None:
+                left = _STATUS_REPLY_TIMEOUT - (time.monotonic() - self._status_requests[-1])
+                self._status_reply_alarm = (event_loop, event_loop.alarm(max(0.0, left), self._on_status_reply_alarm))
+        elif (
+            resized
+            and self._hold_resize
+            and not (before_input or at_reply)
+            and self._resize_held_passes < _RESIZE_HOLD_PASSES
+        ):
             # Input typed before the resize can still wait: report the resize after it, in a pass this wake-up starts.
             self._resize_held_passes += 1
             self._wake_input_loop()
         elif resized:
             self._resize_held_passes = 0
             self._resized = False
-            self._resize_before_input = False
+            self._resize_before_input = self._resize_at_status_reply = False
+            # read after the clears: a resize the screen is told of from here on is a plain one for the next pass
+            after_input = self._resize_after_input
+            self._resize_after_input = False
+            self._cancel_status_reply_alarm()
             # The system's size is the newer one now: a terminal without mode 2048, such as one a multiplexer session
             # was attached to, reports its size this way only.
             self._reported_cols_rows = None
             self.screen_buf = None
-            if before_input:
+            if at_reply:
+                # A window size report up to the reply's place stands for this resize. A reply overdue puts it first.
+                position = reply_at or 0
+                if "window resize" not in output_codes[: position + 1]:
+                    output_codes.insert(position, "window resize")
+            elif before_input:
                 # A report from the terminal can already be first. A report after the keys gives a second resize.
                 if output_codes[:1] != ["window resize"]:
                     output_codes.insert(0, "window resize")
             elif output_codes[-1:] != ["window resize"]:
+                output_codes.append("window resize")
+            if after_input and output_codes[-1:] != ["window resize"]:
                 output_codes.append("window resize")
             logger.debug('Added "window resize" to the codes')
 
@@ -365,6 +415,45 @@ class _InputScreen(_ModesScreen):
 
         # For get_input
         return output_codes, raw_codes
+
+    def _take_status_replies(self, codes: _DecodedInput) -> int | None:
+        """Remove the replies to this screen's own status requests from *codes*, one per request.
+
+        A stop and a start discard a reply that has arrived, so an earlier request can stay unanswered.
+        The first reply after a start is therefore taken as the answer to it, and a late reply to an earlier request
+        puts the resize only earlier.
+        A request is given up on once it waited longer than :data:`_STATUS_REPLY_KEPT`,
+        so a status report after that is the application's own and stays.
+
+        :returns: the place in *codes* where the first reply was, or None when none is among them.
+        """
+        if not self._status_requests:
+            return None
+        now = time.monotonic()
+        self._status_requests = [sent for sent in self._status_requests if now - sent <= _STATUS_REPLY_KEPT]
+        first_reply_at = None
+        index = 0
+        while self._status_requests and index < len(codes):
+            if codes[index] == "status ok":
+                del codes[index]
+                self._status_requests.pop(0)
+                if first_reply_at is None:
+                    first_reply_at = index
+            else:
+                index += 1
+        return first_reply_at
+
+    def _cancel_status_reply_alarm(self) -> None:
+        """Remove the alarm that ends the wait for the status reply, from the event loop it was set on."""
+        if self._status_reply_alarm is not None:
+            alarm_loop, alarm = self._status_reply_alarm
+            self._status_reply_alarm = None
+            alarm_loop.remove_alarm(alarm)
+
+    def _on_status_reply_alarm(self) -> None:
+        """Wake the input loop once the wait for the status reply ended, so the resize is reported without input."""
+        self._status_reply_alarm = None
+        self._wake_input_loop()
 
     def _decode_codes(self, codes: list[int], *, wait_for_more: bool) -> tuple[_DecodedInput, int]:
         """Decode *codes* into keys with the terminal reports applied.
