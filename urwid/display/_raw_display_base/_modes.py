@@ -539,7 +539,7 @@ class _ModesScreen(_AttributesScreen):  # pylint: disable=abstract-method  # a p
         A lost request is kept for a while, so that a late reply is taken and not passed on.
         While the screen asks no more, it is kept until its reply, so that a late reply makes the screen ask again.
         None is returned while an awaited request is pending, after too many requests were lost in a row,
-        on a terminal narrower than nine columns, and while every column a request can take is awaited.
+        on a terminal narrower than 17 columns, and while every column a request can take is awaited.
 
         :param cols: the terminal's width.
         """
