@@ -37,6 +37,7 @@ from urwid.display._raw_display_base._base import (
     _ORIGIN_REQUEST_TIMEOUT,
     _ORIGIN_REQUESTS_LOST,
     _ColorProbe,
+    _OriginRequestState,
 )
 from urwid.display._raw_display_base._detection import (
     _PROBE_RGB,
@@ -508,9 +509,11 @@ class _ModesScreen(_AttributesScreen):  # pylint: disable=abstract-method  # a p
             cursor down past the terminal's last row scrolled the terminal, and its first row with it.
         """
         for request in self._origin_requests.values():
+            if request.state is not _OriginRequestState.AWAITED:
+                continue
             if restarted:
-                request.stale = True
-            elif not request.stale:
+                request.state = _OriginRequestState.STALE
+            else:
                 request.limit = origin_limit if request.limit is None else min(request.limit, origin_limit)
         if restarted:
             self._frame_origin = 0
@@ -521,14 +524,16 @@ class _ModesScreen(_AttributesScreen):  # pylint: disable=abstract-method  # a p
         """Make the frame's first row unknown, after a change that moved the frame by rows the screen cannot count."""
         self._frame_origin = None
         for request in self._origin_requests.values():
-            request.stale = True
+            if request.state is _OriginRequestState.AWAITED:
+                request.state = _OriginRequestState.STALE
 
     def _next_origin_request_column(self, cols: int) -> int | None:
         """Return the column (from 0) to send a cursor position request from, or None when none is to be sent.
 
-        A request awaited longer than the timeout counts as lost and goes stale.
+        A request with no reply when its time is up counts as lost, also one that went stale before,
+        except one sent before a start, whose reply the stop and the start can have discarded.
         Its reply is still recognised for a while, so that a late one is taken and not passed on.
-        None is returned while a request that is not stale is awaited, after too many requests of this run were lost,
+        None is returned while an awaited request is pending, after too many requests of this run were lost,
         on a terminal narrower than nine columns, and while every column a request can take is awaited.
 
         :param cols: the terminal's width.
@@ -537,11 +542,12 @@ class _ModesScreen(_AttributesScreen):  # pylint: disable=abstract-method  # a p
         for column, request in list(self._origin_requests.items()):
             if now - request.sent > _ORIGIN_REQUEST_KEPT:
                 del self._origin_requests[column]
-            elif now - request.sent > _ORIGIN_REQUEST_TIMEOUT and not request.stale:
-                request.stale = True
+            elif now - request.sent > _ORIGIN_REQUEST_TIMEOUT and request.state is not _OriginRequestState.LOST:
+                # a request made stale before its time was up is lost all the same when no reply came
+                request.state = _OriginRequestState.LOST
                 self._origin_requests_lost += 1
         if self._origin_requests_lost >= _ORIGIN_REQUESTS_LOST or any(
-            not request.stale for request in self._origin_requests.values()
+            request.state is _OriginRequestState.AWAITED for request in self._origin_requests.values()
         ):
             return None
         count = min(_ORIGIN_REQUEST_COLUMNS, cols - _ORIGIN_REQUEST_COLUMN)
@@ -583,7 +589,7 @@ class _ModesScreen(_AttributesScreen):  # pylint: disable=abstract-method  # a p
                     request = self._origin_requests.pop(x)
                     # the terminal answers, also when a reply comes late
                     self._origin_requests_lost = 0
-                    if not request.stale:
+                    if request.state is _OriginRequestState.AWAITED:
                         origin = y - request.row
                         self._frame_origin = origin if request.limit is None else min(origin, request.limit)
                 case "window resize":

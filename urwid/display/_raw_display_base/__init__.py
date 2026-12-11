@@ -25,6 +25,7 @@ from __future__ import annotations
 from urwid.display._raw_display_base._base import _INPUT_READ_LIMIT as _INPUT_READ_LIMIT
 from urwid.display._raw_display_base._base import _SIGWINCH as _SIGWINCH
 from urwid.display._raw_display_base._base import SupportsFileno, TermModes, TextWriter
+from urwid.display._raw_display_base._base import _OriginRequestState as _OriginRequestState
 from urwid.display._raw_display_base._detection import (
     IS_WINDOWS,
     IS_WSL,

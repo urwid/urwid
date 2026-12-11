@@ -273,20 +273,48 @@ class TestFrameMouse(unittest.TestCase):
         self.assertEqual([press(4, 5)], self._keys(s, terminal.replies[0] + click(5)))
 
     def test_lost_requests_are_asked_again_three_times(self) -> None:
-        """A request with no reply within two seconds is lost; after three lost in a row the screen stops asking."""
+        """A request with no reply within two seconds is lost; after three lost in a row the screen stops asking.
+
+        A request is lost also when lines printed above the frame made its reply useless before its time was up,
+        so a terminal that never answers is not asked for the whole run by a program that prints often.
+        """
+        for printing in (False, True):
+            with self.subTest(printing=printing):
+                terminal = LineTerminal(["shell"], HEIGHT, 20)
+                s = self._screen(terminal)
+                now = [100.0]
+                self.enterContext(mock.patch("time.monotonic", side_effect=lambda now=now: now[0]))
+                for _ in range(6):
+                    draw_letters(s, "abc", 20, HEIGHT)
+                    s.screen_buf = None
+                    now[0] += 0.5
+                    if printing:
+                        s.print_above("printed")
+                    now[0] += 2.0
+
+                # the reply's column names its request
+                self.assertEqual(["9R", "10R", "11R"], [reply.rsplit(";", 1)[1] for reply in terminal.replies])
+
+    def test_a_request_of_an_earlier_run_is_not_lost_to_this_one(self) -> None:
+        """Do not count a request left unanswered at a stop as lost in the next run.
+
+        The stop and the start discard a reply that has arrived, and another program can read one meanwhile.
+        So the terminal is asked three more times in the new run.
+        """
         terminal = LineTerminal(["shell"], HEIGHT, 20)
         s = self._screen(terminal)
         now = [100.0]
         self.enterContext(mock.patch("time.monotonic", side_effect=lambda: now[0]))
+        draw_letters(s, "abc", 20, HEIGHT)
+        s.stop()
+        s.start()
         for _ in range(5):
+            now[0] += 2.5
             draw_letters(s, "abc", 20, HEIGHT)
             s.screen_buf = None
-            now[0] += 2.5
 
-        self.assertEqual(
-            [f"{escape.CSI}4;9R", f"{escape.CSI}4;10R", f"{escape.CSI}4;11R"],
-            terminal.replies,
-        )
+        # the reply's column names its request
+        self.assertEqual(["9R", "10R", "11R", "12R"], [reply.rsplit(";", 1)[1] for reply in terminal.replies])
 
     def test_a_request_in_a_failed_write_is_not_trusted(self) -> None:
         """A write interrupted part way may have sent the request, so its reply is ignored and a new one is sent."""
