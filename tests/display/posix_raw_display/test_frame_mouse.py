@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import errno
 import typing
 import unittest
 from unittest import mock
@@ -310,6 +311,28 @@ class TestFrameMouse(unittest.TestCase):
             s.screen_buf = None
             draw_letters(s, "abc", 20, HEIGHT)
         self.assertEqual([], self._keys(s, click(4)))
+
+    def test_a_failed_erase_makes_the_row_unknown(self) -> None:
+        """Forget the frame's first row after an erase that failed.
+
+        Part of the erase may have reached the terminal, so mouse events wait for the reply to the next frame's request.
+        """
+        terminal = LineTerminal(["shell"], HEIGHT, 20)
+        s = self._screen(terminal)
+        draw_letters(s, "abc", 20, HEIGHT)
+        self._keys(s, terminal.replies[0])
+
+        with (
+            mock.patch.object(s, "write", side_effect=OSError(errno.ENOSPC, "No space left on device")),
+            self.assertRaises(OSError),
+        ):
+            s.erase_frame()
+
+        self.assertEqual([], self._keys(s, click(2)))
+        # nothing reached this terminal model, so the next frame is drawn on the same rows and learns them again
+        s.screen_buf = None
+        draw_letters(s, "abc", 20, HEIGHT)
+        self.assertEqual([press(0, 2)], self._keys(s, terminal.replies[1] + click(2)))
 
     def test_no_request_without_mouse_tracking(self) -> None:
         """An application that does not track the mouse gets no reply it does not need."""

@@ -757,8 +757,10 @@ class _ModesScreen(_AttributesScreen):  # pylint: disable=abstract-method  # a p
             self.write(close + self._attrspec_to_escape(AttrSpec("", "")) + sequence)
             self.flush()
         except OSError as exc:
-            # after another error the frame's rows are kept, as after a draw that failed
+            # after another error the frame's rows are kept, as after a draw that failed,
+            # and its first row is not known, since part of the erase may have moved it
             if exc.errno not in HANG_UP_ERRNOS:
+                self._forget_frame_origin()
                 raise
         # the next frame starts on the row the cursor is left on, as the first frame of a run does
         self._rows_used = 0
