@@ -35,6 +35,7 @@ from .common import (
     Hyperlink,
     InputClosedError,
     PaletteEntrySpecs,
+    PixelMouseEvent,
     RealTerminal,
     ScreenError,
 )
@@ -71,6 +72,7 @@ __all__: tuple[str, ...] = (
     "Hyperlink",
     "InputClosedError",
     "PaletteEntrySpecs",
+    "PixelMouseEvent",
     "RealTerminal",
     "ScreenError",
     "attr_spec_to_sgr",

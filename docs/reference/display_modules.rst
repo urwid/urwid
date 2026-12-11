@@ -7,6 +7,8 @@ Display Modules
 
 .. autoclass:: urwid.display.PaletteEntrySpecs
 
+.. autoclass:: urwid.display.PixelMouseEvent
+
 RAW display
 -----------
 
@@ -16,6 +18,7 @@ RAW display
 
    .. automethod:: set_terminal_properties
    .. autoproperty:: terminal_default_colors
+   .. autoproperty:: cell_size
    .. automethod:: modify_terminal_palette
    .. automethod:: reset_default_terminal_palette
    .. automethod:: set_title

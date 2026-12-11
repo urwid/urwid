@@ -592,6 +592,7 @@ class CursesGetInputTest(unittest.TestCase):
             ("color scheme", "\x1b[?997;1n"),
             ("terminal version", "\x1bP>|XTerm(390)\x1b\\"),
             ("terminal capabilities", "\x1bP1+r524742\x1b\\"),
+            ("text area report", "\x1b[4;408;640t"),
         ):
             with self.subTest(label):
                 screen = curses_display.Screen()

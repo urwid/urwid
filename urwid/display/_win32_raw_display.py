@@ -80,6 +80,7 @@ class Screen(_raw_display_base.Screen):
         erase_on_exit: bool = False,
         install_signal_handlers: bool = True,
         color_scheme_reporting: bool | None = False,
+        mouse_pixels: bool = False,
     ) -> None:
         """Initialize a screen that directly prints escape codes to an output terminal.
 
@@ -123,6 +124,11 @@ class Screen(_raw_display_base.Screen):
             False (default) leaves the mode off.
             None auto-detects via DECRQM and enables it once confirmed supported;
             True enables it without probing.
+        :param mouse_pixels: read the mouse position in pixels where the terminal reports it
+            (DEC private mode 1016), so each mouse event is a :class:`~urwid.display.PixelMouseEvent`
+            with the position of the pointer inside its cell; see :ref:`mouse-pixels`.
+            The mode is turned on only when the terminal reports it, and only while the cell size is known.
+            False (default) reads cells, as every mouse event does.
         :param install_signal_handlers: accepted with no effect, so code that passes it to the POSIX screen also runs
             here. This screen installs no signal handler, starts in any thread,
             and learns about a resize from the console reader thread.
@@ -155,6 +161,7 @@ class Screen(_raw_display_base.Screen):
             alternate_buffer=alternate_buffer,
             erase_on_exit=erase_on_exit,
             color_scheme_reporting=color_scheme_reporting,
+            mouse_pixels=mouse_pixels,
         )
         # the console title before set_title() changed it, read through the console API
         self._saved_title: str | None = None

@@ -50,6 +50,7 @@ if typing.TYPE_CHECKING:
     _ModifyKeysReport = tuple[typing.Literal["modify keys report"], int, int | None]
     _DeviceAttributesReport = tuple[typing.Literal["device attributes"], tuple[int, ...]]
     _WindowSizeReport = tuple[typing.Literal["window size report"], int, int]
+    _TextAreaReport = tuple[typing.Literal["text area report"], int, int]
     _TerminalVersionReport = tuple[typing.Literal["terminal version"], str]
     _TerminalCapabilitiesReport = tuple[typing.Literal["terminal capabilities"], tuple[tuple[str, str | None], ...]]
     _DefaultColorReport = tuple[typing.Literal["default color"], int, str]
@@ -62,6 +63,7 @@ if typing.TYPE_CHECKING:
         | _DeviceAttributesReport
         | _ColorSchemeReport
         | _WindowSizeReport
+        | _TextAreaReport
         | _TerminalVersionReport
         | _TerminalCapabilitiesReport
         | _DefaultColorReport
@@ -418,7 +420,8 @@ class Screen(BaseScreen, RealTerminal):
                     | "terminal version"
                     | "terminal capabilities"
                     | "setting report"
-                    | "default color",
+                    | "default color"
+                    | "text area report",
                     *_,
                 ):
                     logger.debug(f"Dropped a reply to a query this screen did not send: {item!r}")

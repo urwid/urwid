@@ -157,6 +157,8 @@ class PrivateMode(enum.StrEnum):
     # The urxvt encoding is recognised, but never turned on or used.
     # xterm's documentation advises against it, because a report looks like CSI Pn M, which is the delete-lines command.
     MOUSE_URXVT_MODE = "1015"
+    # SGR reports with the position in pixels instead of cells; a Terminal does not act on it.
+    MOUSE_SGR_PIXEL_MODE = "1016"
 
     # Reports and notifications the terminal sends in the input
     FOCUS_REPORTING = "1004"
@@ -197,6 +199,8 @@ NUM_KEYPAD_MODE: typing.Final = f"{ESC}>"
 
 REPORT_STATUS: typing.Final = f"{CSI}5n"
 REPORT_CURSOR_POSITION: typing.Final = f"{CSI}6n"
+# XTWINOPS 14: the size of the text area in pixels, answered as CSI 4 ; height ; width t
+REPORT_TEXT_AREA_SIZE: typing.Final = f"{CSI}14t"
 # Primary DA; every terminal answers it, so its reply arriving first means an earlier query got no answer
 REPORT_DEVICE_ATTRIBUTES: typing.Final = f"{CSI}c"
 # XTVERSION, replied as DCS > | name and version ST

@@ -540,6 +540,38 @@ class TestColorScheme(unittest.TestCase):
         s.parse_input(None, None, list(b"\x1b]10;rgb:0/0/0\x1b\\"))
         self.assertEqual((None, "rgb:ffff/ffff/ffff"), s.terminal_default_colors)
 
+    def test_first_report_after_the_startup_query_asks_nothing(self):
+        """The start asked for the default colours, so the answer to its colour scheme question needs no new query."""
+        for answered_before in (False, True):
+            with self.subTest(answered_before=answered_before):
+                s, written = self._screen(color_scheme_reporting=True)
+                s._capabilities_answered = answered_before
+                send_mode_queries(s)
+                s.parse_input(None, None, list(self.DEVICE_ATTRIBUTES))
+                written.clear()
+
+                s.parse_input(None, None, list(self.LIGHT))
+                # a start that did not ask for them, as its terminal answered before, asks after the report
+                self.assertEqual([self.QUERY] if answered_before else [], written)
+
+                if not answered_before:
+                    # a later report is a change, so the default colours are asked for again
+                    s.parse_input(None, None, list(self.LIGHT))
+                    self.assertEqual([self.QUERY], written)
+
+    def test_first_report_after_detection_asks_nothing(self):
+        """The mode turned on by its DECRQM reply asks the start's question too, which needs no new query."""
+        s, written = self._screen(color_scheme_reporting=None)
+        send_mode_queries(s)
+        written.clear()
+
+        s.parse_input(None, None, [*b"\x1b[?2031;2$y", *self.DEVICE_ATTRIBUTES])
+        self.assertEqual([escape.PrivateMode.COLOR_SCHEME_REPORTING.enable_seq + escape.REPORT_COLOR_SCHEME], written)
+        written.clear()
+
+        keys, _raw = s.parse_input(None, None, list(self.LIGHT))
+        self.assertEqual(([("color scheme", "light")], []), (keys, written))
+
     def test_report_is_dropped_while_the_mode_is_off(self):
         for color_scheme_reporting in (False, None):
             with self.subTest(color_scheme_reporting=color_scheme_reporting):
@@ -594,6 +626,272 @@ class TestColorScheme(unittest.TestCase):
         keys, _raw = s.parse_input(None, None, list(self.LIGHT))
 
         self.assertEqual(([("color scheme", "light")], []), (keys, written))
+
+
+@unittest.skipIf(IS_WINDOWS, "_posix_raw_display is not importable on Windows (no fcntl/termios/tty)")
+class TestCellSize(unittest.TestCase):
+    """The cell size comes from the system's pixels, or else from the reply to a text area query sent per size."""
+
+    QUERY = escape.REPORT_TEXT_AREA_SIZE + escape.REPORT_DEVICE_ATTRIBUTES
+    DEVICE_ATTRIBUTES = b"\x1b[?62;22c"
+    # VTE 0.84 answers for 80x24 cells of 8x17 pixels
+    VTE_REPLY = b"\x1b[4;408;640t"
+
+    def _screen(self, window_size: tuple[int, int, int, int]) -> tuple[Screen, list[str]]:
+        """Build a screen just started on a terminal whose system size is *window_size*: rows, columns, pixels."""
+        s = make_screen()
+        s.term = "xterm-256color"
+        s._started = True
+        written: list[str] = []
+        s.write = written.append
+        s.flush = lambda: None
+        for name, value in (("_system_window_size", window_size), ("_is_real_terminal", True)):
+            patcher = mock.patch.object(s, name, return_value=value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        # what the start sets, without its other queries
+        s._text_area_check = True
+        return s, written
+
+    def feed(self, s: Screen, data: bytes = b"a") -> list:
+        return s.parse_input(None, None, list(data))[0]
+
+    def resize(self, s: Screen, window_size: tuple[int, int, int, int], report: bytes = b"") -> None:
+        """Resize the terminal, reported by SIGWINCH, or by *report* when it is given, with no key after it."""
+        s._system_window_size.return_value = window_size
+        if report:
+            s._in_band_resize = True
+        else:
+            s._resized = True
+        self.assertEqual(["window resize"], self.feed(s, report))
+
+    def test_system_pixels_give_it_without_a_query(self):
+        # xterm 407 with its 2-pixel border: 80 columns of 6 pixels and 24 rows of 13
+        s, written = self._screen((24, 80, 484, 316))
+
+        self.feed(s)
+
+        self.assertEqual(((6, 13), []), (s.cell_size, written))
+
+    def test_text_area_reply_gives_it_once_per_size(self):
+        s, written = self._screen((24, 80, 0, 0))
+        self.assertIsNone(s.cell_size)
+
+        self.assertEqual(["a"], self.feed(s))
+        self.assertEqual([self.QUERY], written)
+        self.assertEqual(["a"], self.feed(s, self.VTE_REPLY + self.DEVICE_ATTRIBUTES + b"a"))
+        self.assertEqual((8, 17), s.cell_size)
+
+        # a resize to the same size asks nothing, one to a new size asks again; the last cell size stands meanwhile
+        self.resize(s, (24, 80, 0, 0))
+        self.feed(s)
+        self.assertEqual([self.QUERY], written)
+        self.resize(s, (30, 100, 0, 0))
+        self.assertEqual(([self.QUERY, self.QUERY], (8, 17)), (written, s.cell_size))
+
+    def test_in_band_resize_asks_again(self):
+        """A window size report, which is how a Windows console reports a resize, asks as a SIGWINCH does."""
+        s, written = self._screen((24, 80, 0, 0))
+        self.feed(s)
+        self.feed(s, self.VTE_REPLY + self.DEVICE_ATTRIBUTES)
+
+        self.resize(s, (30, 100, 0, 0), escape.window_size_report(100, 30).encode())
+
+        self.assertEqual([self.QUERY, self.QUERY], written)
+
+    def test_reply_for_another_size_is_dropped(self):
+        for label, window_size, reply in (
+            ("resized before the terminal read the query", (30, 100, 0, 0), self.VTE_REPLY),
+            ("fewer pixels than cells", (24, 80, 0, 0), b"\x1b[4;20;40t"),
+        ):
+            with self.subTest(label):
+                s, _written = self._screen((24, 80, 0, 0))
+                self.feed(s)
+                s._system_window_size.return_value = window_size
+
+                self.feed(s, reply + self.DEVICE_ATTRIBUTES)
+
+                self.assertIsNone(s.cell_size)
+
+    def test_reply_counts_only_while_the_query_waits(self):
+        s, written = self._screen((24, 80, 0, 0))
+        s._text_area_check = False
+
+        self.assertEqual([], self.feed(s, self.VTE_REPLY))
+        self.assertIsNone(s.cell_size)
+        # a terminal that answers nothing is asked once for the size, and its Primary DA reply ends the wait
+        s._text_area_check = True
+        self.feed(s)
+        self.feed(s, self.DEVICE_ATTRIBUTES)
+        self.feed(s, self.VTE_REPLY)
+        self.assertEqual(([self.QUERY], None), (written, s.cell_size))
+
+    def test_query_waits_for_the_other_queries(self):
+        for pending in ("_capability_query_pending", "_default_color_query_pending"):
+            with self.subTest(pending):
+                s, written = self._screen((24, 80, 0, 0))
+                setattr(s, pending, True)
+
+                self.feed(s)
+                self.assertEqual([], written)
+                self.feed(s, self.DEVICE_ATTRIBUTES)
+                self.assertEqual([self.QUERY], written)
+
+    def test_start_and_stop_forget_the_run(self):
+        s, written = self._screen((24, 80, 0, 0))
+        self.feed(s)
+        s._disable_keyboard_protocol()
+        self.assertFalse(s._text_area_query_pending)
+
+        self.feed(s, self.VTE_REPLY + self.DEVICE_ATTRIBUTES)
+        self.assertIsNone(s.cell_size)
+        s._text_area_query_pending = True
+        self.feed(s, self.VTE_REPLY + self.DEVICE_ATTRIBUTES)
+        self.assertEqual((8, 17), s.cell_size)
+
+        # another terminal may answer the next start, so its cell size is asked for again
+        s._capabilities_answered = True
+        send_mode_queries(s)
+        written.clear()
+        self.assertIsNone(s.cell_size)
+        self.feed(s)
+        self.assertEqual([self.QUERY], written)
+
+    def test_linux_console_is_not_asked(self):
+        s, written = self._screen((24, 80, 0, 0))
+        s.term = "linux"
+
+        self.feed(s)
+
+        self.assertEqual(([], None), (written, s.cell_size))
+
+
+@unittest.skipIf(IS_WINDOWS, "_posix_raw_display is not importable on Windows (no fcntl/termios/tty)")
+class TestMousePixels(unittest.TestCase):
+    """Mode 1016 is turned on where the terminal reports it, and its reports become cells with a pixel offset."""
+
+    MODE = escape.PrivateMode.MOUSE_SGR_PIXEL_MODE
+    SUPPORTED = b"\x1b[?1016;2$y\x1b[?1006;2$y\x1b[?62;22c"
+    CONFIRMED = b"\x1b[?1016;1$y"
+
+    def _screen(self, *, mouse_pixels: bool = True) -> tuple[Screen, list[str]]:
+        """Build a started screen with mouse tracking on, on an 80x24 terminal of 6x13 cells, after its queries."""
+        s = make_screen(mouse_pixels=mouse_pixels)
+        s.term = "xterm-256color"
+        s._started = True
+        written: list[str] = []
+        s.write = written.append
+        s.flush = lambda: None
+        patcher = mock.patch.object(s, "_system_window_size", return_value=(24, 80, 484, 316))
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        send_mode_queries(s)
+        s.get_cols_rows()
+        s.set_mouse_tracking()
+        return s, written
+
+    def feed(self, s: Screen, data: bytes) -> list:
+        return s.parse_input(None, None, list(data))[0]
+
+    def test_reports_after_the_confirmation_carry_pixels(self):
+        s, written = self._screen()
+        self.assertIn(self.MODE.query, written[0])
+        self.assertEqual(escape.MOUSE_TRACKING_ON, written[-1])
+
+        # a report the terminal sent before it read the mode carries cells
+        self.assertEqual([("mouse press", 1, 2, 1)], self.feed(s, self.SUPPORTED + b"\x1b[<0;3;2M"))
+        self.assertEqual(self.MODE.enable_seq + self.MODE.query, written[-1])
+        self.assertEqual([("mouse press", 1, 2, 1)], self.feed(s, b"\x1b[<0;3;2M"))
+
+        keys = self.feed(s, self.CONFIRMED + b"\x1b[<0;14;28M\x1b[<0;1;1m\x1b[<0;0;0M\x1b[<32;9999;9999M")
+        self.assertEqual(
+            [
+                ("mouse press", 1, 2, 2, (1, 1)),
+                # xterm's first pixel is 1, kitty's 0
+                ("mouse release", 1, 0, 0, (0, 0)),
+                ("mouse press", 1, 0, 0, (0, 0)),
+                # past the last cell, such as in the border
+                ("mouse drag", 1, 79, 23, (5, 12)),
+            ],
+            [(*key, key.pixel_offset) for key in keys],
+        )
+        self.assertTrue(all(isinstance(key, urwid.display.PixelMouseEvent) for key in keys))
+
+    def test_tracking_off_and_stop_turn_the_mode_off(self):
+        s, written = self._screen()
+        s._terminal_changed = True
+        self.feed(s, self.SUPPORTED + self.CONFIRMED)
+        self.assertIn(self.MODE.disable_seq + escape.MOUSE_TRACKING_OFF, s.stop_sequence())
+
+        s.set_mouse_tracking(False)
+        self.assertEqual(self.MODE.disable_seq + escape.MOUSE_TRACKING_OFF, written[-1])
+        self.assertNotIn(self.MODE.disable_seq, s.stop_sequence())
+        self.assertEqual([("mouse press", 1, 2, 1)], self.feed(s, b"\x1b[<0;3;2M"))
+
+        # turned on again, the reports carry cells until the new confirmation
+        s.set_mouse_tracking()
+        self.assertEqual(self.MODE.enable_seq + self.MODE.query, written[-1])
+        self.assertEqual([("mouse press", 1, 2, 1)], self.feed(s, b"\x1b[<0;3;2M"))
+
+    def test_mode_stays_off_where_it_cannot_be_used(self):
+        for label, mouse_pixels, replies in (
+            ("not asked for", False, self.SUPPORTED),
+            ("not recognised", True, b"\x1b[?1016;0$y\x1b[?1006;2$y\x1b[?62;22c"),
+            ("no SGR reports", True, b"\x1b[?1016;2$y\x1b[?1006;0$y\x1b[?62;22c"),
+            ("not set when asked", True, self.SUPPORTED + b"\x1b[?1016;2$y"),
+        ):
+            with self.subTest(label):
+                s, written = self._screen(mouse_pixels=mouse_pixels)
+                self.assertEqual(mouse_pixels, self.MODE.query in written[0])
+
+                self.feed(s, replies)
+
+                self.assertEqual([("mouse press", 1, 2, 1)], [tuple(key) for key in self.feed(s, b"\x1b[<0;3;2M")])
+                self.assertNotIsInstance(self.feed(s, b"\x1b[<0;3;2M")[0], urwid.display.PixelMouseEvent)
+
+    def test_text_area_reply_turns_the_mode_on(self):
+        """A cell size that only the reply to the text area query gives turns the mode on when the reply comes."""
+        s, written = self._screen()
+        s._system_window_size.return_value = (24, 80, 0, 0)
+        s._is_real_terminal = lambda: True
+
+        self.feed(s, self.SUPPORTED)
+        self.assertNotIn(self.MODE.enable_seq, "".join(written))
+        self.assertEqual(escape.REPORT_TEXT_AREA_SIZE + escape.REPORT_DEVICE_ATTRIBUTES, written[-1])
+
+        self.feed(s, b"\x1b[4;312;480t\x1b[?62;22c")
+        self.assertEqual(self.MODE.enable_seq + self.MODE.query, written[-1])
+        keys = self.feed(s, self.CONFIRMED + b"\x1b[<0;14;28M")
+        self.assertEqual([(1, 1)], [key.pixel_offset for key in keys])
+
+    def test_restart_turns_the_mode_on_without_asking_again(self):
+        s, written = self._screen()
+        self.feed(s, self.SUPPORTED + self.CONFIRMED)
+        s.set_mouse_tracking(False)
+        written.clear()
+
+        send_mode_queries(s)
+        s.set_mouse_tracking()
+
+        self.assertNotIn(self.MODE.query, written[0])
+        self.assertEqual(self.MODE.enable_seq + self.MODE.query, written[-1])
+
+    def test_normal_buffer_keeps_the_offset(self):
+        s, _written = self._screen()
+        s._rows_used = 4
+        s._frame_origin = 10
+
+        (event,) = s._apply_frame_origin([urwid.display.PixelMouseEvent("mouse press", 1, 2, 12, pixel_offset=(1, 3))])
+
+        self.assertEqual((("mouse press", 1, 2, 2), (1, 3)), (event, event.pixel_offset))
+
+    def test_no_cell_size_keeps_the_mode_off(self):
+        s, written = self._screen()
+        s._system_window_size.return_value = (24, 80, 0, 0)
+
+        self.feed(s, self.SUPPORTED)
+
+        self.assertNotIn(self.MODE.enable_seq, "".join(written))
 
 
 @unittest.skipIf(IS_WINDOWS, "_posix_raw_display is not importable on Windows (no fcntl/termios/tty)")
@@ -655,8 +953,9 @@ class TestColorProbe(unittest.TestCase):
         """The probe's Primary DA request would end that query's replies, so the probe waits for its reply."""
         self.screen.modes.color_scheme_reporting = True
         self.start()
-        # no frame yet, so the startup reply sends no probe, and the report then sends its query
-        self.feed(self.ALTERNATE_SET + self.DEVICE_ATTRIBUTES + b"\x1b[?997;1n")
+        # no frame yet, so the startup reply sends no probe;
+        # the first report answers the start's question, and the second, a change, sends its query
+        self.feed(self.ALTERNATE_SET + self.DEVICE_ATTRIBUTES + b"\x1b[?997;1n\x1b[?997;2n")
         self.assertTrue(self.screen._default_color_query_pending)
         self.frame()
 

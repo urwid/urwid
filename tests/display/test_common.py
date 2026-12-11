@@ -1,16 +1,19 @@
 from __future__ import annotations
 
+import copy
 import typing
 import unittest
 
 from tests.util import StartRecordingScreen
 from urwid import LayeredAttr, signals
+from urwid import util as urwid_util
 from urwid.display import common
 from urwid.display.common import (
     NO_HYPERLINK,
     AttrSpec,
     AttrSpecError,
     Hyperlink,
+    PixelMouseEvent,
     _browser_href,
     _depth,
     attr_spec_to_css,
@@ -61,6 +64,24 @@ class HyperlinkTest(unittest.TestCase):
         ):
             with self.subTest(uri):
                 self.assertEqual(expected, _browser_href(Hyperlink(uri)))
+
+
+class PixelMouseEventTest(unittest.TestCase):
+    def test_is_the_four_tuple_of_a_mouse_event(self):
+        event = PixelMouseEvent("mouse press", 1, 3, 2, pixel_offset=(4, 7))
+
+        event_name, button, col, row = event
+        self.assertEqual(("mouse press", 1, 3, 2), (event_name, button, col, row))
+        self.assertEqual(("mouse press", 1, 3, 2), event)
+        self.assertTrue(urwid_util.is_mouse_event(event))
+
+    def test_copy_keeps_the_offset(self):
+        event = PixelMouseEvent("mouse drag", 1, 0, 5, pixel_offset=(0, 12))
+        for copy_function in (copy.copy, copy.deepcopy):
+            with self.subTest(copy_function.__name__):
+                clone = copy_function(event)
+                self.assertEqual((event, (0, 12)), (clone, clone.pixel_offset))
+                self.assertIsInstance(clone, PixelMouseEvent)
 
 
 class AttrSpecToCssTest(unittest.TestCase):

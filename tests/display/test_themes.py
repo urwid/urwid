@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import contextlib
+import dataclasses
 import importlib
 import pathlib
 import sys
@@ -11,7 +12,7 @@ from unittest import mock
 
 import urwid
 from urwid.display import theming
-from urwid.display.themes import linux, monokai_dark
+from urwid.display.themes import catppuccin_mocha, linux, monokai_dark
 
 if typing.TYPE_CHECKING:
     from collections.abc import Iterator
@@ -162,6 +163,27 @@ class ThemeTest(unittest.TestCase):
                 self.assertEqual(text + ",bold", entries[("Generic", "Heading")][4])
                 self.assertEqual("#f8f8f2", entries[("Error",)][4], "a token on its own background keeps the text role")
 
+    def test_syntax_role_of_the_text_color_follows_its_surface(self) -> None:
+        """Monokai's punctuation and Catppuccin's label take the text color, so on a panel they are panel text."""
+        for shipped, token in (
+            (monokai_dark.THEME, ("Punctuation",)),
+            (catppuccin_mocha.THEME, ("Name", "Label")),
+        ):
+            theme = dataclasses.replace(
+                shipped,
+                colors={**dict(shipped.colors or {}), "panel_text": "#000000"},
+                basic={**shipped.basic, "panel_text": theming.BasicColors("black", "black")},
+            )
+            with self.subTest(theme.name):
+                attr = theme.token_attr(token)
+                panel_entry = {e[0]: e for e in theme.syntax_palette(background="@panel")}[attr]
+                self.assertEqual(("black", "#000000"), (panel_entry[1], panel_entry[4]))
+                text = dict(theme.colors or {})["text"]
+                self.assertEqual(text, {e[0]: e for e in theme.syntax_palette()}[attr][4])
+                # without the map, the role keeps its own color
+                plain = dataclasses.replace(theme, syntax_roles={})
+                self.assertEqual(text, {e[0]: e for e in plain.syntax_palette(background="@panel")}[attr][4])
+
     def test_invalid_theme(self) -> None:
         colors = dict(monokai_dark.THEME.colors or {})
         basic = dict(monokai_dark.THEME.basic)
@@ -177,6 +199,14 @@ class ThemeTest(unittest.TestCase):
         for label, (theme_colors, theme_basic, syntax) in cases.items():
             with self.subTest(label), self.assertRaises(ValueError):
                 theming.Theme(name="test", colors=theme_colors, basic=theme_basic, syntax=syntax)
+        for label, syntax_roles in (
+            ("not a syntax role", {"text": "red"}),
+            ("to an unknown role", {"punctuation": "magenta"}),
+            ("to another syntax role", {"punctuation": "keyword"}),
+            ("to a role of other colors", {"punctuation": "red"}),
+        ):
+            with self.subTest(label), self.assertRaises(ValueError):
+                theming.Theme(name="test", colors=colors, basic=basic, syntax_roles=syntax_roles)
 
     def test_theme_without_high_colors(self) -> None:
         entry = ("status", "black", "dark green", "standout", "@background,bold", "@green")
