@@ -887,6 +887,17 @@ class Screen(BaseScreen, RealTerminal):
         self.s.refresh()
         self.keep_cache_alive_link = canvas
 
+    def bell(self) -> None:
+        """Ring the terminal's bell with ``curses.beep()``.
+
+        Where the terminal has no audible bell, curses flashes the screen instead.
+
+        :raises RuntimeError: the screen is not running.
+        """
+        if not self._started:
+            raise RuntimeError("Start the screen before ringing the bell")
+        curses.beep()
+
     def clear(self) -> None:
         """Force the screen to be completely repainted on the next call to draw_screen()."""
         self.s.clear()

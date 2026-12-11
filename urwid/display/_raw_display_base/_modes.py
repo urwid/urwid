@@ -981,3 +981,17 @@ class _ModesScreen(_AttributesScreen):  # pylint: disable=abstract-method  # a p
         data = base64.b64encode(text.encode("utf-8", "replace")).decode("ascii")
         self.write(f"{escape.SET_CLIPBOARD}{data}{escape.BEL}")
         self.flush()
+
+    def bell(self) -> None:
+        """Ring the terminal's bell.
+
+        The screen writes BEL.
+        The terminal decides what the bell does: it may sound, flash the window, or mark the window or the tab.
+        A terminal can also be set to ignore it.
+
+        :raises RuntimeError: the screen is not running.
+        """
+        if not self._started:
+            raise RuntimeError("Start the screen before ringing the bell")
+        self.write(escape.BEL)
+        self.flush()

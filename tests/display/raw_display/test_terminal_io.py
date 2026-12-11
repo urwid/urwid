@@ -366,6 +366,27 @@ class TestRawDisplayTerminalIO(unittest.TestCase):
 
         write.assert_not_called()
 
+    def test_bell(self) -> None:
+        """Write BEL to every terminal while the screen runs, and raise before it starts."""
+        for term in ("xterm-256color", "linux", "dumb", ""):
+            with self.subTest(term=term):
+                s = urwid.display.raw.Screen()
+                s.term = term
+                written: list[str] = []
+                with (
+                    mock.patch.object(s, "write", side_effect=written.append),
+                    mock.patch.object(s, "flush") as flush,
+                ):
+                    with self.assertRaises(RuntimeError):
+                        s.bell()
+                    self.assertEqual([], written)
+
+                    s._started = True
+                    s.bell()
+
+                self.assertEqual("\x07", "".join(written))
+                flush.assert_called_once_with()
+
     def test_draw_screen_ignores_eintr(self):
         """An EINTR OSError from write() during draw_screen() is swallowed (interrupted syscall)."""
         s = urwid.display.raw.Screen()

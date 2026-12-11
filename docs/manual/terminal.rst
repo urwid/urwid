@@ -175,6 +175,25 @@ Features Shared by Both Modes
     width.
 
 
+Signals
+-------
+
+:class:`Terminal` passes on what the child asks of the terminal it runs in as signals,
+which the application connects with :func:`connect_signal`.
+The widget does not change the terminal the screen draws on itself.
+
+* ``"beep"``: the child wrote BEL.
+  The display's ``bell()`` rings the bell of the terminal the screen draws on::
+
+      urwid.connect_signal(term, "beep", lambda _widget: screen.bell())
+
+* ``"title"`` takes the window title the child set.
+* ``"leds"`` takes the keyboard LED state the child set with DECLL: ``"clear"``, ``"scroll_lock"``,
+  ``"num_lock"`` or ``"caps_lock"``.
+* ``"resize"`` takes the new size, as ``(columns, rows)``.
+* ``"closed"``: the child's session ended.
+
+
 Showing Output Without a Child Process
 ======================================
 

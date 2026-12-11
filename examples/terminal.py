@@ -206,6 +206,8 @@ def run_in_terminal(display: str, term_type: TermType) -> None:
     else:
         screen = urwid.display.raw.Screen(bracketed_paste_mode=True, focus_reporting=True)
     loop, term = build_loop(screen, term_type=term_type)
+    # a bell of a program in the terminal rings the terminal the example runs in
+    urwid.connect_signal(term, "beep", lambda _widget: screen.bell())
     try:
         loop.run()
     finally:
