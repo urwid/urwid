@@ -783,6 +783,7 @@ class _ModesScreen(_AttributesScreen):  # pylint: disable=abstract-method  # a p
         Each line ends with the default attributes, so its line feed does not color the next row.
 
         It writes nothing while the screen draws on the alternate screen, which has no history to write into.
+        The lines move the frame down, so mouse events wait for the next frame to learn its first row again.
 
         A hung-up terminal or a closed output pipe has nothing to show the lines on, and the error is not raised.
 
@@ -814,6 +815,8 @@ class _ModesScreen(_AttributesScreen):  # pylint: disable=abstract-method  # a p
             f"{_ansi.markup_to_ansi(line, screen=self, properties=self._terminal_properties)}\r\n" for line in lines
         )
         self.erase_frame()
+        # the lines move the frame down by a number of rows the terminal's wrapping decides
+        self._forget_frame_origin()
         try:
             self.write(output)
             self.flush()
