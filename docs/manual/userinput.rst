@@ -608,6 +608,7 @@ A mouse report the terminal sent before it turned the mode on carries a cell, an
 With the mode on, xterm and kitty report a drag at each pixel, where they otherwise report it at each cell.
 xterm counts its pixels from 1, as it counts its cells, and kitty 0.45 from 0.
 The screen follows xterm, so in kitty the offset is one pixel left of and above the pointer.
+``examples/input_test.py --mouse-pixels`` shows the offset of each such event, and its position on the screen.
 
 The cell size comes from the size of the terminal device where it has pixels, as in xterm, kitty, Konsole,
 Alacritty and urxvt.
