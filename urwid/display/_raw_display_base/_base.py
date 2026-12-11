@@ -253,6 +253,7 @@ class _ScreenBase(BaseScreen, RealTerminal):
         "_cy",
         "_default_color_query_pending",
         "_default_colors_stale",
+        "_default_colors_startup_query",
         "_drawn_cursor_shape",
         "_drawn_rows",
         "_erase_on_exit",
@@ -342,6 +343,7 @@ class _ScreenBase(BaseScreen, RealTerminal):
         The screen sends the queries as it starts, with the capability queries: not on the Linux console, and not when
         the application set both the color count and the underline styles.
         It sends them again after each color scheme report, see ``color_scheme_reporting``, also in that case.
+        A run's first report is the exception when the start of that run asked for them.
         The :class:`~urwid.Terminal` widget answers its child's queries with them.
         """
         return self._terminal_default_colors.get(10), self._terminal_default_colors.get(11)
@@ -435,6 +437,8 @@ class _ScreenBase(BaseScreen, RealTerminal):
         self._default_colors_stale = False
         # the default colour query after a colour scheme report was sent, and its Primary DA reply has not arrived
         self._default_color_query_pending = False
+        # the start of this run asked for the default colours, so its first colour scheme report needs no new query
+        self._default_colors_startup_query = False
         # the Primary DA reply after those queries arrived, so the terminal answered what it could
         self._capabilities_answered = False
         # the terminal's default foreground (10) and background (11) colors, as its OSC 10 and OSC 11 replies give them

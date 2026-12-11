@@ -540,6 +540,38 @@ class TestColorScheme(unittest.TestCase):
         s.parse_input(None, None, list(b"\x1b]10;rgb:0/0/0\x1b\\"))
         self.assertEqual((None, "rgb:ffff/ffff/ffff"), s.terminal_default_colors)
 
+    def test_first_report_after_the_startup_query_asks_nothing(self):
+        """The start asked for the default colours, so the answer to its colour scheme question needs no new query."""
+        for answered_before in (False, True):
+            with self.subTest(answered_before=answered_before):
+                s, written = self._screen(color_scheme_reporting=True)
+                s._capabilities_answered = answered_before
+                send_mode_queries(s)
+                s.parse_input(None, None, list(self.DEVICE_ATTRIBUTES))
+                written.clear()
+
+                s.parse_input(None, None, list(self.LIGHT))
+                # a start that did not ask for them, as its terminal answered before, asks after the report
+                self.assertEqual([self.QUERY] if answered_before else [], written)
+
+                if not answered_before:
+                    # a later report is a change, so the default colours are asked for again
+                    s.parse_input(None, None, list(self.LIGHT))
+                    self.assertEqual([self.QUERY], written)
+
+    def test_first_report_after_detection_asks_nothing(self):
+        """The mode turned on by its DECRQM reply asks the start's question too, which needs no new query."""
+        s, written = self._screen(color_scheme_reporting=None)
+        send_mode_queries(s)
+        written.clear()
+
+        s.parse_input(None, None, [*b"\x1b[?2031;2$y", *self.DEVICE_ATTRIBUTES])
+        self.assertEqual([escape.PrivateMode.COLOR_SCHEME_REPORTING.enable_seq + escape.REPORT_COLOR_SCHEME], written)
+        written.clear()
+
+        keys, _raw = s.parse_input(None, None, list(self.LIGHT))
+        self.assertEqual(([("color scheme", "light")], []), (keys, written))
+
     def test_report_is_dropped_while_the_mode_is_off(self):
         for color_scheme_reporting in (False, None):
             with self.subTest(color_scheme_reporting=color_scheme_reporting):
@@ -655,8 +687,9 @@ class TestColorProbe(unittest.TestCase):
         """The probe's Primary DA request would end that query's replies, so the probe waits for its reply."""
         self.screen.modes.color_scheme_reporting = True
         self.start()
-        # no frame yet, so the startup reply sends no probe, and the report then sends its query
-        self.feed(self.ALTERNATE_SET + self.DEVICE_ATTRIBUTES + b"\x1b[?997;1n")
+        # no frame yet, so the startup reply sends no probe;
+        # the first report answers the start's question, and the second, a change, sends its query
+        self.feed(self.ALTERNATE_SET + self.DEVICE_ATTRIBUTES + b"\x1b[?997;1n\x1b[?997;2n")
         self.assertTrue(self.screen._default_color_query_pending)
         self.frame()
 

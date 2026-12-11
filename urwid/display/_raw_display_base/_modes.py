@@ -171,6 +171,7 @@ class _ModesScreen(_AttributesScreen):  # pylint: disable=abstract-method  # a p
         self._color_probe = _ColorProbe.FINISHED if self._colors_confirmed else _ColorProbe.UNSENT
         self._alternate_buffer_reported = False
         self._rendition = None
+        self._default_colors_startup_query = False
         if not self._is_real_terminal():
             return
 
@@ -211,6 +212,7 @@ class _ModesScreen(_AttributesScreen):  # pylint: disable=abstract-method  # a p
             queries += escape.REPORT_DEFAULT_COLORS + escape.REPORT_TERMINAL_VERSION
             queries += "".join(escape.request_capability(name) for name in _QUERIED_CAPABILITIES)
             self._capability_query_pending = True
+            self._default_colors_startup_query = True
             ends_with_device_attributes = True
         if ends_with_device_attributes:
             queries += escape.REPORT_DEVICE_ATTRIBUTES
@@ -333,6 +335,8 @@ class _ModesScreen(_AttributesScreen):  # pylint: disable=abstract-method  # a p
           It also counts after the default colour query a colour scheme report sends, until its Primary DA reply.
         - A colour scheme report stays in the input while the screen has mode 2031 on,
           and the default colours are asked for again, see `_send_default_color_query()`.
+          The first report of a run is the answer to the start's question, and needs no new query
+          when the start of the run asked for the default colours.
         - A DECRPSS reply counts while the rendition probe waits for its Primary DA reply,
           and sets the colour count it confirms.
 
@@ -376,7 +380,11 @@ class _ModesScreen(_AttributesScreen):  # pylint: disable=abstract-method  # a p
                     logger.debug(f"Dropped a colour scheme report this screen did not ask for: {item!r}")
                 case ("color scheme", *_):
                     filtered.append(item)
-                    self._default_colors_stale = True
+                    if self._default_colors_startup_query:
+                        # the answer to the start's question; a change between the startup replies and it is missed
+                        self._default_colors_startup_query = False
+                    else:
+                        self._default_colors_stale = True
                 case ("setting report", *_) if self._color_probe is not _ColorProbe.PENDING:
                     logger.debug(f"Dropped a reply to a query urwid has no answer pending for: {item!r}")
                 case ("setting report", bool() as valid, str() as setting):
