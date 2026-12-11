@@ -387,6 +387,69 @@ class TestRawDisplayTerminalIO(unittest.TestCase):
                 self.assertEqual("\x07", "".join(written))
                 flush.assert_called_once_with()
 
+    def test_set_progress(self) -> None:
+        """Write each state while the screen runs, the indeterminate one without a percent, and None removes it."""
+        s = urwid.display.raw.Screen()
+        s.term = "xterm-256color"
+        s._started = True
+        written: list[str] = []
+        with mock.patch.object(s, "write", side_effect=written.append), mock.patch.object(s, "flush"):
+            s.set_progress(None)
+            for state, percent in (("normal", 0), ("error", 100), ("paused", 30), ("indeterminate", 77)):
+                s.set_progress(state, percent=percent)
+            s.set_progress(None)
+            s.set_progress(None)
+
+        progress = escape.SET_PROGRESS
+        self.assertEqual(
+            [f"{progress}1;0", f"{progress}2;100", f"{progress}4;30", f"{progress}3;0", f"{progress}0;0"],
+            [part.removesuffix(escape.ST) for part in written],
+        )
+
+    def test_set_progress_refuses_a_bad_state_or_percent(self) -> None:
+        """Raise for a percent that is not an integer from 0 to 100 and for an unknown state, and keep nothing.
+
+        A state without a percent ignores it.
+        """
+        s = urwid.display.raw.Screen()
+        s.term = "xterm-256color"
+        with mock.patch.object(s, "write") as write, mock.patch.object(s, "flush"):
+            for state, percent, error in (
+                ("normal", -1, ValueError),
+                ("error", 101, ValueError),
+                ("done", 50, ValueError),
+                ("paused", 50.5, TypeError),
+                ("normal", 50.0, TypeError),
+            ):
+                with self.subTest(state=state, percent=percent), self.assertRaises(error):
+                    s.set_progress(state, percent=percent)  # type: ignore[arg-type]
+            self.assertIsNone(s._progress)
+            # a refused value is not shown at the next start
+            s._started = True
+            s._show_progress()
+            write.assert_not_called()
+
+            s.set_progress("indeterminate", percent=500)
+            s.set_progress(None, percent=-1)
+
+        self.assertEqual(
+            [mock.call(f"{escape.SET_PROGRESS}3;0{escape.ST}"), mock.call(f"{escape.SET_PROGRESS}0;0{escape.ST}")],
+            write.call_args_list,
+        )
+
+    def test_set_progress_sends_nothing_to_a_terminal_that_prints_it(self) -> None:
+        """The Linux virtual console, fbterm and a dumb terminal outside Windows would print the sequence."""
+        for term in ("linux", "fbterm", "dumb"):
+            with self.subTest(term=term), mock.patch.object(raw_detection, "IS_WINDOWS", new=False):
+                s = urwid.display.raw.Screen()
+                s.term = term
+                s._started = True
+                with mock.patch.object(s, "write") as write, mock.patch.object(s, "flush"):
+                    s.set_progress("normal", percent=10)
+                    s.set_progress(None)
+
+                write.assert_not_called()
+
     def test_draw_screen_ignores_eintr(self):
         """An EINTR OSError from write() during draw_screen() is swallowed (interrupted syscall)."""
         s = urwid.display.raw.Screen()

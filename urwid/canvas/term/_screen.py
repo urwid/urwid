@@ -86,6 +86,13 @@ if typing.TYPE_CHECKING:
         def leds(self, which: Literal["clear", "scroll_lock", "num_lock", "caps_lock"]) -> None:
             """Take a keyboard LED change in the data."""
 
+        def progress(
+            self,
+            state: Literal["normal", "error", "indeterminate", "paused"] | None,
+            percent: int,
+        ) -> None:
+            """Take the progress of a task the data set, None removing it."""
+
 else:
     from urwid._deprecation import deprecated
 

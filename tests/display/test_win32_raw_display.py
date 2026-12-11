@@ -457,6 +457,7 @@ class TestScreenInput(unittest.TestCase):
                 s = _win32_raw_display.Screen(output=output)
                 s.modes.bracketed_paste = True
                 s._alternate_buffer = True
+                s._progress_shown = True
                 s._dwOriginalOutMode, s._dwOriginalInMode = 1, 2
                 self.addCleanup(signal.signal, signal_number, signal.signal(signal_number, handler))
 
@@ -475,6 +476,7 @@ class TestScreenInput(unittest.TestCase):
                         escape.MOUSE_TRACKING_OFF,
                         escape.PrivateMode.BRACKETED_PASTE.disable_seq,
                         escape.PrivateMode.ALTERNATE_SCREEN_BUFFER.disable_seq,
+                        f"{escape.SET_PROGRESS}0;0{escape.ST}",
                         escape.SHOW_CURSOR,
                     ):
                         self.assertIn(sequence, written)

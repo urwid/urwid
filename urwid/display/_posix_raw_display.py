@@ -536,6 +536,7 @@ class Screen(_raw_display_base.Screen):
 
         self._enable_keyboard_protocol()
         self._show_title()
+        self._show_progress()
 
         signals.emit_signal(self, INPUT_DESCRIPTORS_CHANGED)
         # restore mouse tracking to previous state
@@ -627,6 +628,7 @@ class Screen(_raw_display_base.Screen):
 
                 self._stop_restore_palette()
                 self._restore_title()
+                self._remove_progress()
                 self._stop_mouse_restore_buffer()
             except OSError as exc:
                 # raising here would hide the error that ended the run, such as the closed input

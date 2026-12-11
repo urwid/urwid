@@ -59,7 +59,7 @@ from urwid.canvas.term._reports import (
 from urwid.canvas.term._screen import _CONFORMANCE_LEVELS
 from urwid.display._sgr import parse_sgr_parameters
 from urwid.display.common import _COLOR_VALUES_256
-from urwid.display.escape import BEL, DCS, OSC, ST
+from urwid.display.escape import BEL, DCS, OSC, PROGRESS_MAX, PROGRESS_STATES, ST
 from urwid.str_util import _may_continue_cluster
 
 if typing.TYPE_CHECKING:
@@ -91,6 +91,9 @@ _RESET_PALETTE: typing.Final = 104
 _DYNAMIC_COLOR_COMMANDS: typing.Final = range(_DYNAMIC_FOREGROUND, _LAST_DYNAMIC_COLOR + 1)
 #: what OSC 110 to 119 add to the number of the dynamic color they set back
 _RESET_DYNAMIC_OFFSET: typing.Final = 100
+#: ConEmu's OSC 9, whose subcommand 4 sets the progress of a task: ``9 ; 4 ; state ; percent``
+_CONEMU_COMMAND: typing.Final = 9
+_PROGRESS_SUBCOMMAND: typing.Final = b"4"
 _XTERM_COLOR_COMMANDS: typing.Final = frozenset(
     (
         _SET_PALETTE,
@@ -507,6 +510,26 @@ class TermCanvas(_ReportsCanvas, _RectanglesCanvas, _ModesCanvas, _VTParser[byte
                 link = None
         self.attrspec = attrspec_with_hyperlink(self.attrspec, link, unset_color="default")
 
+    def _osc_progress(self, params: bytes) -> None:
+        """Pass on the progress of a task that OSC 9;4 sets, given as its *params* ``state ; percent``.
+
+        State 0 removes the progress, and 1 to 4 set a normal, an error, an indeterminate or a paused one.
+        A missing state or percent is 0, and states 0 and 3 ignore the percent.
+        A state outside 0 to 4, a percent outside 0 to 100 for another state, a field that is not a number,
+        a field of more than three digits after its leading zeros, or a third field is ignored.
+        """
+        fields = [field.lstrip(b"0") for field in params.split(b";")] if params else []
+        if len(fields) > 2 or not all(field.isdigit() and len(field) <= 3 for field in fields if field):
+            return
+        state, percent = (int(field) if field else 0 for field in (*fields, b"", b"")[:2])
+        if state >= len(PROGRESS_STATES):
+            return
+        name = PROGRESS_STATES[state]
+        if name is None or name == "indeterminate":
+            self.widget.progress(name, 0)
+        elif percent <= PROGRESS_MAX:
+            self.widget.progress(name, percent)
+
     def _osc_set_palette(self, params: str, *, bel: bool) -> None:
         """Set or query xterm palette colors (OSC 4), given as *params* ``c ; spec`` pairs.
 
@@ -827,29 +850,33 @@ class TermCanvas(_ReportsCanvas, _RectanglesCanvas, _ModesCanvas, _VTParser[byte
     def _vt_osc_dispatch(self, body: bytes, *, bel: bool) -> None:
         """Apply an OSC string ended by BEL (*bel*) or ST.
 
+        ConEmu's OSC 9;4 sets the progress of a task, see :meth:`_osc_progress`.
         While the canvas follows xterm, OSC 4 and OSC 104 set, query and set back palette colors, see
         :meth:`_osc_set_palette` and :meth:`_osc_reset_palette`, and OSC 10 to 19 and OSC 110 to 119 the dynamic
         colors, see :meth:`_osc_set_dynamic_colors`; as in xterm, one with a control character or, in UTF-8 mode, a
         sequence that is not valid UTF-8 is ignored. Any other string is applied by :meth:`parse_osc`.
         """
         body = body.lstrip(b"0")
-        if not self.linux_console:
-            command, _, params = body.partition(b";")
-            number = int(command) if command.isdigit() and len(command) <= 3 else None
-            if number is not None and number in _XTERM_COLOR_COMMANDS:
-                if not (self._osc_invalid_utf8 or self._osc_control):
-                    # a character outside ASCII is replaced, so it ends the sequence as an invalid index or color does
-                    text = params.decode("ascii", "replace")
-                    if number == _SET_PALETTE:
-                        self._osc_set_palette(text, bel=bel)
-                    elif number == _RESET_PALETTE:
-                        self._osc_reset_palette(text)
-                    elif number in _DYNAMIC_COLOR_COMMANDS:
-                        self._osc_set_dynamic_colors(number, text, bel=bel)
-                    elif not params:
-                        # OSC 110 to 119 set a dynamic color back; xterm ignores one with parameters
-                        self._dynamic_colors.pop(number - _RESET_DYNAMIC_OFFSET, None)
-                return
+        command, _, params = body.partition(b";")
+        number = int(command) if command.isdigit() and len(command) <= 3 else None
+        if number == _CONEMU_COMMAND and params.partition(b";")[0].lstrip(b"0") == _PROGRESS_SUBCOMMAND:
+            if not (self._osc_invalid_utf8 or self._osc_control):
+                self._osc_progress(params.partition(b";")[2])
+            return
+        if not self.linux_console and number is not None and number in _XTERM_COLOR_COMMANDS:
+            if not (self._osc_invalid_utf8 or self._osc_control):
+                # a character outside ASCII is replaced, so it ends the sequence as an invalid index or color does
+                text = params.decode("ascii", "replace")
+                if number == _SET_PALETTE:
+                    self._osc_set_palette(text, bel=bel)
+                elif number == _RESET_PALETTE:
+                    self._osc_reset_palette(text)
+                elif number in _DYNAMIC_COLOR_COMMANDS:
+                    self._osc_set_dynamic_colors(number, text, bel=bel)
+                elif not params:
+                    # OSC 110 to 119 set a dynamic color back; xterm ignores one with parameters
+                    self._dynamic_colors.pop(number - _RESET_DYNAMIC_OFFSET, None)
+            return
         self.parse_osc(body)
 
     def _vt_osc_palette(self, body: bytes) -> None:

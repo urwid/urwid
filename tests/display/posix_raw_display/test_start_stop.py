@@ -184,6 +184,7 @@ class TestStartStop(unittest.TestCase):
             ("palette", {}, nothing, changed_palette, f"{escape.OSC}104;1{escape.ST}"),
             ("linux palette", {}, linux, changed_palette, escape.LINUX_RESET_PALETTE),
             ("title", {}, nothing, lambda s: s.set_title("app"), escape.TITLE_POP),
+            ("progress", {}, nothing, lambda s: s.set_progress("normal", percent=5), f"{escape.SET_PROGRESS}0;0"),
             (
                 "alternate scroll",
                 {"alternate_scroll": True},
@@ -839,7 +840,10 @@ class TestStartStop(unittest.TestCase):
         self.assertIsNone(s._rows_used)
 
     def test_title_is_shown_on_start_and_given_back_on_stop(self) -> None:
-        """A title set before start is shown on each start, and the terminal's own title comes back on each stop."""
+        """A title and a progress set before start are shown on each start, and each stop takes them back.
+
+        The terminal's own title comes back, and the progress is removed.
+        """
         s = make_screen()
         self.addCleanup(s._term_output_file.close)
         s.term = "xterm-256color"
@@ -847,15 +851,18 @@ class TestStartStop(unittest.TestCase):
         s.write = written.append
         s.flush = lambda: None
         s.set_title("app")
+        s.set_progress("paused", percent=30)
         self.assertEqual([], written)
 
         for _ in range(2):
             written.clear()
             s.start()
             self.assertIn(f"{escape.TITLE_PUSH}\x1b]2;app\x07", "".join(written))
+            self.assertIn(f"{escape.SET_PROGRESS}4;30{escape.ST}", "".join(written))
             written.clear()
             s.stop()
             self.assertEqual(1, "".join(written).count(escape.TITLE_POP))
+            self.assertEqual(1, "".join(written).count(f"{escape.SET_PROGRESS}0;0{escape.ST}"))
 
     def test_start_installs_signal_handlers_and_stop_restores_them(self):
         s = make_screen()

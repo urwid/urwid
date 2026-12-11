@@ -262,6 +262,8 @@ class _ScreenBase(BaseScreen, RealTerminal):
         "_pal_escape",
         "_partial_codes",
         "_partial_read_time",
+        "_progress",
+        "_progress_shown",
         "_properties_set",
         "_rendition",
         "_reported_cols_rows",
@@ -445,6 +447,10 @@ class _ScreenBase(BaseScreen, RealTerminal):
         self._title: str | None = None
         # the title the terminal had before is saved, and is given back when the screen stops
         self._title_saved = False
+        # the OSC 9;4 state and percent set_progress() asked for, shown while the screen runs; None for no progress
+        self._progress: tuple[int, int] | None = None
+        # a progress is shown on the terminal, and is removed when the screen stops
+        self._progress_shown = False
         self.prev_input_resize = 0
         self.set_input_timeouts()
         self.screen_buf: list[list[tuple[Hashable, Literal["0", "U"] | None, bytes]]] | None = None

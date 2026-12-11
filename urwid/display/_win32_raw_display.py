@@ -325,6 +325,7 @@ class Screen(_raw_display_base.Screen):
         self._write_alternate_scroll(restore=False)
         self._enable_keyboard_protocol()
         self._show_title()
+        self._show_progress()
 
         signals.emit_signal(self, INPUT_DESCRIPTORS_CHANGED)
         # restore mouse tracking to previous state
@@ -375,6 +376,7 @@ class Screen(_raw_display_base.Screen):
                 self._stop_restore_palette()
                 # before the console mode is restored: the title is saved through the console API while it is active
                 self._restore_title()
+                self._remove_progress()
                 self._stop_mouse_restore_buffer()
         finally:
             self._console_without_vt = False
@@ -426,6 +428,8 @@ class Screen(_raw_display_base.Screen):
             signal_number = None
         if signal_number is None or signal.getsignal(signal_number) != signal.SIG_DFL:
             return
+        # pylint: disable-next=protected-access  # same package
+        remove_progress = _raw_display_base._PROGRESS_REMOVE if self._progress_shown else ""
         reset = [
             "\x18",  # CAN: ends a sequence the screen was writing when the event came
             escape.HYPERLINK_CLOSE if self._terminal_properties.hyperlinks else "",
@@ -440,6 +444,7 @@ class Screen(_raw_display_base.Screen):
                 if self._keyboard_protocol_enabled == "modify other keys"
                 else ""
             ),
+            remove_progress,
             escape.PrivateMode.ALTERNATE_SCREEN_BUFFER.disable_seq if self._alternate_buffer else "",
             escape.SHOW_CURSOR,
         ]

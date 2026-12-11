@@ -208,6 +208,13 @@ def run_in_terminal(display: str, term_type: TermType) -> None:
     loop, term = build_loop(screen, term_type=term_type)
     # a bell of a program in the terminal rings the terminal the example runs in
     urwid.connect_signal(term, "beep", lambda _widget: screen.bell())
+    if isinstance(screen, urwid.display.raw.Screen):
+        # so does the progress of its task, on terminals that show it
+        urwid.connect_signal(
+            term,
+            "progress",
+            lambda _widget, state, percent: screen.set_progress(state, percent=percent),
+        )
     try:
         loop.run()
     finally:

@@ -23,6 +23,7 @@
 from __future__ import annotations
 
 import base64
+import operator
 import re
 import time
 import typing
@@ -89,6 +90,8 @@ _PROBE_BACKGROUND: typing.Final = f"{escape.CSI}48:2::{':'.join(map(str, _PROBE_
 
 # C0 and C1 control characters and DEL: in a window title, BEL, ESC or ST would end the title and start a sequence
 _TITLE_CONTROLS = re.compile("[\x00-\x1f\x7f-\x9f]")
+# the sequence that removes the progress set_progress() showed
+_PROGRESS_REMOVE: typing.Final = f"{escape.SET_PROGRESS}0;0{escape.ST}"
 # C0 and C1 control characters and DEL, except tab and line feed:
 # in printed lines they would move the cursor or start a sequence
 _PRINTED_CONTROLS = re.compile("[\x00-\x08\x0b-\x1f\x7f-\x9f]")
@@ -631,7 +634,7 @@ class _ModesScreen(_AttributesScreen):  # pylint: disable=abstract-method  # a p
         It serves a program that gives up waiting for the thread that runs the screen, and so writes the sequences
         to the terminal itself.
         The sequences restore what the screen changed: the modes it set, the keyboard protocol, the palette entries,
-        the title on the terminal's title stack and the alternate screen.
+        the title on the terminal's title stack, the progress shown in the tab or the taskbar and the alternate screen.
         They also show the cursor again.
         Nothing in the screen changes, so a later :meth:`stop` still writes them.
         The terminal settings (termios), the signal handlers and what the console API sets on Windows, such as a
@@ -668,6 +671,8 @@ class _ModesScreen(_AttributesScreen):  # pylint: disable=abstract-method  # a p
         )
         if self._title_saved:
             parts.append(self._saved_title_sequence())
+        if self._progress_shown:
+            parts.append(_PROGRESS_REMOVE)
         parts.extend((escape.MOUSE_TRACKING_OFF, self._restore_buffer_sequence()))
         return "".join(parts)
 
@@ -846,6 +851,7 @@ class _ModesScreen(_AttributesScreen):  # pylint: disable=abstract-method  # a p
         self._color_probe = _ColorProbe.FINISHED
         self._modified_palette_entries.clear()
         self._title_saved = False
+        self._progress_shown = False
         self._alternate_buffer = False
         self._start_complete = False
         self._setup_G1_done = False
@@ -980,6 +986,68 @@ class _ModesScreen(_AttributesScreen):  # pylint: disable=abstract-method  # a p
             return
         data = base64.b64encode(text.encode("utf-8", "replace")).decode("ascii")
         self.write(f"{escape.SET_CLIPBOARD}{data}{escape.BEL}")
+        self.flush()
+
+    def set_progress(
+        self,
+        state: typing.Literal["normal", "error", "indeterminate", "paused"] | None,
+        *,
+        percent: int = 0,
+    ) -> None:
+        """Show the progress of a task in the terminal's tab or taskbar.
+
+        The screen writes OSC 9;4, which ConEmu defined, and which Windows Terminal and other terminals read.
+        A terminal without it ignores the sequence.
+        A terminal that reads OSC 9 as a desktop notification and does not know 9;4 may show it as a notification.
+
+        The progress is shown while the screen runs.
+        One set before :meth:`start` is shown when the screen starts.
+        Stopping the screen removes it from the terminal, and the next start shows it again.
+        Nothing is sent to the Linux virtual console, fbterm or a ``dumb`` terminal outside Windows,
+        which would print the sequence as text.
+
+        :param state: ``"normal"``, ``"error"`` or ``"paused"`` with *percent*, ``"indeterminate"`` for a task whose
+            progress is not known, or None to remove the progress.
+        :param percent: how much of the task is done, from 0 to 100; ``"indeterminate"`` and None ignore it.
+        :raises TypeError: *percent* is not an integer, for a state that takes it.
+        :raises ValueError: *percent* is outside 0 to 100, for a state that takes it.
+            Also raised when *state* is none of the states.
+        """
+        match state:
+            case None:
+                self._progress = None
+            case "indeterminate":
+                self._progress = (escape.PROGRESS_STATES.index(state), 0)
+            case "normal" | "error" | "paused":
+                # a ratio times 100 is a float, which the sequence cannot carry, so it is refused before it is kept
+                percent = operator.index(percent)
+                if not 0 <= percent <= escape.PROGRESS_MAX:
+                    raise ValueError(f"The progress percent must be from 0 to {escape.PROGRESS_MAX}, not {percent!r}")
+                self._progress = (escape.PROGRESS_STATES.index(state), percent)
+            case _:
+                # a caller without type checking can pass any string
+                raise ValueError(f"Unknown progress state {state!r}")
+        if self._started:
+            self._show_progress()
+
+    def _show_progress(self) -> None:
+        """Show the progress :meth:`set_progress` asked for, or remove the one shown."""
+        if _rejects_osc(self.term):
+            return
+        if self._progress is None:
+            self._remove_progress()
+            return
+        state, percent = self._progress
+        self.write(f"{escape.SET_PROGRESS}{state:d};{percent:d}{escape.ST}")
+        self._progress_shown = True
+        self.flush()
+
+    def _remove_progress(self) -> None:
+        """Remove the progress :meth:`_show_progress` showed."""
+        if not self._progress_shown:
+            return
+        self._progress_shown = False
+        self.write(_PROGRESS_REMOVE)
         self.flush()
 
     def bell(self) -> None:

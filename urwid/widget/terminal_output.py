@@ -30,8 +30,8 @@ class TerminalOutput(Widget):
     Unlike :class:`Terminal`, it runs no child process, so it also works on Windows.
 
     Replies the data asks for, such as a cursor position report, are discarded.
-    A bell, a keyboard LED change and a window title in the data emit the ``"beep"``, ``"leds"`` and ``"title"``
-    signals, as :class:`Terminal` does.
+    A bell, a keyboard LED change, a window title and the progress of a task in the data emit the ``"beep"``,
+    ``"leds"``, ``"title"`` and ``"progress"`` signals, as :class:`Terminal` does.
 
     The emulated terminal takes the size the widget is rendered at, unless a dimension of it is zero.
     The ``"resize"`` signal is emitted with the new ``(columns, rows)`` each time it changes, including at the first
@@ -58,7 +58,7 @@ class TerminalOutput(Widget):
     _selectable = True
     _sizing = frozenset([Sizing.BOX])
 
-    signals: typing.ClassVar[list[str]] = ["beep", "leds", "title", "resize"]
+    signals: typing.ClassVar[list[str]] = ["beep", "leds", "title", "resize", "progress"]
 
     def __init__(
         self,
@@ -248,3 +248,7 @@ class TerminalOutput(Widget):
     def set_title(self, title: str) -> None:
         """Emit the ``"title"`` signal for a window title in the data."""
         self._emit("title", title)
+
+    def progress(self, state: Literal["normal", "error", "indeterminate", "paused"] | None, percent: int) -> None:
+        """Emit the ``"progress"`` signal for the progress of a task in the data, None removing it."""
+        self._emit("progress", state, percent)

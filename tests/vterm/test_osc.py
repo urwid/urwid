@@ -34,6 +34,36 @@ class TermOscTest(TermTestBase):
                 self.assertIsNone(self._sig_response, "a title that is not valid UTF-8 is not set, as in tmux")
         self.disconnect_signal("title")
 
+    def test_progress(self):
+        """Pass on OSC 9;4 as the "progress" signal, and ignore an invalid one and other OSC 9 commands."""
+        self.connect_signal("progress")
+        for label, body, expected in (
+            ("normal", "9;4;1;40", ("normal", 40)),
+            ("error, leading zeros", "09;04;02;007", ("error", 7)),
+            ("indeterminate keeps no percent", "9;4;3;50", ("indeterminate", 0)),
+            ("paused", "9;4;4;100", ("paused", 100)),
+            ("removed", "9;4;0;55", (None, 0)),
+            ("removed with a percent past 100", "9;4;0;255", (None, 0)),
+            ("long zero padding", "9;4;1;" + "0" * 700 + "5", ("normal", 5)),
+            ("more than three digits", "9;4;1;1000", None),
+            ("no percent", "9;4;1", ("normal", 0)),
+            ("no state", "9;4", (None, 0)),
+            ("unknown state", "9;4;5;10", None),
+            ("percent past 100", "9;4;1;101", None),
+            ("not a number", "9;4;x;1", None),
+            ("third field", "9;4;1;1;1", None),
+            ("a notification", "9;hello", None),
+        ):
+            with self.subTest(label):
+                self._sig_response = None
+                self.write(f"\\ec\\e]{body}\\e\\x")
+                self.expect("x")
+                if expected is None:
+                    self.assertIsNone(self._sig_response)
+                else:
+                    self.expect_signal(*expected)
+        self.disconnect_signal("progress")
+
     def test_hyperlink(self):
         """Link the text after an OSC 8 command through SGR changes, and end the link at an empty or invalid one."""
         link = urwid.Hyperlink("https://urwid.org", id="a")

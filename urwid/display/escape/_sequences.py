@@ -86,6 +86,19 @@ TITLE_PUSH: typing.Final = f"{CSI}22;0t"
 TITLE_POP: typing.Final = f"{CSI}23;0t"
 # OSC 52 then the base64 text then BEL puts the text on the system clipboard ("c")
 SET_CLIPBOARD: typing.Final = f"{OSC}52;c;"
+# ConEmu's progress of a task, which Windows Terminal and other terminals show in the tab or the taskbar:
+# OSC 9 ; 4 ; state ; percent ST, state 0 removing it
+SET_PROGRESS: typing.Final = f"{OSC}9;4;"
+#: the progress each OSC 9;4 state number sets, None removing it
+PROGRESS_STATES: typing.Final[tuple[typing.Literal["normal", "error", "indeterminate", "paused"] | None, ...]] = (
+    None,
+    "normal",
+    "error",
+    "indeterminate",
+    "paused",
+)
+#: the highest percent of an OSC 9;4 progress
+PROGRESS_MAX: typing.Final = 100
 
 
 class PrivateMode(enum.StrEnum):

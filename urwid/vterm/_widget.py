@@ -52,7 +52,7 @@ class Terminal(_TerminalInput):
     _selectable = True
     _sizing = frozenset([Sizing.BOX])
 
-    signals: typing.ClassVar[list[str]] = ["closed", "beep", "leds", "title", "resize"]
+    signals: typing.ClassVar[list[str]] = ["closed", "beep", "leds", "title", "resize", "progress"]
 
     def __init_subclass__(cls, **kwargs: typing.Any) -> None:
         """Warn about a subclass that overrides the deprecated :meth:`_reap_child` or :meth:`_send`."""

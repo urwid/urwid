@@ -82,6 +82,7 @@ in-band resize (mode 2048)     YES [7]_    YES [8]_
 alternate scroll (mode 1007)   YES [9]_    no
 underline styles and color     YES [10]_   no
 bell                           YES [11]_   YES [11]_
+task progress (OSC 9;4)        YES [12]_   no
 ============================== =========== ==============
 
 .. [1] if the terminfo entry exists and the TERM environment variable is set
@@ -99,6 +100,8 @@ bell                           YES [11]_   YES [11]_
        left to the terminal by default
 .. [10] on terminals that draw them, see :ref:`underline-styles`
 .. [11] with ``bell()`` while the screen runs; the terminal decides whether it sounds or flashes
+.. [12] with :meth:`display.raw.Screen.set_progress`, on terminals that show OSC 9;4 in the tab or the taskbar,
+       such as Windows Terminal
 
 
 .. _raw-screen-options:

@@ -187,6 +187,11 @@ The widget does not change the terminal the screen draws on itself.
 
       urwid.connect_signal(term, "beep", lambda _widget: screen.bell())
 
+* ``"progress"`` takes the progress of a task the child set with ConEmu's OSC 9;4, as the arguments of
+  :meth:`display.raw.Screen.set_progress`: the state, ``None`` when the child removed the progress, and the percent::
+
+      urwid.connect_signal(term, "progress", lambda _widget, state, percent: screen.set_progress(state, percent=percent))
+
 * ``"title"`` takes the window title the child set.
 * ``"leds"`` takes the keyboard LED state the child set with DECLL: ``"clear"``, ``"scroll_lock"``,
   ``"num_lock"`` or ``"caps_lock"``.
