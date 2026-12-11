@@ -773,118 +773,155 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
-def main(argv: Sequence[str] | None = None) -> int:
-    """Build the window, run the main loop until F8 or :menuselection:`File --> Exit`, and return the exit status."""
-    args = parse_args(argv)
-    screen = urwid.display.raw.Screen()
-    themes = ThemeChoice(screen, args.theme)
-    display = Display()
-    panes = (NormalPane(display), ProgrammerPane(display))
-    tabs = urwid.Tabs(
-        [("Normal", panes[0]), ("Programmer", panes[1])],
-        bar_selectable=True,
-        attr_map="tab",
-        selected_map="tab selected",
-        focus_map="tab cursor",
-    )
-    display.show(panes[0].calculator)
+class CalculatorApp:
+    """The calculator window: its widgets, the actions of its menus and the keys the widgets leave unhandled."""
 
-    def on_tab_changed(_tabs: urwid.Tabs, old: int | None, new: int | None) -> None:
-        """Move the number shown to the calculator of the selected tab, converted to its kind of number."""
+    __slots__ = (
+        "__weakref__",
+        "body",
+        "display",
+        "header",
+        "help_dialog",
+        "menu_bar",
+        "panes",
+        "stack",
+        "tabs",
+        "themes",
+    )
+
+    def __init__(self, *, screen: urwid.BaseScreen, theme: str = DEFAULT_THEME) -> None:
+        """Build the widgets for *screen* in the theme module *theme*."""
+        self.themes = ThemeChoice(screen, theme)
+        self.display = Display()
+        self.panes = (NormalPane(self.display), ProgrammerPane(self.display))
+        self.tabs = urwid.Tabs(
+            [("Normal", self.panes[0]), ("Programmer", self.panes[1])],
+            bar_selectable=True,
+            attr_map="tab",
+            selected_map="tab selected",
+            focus_map="tab cursor",
+        )
+        self.display.show(self.panes[0].calculator)
+        urwid.connect_signal(self.tabs, "focus changed", self.on_tab_changed)
+
+        menus = (
+            BarMenu("File", [urwid.MenuItem("Exit", "exit", key="x")]),
+            self.themes.menu,
+            BarMenu("Help", [urwid.MenuItem("Keys", "help", key="k")]),
+        )
+        for menu in menus:
+            urwid.connect_signal(menu, "action", self.on_action)
+        self.menu_bar = MenuBar(menus)
+        self.header = urwid.Columns([self.menu_bar, (urwid.PACK, urwid.Text("Calculator "))])
+        self.body = urwid.Pile(
+            [(urwid.PACK, urwid.AttrMap(self.header, "menu")), (urwid.PACK, self.display), self.tabs]
+        )
+        self.body.focus_position = 2
+
+        keys = (("F1", "help"), ("F2", "theme"), ("F10", "menu"), ("F8", "exit"), ("Esc", "clear"), ("Alt+←/→", "tabs"))
+        footer = urwid.Text([part for key, action in keys for part in (("key", f" {key}"), f" {action} ")])
+        frame: urwid.Frame[urwid.AttrMap[urwid.Pile], None, urwid.AttrMap[urwid.Text]] = urwid.Frame(
+            urwid.AttrMap(self.body, "body"), footer=urwid.AttrMap(footer, "footer")
+        )
+        self.stack = urwid.OverlayStack(frame, close_on_menu=True, close_on_click_outside=True)
+
+        ok_button = urwid.Button("OK", on_press=self.close_help, align=urwid.CENTER)
+        self.help_dialog = urwid.AttrMap(
+            urwid.LineBox(
+                urwid.Pile(
+                    [
+                        urwid.Text(HELP),
+                        urwid.Divider(),
+                        urwid.Padding(urwid.AttrMap(ok_button, None, "button focus"), urwid.CENTER, 8),
+                    ]
+                ),
+                title="Help",
+            ),
+            "dialog",
+        )
+
+    def on_tab_changed(self, _tabs: urwid.Tabs, old: int | None, new: int | None) -> None:
+        """Move the number shown to the calculator of the selected tab, converted to its kind of number.
+
+        :raises ValueError: a tab was removed.
+        """
         if old is None or new is None:
             raise ValueError("the calculator tabs are never removed")
-        calculator = panes[new].calculator
-        calculator.load(panes[old].calculator.number)
-        display.show(calculator)
+        calculator = self.panes[new].calculator
+        calculator.load(self.panes[old].calculator.number)
+        self.display.show(calculator)
 
-    urwid.connect_signal(tabs, "focus changed", on_tab_changed)
+    def show_help(self) -> None:
+        """Open the help dialog, unless a dialog is open already."""
+        if self.stack.depth == 0:
+            self.stack.open(self.help_dialog)
 
-    def show_help() -> None:
-        if stack.depth == 0:
-            stack.open(help_dialog)
+    def close_help(self, _button: urwid.Button) -> None:
+        """Close the help dialog."""
+        self.stack.close()
 
-    def on_action(_menu: urwid.ActionMenu, item: urwid.MenuItem) -> None:
-        """Give the focus back to the calculator, then run the menu action *item*."""
-        body.focus_position = 2
+    def open_menu(self, index: int) -> None:
+        """Focus the menu bar and open the menu at *index*."""
+        self.body.focus_position = 0
+        self.header.focus_position = 0
+        self.menu_bar.open_menu(index)
+
+    def on_action(self, _menu: urwid.ActionMenu, item: urwid.MenuItem) -> None:
+        """Give the focus back to the calculator, then run the menu action *item*.
+
+        :raises urwid.ExitMainLoop: the action is :menuselection:`File --> Exit`.
+        :raises ValueError: *item* is not an item of the window's menus.
+        """
+        self.body.focus_position = 2
         match item.value:
             case "exit":
                 raise urwid.ExitMainLoop
             case "help":
-                show_help()
+                self.show_help()
             case ("theme", str() as name):
-                themes.choose(name)
+                self.themes.choose(name)
             case _:
                 raise ValueError(f"unknown menu action {item.value!r}")
 
-    menus = (
-        BarMenu("File", [urwid.MenuItem("Exit", "exit", key="x")]),
-        themes.menu,
-        BarMenu("Help", [urwid.MenuItem("Keys", "help", key="k")]),
-    )
-    for menu in menus:
-        urwid.connect_signal(menu, "action", on_action)
-    menu_bar = MenuBar(menus)
-    header = urwid.Columns([menu_bar, (urwid.PACK, urwid.Text("Calculator "))])
-    body = urwid.Pile([(urwid.PACK, urwid.AttrMap(header, "menu")), (urwid.PACK, display), tabs])
-    body.focus_position = 2
+    def unhandled_input(self, key: str | tuple[str, int, int, int]) -> None:
+        """Open the help and the menus by their keys, and send the other keys to the calculator of the selected tab.
 
-    def open_menu(index: int) -> None:
-        body.focus_position = 0
-        header.focus_position = 0
-        menu_bar.open_menu(index)
+        Only :kbd:`F8` works while a dialog is open.
 
-    keys = (("F1", "help"), ("F2", "theme"), ("F10", "menu"), ("F8", "exit"), ("Esc", "clear"), ("Alt+←/→", "tabs"))
-    footer = urwid.Text([part for key, action in keys for part in (("key", f" {key}"), f" {action} ")])
-    frame: urwid.Frame[urwid.AttrMap[urwid.Pile], None, urwid.AttrMap[urwid.Text]] = urwid.Frame(
-        urwid.AttrMap(body, "body"), footer=urwid.AttrMap(footer, "footer")
-    )
-    stack = urwid.OverlayStack(frame, close_on_menu=True, close_on_click_outside=True)
-
-    def close_help(_button: urwid.Button) -> None:
-        stack.close()
-
-    ok_button = urwid.Button("OK", on_press=close_help, align=urwid.CENTER)
-    help_dialog = urwid.AttrMap(
-        urwid.LineBox(
-            urwid.Pile(
-                [
-                    urwid.Text(HELP),
-                    urwid.Divider(),
-                    urwid.Padding(urwid.AttrMap(ok_button, None, "button focus"), urwid.CENTER, 8),
-                ]
-            ),
-            title="Help",
-        ),
-        "dialog",
-    )
-
-    def unhandled_input(key: str | tuple[str, int, int, int]) -> None:
+        :raises urwid.ExitMainLoop: the key is :kbd:`F8`.
+        """
         if key == "f8":
             raise urwid.ExitMainLoop
-        if stack.depth > 0 or not isinstance(key, str):
+        if self.stack.depth > 0 or not isinstance(key, str):
             return
         match key:
             case "f1":
-                show_help()
+                self.show_help()
             case "meta f" | "f10":
-                open_menu(0)
+                self.open_menu(0)
             case "meta t" | "f2":
-                open_menu(1)
+                self.open_menu(1)
             case "meta h":
-                open_menu(2)
-            case "esc" if body.focus_position == 0 and menu_bar.open_owner is None:
-                body.focus_position = 2
+                self.open_menu(2)
+            case "esc" if self.body.focus_position == 0 and self.menu_bar.open_owner is None:
+                self.body.focus_position = 2
             # the keys the tab bar and the menu bar leave unhandled go to the calculator of the selected tab
-            case _ if isinstance(tabs.focus, CalculatorPane):
-                tabs.focus.press(key)
+            case _ if isinstance(self.tabs.focus, CalculatorPane):
+                self.tabs.focus.press(key)
 
+
+def main(argv: Sequence[str] | None = None) -> int:
+    """Build the window, run the main loop until F8 or :menuselection:`File --> Exit`, and return the exit status."""
+    args = parse_args(argv)
+    screen = urwid.display.raw.Screen()
+    app = CalculatorApp(screen=screen, theme=args.theme)
     urwid.command_map.bind(Command.NEXT_TAB, "meta right")
     urwid.command_map.bind(Command.PREVIOUS_TAB, "meta left")
     loop = urwid.MainLoop(
-        stack,
-        palette(themes.name),
+        app.stack,
+        palette(app.themes.name),
         screen=screen,
-        unhandled_input=unhandled_input,
+        unhandled_input=app.unhandled_input,
         pop_ups=True,
     )
     loop.run()
