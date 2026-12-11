@@ -307,7 +307,8 @@ class Screen(_raw_display_base.Screen):
         self._frame_origin = None
         self._origin_requests_lost = 0
         for request in self._origin_requests.values():
-            request.stale = True
+            # its reply can be discarded by the stop or read by another program, which is not the terminal's loss
+            request.state = _raw_display_base._OriginRequestState.LOST  # pylint: disable=protected-access  # same package
         # Set as soon as the buffer is actually switched, not after: _stop() (e.g. from cleanup
         # after a later exception in this method) has to know to restore the normal buffer.
         self._alternate_buffer = alternate_buffer

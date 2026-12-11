@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import errno
 import typing
 import unittest
 from unittest import mock
@@ -272,20 +273,48 @@ class TestFrameMouse(unittest.TestCase):
         self.assertEqual([press(4, 5)], self._keys(s, terminal.replies[0] + click(5)))
 
     def test_lost_requests_are_asked_again_three_times(self) -> None:
-        """A request with no reply within two seconds is lost; after three lost in a row the screen stops asking."""
+        """A request with no reply within two seconds is lost; after three lost in a row the screen stops asking.
+
+        A request is lost also when lines printed above the frame made its reply useless before its time was up,
+        so a terminal that never answers is not asked for the whole run by a program that prints often.
+        """
+        for printing in (False, True):
+            with self.subTest(printing=printing):
+                terminal = LineTerminal(["shell"], HEIGHT, 20)
+                s = self._screen(terminal)
+                now = [100.0]
+                self.enterContext(mock.patch("time.monotonic", side_effect=lambda now=now: now[0]))
+                for _ in range(6):
+                    draw_letters(s, "abc", 20, HEIGHT)
+                    s.screen_buf = None
+                    now[0] += 0.5
+                    if printing:
+                        s.print_above("printed")
+                    now[0] += 2.0
+
+                # the reply's column names its request
+                self.assertEqual(["9R", "10R", "11R"], [reply.rsplit(";", 1)[1] for reply in terminal.replies])
+
+    def test_a_request_of_an_earlier_run_is_not_lost_to_this_one(self) -> None:
+        """Do not count a request left unanswered at a stop as lost in the next run.
+
+        The stop and the start discard a reply that has arrived, and another program can read one meanwhile.
+        So the terminal is asked three more times in the new run.
+        """
         terminal = LineTerminal(["shell"], HEIGHT, 20)
         s = self._screen(terminal)
         now = [100.0]
         self.enterContext(mock.patch("time.monotonic", side_effect=lambda: now[0]))
+        draw_letters(s, "abc", 20, HEIGHT)
+        s.stop()
+        s.start()
         for _ in range(5):
+            now[0] += 2.5
             draw_letters(s, "abc", 20, HEIGHT)
             s.screen_buf = None
-            now[0] += 2.5
 
-        self.assertEqual(
-            [f"{escape.CSI}4;9R", f"{escape.CSI}4;10R", f"{escape.CSI}4;11R"],
-            terminal.replies,
-        )
+        # the reply's column names its request
+        self.assertEqual(["9R", "10R", "11R", "12R"], [reply.rsplit(";", 1)[1] for reply in terminal.replies])
 
     def test_a_request_in_a_failed_write_is_not_trusted(self) -> None:
         """A write interrupted part way may have sent the request, so its reply is ignored and a new one is sent."""
@@ -310,6 +339,28 @@ class TestFrameMouse(unittest.TestCase):
             s.screen_buf = None
             draw_letters(s, "abc", 20, HEIGHT)
         self.assertEqual([], self._keys(s, click(4)))
+
+    def test_a_failed_erase_makes_the_row_unknown(self) -> None:
+        """Forget the frame's first row after an erase that failed.
+
+        Part of the erase may have reached the terminal, so mouse events wait for the reply to the next frame's request.
+        """
+        terminal = LineTerminal(["shell"], HEIGHT, 20)
+        s = self._screen(terminal)
+        draw_letters(s, "abc", 20, HEIGHT)
+        self._keys(s, terminal.replies[0])
+
+        with (
+            mock.patch.object(s, "write", side_effect=OSError(errno.ENOSPC, "No space left on device")),
+            self.assertRaises(OSError),
+        ):
+            s.erase_frame()
+
+        self.assertEqual([], self._keys(s, click(2)))
+        # nothing reached this terminal model, so the next frame is drawn on the same rows and learns them again
+        s.screen_buf = None
+        draw_letters(s, "abc", 20, HEIGHT)
+        self.assertEqual([press(0, 2)], self._keys(s, terminal.replies[1] + click(2)))
 
     def test_no_request_without_mouse_tracking(self) -> None:
         """An application that does not track the mouse gets no reply it does not need."""

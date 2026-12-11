@@ -128,12 +128,24 @@ _ORIGIN_REQUEST_KEPT: typing.Final = 30.0
 _ORIGIN_REQUESTS_LOST: typing.Final = 3
 
 
+class _OriginRequestState(enum.Enum):
+    """What the reply to a cursor position request of the screen is good for."""
+
+    #: the reply gives the terminal row of the frame
+    AWAITED = enum.auto()
+    #: the frame moved in a way the reply cannot account for, so the reply is taken and ignored
+    STALE = enum.auto()
+    #: its time for a reply was up and it was counted as lost, or a start made its reply unreliable;
+    #: the reply is taken and ignored, as for a stale one
+    LOST = enum.auto()
+
+
 @dataclasses.dataclass(slots=True, weakref_slot=True)
 class _OriginRequest:
     """A cursor position request the screen sent to learn the terminal row of its frame in the normal buffer.
 
     It is mutable because the frames drawn before its reply arrives narrow :attr:`limit`,
-    and a change that moves the frame where the reply cannot tell sets :attr:`stale`.
+    and :attr:`state` changes when the frame moves where the reply cannot tell, when its time is up, and at a start.
     """
 
     #: the frame row the cursor was on when the request was written
@@ -142,8 +154,7 @@ class _OriginRequest:
     sent: float
     #: the highest terminal row the frames drawn since the request leave the frame's first row on, None before one
     limit: int | None = None
-    #: the frame moved in a way the reply cannot account for, so the reply is taken and ignored
-    stale: bool = False
+    state: _OriginRequestState = _OriginRequestState.AWAITED
 
 
 @dataclasses.dataclass(slots=True, weakref_slot=True)
