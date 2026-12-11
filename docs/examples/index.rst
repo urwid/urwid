@@ -196,6 +196,33 @@ Source: :doc:`code/external_editor`
 Hand the terminal to an external editor and show the text written in it
 
 
+inline_tasks.py
+---------------
+
+Source: :doc:`code/inline_tasks`
+
+.. image:: inline_tasks1.png
+   :scale: 50%
+.. image:: inline_tasks2.png
+   :scale: 50%
+
+Tasks with progress bars drawn below the shell prompt in the terminal's normal buffer: the frame grows and shrinks
+with its content, each finished task is printed above it into the terminal's history, a click on a task's skip button
+finishes it, and the last frame stays on the terminal after the exit.
+See :ref:`raw-screen-inline`.
+
+
+normal_buffer.py
+----------------
+
+Source: :doc:`code/normal_buffer`
+
+An application that fills the terminal, drawn in the normal buffer instead of the alternate screen, for checking by
+hand a width change, the mouse on the frame's rows, a pause of the screen, a line printed above the frame, and the
+suspend.
+See :ref:`raw-screen-inline`.
+
+
 thread_worker.py
 ----------------
 
@@ -245,6 +272,8 @@ demonstrate the BigText widget
    code/terminal_tcp
    code/terminal_ssh
    code/external_editor
+   code/inline_tasks
+   code/normal_buffer
    code/thread_worker
    code/palette_test
    code/bigtext

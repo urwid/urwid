@@ -1,0 +1,2 @@
+windowsize --usehints $TERMWINDOWID 80 12 key --window $TERMWINDOWID s s s s s s s s
+key --window $TERMWINDOWID s s s s s a

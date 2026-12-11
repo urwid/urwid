@@ -253,6 +253,51 @@ stays in the buffer it was started in.
 ``start(alternate_buffer=None)`` goes back to the setting.
 
 
+.. _raw-screen-inline:
+
+Drawing Below the Shell Prompt
+------------------------------
+
+A screen in the normal buffer can take only the rows its interface needs, below what the shell printed before it,
+as a progress display does.
+Put the content at the top of a :class:`Filler`::
+
+    body = urwid.Filler(urwid.Pile(rows), valign=urwid.TOP)
+    screen = urwid.display.raw.Screen(alternate_buffer=False)
+    loop = urwid.MainLoop(body, palette, screen=screen)
+
+The application is given the whole terminal size, as on the alternate screen,
+and the frame ends at the content's last row, as :ref:`raw-screen-buffer` describes,
+together with the lines printed above the frame, the stop, the width changes and the mouse.
+
+Content that fills every row gives a frame as tall as the terminal.
+Such a frame behaves like a full-screen application drawn in the normal buffer:
+the earlier output scrolls into the history, and each frame replaces the visible screen.
+
+Two programs in :ref:`example-programs` show this in a terminal and are meant for checking it by hand:
+
+- ``inline_tasks.py`` draws a list of tasks with progress bars below the shell prompt.
+  It prints each finished task above the frame, finishes a task when its skip button is clicked,
+  and leaves the last frame on the terminal when it exits.
+- ``normal_buffer.py`` fills the terminal, and shows each input event with the frame row it reached.
+  It hands the terminal over with the screen paused, prints a line above the frame,
+  and suspends on :kbd:`ctrl z` on POSIX systems.
+
+Limits besides those in :ref:`raw-screen-buffer`:
+
+- A stop after a width change and before the next frame, without ``erase_on_exit``, moves the cursor down by
+  the rows the earlier frame had, so that frame stays visible.
+  A terminal that wrapped those rows again at the new width can leave the shell's prompt a few rows away from
+  where the frame now ends.
+- tmux copies a screen that is erased whole into its history, while its option ``scroll-on-clear`` is on,
+  which is its default.
+  A frame that starts on the first row, as a frame as tall as the terminal and every frame after a width change do,
+  is erased whole: before :meth:`~urwid.display.raw.Screen.print_above`, at a hand-over, and at the stop with
+  ``erase_on_exit``. A copy of the frame then stays in tmux's history.
+- The normal buffer was checked in xterm, kitty, Alacritty, tmux, VTE, Konsole, xterm.js and the Linux console.
+  It was not checked on the Windows screen or in the terminals of macOS.
+
+
 .. _raw-screen-windows:
 
 The Raw Screen on Windows
