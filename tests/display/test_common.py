@@ -106,10 +106,10 @@ class AttrSpecToCssTest(unittest.TestCase):
         self.assertEqual("#ffffff", bg)
 
     def test_all_attributes_combine_into_one_style(self) -> None:
-        aspec = AttrSpec("white,bold,italics,underline,blink,strikethrough,faint", "black")
+        aspec = AttrSpec("white,bold,italics,underline,blink,strikethrough,faint,overline", "black")
         _fg, _bg, extra = attr_spec_to_css(aspec)
 
-        self.assertIn(";text-decoration:underline line-through", extra)
+        self.assertIn(";text-decoration:underline overline line-through", extra)
         self.assertIn(";font-weight:bold", extra)
         self.assertIn(";font-style:italic", extra)
         self.assertIn(";animation:urwid-blink 1s step-start infinite", extra)

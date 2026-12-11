@@ -73,15 +73,17 @@ _BG_INHERIT =    0x10000000000000000
 
 # a setting turned off explicitly ('no-bold'), kept apart from "not mentioned" in every attribute, as a terminal
 # keeps an SGR reset;
-# the shift puts the off bits (65-71) above _BG_INHERIT (64)
+# the shift puts the off bits (65-71, and 84 for overline) above _BG_INHERIT (64)
 _SETTING_OFF_SHIFT = 9
-_SETTINGS_OFF_MASK = (
-    _STANDOUT | _UNDERLINE | _BOLD | _BLINK | _ITALICS | _STRIKETHROUGH | _FAINT
-) << _SETTING_OFF_SHIFT
 # the style of an underline, above the off bits: 0 for a single one, else its setting's place in _UNDERLINE_STYLES
 # plus one
 _UNDERLINE_STYLE_SHIFT = 72
 _UNDERLINE_STYLE_MASK = 0b111 << _UNDERLINE_STYLE_SHIFT
+# overline, above the underline style; its off bit, _SETTING_OFF_SHIFT higher, is bit 84
+_OVERLINE = 1 << 75
+_SETTINGS_OFF_MASK = (
+    _STANDOUT | _UNDERLINE | _BOLD | _BLINK | _ITALICS | _STRIKETHROUGH | _FAINT | _OVERLINE
+) << _SETTING_OFF_SHIFT
 
 _FG_MASK = (
     _FG_COLOR_MASK
@@ -94,6 +96,7 @@ _FG_MASK = (
     | _ITALICS
     | _STRIKETHROUGH
     | _FAINT
+    | _OVERLINE
     | _FG_INHERIT
     | _SETTINGS_OFF_MASK
     | _UNDERLINE_STYLE_MASK
@@ -112,6 +115,7 @@ _SETTINGS_MASK = (
     | _ITALICS
     | _STRIKETHROUGH
     | _FAINT
+    | _OVERLINE
     | _SETTINGS_OFF_MASK
     | _UNDERLINE_STYLE_MASK
 )
@@ -125,6 +129,7 @@ _ATTRIBUTES = {
     "standout": _STANDOUT,
     "strikethrough": _STRIKETHROUGH,
     "faint": _FAINT,
+    "overline": _OVERLINE,
 }
 _SETTING_OFF_PREFIX = "no-"
 _ATTRIBUTES_OFF = {f"{_SETTING_OFF_PREFIX}{name}": flag << _SETTING_OFF_SHIFT for name, flag in _ATTRIBUTES.items()}
@@ -252,7 +257,7 @@ class AttrSpec:
               with 2**24 colors 'hN' is kept as palette entry N, and the cube and gray forms are 24-bit colors
 
               Setting:
-              'bold', 'italics', 'underline', 'blink', 'standout', 'strikethrough', 'faint';
+              'bold', 'italics', 'underline', 'blink', 'standout', 'strikethrough', 'faint', 'overline';
               with 'no-' in front ('no-bold') a setting is turned off rather than taken from the
               enclosing attribute; it is part of the attribute, so 'red,no-bold' and 'red' are unequal.
               'double underline', 'curly underline', 'dotted underline' and 'dashed underline' are an
@@ -609,6 +614,11 @@ class AttrSpec:
         return self.__value & _FAINT != 0
 
     @property
+    def overline(self) -> bool:
+        """Return whether the overline setting is enabled."""
+        return self.__value & _OVERLINE != 0
+
+    @property
     def colors(self) -> Literal[1, 16, 88, 256, 16777216]:
         """
         Return the maximum colors required for this object.
@@ -673,6 +683,7 @@ class AttrSpec:
             + f",{self.__underline_setting()}" * self.underline
             + ",strikethrough" * self.strikethrough
             + ",faint" * self.faint
+            + ",overline" * self.overline
             + "".join(f",{name}" for name, flag in _ATTRIBUTES_OFF.items() if self.__value & flag)
         )
 

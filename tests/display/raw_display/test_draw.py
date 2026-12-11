@@ -64,6 +64,7 @@ class TestRawDisplayDraw(unittest.TestCase):
         self.assertEqual("\x1b[0;33;42m", a2e(s.AttrSpec("brown", "dark green")))
         self.assertEqual("\x1b[0;38;5;229;4;48;5;164m", a2e(s.AttrSpec("#fea,underline", "#d0d")))
         self.assertEqual("\x1b[0;33;2;42m", a2e(s.AttrSpec("brown,faint", "dark green")))
+        self.assertEqual("\x1b[0;33;9;53;42m", a2e(s.AttrSpec("brown,overline,strikethrough", "dark green")))
 
     @unittest.skipUnless(
         sys.implementation.name == "cpython",
@@ -89,6 +90,18 @@ class TestRawDisplayDraw(unittest.TestCase):
             repr(urwid.AttrSpec("yellow,faint,bold", "dark blue")),
         )
         self.assertFalse(urwid.AttrSpec("dark red", "").faint)
+
+    def test_attrspec_overline(self):
+        """Keep overline as a setting of its own, also turned off, and next to an underline style."""
+        self.assertTrue(urwid.AttrSpec("dark red,overline", "").overline)
+        self.assertFalse(urwid.AttrSpec("dark red", "").overline)
+        self.assertEqual(
+            "AttrSpec('yellow,curly underline,overline', 'dark blue')",
+            repr(urwid.AttrSpec("yellow,overline,curly underline", "dark blue")),
+        )
+        self.assertEqual("inherit,no-overline", urwid.AttrSpec("inherit,no-overline", "inherit").foreground)
+        with self.assertRaises(urwid.AttrSpecError):
+            urwid.AttrSpec("dark red,overline,no-overline", "")
 
     def test_last_row_drawn_untouched(self):
         """A last row with nothing of any width before Z, or raw sequence bytes after Y or in Y or Z, is untouched."""

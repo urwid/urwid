@@ -387,6 +387,11 @@ Foreground and Background Settings
      - NO
      - NO
      - some support
+   * - :ref:`overline <bold-underline-standout>`
+     - gnome-term only
+     - NO
+     - NO
+     - Konsole, xterm.js, tmux
    * - :ref:`underline styles and color <underline-styles>`
      - gnome-term only
      - NO
@@ -551,6 +556,7 @@ Bold, Underline, Standout
 * ``'italics'``
 * ``'strikethrough'``
 * ``'faint'``
+* ``'overline'``
 
 These settings can be added to foreground colors with commas, for example
 ``'light gray,underline,bold,strikethrough'``.
@@ -565,6 +571,9 @@ To prevent this, try setting ``bright_is_bold=False`` with :meth:`display.raw.Sc
 but not every terminal supports it.
 
 ``'standout'`` is usually displayed as the foreground and background colors reversed.
+
+``'overline'`` draws a line above the text (SGR 53).
+The curses display has no attribute for it and draws the text without the line.
 
 .. _underline-styles:
 

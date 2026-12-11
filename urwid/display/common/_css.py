@@ -75,12 +75,12 @@ def attr_spec_to_css(aspec: AttrSpec) -> tuple[str, str, str]:
 
     Covers every :class:`AttrSpec` display setting a browser can render: color (falling back to
     the default black-on-light-gray for an unset foreground/background), ``standout`` (swaps
-    foreground and background), ``underline``/``strikethrough`` (combined into one
+    foreground and background), ``underline``/``overline``/``strikethrough`` (combined into one
     ``text-decoration``), ``bold``, ``italics``, ``blink`` (a step-start CSS animation of the text and its lines,
     which leaves the background drawn, since the ``text-decoration:blink`` value browsers used to support has been
     dropped) and ``faint``.
     The style and the color of an underline become the ``text-decoration`` style and color,
-    which a browser also gives the line of ``strikethrough`` drawn with it.
+    which a browser also gives the lines of ``overline`` and ``strikethrough`` drawn with it.
     The hyperlink is not part of the style.
     """
     return _style_to_css(aspec.style_only())
@@ -99,7 +99,15 @@ def _style_to_css(aspec: AttrSpec) -> tuple[str, str, str]:
     if aspec.standout:
         fg, bg = bg, fg
 
-    decoration = [name for name, on in (("underline", aspec.underline), ("line-through", aspec.strikethrough)) if on]
+    decoration = [
+        name
+        for name, on in (
+            ("underline", aspec.underline),
+            ("overline", aspec.overline),
+            ("line-through", aspec.strikethrough),
+        )
+        if on
+    ]
 
     extra = ""
     if decoration:

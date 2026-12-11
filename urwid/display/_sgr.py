@@ -47,6 +47,7 @@ FLAGS: typing.Final = (
     ("blink", 5),
     ("standout", 7),
     ("strikethrough", 9),
+    ("overline", 53),
 )
 #: the names of those flags in an AttrSpec foreground
 FLAG_NAMES: typing.Final = frozenset(name for name, _code in FLAGS)
@@ -226,6 +227,7 @@ _SGR_RESETS: dict[int, tuple[str, ...]] = {
     25: ("blink",),
     27: ("standout",),
     29: ("strikethrough",),
+    55: ("overline",),
 }
 
 #: the SGR codes that take a color as arguments: the foreground, the background and the underline color
@@ -339,7 +341,7 @@ def sgi_params_to_attrspec(
         in effect yet.
     :param unset_color: the color given to a foreground or background no parameter has set, or SGR 39/49/0 reset:
         'default' for the terminal default, 'inherit' for the color of the enclosing attribute.
-        With 'inherit', SGR 22/23/24/25/27/29 turn their settings off ('no-bold') rather than leaving them to the
+        With 'inherit', SGR 22/23/24/25/27/29/55 turn their settings off ('no-bold') rather than leaving them to the
         enclosing attribute, and SGR 0 leaves every setting to it again.
     :param bright_is_bold: whether bold also selects the bright variant of a basic foreground when the attribute
         uses only the 16 basic colors, as on a terminal that draws bold text in bright colors; if false, bold stays

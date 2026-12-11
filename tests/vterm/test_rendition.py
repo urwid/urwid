@@ -48,6 +48,20 @@ class TermRenditionAndScreensTest(TermTestBase):
             raw=True,
         )
 
+    def test_sgr_overline(self) -> None:
+        """SGR 53 turns overline on and SGR 55 off; SGR 24 leaves it."""
+        self.write(r"\e[4;53ma\e[24mb\e[55mc")
+        self.expect(
+            [
+                [
+                    (urwid.AttrSpec("default,underline,overline", "default"), None, b"a"),
+                    (urwid.AttrSpec("default,overline", "default"), None, b"b"),
+                    (DEFAULT, None, b"c"),
+                ]
+            ],
+            raw=True,
+        )
+
     def test_csi_with_sub_parameters_or_intermediate_bytes_is_ignored_whole(self) -> None:
         """Ignore a whole CSI sequence other than SGR with sub-parameters, a private marker or intermediate bytes.
 
