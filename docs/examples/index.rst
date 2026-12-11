@@ -54,6 +54,7 @@ file, and a classic menu bar of ActionMenu launchers whose Theme menu redraws th
 in any theme of ``urwid.display.themes``.
 A mouse drag selects text and draws the selection; Cut and Copy put it on the terminal's clipboard,
 on terminals that accept OSC 52 clipboard writes.
+Insert switches to overwriting, with the cursor drawn as a block instead of a bar.
 
 
 month_calendar.py
@@ -95,6 +96,7 @@ Source: :doc:`code/ps`
 The processes of the current user, read once with ``psutil`` when the program starts, in a ``Table`` over a
 ``RecordListWalker`` that builds a row only for the processes on screen; the arrow keys, the page keys, Home, End,
 the mouse wheel and the scroll bar scroll, a click on a column label sorts by it, and ``q``, ``Q`` or Esc quit.
+It is drawn in the dark Monokai theme, or the light one while the terminal reports light colors.
 It runs on Linux, the BSDs, macOS and Windows.
 
 

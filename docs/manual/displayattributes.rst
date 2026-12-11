@@ -374,6 +374,7 @@ asking.
 The mode stays off by default, because a report is an input item that code written for key names and mouse events
 does not expect.
 Each report also makes the screen ask for the terminal's default colors, see :ref:`display-attributes`.
+The ps.py example program follows the color scheme this way.
 Of the terminals checked, kitty, VTE (GNOME Terminal) and tmux, when the terminal around it reports, support the mode;
 xterm, Konsole, Alacritty and urxvt do not.
 

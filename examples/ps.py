@@ -43,6 +43,10 @@ Keys and mouse:
 
 The list starts sorted by PID.
 
+The table is drawn in the dark Monokai theme, and in the light one while the terminal's colors are light.
+The screen asks a terminal that reports its color scheme for it, and the theme follows each change
+(see :ref:`color-scheme`).
+
 An error from ``psutil`` while the processes are read ends the program with a traceback and exit status 1.
 """
 
@@ -51,12 +55,13 @@ from __future__ import annotations
 import dataclasses
 import datetime as dt
 import sys
+import types
 import typing
 
 import psutil
 
 import urwid
-from urwid.display.themes import monokai_dark
+from urwid.display.themes import monokai_dark, monokai_light
 from urwid.widget import TableLayout
 
 if typing.TYPE_CHECKING:
@@ -64,14 +69,19 @@ if typing.TYPE_CHECKING:
 
     from _typeshed import SupportsRichComparison
 
-# The dark Monokai theme: (name, 16-color fg, 16-color bg, monochrome settings, foreground role, background role).
-PALETTE: typing.Final = monokai_dark.THEME.palette(
-    [
-        ("body", "light gray", "black", None, "text", "background"),
-        ("header", "black", "dark cyan", "standout", "background", "cyan"),
-        ("focus", "black", "light gray", "standout", "background", "text"),
-        ("status", "black", "dark green", "standout", "background", "green"),
-    ]
+# (name, 16-color fg, 16-color bg, monochrome settings, foreground role, background role)
+ENTRIES: typing.Final = (
+    ("body", "light gray", "black", None, "text", "background"),
+    ("header", "black", "dark cyan", "standout", "background", "cyan"),
+    ("focus", "black", "light gray", "standout", "background", "text"),
+    ("status", "black", "dark green", "standout", "background", "green"),
+)
+# The palette for each color scheme the terminal reports: the dark and the light Monokai theme.
+PALETTES: typing.Final = types.MappingProxyType(
+    {
+        "dark": monokai_dark.THEME.palette(ENTRIES),
+        "light": monokai_light.THEME.palette(ENTRIES),
+    }
 )
 # The attributes read from each process: one call per process reads them all.
 ATTRS: typing.Final = ("pid", "username", "status", "memory_info", "create_time", "name", "cmdline")
@@ -219,11 +229,31 @@ class ProcessTable:
             raise urwid.ExitMainLoop
 
 
+def follow_color_scheme(
+    screen: urwid.BaseScreen,
+    keys: list[str | tuple[typing.Any, ...]],
+) -> list[str | tuple[typing.Any, ...]]:
+    """Draw *screen* in the palette of each color scheme report among *keys*, and return the other keys."""
+    for key in keys:
+        match key:
+            case ("color scheme", scheme):
+                screen.register_palette(PALETTES[scheme], replace=True)
+    return [key for key in keys if key[:1] != ("color scheme",)]
+
+
 def main() -> int:
     """Read the processes of the current user, show them until the user quits, and return the exit status."""
     user = psutil.Process().username()
-    screen = ProcessTable(read_processes(user), user, today=dt.datetime.now().astimezone().date())
-    urwid.MainLoop(urwid.AttrMap(screen.frame, "body"), PALETTE, unhandled_input=screen.unhandled_input).run()
+    table = ProcessTable(read_processes(user), user, today=dt.datetime.now().astimezone().date())
+    # None: the screen turns the reports on where the terminal says it has them
+    screen = urwid.display.raw.Screen(color_scheme_reporting=None)
+    urwid.MainLoop(
+        urwid.AttrMap(table.frame, "body"),
+        PALETTES["dark"],
+        screen,
+        unhandled_input=table.unhandled_input,
+        input_filter=lambda keys, _raw: follow_color_scheme(screen, keys),
+    ).run()
     return 0
 
 

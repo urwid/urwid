@@ -145,6 +145,7 @@ A widget can give its cursor a shape, such as a bar while it inserts text and a 
 by setting :attr:`Canvas.cursor_shape` after the cursor, to one of :data:`urwid.canvas.CURSOR_SHAPES`.
 Containers keep the shape with the cursor, and the raw display draws it.
 Without a shape the cursor takes the one :meth:`display.raw.Screen.set_cursor_shape` sets, or the terminal's own.
+The ``OverwriteEdit`` widget of the edit.py example program does this.
 
 A widget displaying a cursor may implement :meth:`Widget.get_pref_col`.
 This method returns the preferred column for the cursor,
