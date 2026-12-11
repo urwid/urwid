@@ -132,6 +132,7 @@ from urwid.display.escape._sequences import (
     window_size_report,
     within_double_byte,
 )
+from urwid.display.escape._sequences import _checked_progress as _checked_progress
 from urwid.display.escape._trie import _CSI_PARAMETERS_MAX_LEN as _CSI_PARAMETERS_MAX_LEN
 from urwid.display.escape._trie import _ORD_0 as _ORD_0
 from urwid.display.escape._trie import _ORD_9 as _ORD_9

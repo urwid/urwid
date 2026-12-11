@@ -23,7 +23,6 @@
 from __future__ import annotations
 
 import base64
-import operator
 import os
 import re
 import time
@@ -57,11 +56,13 @@ from urwid.display.common import (
 )
 from urwid.display.common._mouse_event import PixelMouseEvent
 from urwid.display.common._screen import HANG_UP_ERRNOS
+from urwid.display.escape import _checked_progress
 
 if typing.TYPE_CHECKING:
     from collections.abc import Hashable, Mapping
 
     from urwid.canvas import CursorShape
+    from urwid.display.escape._sequences import ProgressState
 
     _MouseInput = tuple[str, int, int, int]
     _CursorPosition = tuple[typing.Literal["cursor position"], int, int]
@@ -1250,7 +1251,7 @@ class _ModesScreen(_AttributesScreen):  # pylint: disable=abstract-method  # a p
 
     def set_progress(
         self,
-        state: typing.Literal["normal", "error", "indeterminate", "paused"] | None,
+        state: ProgressState | None,
         *,
         percent: int = 0,
     ) -> None:
@@ -1273,20 +1274,8 @@ class _ModesScreen(_AttributesScreen):  # pylint: disable=abstract-method  # a p
         :raises ValueError: *percent* is outside 0 to 100, for a state that takes it.
             Also raised when *state* is none of the states.
         """
-        match state:
-            case None:
-                self._progress = None
-            case "indeterminate":
-                self._progress = (escape.PROGRESS_STATES.index(state), 0)
-            case "normal" | "error" | "paused":
-                # a ratio times 100 is a float, which the sequence cannot carry, so it is refused before it is kept
-                percent = operator.index(percent)
-                if not 0 <= percent <= escape.PROGRESS_MAX:
-                    raise ValueError(f"The progress percent must be from 0 to {escape.PROGRESS_MAX}, not {percent!r}")
-                self._progress = (escape.PROGRESS_STATES.index(state), percent)
-            case _:
-                # a caller without type checking can pass any string
-                raise ValueError(f"Unknown progress state {state!r}")
+        progress = _checked_progress(state, percent)
+        self._progress = None if progress is None else (escape.PROGRESS_STATES.index(progress[0]), progress[1])
         if self._started:
             self._show_progress()
 

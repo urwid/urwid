@@ -612,6 +612,10 @@ xterm counts its pixels from 1, as it counts its cells, and kitty 0.45 from 0.
 The screen follows xterm, so in kitty the offset is one pixel left of and above the pointer.
 ``examples/input_test.py --mouse-pixels`` shows the offset of each such event, and its position on the screen.
 
+The WebSocket display takes the same ``mouse_pixels=True``.
+The page measures the pointer itself, so every mouse event carries its offset, and the cell size is the page's,
+see :ref:`websocket-display`.
+
 The cell size comes from the size of the terminal device where it has pixels, as in xterm, kitty, Konsole,
 Alacritty and urxvt.
 Where it has none, as in VTE-based terminals and on Windows, the screen asks the terminal for the size of its text

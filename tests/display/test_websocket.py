@@ -182,6 +182,18 @@ class FeedTest(unittest.TestCase):
             "focus extra key": json.dumps({"type": "focus", "focused": True, "x": 1}),
             "unknown color scheme": json.dumps({"type": "color scheme", "scheme": "sepia"}),
             "color scheme missing scheme": json.dumps({"type": "color scheme"}),
+            "zero cell width": json.dumps({"type": "cell size", "width": 0, "height": 16}),
+            "boolean cell height": json.dumps({"type": "cell size", "width": 8, "height": True}),
+            "fractional cell width": json.dumps({"type": "cell size", "width": 7.5, "height": 16}),
+            "mouse x without y": json.dumps(
+                {"type": "mouse", "event": "mouse press", "button": 1, "col": 0, "row": 0, "x": 1, "z": 2}
+            ),
+            "negative mouse x": json.dumps(
+                {"type": "mouse", "event": "mouse press", "button": 1, "col": 0, "row": 0, "x": -1, "y": 0}
+            ),
+            "boolean mouse y": json.dumps(
+                {"type": "mouse", "event": "mouse press", "button": 1, "col": 0, "row": 0, "x": 0, "y": True}
+            ),
         }
         for label, message in invalid.items():
             with self.subTest(label), self.assertRaises(websocket.InvalidMessageError):
@@ -209,6 +221,43 @@ class FeedTest(unittest.TestCase):
         self.screen.feed(json.dumps({"type": "focus", "focused": True}))
         self.screen.feed(json.dumps({"type": "color scheme", "scheme": "dark"}))
         self.assertEqual([], self.screen._pending)
+
+    def test_cell_size_is_the_last_one_the_page_reported(self) -> None:
+        """The cell size is unknown until the page reports it, and follows each report without a window resize."""
+        self.assertIsNone(self.screen.cell_size)
+        self.screen.feed(json.dumps({"type": "cell size", "width": 8, "height": 17}))
+        self.screen.feed(json.dumps({"type": "cell size", "width": 10, "height": 21}))
+        self.assertEqual((10, 21), self.screen.cell_size)
+        self.assertEqual([], self.screen._pending)
+
+    def test_mouse_pixel_offset_reaches_the_main_loop_with_mouse_pixels(self) -> None:
+        """With mouse_pixels the offset is on the event; without it, or without an offset, the event is a 4-tuple."""
+        with_offset = json.dumps(
+            {"type": "mouse", "event": "mouse press", "button": 1, "col": 3, "row": 2, "x": 4, "y": 7}
+        )
+        for mouse_pixels, message, pixel_offset in (
+            (True, with_offset, (4, 7)),
+            (True, mouse("mouse press", col=3, row=2), None),
+            (False, with_offset, None),
+        ):
+            with self.subTest(mouse_pixels=mouse_pixels, message=message):
+                screen = websocket.Screen(self.transport, mouse_pixels=mouse_pixels)
+                screen.set_mouse_tracking()
+                screen.feed(message)
+                (event,) = screen._pending
+                self.assertEqual(("mouse press", 1, 3, 2), event)
+                self.assertEqual(pixel_offset, getattr(event, "pixel_offset", None))
+
+    def test_mouse_pixel_offset_stays_inside_the_reported_cell(self) -> None:
+        """An offset beyond the cell size the page reported is moved to the cell's last pixel."""
+        screen = websocket.Screen(self.transport, mouse_pixels=True)
+        screen.set_mouse_tracking()
+        screen.feed(json.dumps({"type": "cell size", "width": 8, "height": 16}))
+        screen.feed(
+            json.dumps({"type": "mouse", "event": "mouse press", "button": 1, "col": 0, "row": 0, "x": 100, "y": 5})
+        )
+        (event,) = screen._pending
+        self.assertEqual((7, 5), event.pixel_offset)
 
     def test_mouse_events_are_queued_while_tracking(self) -> None:
         """Every mouse event the page script can send reaches the main loop as urwid's mouse tuple."""
@@ -466,6 +515,101 @@ class TitleTest(unittest.TestCase):
         """A screen that never set a title sends no title message."""
         self.screen.start()
         self.screen.stop()
+        self.assertEqual([], self.transport.sent)
+
+
+class CommandTest(unittest.TestCase):
+    """The bell, notifications, the clipboard and the progress, which the screen asks the page for."""
+
+    def setUp(self) -> None:
+        """Create an unstarted screen."""
+        self.transport = FakeTransport()
+        self.screen = websocket.Screen(self.transport)
+
+    def sent(self) -> list[dict[str, object]]:
+        """Return the commands the screen sent to the page, in order."""
+        return [json.loads(text) for text in self.transport.sent if text.startswith("{")]
+
+    def test_bell_notify_and_clipboard_need_a_running_screen(self) -> None:
+        """Each raises before the start, as on the raw display, and is sent while the screen runs."""
+        calls = (
+            (self.screen.bell, (), {"type": "bell"}),
+            (self.screen.notify, ("Build", "done"), {"type": "notify", "title": "Build", "body": "done"}),
+            (self.screen.copy_to_clipboard, ("a\nb",), {"type": "clipboard", "text": "a\nb"}),
+        )
+        for method, args, _command in calls:
+            with self.subTest(method.__name__), self.assertRaises(RuntimeError):
+                method(*args)
+        self.screen.start()
+        for method, args, _command in calls:
+            method(*args)
+        self.assertEqual([command for _method, _args, command in calls], self.sent())
+
+    def test_notify_has_an_empty_body_by_default(self) -> None:
+        """A notification with a title only sends an empty body."""
+        self.screen.start()
+        self.screen.notify("Done")
+        self.assertEqual([{"type": "notify", "title": "Done", "body": ""}], self.sent())
+
+    def test_progress_set_before_start_is_shown_at_start(self) -> None:
+        """A progress waits for the start; changes while running are sent at once, None removes it."""
+        self.screen.set_progress("normal", percent=40)
+        self.assertEqual([], self.transport.sent)
+        self.screen.start()
+        self.screen.set_progress("indeterminate", percent=70)
+        self.screen.set_progress(None)
+        self.screen.stop()
+        self.assertEqual(
+            [
+                {"type": "progress", "state": "normal", "percent": 40},
+                {"type": "progress", "state": "indeterminate", "percent": 0},
+                {"type": "progress", "state": None, "percent": 0},
+            ],
+            self.sent(),
+        )
+
+    def test_restart_removes_what_was_removed_while_stopped(self) -> None:
+        """A title and a progress removed while the screen was stopped are removed on the page at the next start."""
+        self.screen.start()
+        self.screen.set_title("a")
+        self.screen.set_progress("normal", percent=50)
+        self.screen.stop()
+        self.screen.set_title(None)
+        self.screen.set_progress(None)
+        self.screen.start()
+        self.screen.stop()
+        self.screen.start()
+        self.assertEqual(
+            [
+                {"type": "title", "title": "a"},
+                {"type": "progress", "state": "normal", "percent": 50},
+                {"type": "title", "title": None},
+                {"type": "progress", "state": None, "percent": 0},
+            ],
+            self.sent(),
+        )
+
+    def test_progress_arguments_are_checked(self) -> None:
+        """A wrong state or percent raises as on the raw display, and nothing is sent."""
+        self.screen.start()
+        for args, kwargs, error in (
+            (("busy",), {}, ValueError),
+            (("normal",), {"percent": 101}, ValueError),
+            (("error",), {"percent": -1}, ValueError),
+            (("paused",), {"percent": 0.5}, TypeError),
+        ):
+            with self.subTest(args=args, kwargs=kwargs), self.assertRaises(error):
+                self.screen.set_progress(*args, **kwargs)
+        self.assertEqual([], self.transport.sent)
+
+    def test_commands_are_not_sent_after_close(self) -> None:
+        """A closed session sends nothing to the page."""
+        self.screen.start()
+        self.screen.close()
+        self.screen.bell()
+        self.screen.notify("x")
+        self.screen.copy_to_clipboard("x")
+        self.screen.set_progress("normal", percent=1)
         self.assertEqual([], self.transport.sent)
 
 
