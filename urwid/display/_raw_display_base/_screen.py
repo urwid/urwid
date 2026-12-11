@@ -29,7 +29,7 @@ import typing
 
 from urwid import str_util, util
 from urwid.display import escape
-from urwid.display._raw_display_base._base import _OriginRequest
+from urwid.display._raw_display_base._base import _OriginRequest, _OriginRequestState
 from urwid.display._raw_display_base._detection import IS_WINDOWS
 from urwid.display._raw_display_base._input import _InputScreen
 from urwid.display.common import (
@@ -389,6 +389,9 @@ class Screen(_InputScreen):  # pylint: disable=abstract-method  # a platform scr
             self._rendition = None
             # the part of the frame that was written may have scrolled the terminal
             self._forget_frame_origin()
+            if request_column is not None:
+                # the request may not have reached the terminal, so a missing reply does not count against it
+                self._origin_requests[request_column].state = _OriginRequestState.LOST
             self.screen_buf = None
             self._screen_buf_canvas = None
             # ignore interrupted syscall

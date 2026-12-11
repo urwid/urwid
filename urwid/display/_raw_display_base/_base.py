@@ -135,8 +135,8 @@ class _OriginRequestState(enum.Enum):
     AWAITED = enum.auto()
     #: the frame moved in a way the reply cannot account for, so the reply is taken and ignored
     STALE = enum.auto()
-    #: its time for a reply was up and it was counted as lost, or a start made its reply unreliable;
-    #: the reply is taken and ignored, as for a stale one
+    #: its time for a reply was up and it was counted as lost, or a start or a failed write made its reply
+    #: unreliable without counting it; the reply is taken and ignored, as for a stale one
     LOST = enum.auto()
 
 
@@ -145,7 +145,8 @@ class _OriginRequest:
     """A cursor position request the screen sent to learn the terminal row of its frame in the normal buffer.
 
     It is mutable because the frames drawn before its reply arrives narrow :attr:`limit`,
-    and :attr:`state` changes when the frame moves where the reply cannot tell, when its time is up, and at a start.
+    and :attr:`state` changes when the frame moves where the reply cannot tell, when its time is up, at a start,
+    and when the write that carried it fails.
     """
 
     #: the frame row the cursor was on when the request was written

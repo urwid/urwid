@@ -295,6 +295,25 @@ class TestFrameMouse(unittest.TestCase):
                 # the reply's column names its request
                 self.assertEqual(["9R", "10R", "11R"], [reply.rsplit(";", 1)[1] for reply in terminal.replies])
 
+    def test_requests_in_interrupted_writes_are_not_lost(self) -> None:
+        """Do not count a request whose draw write was interrupted as lost: it may not have reached the terminal."""
+        terminal = LineTerminal(["shell"], HEIGHT, 20)
+        s = self._screen(terminal)
+        now = [100.0]
+        self.enterContext(mock.patch("time.monotonic", side_effect=lambda: now[0]))
+
+        def interrupted(data: str) -> None:
+            terminal.write(data)
+            if escape.REPORT_CURSOR_POSITION in data:
+                raise InterruptedError(errno.EINTR, "Interrupted system call")
+
+        with mock.patch.object(s, "write", side_effect=interrupted):
+            for _ in range(5):
+                draw_letters(s, "abc", 20, HEIGHT)
+                now[0] += 2.5
+
+        self.assertEqual(5, len(terminal.replies))
+
     def test_a_request_of_an_earlier_run_is_not_lost_to_this_one(self) -> None:
         """Do not count a request left unanswered at a stop as lost in the next run.
 

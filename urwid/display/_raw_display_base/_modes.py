@@ -530,8 +530,12 @@ class _ModesScreen(_AttributesScreen):  # pylint: disable=abstract-method  # a p
     def _next_origin_request_column(self, cols: int) -> int | None:
         """Return the column (from 0) to send a cursor position request from, or None when none is to be sent.
 
-        A request with no reply when its time is up counts as lost, also one that went stale before,
-        except one sent before a start, whose reply the stop and the start can have discarded.
+        A request with no reply when its time is up counts as lost, also one that went stale before. Two are lost
+        without counting:
+
+        - One sent before a start, whose reply the stop and the start can have discarded.
+        - One whose write failed, which may not have reached the terminal.
+
         Its reply is still recognised for a while, so that a late one is taken and not passed on.
         None is returned while an awaited request is pending, after too many requests of this run were lost,
         on a terminal narrower than nine columns, and while every column a request can take is awaited.
