@@ -96,6 +96,14 @@ class NumEdit(Edit):
             return self._allow_negative and ch == "-" and self.edit_pos == 0 and "-" not in self.edit_text
         return False
 
+    def _has_number(self) -> bool:
+        """Return whether the edit text holds a digit, not only a sign or decimal separator.
+
+        Typing a negative or fractional number passes through states such as ``-``, ``.`` and
+        ``-.``; those hold no number yet, like the empty text, so ``value()`` must not parse them.
+        """
+        return any(char.isalnum() for char in self.edit_text)
+
     def _valid_insert(self, text: str | bytes, result_text: str | bytes) -> bool:
         """Return whether *result_text* is allowed characters, after one leading ``-`` with *allow_negative*."""
         if self._allow_negative and result_text[:1] == "-":
@@ -296,7 +304,7 @@ class IntegerEdit(NumEdit):
         >>> e.keypress(size, "1")
         >>> assert e.value() == 51
         """
-        if self.edit_text:
+        if self._has_number():
             return decimal.Decimal(int(self.edit_text, self.base))
 
         return None
@@ -311,7 +319,7 @@ class IntegerEdit(NumEdit):
         >>> e.keypress(size, "2")
         >>> assert int(e) == -42
         """
-        if self.edit_text:
+        if self._has_number():
             return int(self.edit_text, self.base)
         return 0
 
@@ -452,7 +460,7 @@ class FloatEdit(NumEdit):
 
     def value(self) -> decimal.Decimal | None:
         """Return the numeric value of self.edit_text."""
-        if self.edit_text:
+        if self._has_number():
             normalized = decimal.Decimal(self.edit_text.replace(self._decimal_separator, "."))
             if self.significance is not None:
                 normalized_tuple = normalized.as_tuple()
@@ -484,6 +492,6 @@ class FloatEdit(NumEdit):
         >>> e.keypress(size, "2")
         >>> assert float(e) == -4.2
         """
-        if self.edit_text:
+        if self._has_number():
             return float(self.edit_text.replace(self._decimal_separator, "."))
         return 0.0
