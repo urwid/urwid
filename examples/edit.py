@@ -252,27 +252,11 @@ class MenuBar(urwid.WidgetWrap[urwid.Columns]):
         return result
 
 
-#: the editing commands of the text, and what each does, in the order :menuselection:`Help --> Keys` lists them
-EDITING_HELP: typing.Final = (
-    (Command.LINE_START, "start of the line"),
-    (Command.LINE_END, "end of the line"),
-    (Command.WORD_LEFT, "a word left"),
-    (Command.WORD_RIGHT, "a word right"),
-    (Command.DELETE_SPACE_WORD_LEFT, "delete back to the previous space"),
-    (Command.DELETE_WORD_LEFT, "delete the word before the cursor"),
-    (Command.DELETE_WORD_RIGHT, "delete the word after the cursor"),
-    (Command.DELETE_TO_LINE_START, "delete to the start of the line"),
-    (Command.DELETE_TO_LINE_END, "delete to the end of the line"),
-    (Command.DELETE_RIGHT, "delete the character under the cursor"),
-    (Command.YANK, "paste back the text deleted last"),
-    (Command.UNDO, "undo"),
-    (Command.TOGGLE_OVERWRITE, "switch between inserting and overwriting"),
-)
 #: the keys the program handles itself, other than the menu keys, and what each does, listed last
 OTHER_HELP: typing.Final = (
-    ("esc", "close the menu, then go back to the text"),
-    ("shift with arrows, home, end", "select text"),
-    ("page up, page down", "move the cursor by a page"),
+    ("Esc", "close the menu, then go back to the text"),
+    ("Shift with arrows, Home, End", "select text"),
+    ("Page Up, Page Down", "move the cursor by a page"),
 )
 
 
@@ -280,13 +264,24 @@ def edit_keys() -> urwid.CommandMap:
     """Return the command map of the text: the readline editing keys, words on Ctrl+arrows, Insert to overwrite.
 
     :kbd:`meta f` is left to the File menu, so a word right is :kbd:`ctrl right` only.
+    Each command gets the description :menuselection:`Help --> Keys` shows, in the order the dialog lists them.
     """
     keys = urwid.command_map.copy()
     keys.bind_readline()
     del keys["meta f"]
-    keys.bind(Command.WORD_LEFT, "ctrl left")
-    keys.bind(Command.WORD_RIGHT, "ctrl right")
-    keys.bind(Command.TOGGLE_OVERWRITE, "insert")
+    keys.describe(Command.LINE_START, "start of the line")
+    keys.describe(Command.LINE_END, "end of the line")
+    keys.bind(Command.WORD_LEFT, "ctrl left", description="a word left")
+    keys.bind(Command.WORD_RIGHT, "ctrl right", description="a word right")
+    keys.describe(Command.DELETE_SPACE_WORD_LEFT, "delete back to the previous space")
+    keys.describe(Command.DELETE_WORD_LEFT, "delete the word before the cursor")
+    keys.describe(Command.DELETE_WORD_RIGHT, "delete the word after the cursor")
+    keys.describe(Command.DELETE_TO_LINE_START, "delete to the start of the line")
+    keys.describe(Command.DELETE_TO_LINE_END, "delete to the end of the line")
+    keys.describe(Command.DELETE_RIGHT, "delete the character under the cursor")
+    keys.describe(Command.YANK, "paste back the text deleted last")
+    keys.describe(Command.UNDO, "undo")
+    keys.bind(Command.TOGGLE_OVERWRITE, "insert", description="switch between inserting and overwriting")
     return keys
 
 
@@ -708,18 +703,24 @@ class EditorApp:
             pass
 
     def keys_dialog(self) -> None:
-        """Show the keys: those the text's command map binds, the menu keys, then the program's other keys."""
+        """Show the keys: the described commands of the text, the menu keys, then the program's other keys."""
         keys = self.edit._command_map  # pylint: disable=protected-access  # set in __init__
-        rows = [(", ".join(keys.keys_for(command)), what) for command, what in EDITING_HELP]
+        rows = [
+            (", ".join(urwid.key_label(key) for key in bound), description)
+            for _command, bound, description in keys.help_rows()
+        ]
         rows += [
             (
-                ", ".join([menu.shortcut, *(key for key, item in self.menu_keys.items() if item is menu)]),
+                ", ".join(
+                    urwid.key_label(key)
+                    for key in (menu.shortcut, *(key for key, item in self.menu_keys.items() if item is menu))
+                ),
                 f"open the {menu.name} menu",
             )
             for menu in self.menu_bar.menus
         ]
         lines = urwid.SimpleListWalker(
-            [urwid.Columns([(32, urwid.Text(key)), urwid.Text(what)]) for key, what in (*rows, *OTHER_HELP) if key]
+            [urwid.Columns([(32, urwid.Text(key)), urwid.Text(what)]) for key, what in (*rows, *OTHER_HELP)]
         )
         dialog = Dialog(
             "Keys",

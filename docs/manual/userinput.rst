@@ -368,6 +368,69 @@ binds it with ``command_map.bind(Command.TOGGLE_OVERWRITE, "insert")``; it is le
 because many applications use :kbd:`insert` for an action of their own.
 :meth:`CommandMap.bind_readline` binds the usual readline keys to the editing commands.
 
+.. _command-descriptions:
+
+Help Text and Key Labels
+~~~~~~~~~~~~~~~~~~~~~~~~
+
+A command can carry a description, the text a help view shows for it.
+:meth:`CommandMap.bind` takes it as ``description``,
+and :meth:`CommandMap.describe` gives it to a command whose keys are bound elsewhere, such as a default command.
+:meth:`CommandMap.help_rows` returns ``(command, keys, description)`` for each described command that has a key,
+in the order the descriptions were first given.
+:func:`key_label` turns a key name into the label people write:
+
+>>> from urwid.command_map import Command
+>>> cm = urwid.CommandMap()
+>>> cm.bind("quit", "q", "ctrl q", description="Leave the program")
+>>> cm.describe(Command.ACTIVATE, "Press the button in focus")
+>>> for command, keys, description in cm.help_rows():
+...     print(", ".join(urwid.key_label(key) for key in keys), "-", description)
+q, Ctrl+Q - Leave the program
+Space, Enter - Press the button in focus
+
+A help view built this way lists the keys bound when it is drawn, so a key the application rebinds shows correctly,
+and a command with no key is left out.
+The command is in each row so that the application can leave out rows that do not apply on the current screen.
+
+Urwid stores a description as it was given.
+It never translates, joins, compares, sorts or measures it, and it adds no text of its own to a row,
+so the application translates the help when it draws it.
+With gettext, a description is marked for the extraction tool when it is bound and translated when the help is
+drawn, as the gettext documentation describes for deferred translations::
+
+    def N_(text: str) -> str:
+        """Mark text for the extraction tool; it is translated when the help is drawn."""
+        return text
+
+    keys = urwid.command_map.copy()
+    keys.bind("quit", "q", "ctrl q", description=N_("Leave the program"))
+
+    def help_lines() -> list[tuple[str, str]]:
+        return [
+            (", ".join(urwid.key_label(key, translate=_) for key in bound), _(description))
+            for _command, bound, description in keys.help_rows()
+        ]
+
+``xgettext -kN_`` and ``pybabel extract -k N_`` find the descriptions marked this way.
+Another mechanism works the same way: a description can be a message key, such as ``"help-quit"``,
+that the application looks up when it draws the row.
+
+The language can change while the program runs, for example when its first screen asks for one.
+The command map holds the untranslated text and ``help_lines()`` translates it each time it is called,
+so after the application installs the new catalogue the next help is drawn in the new language.
+Nothing in Urwid has to be rebuilt.
+
+:func:`key_label` passes each English label it takes from :data:`KEY_LABELS` (``Ctrl``, ``Alt``, ``Page Up``)
+to ``translate``; letters, digits and function keys are not passed to it.
+The extraction tool does not read Urwid's source,
+so an application that translates the key labels adds the values of :data:`KEY_LABELS` to its own catalogue.
+``translate`` is also the place to show :kbd:`meta` as ``Meta`` instead of ``Alt``,
+and ``joiner`` sets the text between the parts, ``+`` by default.
+
+Lay the rows out by their width on the screen, which ``urwid.calc_width()`` measures, not by ``len()``:
+a translation can hold wide characters.
+
 
 .. _in-band-resize:
 
