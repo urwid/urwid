@@ -58,7 +58,8 @@ A mouse drag selects text and draws the selection; Cut and Copy put it on the te
 on terminals that accept OSC 52 clipboard writes, and Delete removes it.
 The text has the readline editing keys, and Insert switches to overwriting (``Edit.overwrite``),
 with the cursor drawn as a block instead of a bar.
-Help, Keys lists the keys, read from the command map of the text, in a dialog that scrolls when the terminal is short.
+Help, Keys lists the keys with their descriptions, read from the command map of the text (``CommandMap.help_rows()``)
+and labelled with ``urwid.key_label()``, in a dialog that scrolls when the terminal is short.
 
 
 month_calendar.py

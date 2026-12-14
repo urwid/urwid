@@ -52,9 +52,11 @@ from urwid.command_map import (
     CURSOR_PAGE_UP,
     CURSOR_RIGHT,
     CURSOR_UP,
+    KEY_LABELS,
     REDRAW_SCREEN,
     CommandMap,
     command_map,
+    key_label,
 )
 from urwid.font import (
     Font,
@@ -303,6 +305,7 @@ __all__: tuple[str, ...] = (
     "FLOW",
     "GIVEN",
     "INHERIT",
+    "KEY_LABELS",
     "LEFT",
     "LIGHT_BLUE",
     "LIGHT_CYAN",
@@ -508,6 +511,7 @@ __all__: tuple[str, ...] = (
     "int_scale",
     "is_mouse_event",
     "is_wide_char",
+    "key_label",
     "move_next_char",
     "move_prev_char",
     "register_signal",

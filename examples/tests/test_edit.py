@@ -469,12 +469,12 @@ class TestEditingKeys(unittest.TestCase):
         top.keypress(SIZE, "k")
         screen = "\n".join(line.decode() for line in top.render(SIZE, focus=True).text)
         for row in (
-            r"ctrl w +delete back to the previous space",
-            r"insert +switch between inserting and overwriting",
-            r"ctrl left +a word left",
-            r"meta f, f10 +open the File menu",
-            r"meta h +open the Help menu",
-            r"page up, page down +move the cursor by a page",
+            r"Ctrl\+W +delete back to the previous space",
+            r"Insert +switch between inserting and overwriting",
+            r"Ctrl\+Left +a word left",
+            r"Alt\+F, F10 +open the File menu",
+            r"Alt\+H +open the Help menu",
+            r"Page Up, Page Down +move the cursor by a page",
         ):
             with self.subTest(row):
                 self.assertRegex(screen, row)
