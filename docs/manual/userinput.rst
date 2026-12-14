@@ -357,12 +357,15 @@ It is a string enumeration, so a member compares equal to its string.
    * - ``'redraw screen'``
      - :class:`MainLoop`.
    * - The readline editing commands, ``'undo'``, ``'redo'``, ``'yank'``, ``'complete next'``,
-       ``'complete previous'``
+       ``'complete previous'``, ``'toggle overwrite'``
      - :class:`Edit`, see :class:`CommandMap`.
    * - ``'next tab'``, ``'previous tab'``
      - :class:`Tabs`.
 
 No key is bound to the editing commands or the tab commands by default.
+An application that wants :kbd:`insert` to switch an :class:`Edit` between inserting and overwriting
+binds it with ``command_map.bind(Command.TOGGLE_OVERWRITE, "insert")``; it is left unbound
+because many applications use :kbd:`insert` for an action of their own.
 :meth:`CommandMap.bind_readline` binds the usual readline keys to the editing commands.
 
 

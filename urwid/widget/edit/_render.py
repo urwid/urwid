@@ -7,6 +7,7 @@ import typing
 
 from urwid import text_layout
 from urwid.canvas import CompositeCanvas, apply_text_layout
+from urwid.command_map import Command
 from urwid.str_util import calc_width, move_next_char
 from urwid.util import LayeredAttr, rle_len
 
@@ -289,6 +290,9 @@ class _EditRender(_EditUndo):
         if focus:
             canv = CompositeCanvas(canv)
             canv.cursor = self.get_cursor_coords(size)
+            # the mode is shown where a key can switch it; elsewhere the display's default shape stays
+            if canv.cursor is not None and (self._overwrite or self._command_map.keys_for(Command.TOGGLE_OVERWRITE)):
+                canv.cursor_shape = "block" if self._overwrite else "bar"
 
         if (severity := self.severity) is not None:
             if focus and severity in self._validation_focus_attr:

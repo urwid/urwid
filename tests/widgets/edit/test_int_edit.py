@@ -93,6 +93,16 @@ class IntEditTest(unittest.TestCase):
         e = urwid.IntEdit()
         self.assertEqual(e.keypress((10,), "shift f1"), "shift f1")
 
+    def test_overwrite_strips_leading_zeros(self) -> None:
+        """A digit typed over another goes through the rule for inserted ones: zeros before the cursor go."""
+        e = urwid.IntEdit("", 305)
+        e.overwrite = True
+        e.set_edit_pos(0)
+        self.assertIsNone(e.keypress((10,), "0"))
+        self.assertEqual(("05", 0), (e.edit_text, e.edit_pos))
+        self.assertIsNone(e.keypress((10,), "9"))
+        self.assertEqual(("95", 1), (e.edit_text, e.edit_pos))
+
     def test_value(self) -> None:
         e = urwid.IntEdit()
         e.keypress((10,), "5")

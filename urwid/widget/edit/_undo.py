@@ -80,6 +80,8 @@ class _EditUndo(_EditText):
     def _yank(self) -> bool:
         """Insert the newest entry of :attr:`kill_buffer` at the cursor, unless the keys could not type the result.
 
+        The entry is inserted while :attr:`overwrite` is set too, as readline yanks.
+
         :returns: whether the entry was inserted.
         """
         if not self._kill_buffer:
@@ -88,12 +90,16 @@ class _EditUndo(_EditText):
             text = self._normalize_to_caption(self._kill_buffer[-1])
         except UnicodeError:
             return False
-        result_text, _result_pos = self.insert_text_result(text)  # type: ignore[arg-type]  # normalised to the caption
-        if self._max_length is not None and len(result_text) > self._max_length:
-            return False
-        if not self._valid_insert(text, result_text):
-            return False
-        self.insert_text(text)  # type: ignore[arg-type]  # normalised to the caption
+        overwrite, self._overwrite = self._overwrite, False  # no signal: the mode is the same once the yank is done
+        try:
+            result_text, _result_pos = self.insert_text_result(text)  # type: ignore[arg-type]  # normalised
+            if self._max_length is not None and len(result_text) > self._max_length:
+                return False
+            if not self._valid_insert(text, result_text):
+                return False
+            self.insert_text(text)  # type: ignore[arg-type]  # normalised to the caption
+        finally:
+            self._overwrite = overwrite
         return True
 
     @property
