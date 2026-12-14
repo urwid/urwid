@@ -87,9 +87,12 @@ class EditUndoTest(unittest.TestCase):
                 self.assertEqual(len(e._redo_stack), 1)
 
     def test_runs_merge_into_one_step(self) -> None:
-        """A run of typed characters, of backspace or of delete is one step; a change of kind starts a new one."""
+        """A run of typed characters, of backspace or of delete is one step; a change of kind starts a new one.
+
+        Shift+Backspace, which a keyboard protocol reports apart from Backspace, is Backspace.
+        """
         e = urwid.Edit(undo_limit=10)
-        type_keys(e, "a", "b", "c", "d", "backspace", "backspace", "e", "home", "delete", "delete")
+        type_keys(e, "a", "b", "c", "d", "backspace", "shift backspace", "e", "home", "delete", "delete")
         self.assertEqual((e.edit_text, e.edit_pos), ("e", 0))
         expected = [("abe", 0), ("ab", 2), ("abcd", 4), ("", 0)]
         for text, pos in expected:

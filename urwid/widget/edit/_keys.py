@@ -133,6 +133,8 @@ class _EditKeys(_EditRender):
         - :kbd:`left` and :kbd:`right` move the cursor to the start or the end of the range and clear it.
         - Every other cursor move clears the range, and typing replaces it, as without :attr:`allow_select`.
 
+        :kbd:`shift backspace` deletes as :kbd:`backspace` does.
+
         A key that changes the text is one step of the undo history, see :attr:`undo_limit`.
         A subclass that changes the text after this method returns makes a change from elsewhere, which clears the
         history; it makes the change in an override of :meth:`set_edit_text` or :meth:`insert_text` instead.
@@ -300,7 +302,8 @@ class _EditKeys(_EditRender):
                 return key
             return None
 
-        if key == "backspace":
+        # a keyboard protocol reports Shift+Backspace apart from Backspace, which the legacy encodings send for both
+        if key in {"backspace", "shift backspace"}:
             self._undo_kind = "backspace"
             self.pref_col_maxcol = None, None
             if not self._delete_highlighted():
