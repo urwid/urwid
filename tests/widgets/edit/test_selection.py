@@ -388,6 +388,7 @@ class EditKeyboardSelectTest(unittest.TestCase):
             ("up", "hello world", 3),
             ("X", "heXlo world", 3),
             ("backspace", "helo world", 2),
+            ("shift backspace", "helo world", 2),
         )
         for key, text, pos in cases:
             with self.subTest(key=key):
