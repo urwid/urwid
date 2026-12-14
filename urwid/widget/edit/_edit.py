@@ -61,6 +61,7 @@ class Edit(_EditKeys):
       It receives the old and the new position as arguments.
       A text change sends it before ``"postchange"`` when it moves the cursor,
       and does not send it when the cursor keeps its offset.
+    * ``"overwrite"`` is sent when :attr:`overwrite` changes. It receives the new value as an argument.
     * ``"highlight"`` is sent when :attr:`highlight`, the selected range, changes.
       It receives the old and the new range as arguments.
       A mouse drag with :attr:`allow_select` sends it once, when the button is released, not for each step.
@@ -81,6 +82,7 @@ class Edit(_EditKeys):
         "completion_cycle",
         "edit_pos",
         "highlight",
+        "overwrite",
     ]
 
     def __init__(
@@ -108,6 +110,7 @@ class Edit(_EditKeys):
         kill_buffer: MutableSequence[str | bytes] | None = None,
         allow_select: bool = False,
         select_attr: Hashable | None = None,
+        overwrite: bool = False,
     ) -> None:
         """Create the Edit widget.
 
@@ -139,6 +142,7 @@ class Edit(_EditKeys):
         :param allow_select: ``True``: a mouse drag and :kbd:`shift` with a cursor key select text,
             see :attr:`allow_select`
         :param select_attr: attribute the :attr:`highlight` range is drawn with, see :attr:`select_attr`
+        :param overwrite: ``True``: typed text replaces the characters after the cursor, see :attr:`overwrite`
         :raises ValueError: *max_length* is negative, or *edit_text* is longer than it.
             *undo_limit* is negative.
             *highlighter* is set together with *validation_attr* or *validation_focus_attr*.
@@ -179,6 +183,7 @@ class Edit(_EditKeys):
         self._edit_text = ""
         self._max_length: int | None = None
         self.max_length = max_length
+        self._overwrite = overwrite
         self._highlight: tuple[int, int] | None = None
         self.allow_select = allow_select
         self._select_attr = select_attr
@@ -263,6 +268,7 @@ class Edit(_EditKeys):
             "edit_pos": self._edit_pos,
             "mask": self._mask,
             "placeholder": self._placeholder,
+            "overwrite": self._overwrite,
         }
         return remove_defaults(attrs, Edit.__init__)
 
@@ -327,6 +333,8 @@ class IntEdit(Edit):
 
     def insert_text(self, text: str) -> None:
         """Insert text at the cursor position and update the cursor, removing the leading zeros before the cursor.
+
+        With :attr:`overwrite` set it replaces the digits after the cursor, see :meth:`insert_text_result`.
 
         The result is set at once, so "change" and "postchange" are sent once, and not at all when the text stays
         the same.

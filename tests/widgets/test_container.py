@@ -63,6 +63,31 @@ def recording_subclass(cls: type) -> type:
     return Recording
 
 
+class FocusSetterTest(unittest.TestCase):
+    """The list containers take a child widget or a position as their focus."""
+
+    def test_focus_by_widget_or_position(self) -> None:
+        """A child widget or its position moves the focus; another widget or a position past the end raises."""
+        makers: dict[str, Callable[[list[urwid.Button]], urwid.Pile | urwid.Columns | urwid.GridFlow]] = {
+            "Pile": urwid.Pile,
+            "Columns": urwid.Columns,
+            "GridFlow": lambda widgets: urwid.GridFlow(widgets, 5, 1, 0, "left"),
+        }
+        for name, make in makers.items():
+            with self.subTest(name):
+                first, second = urwid.Button("a"), urwid.Button("b")
+                container = make([first, second])
+                container.focus = second
+                self.assertEqual((1, second), (container.focus_position, container.focus))
+                container.focus = 0  # pylint: disable=redefined-variable-type  # a widget or a position
+                self.assertIs(first, container.focus)
+                with self.assertRaisesRegex(ValueError, f"not found in {name} contents"):
+                    container.focus = urwid.Button("other")
+                with self.assertRaises(IndexError):
+                    container.focus = 2
+                self.assertIs(first, container.focus, "a failed move keeps the focus")
+
+
 class ContentsLifetimeTest(unittest.TestCase):
     """A container's ``contents`` view does not keep the container alive."""
 

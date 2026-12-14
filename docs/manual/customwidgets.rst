@@ -146,7 +146,7 @@ by setting :attr:`Canvas.cursor_shape` after the cursor, to one of :data:`urwid.
 Containers keep the shape with the cursor, and the raw display and the web displays draw it.
 Without a shape the cursor takes the one :meth:`display.raw.Screen.set_cursor_shape` sets, or the terminal's own.
 On the web displays it takes the one their ``set_cursor_shape()`` sets, or a steady block.
-The ``OverwriteEdit`` widget of the edit.py example program does this.
+:class:`Edit` does this while a key can switch it between inserting and overwriting, see :attr:`Edit.overwrite`.
 
 A widget displaying a cursor may implement :meth:`Widget.get_pref_col`.
 This method returns the preferred column for the cursor,

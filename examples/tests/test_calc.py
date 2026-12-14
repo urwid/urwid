@@ -85,7 +85,7 @@ class TestKeyRouting(unittest.TestCase):
         open_menus = [menu for menu in self.app.menu_bar.menus if menu.pop_up_widget is not None]
         self.assertEqual([] if owner is None else [owner], open_menus)
         if owner is not None:
-            self.assertEqual(0, self.app.body.focus_position)
+            self.assertIs(self.app.menu_row, self.app.body.focus)
 
     def test_menu_keys(self) -> None:
         """F10 and Alt+F open File, F2 and Alt+T open Theme, and Alt+H opens Help."""
@@ -105,9 +105,9 @@ class TestKeyRouting(unittest.TestCase):
     def test_escape_on_the_menu_bar_returns_to_the_calculator(self) -> None:
         """Esc closes an open menu, then a second Esc gives the focus back to the calculator."""
         self.send("f10", "esc")
-        self.assertEqual(0, self.app.body.focus_position)
+        self.assertIs(self.app.menu_row, self.app.body.focus)
         self.send("esc")
-        self.assertEqual(2, self.app.body.focus_position)
+        self.assertIs(self.app.tabs, self.app.body.focus)
 
     def test_f1_opens_the_help_once(self) -> None:
         """F1 opens the help dialog, a second F1 opens no second one, and its OK button closes it."""
@@ -140,7 +140,7 @@ class TestKeyRouting(unittest.TestCase):
         self.send("meta h", "k")
         self.check(None)
         self.assertEqual(1, self.app.stack.depth)
-        self.assertEqual(2, self.app.body.focus_position)
+        self.assertIs(self.app.tabs, self.app.body.focus)
 
     def test_theme_action(self) -> None:
         """Choosing a theme in the Theme menu draws the screen in it and gives the focus back to the calculator."""
@@ -148,7 +148,7 @@ class TestKeyRouting(unittest.TestCase):
         self.send("f2", *["down"] * names.index("linux"), "enter")
         self.screen.register_palette.assert_called_once_with(calc.palette("linux"), replace=True)
         self.assertEqual("linux", self.app.themes.name)
-        self.assertEqual(2, self.app.body.focus_position)
+        self.assertIs(self.app.tabs, self.app.body.focus)
 
     def test_alt_right_moves_the_number_to_the_programmer_tab(self) -> None:
         """Alt+Right selects the Programmer tab, which shows the number typed on the Normal tab."""

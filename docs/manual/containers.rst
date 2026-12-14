@@ -18,9 +18,19 @@ Urwid's container widgets share a common API, whatever the container type.
   container.focus
 
 is a property that returns the widget in focus for this container.
-The focus is changed through ``container.focus_position``.
 Empty containers and non-container widgets (that inherit from Widget)
 return ``None``.
+The focus is changed through ``container.focus_position``.
+:class:`Pile`, :class:`Columns` and :class:`GridFlow` also take a child widget, or its position,
+written to ``container.focus``,
+so an application focuses a child by the widget it keeps instead of counting its position::
+
+    >>> import urwid
+    >>> tabs = urwid.Text("tabs")
+    >>> columns = urwid.Columns([urwid.Edit(), urwid.Edit(), tabs])
+    >>> columns.focus = tabs
+    >>> columns.focus_position
+    2
 
 ::
 

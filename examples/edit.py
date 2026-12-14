@@ -30,8 +30,9 @@
 """Example: a text editor with a menu bar, Open and Save As dialogs, syntax highlighting and text selection.
 
 The screen has a menu bar on the top row, the text in the middle and a status line on the bottom row.
-The menus open with :kbd:`meta f`, :kbd:`meta e` and :kbd:`meta t`, with :kbd:`f10`, or from the focused bar with
-:kbd:`enter`.
+The menus open with :kbd:`meta f`, :kbd:`meta e`, :kbd:`meta t` and :kbd:`meta h`, with :kbd:`f10`,
+or from the focused bar with :kbd:`enter`.
+:menuselection:`Help --> Keys` lists the keys, those of the text read from its command map.
 :menuselection:`Theme` lists the themes of :mod:`urwid.display.themes` and redraws the screen in the one chosen;
 ``--theme`` chooses the first one.
 The whole file is read into one multiline :class:`urwid.Edit`, in a :class:`urwid.Scrollable` with
@@ -42,11 +43,16 @@ each only while the text overflows that way.
 The mouse wheel scrolls the view, the horizontal wheel or :kbd:`shift` with the wheel scrolls it sideways,
 and the next key the text takes scrolls back to the cursor.
 A drag with the left mouse button selects text, and so do :kbd:`shift` with the arrow keys, :kbd:`home` and :kbd:`end`.
-:kbd:`insert` switches between inserting and overwriting, and the status line shows "OVR" while overwriting.
-The cursor is a bar while typing inserts and a block while it overwrites, in a terminal that draws cursor shapes
-(see :attr:`urwid.Canvas.cursor_shape`).
-:menuselection:`Edit --> Copy` and :menuselection:`Edit --> Cut` are enabled while there is a selection.
-They put it on the terminal's clipboard, which works in a terminal that accepts OSC 52 clipboard writes.
+The text has a command map of its own, with the readline editing keys of :meth:`urwid.CommandMap.bind_readline`,
+such as :kbd:`ctrl w`, :kbd:`ctrl k` and :kbd:`ctrl y`, and :kbd:`ctrl left` and :kbd:`ctrl right` for words;
+:kbd:`meta f` stays the File menu.
+:kbd:`insert` switches between inserting and overwriting (:attr:`urwid.Edit.overwrite`), and the status line shows
+"OVR" while overwriting.
+The cursor is a bar while typing inserts and a block while it overwrites, in a terminal that draws cursor shapes.
+:menuselection:`Edit --> Cut`, :menuselection:`Edit --> Copy` and :menuselection:`Edit --> Delete` are enabled
+while there is a selection.
+Delete removes it, and Cut and Copy put it on the terminal's clipboard,
+which works in a terminal that accepts OSC 52 clipboard writes.
 Not every terminal does: Konsole copies the text, the terminal of PyCharm does not.
 The program cannot tell which case it was, because the terminal sends no reply.
 The terminal's own selection needs its modifier key, usually :kbd:`shift`, while the editor runs.
@@ -69,9 +75,9 @@ import pathlib
 import re
 import sys
 import typing
-import unicodedata
 
 import urwid
+from urwid.command_map import Command
 from urwid.display import theming
 
 if typing.TYPE_CHECKING:
@@ -183,6 +189,10 @@ class BarMenu(urwid.ActionMenu):
 
     def __init__(self, name: str, items: Sequence[urwid.MenuItem | None]) -> None:
         """Make the menu *name*, whose first letter is its Alt shortcut, with the list *items*."""
+        #: The name of the menu on the bar.
+        self.name = name
+        #: The key that opens the menu: :kbd:`meta` with the first letter of its name.
+        self.shortcut = f"meta {name[0].lower()}"
         super().__init__(
             [" ", ("menu key", name[0]), name[1:] + " "],
             items,
@@ -202,7 +212,7 @@ class MenuBar(urwid.WidgetWrap[urwid.Columns]):
     :kbd:`left` and :kbd:`right` in an open list move to the neighbouring menu and open it.
     """
 
-    def __init__(self, menus: Sequence[urwid.ActionMenu]) -> None:
+    def __init__(self, menus: Sequence[BarMenu]) -> None:
         """Lay out *menus* left to right."""
         self.menus = tuple(menus)
         #: The launcher whose list is open, or ``None``.
@@ -221,12 +231,15 @@ class MenuBar(urwid.WidgetWrap[urwid.Columns]):
         if self.open_owner is menu:
             self.open_owner = None
 
-    def open_menu(self, index: int) -> None:
-        """Focus the menu at *index* and open its list, closing any other open list first."""
-        menu = self.menus[index]
+    def menu_for(self, key: str) -> BarMenu | None:
+        """Return the menu whose shortcut is *key*, or ``None``."""
+        return next((menu for menu in self.menus if menu.shortcut == key), None)
+
+    def open_menu(self, menu: BarMenu) -> None:
+        """Focus *menu* and open its list, closing any other open list first."""
         if self.open_owner is not None and self.open_owner is not menu:
             self.open_owner.close_pop_up()
-        self._w.focus_position = index
+        self._w.focus = menu
         menu.open_pop_up()
 
     def keypress(self, size: tuple[int], key: str) -> str | None:  # type: ignore[override]
@@ -239,47 +252,42 @@ class MenuBar(urwid.WidgetWrap[urwid.Columns]):
         return result
 
 
-class OverwriteEdit(urwid.Edit):
-    """An :class:`urwid.Edit` that can overwrite: a character typed then replaces the one under the cursor."""
+#: the editing commands of the text, and what each does, in the order :menuselection:`Help --> Keys` lists them
+EDITING_HELP: typing.Final = (
+    (Command.LINE_START, "start of the line"),
+    (Command.LINE_END, "end of the line"),
+    (Command.WORD_LEFT, "a word left"),
+    (Command.WORD_RIGHT, "a word right"),
+    (Command.DELETE_SPACE_WORD_LEFT, "delete back to the previous space"),
+    (Command.DELETE_WORD_LEFT, "delete the word before the cursor"),
+    (Command.DELETE_WORD_RIGHT, "delete the word after the cursor"),
+    (Command.DELETE_TO_LINE_START, "delete to the start of the line"),
+    (Command.DELETE_TO_LINE_END, "delete to the end of the line"),
+    (Command.DELETE_RIGHT, "delete the character under the cursor"),
+    (Command.YANK, "paste back the text deleted last"),
+    (Command.UNDO, "undo"),
+    (Command.TOGGLE_OVERWRITE, "switch between inserting and overwriting"),
+)
+#: the keys the program handles itself, other than the menu keys, and what each does, listed last
+OTHER_HELP: typing.Final = (
+    ("esc", "close the menu, then go back to the text"),
+    ("shift with arrows, home, end", "select text"),
+    ("page up, page down", "move the cursor by a page"),
+)
 
-    def __init__(self, **kwargs: typing.Any) -> None:
-        """Make the edit with the keyword arguments of :class:`urwid.Edit`, inserting."""
-        super().__init__(**kwargs)
-        #: Whether a character typed replaces the one under the cursor.
-        self.overwrite = False
 
-    def toggle_overwrite(self) -> None:
-        """Switch between inserting and overwriting."""
-        self.overwrite = not self.overwrite
-        self._invalidate()  # the cursor changes its shape
+def edit_keys() -> urwid.CommandMap:
+    """Return the command map of the text: the readline editing keys, words on Ctrl+arrows, Insert to overwrite.
 
-    def keypress(self, size: tuple[int], key: str) -> str | None:  # type: ignore[override]
-        """Replace the character under the cursor with a character typed while overwriting.
-
-        A line ending, the end of the text and a selection are not overwritten: the key inserts as usual.
-        A combining mark inserts too, since it belongs to the character before the cursor.
-        """
-        text, pos = self.edit_text, self.edit_pos
-        if not (
-            self.overwrite
-            and len(key) == 1
-            and self.valid_char(key)
-            and not unicodedata.combining(key)
-            and self.highlight is None
-            and pos < len(text)
-            and text[pos] != "\n"
-        ):
-            return super().keypress(size, key)
-        with self.editing():  # one undo step, the replaced character included
-            self.highlight = (pos, pos + 1)
-            return super().keypress(size, key)
-
-    def render(self, size: tuple[int], focus: bool = False) -> urwid.CompositeCanvas:  # type: ignore[override]
-        """Draw the cursor as a bar while inserting and as a block while overwriting."""
-        canvas = urwid.CompositeCanvas(super().render(size, focus))
-        if canvas.cursor is not None:
-            canvas.cursor_shape = "block" if self.overwrite else "bar"
-        return canvas
+    :kbd:`meta f` is left to the File menu, so a word right is :kbd:`ctrl right` only.
+    """
+    keys = urwid.command_map.copy()
+    keys.bind_readline()
+    del keys["meta f"]
+    keys.bind(Command.WORD_LEFT, "ctrl left")
+    keys.bind(Command.WORD_RIGHT, "ctrl right")
+    keys.bind(Command.TOGGLE_OVERWRITE, "insert")
+    return keys
 
 
 def _press(_button: urwid.Button, call: Callable[[], object]) -> None:
@@ -341,13 +349,15 @@ class EditorApp:
         self.document = Document("")
         self.modified = False
         self.lexer: Lexer | None = None
-        self.edit = OverwriteEdit(
+        self.edit = urwid.Edit(
             multiline=True,
             allow_tab=True,
             undo_limit=200,
+            kill_buffer=[],
             allow_select=True,
             select_attr="selected",
         )
+        self.edit._command_map = edit_keys()  # documented for widget instances, see urwid.Widget
         self.status = urwid.Text("")
         available = lexer_for(None) is not None
         highlight = urwid.MenuItem(
@@ -374,15 +384,19 @@ class EditorApp:
                 None,
                 urwid.MenuItem("Cut", "cut", key="t", enabled=False),
                 urwid.MenuItem("Copy", "copy", key="c", enabled=False),
+                urwid.MenuItem("Delete", "delete", key="d", enabled=False),
                 None,
                 highlight,
             ],
         )
         self.theme_menu = BarMenu("Theme", self.theme_items())
-        for menu in (file_menu, edit_menu, self.theme_menu):
+        help_menu = BarMenu("Help", [urwid.MenuItem("Keys", "keys", key="k")])
+        for menu in (file_menu, edit_menu, self.theme_menu, help_menu):
             urwid.connect_signal(menu, "action", self.on_action)
         self.edit_menu = edit_menu
-        self.menu_bar = MenuBar([file_menu, edit_menu, self.theme_menu])
+        self.menu_bar = MenuBar([file_menu, edit_menu, self.theme_menu, help_menu])
+        #: Keys other than a menu's own shortcut that open a menu.
+        self.menu_keys: dict[str, BarMenu] = {"f10": file_menu}
         body = urwid.AttrMap(
             urwid.ScrollBar(
                 urwid.HorizontalScrollBar(urwid.Scrollable(self.edit, natural_width=True, page_keys="cursor"))
@@ -399,6 +413,7 @@ class EditorApp:
         urwid.connect_signal(self.edit, "postchange", self.on_text_changed)
         urwid.connect_signal(self.edit, "edit_pos", self.on_cursor_moved)
         urwid.connect_signal(self.edit, "highlight", self.on_selection_changed)
+        urwid.connect_signal(self.edit, "overwrite", self.on_overwrite_changed)
         if path is not None:
             self.load(path, missing_ok=True)
         self.update_status()
@@ -445,13 +460,17 @@ class EditorApp:
         _old: tuple[int, int] | None,
         new: tuple[int, int] | None,
     ) -> None:
-        """Enable Cut and Copy while there is a selection, and show its size."""
+        """Enable Cut, Copy and Delete while there is a selection, and show its size."""
         self.edit_menu.items = [
             dataclasses.replace(item, enabled=new is not None)
-            if item is not None and item.value in {"cut", "copy"}
+            if item is not None and item.value in {"cut", "copy", "delete"}
             else item
             for item in self.edit_menu.items
         ]
+        self.update_status()
+
+    def on_overwrite_changed(self, _edit: urwid.Edit, _overwrite: bool) -> None:
+        """Show OVR in the status line while overwriting."""
         self.update_status()
 
     def update_status(self) -> None:
@@ -498,35 +517,31 @@ class EditorApp:
                 self.screen.copy_to_clipboard(self.edit.selected_text)
                 with self.edit.editing():  # one step of the undo history
                     self.edit.insert_text("")
+            case "delete":
+                with self.edit.editing():  # one step of the undo history
+                    self.edit.insert_text("")
             case "highlight":
                 self.toggle_highlight()
+            case "keys":
+                self.keys_dialog()
             case ("theme", str() as name):
                 self.set_theme(name)
             case _:
                 raise ValueError(f"unknown menu action {item.value!r}")
 
     def unhandled_input(self, key: str | tuple[str, int, int, int]) -> bool | None:
-        """Open menus by their shortcuts, switch overwriting with Insert, and give Esc back to the text.
+        """Open menus by their shortcuts, and give Esc back to the text.
 
         Nothing is done while a dialog is open.
         """
         if self.stack.depth > 0 or not isinstance(key, str):
             return None
         match key:
-            case "meta f" | "f10":
+            case _ if (menu := self.menu_bar.menu_for(key) or self.menu_keys.get(key)) is not None:
                 self.frame.focus_position = "header"
-                self.menu_bar.open_menu(0)
-            case "meta e":
-                self.frame.focus_position = "header"
-                self.menu_bar.open_menu(1)
-            case "meta t":
-                self.frame.focus_position = "header"
-                self.menu_bar.open_menu(2)
+                self.menu_bar.open_menu(menu)
             case "esc" if self.menu_bar.open_owner is None:
                 self.frame.focus_position = "body"
-            case "insert":
-                self.edit.toggle_overwrite()
-                self.update_status()
             case _:
                 return None
         return True
@@ -691,6 +706,27 @@ class EditorApp:
         """Close every open dialog."""
         while self.stack.close():
             pass
+
+    def keys_dialog(self) -> None:
+        """Show the keys: those the text's command map binds, the menu keys, then the program's other keys."""
+        keys = self.edit._command_map  # pylint: disable=protected-access  # set in __init__
+        rows = [(", ".join(keys.keys_for(command)), what) for command, what in EDITING_HELP]
+        rows += [
+            (
+                ", ".join([menu.shortcut, *(key for key, item in self.menu_keys.items() if item is menu)]),
+                f"open the {menu.name} menu",
+            )
+            for menu in self.menu_bar.menus
+        ]
+        lines = urwid.SimpleListWalker(
+            [urwid.Columns([(32, urwid.Text(key)), urwid.Text(what)]) for key, what in (*rows, *OTHER_HELP) if key]
+        )
+        dialog = Dialog(
+            "Keys",
+            urwid.ScrollBar(urwid.ListBox(lines)),  # the bar shows while the list is taller than the dialog
+            [("OK", lambda: self.stack.close(widget=dialog))],
+        )
+        self.stack.open(dialog, width=80, height=len(lines) + 4)
 
     def message(self, text: str) -> None:
         """Show *text* in a dialog with an OK button."""

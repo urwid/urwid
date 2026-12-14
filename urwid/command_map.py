@@ -61,6 +61,7 @@ class Command(enum.StrEnum):
     YANK = "yank"
     COMPLETE_NEXT = "complete next"
     COMPLETE_PREVIOUS = "complete previous"
+    TOGGLE_OVERWRITE = "toggle overwrite"
     NEXT_TAB = "next tab"
     PREVIOUS_TAB = "previous tab"
 
@@ -113,6 +114,8 @@ class CommandMap(MutableMapping[str, str | Command | None]):
     An :class:`Edit` with a kill buffer handles ``'yank'``, see :attr:`Edit.kill_buffer`.
     An :class:`Edit` with a text completer handles ``'complete next'`` and ``'complete previous'``, which no key is
     mapped to by default either; see :attr:`Edit.text_completer`.
+    :class:`Edit` handles ``'toggle overwrite'``, which no key is mapped to by default, see :attr:`Edit.overwrite`;
+    an application binds :kbd:`insert` to it.
     :class:`Tabs` handles ``'next tab'`` and ``'previous tab'``, and no key is mapped to them by default.
 
     * ``'delete word left'`` stops at punctuation, as readline's ``backward-kill-word`` (:kbd:`meta backspace`) does,

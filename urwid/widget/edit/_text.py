@@ -33,6 +33,7 @@ class _EditText(_EditCompletionState):
     _highlight: tuple[int, int] | None
     _kill_last: tuple[int, str | bytes] | None
     _max_length: int | None
+    _overwrite: bool
     _pending_edit_pos: int | None
     _placeholder: _TagMarkup | None
     _placeholder_grow: bool | None
@@ -82,6 +83,27 @@ class _EditText(_EditCompletionState):
         if max_length is not None and len(self._edit_text) > max_length:
             raise ValueError(f"max_length {max_length} is shorter than the text of length {len(self._edit_text)}")
         self._max_length = max_length
+
+    @property
+    def overwrite(self) -> bool:
+        """Whether typed text replaces the characters after the cursor instead of being inserted before them.
+
+        Text with a line break is inserted, and nothing past the end of the line is replaced,
+        see :meth:`insert_text_result`.
+        The focused edit draws a block cursor while overwriting.
+        While inserting it draws a bar cursor when a key can switch the mode, and the display's default otherwise.
+        Setting it sends ``"overwrite"`` when it changes.
+        A key bound to ``'toggle overwrite'`` turns it on and off, see :class:`~urwid.CommandMap`.
+        """
+        return self._overwrite
+
+    @overwrite.setter
+    def overwrite(self, overwrite: bool) -> None:
+        if overwrite == self._overwrite:
+            return
+        self._overwrite = overwrite
+        self._invalidate()
+        self._emit("overwrite", overwrite)
 
     def _valid_insert(self, text: str | bytes, result_text: str | bytes) -> bool:
         """Return whether keys could have typed *text*, which leaves *result_text*.
@@ -528,6 +550,7 @@ class _EditText(_EditCompletionState):
 
         This method is used by the keypress() method when inserting
         one or more characters into edit_text.
+        With :attr:`overwrite` set it replaces the characters after the cursor, see :meth:`insert_text_result`.
 
         :param text: text for inserting, type (bytes or unicode)
                      must match the text in the caption
@@ -559,15 +582,24 @@ class _EditText(_EditCompletionState):
         return text.decode("ascii")  # type: ignore[union-attr]
 
     def insert_text_result(self, text: str) -> tuple[str | bytes, int]:
-        """Return result of insert_text(text) without actually performing the insertion.
+        r"""Return result of insert_text(text) without actually performing the insertion.
 
         Handy for pre-validation.
         When the inserted text joins the grapheme cluster after it, the returned position is the end of that cluster.
+        With :attr:`overwrite` and nothing selected, *text* replaces as many characters after the cursor as it has,
+        up to the end of the line.
+        It is inserted instead when it holds a line break, or joins the character before the cursor,
+        as a combining mark does.
 
         :param text: text for inserting, type (bytes or unicode)
                      must match the text in the caption
         :raises ValueError: *text* cannot be inserted at the current edit position. The message carries the texts
             involved unless a mask is set.
+
+        >>> from urwid import Edit
+        >>> e = Edit("", "abc\ndef", edit_pos=1, overwrite=True)
+        >>> e.insert_text_result("XYZ")
+        ('aXYZ\ndef', 4)
         """
         # if there's highlighted text, it'll get replaced by the new text
         text = self._normalize_to_caption(text)  # type: ignore[assignment]
@@ -580,8 +612,25 @@ class _EditText(_EditCompletionState):
             result_text = self.edit_text
             result_pos = self.edit_pos
 
+        stop = result_pos
+        newline = b"\n" if isinstance(text, bytes) else "\n"
+        if (
+            self._overwrite
+            and not self.highlight
+            # pyrefly: ignore[unsupported-operation]  # text is bytes when the caption is, as newline is
+            and newline not in text
+            and _grapheme_boundary(result_text[:result_pos] + text, result_pos, forward=False) == result_pos
+        ):
+            # pyrefly: ignore[bad-argument-type]  # newline has the type of the text
+            line_end = result_text.find(newline, result_pos)
+            line_end = len(result_text) if line_end < 0 else line_end
+            offset = 0
+            while offset < len(text) and stop < line_end:  # one character of the line for each typed
+                offset = move_next_char(text, offset, len(text))
+                stop = move_next_char(result_text, stop, line_end)
+
         try:
-            result_text = result_text[:result_pos] + text + result_text[result_pos:]
+            result_text = result_text[:result_pos] + text + result_text[stop:]
         except (IndexError, TypeError) as exc:
             detail = repr((self.edit_text, result_text, text)) if self._mask is None else "masked text"
             raise ValueError(detail).with_traceback(exc.__traceback__) from exc

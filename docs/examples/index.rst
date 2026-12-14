@@ -47,14 +47,18 @@ Source: :doc:`code/edit`
    :scale: 50%
 .. image:: edit3.png
    :scale: 50%
+.. image:: edit4.png
+   :scale: 50%
 
 A file editor with syntax highlighting through the highlighter of Edit, Open and Save As dialogs built on
 FileChooser that veto ``"accept"`` to stay open while the choice is checked, a question before Save As replaces a
 file, and a classic menu bar of ActionMenu launchers whose Theme menu redraws the editor, highlighting included,
 in any theme of ``urwid.display.themes``.
 A mouse drag selects text and draws the selection; Cut and Copy put it on the terminal's clipboard,
-on terminals that accept OSC 52 clipboard writes.
-Insert switches to overwriting, with the cursor drawn as a block instead of a bar.
+on terminals that accept OSC 52 clipboard writes, and Delete removes it.
+The text has the readline editing keys, and Insert switches to overwriting (``Edit.overwrite``),
+with the cursor drawn as a block instead of a bar.
+Help, Keys lists the keys, read from the command map of the text, in a dialog that scrolls when the terminal is short.
 
 
 month_calendar.py

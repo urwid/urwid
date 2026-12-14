@@ -920,6 +920,29 @@ Several edits can share one list.
 
 The tour.py_ example program shows such an edit.
 
+An :class:`Edit` overwrites while :attr:`Edit.overwrite` is set: text typed replaces the characters after the cursor
+instead of moving them along, up to the end of the line.
+A line break, a combining mark and the text that ``'yank'`` brings back are still inserted,
+and a selection is replaced as it is.
+An edit at its ``max_length`` can still be typed over.
+The focused edit draws a block cursor while overwriting, in a terminal that draws cursor shapes.
+While inserting it draws a bar cursor when a key can switch the mode,
+and keeps the shape of :meth:`display.raw.Screen.set_cursor_shape` or the terminal's own otherwise.
+It sends ``"overwrite"`` when the mode changes, for a status line that shows it.
+The ``'toggle overwrite'`` command switches the mode.
+No key is mapped to it by default, because many applications use :kbd:`insert` for an action of their own;
+an application that wants :kbd:`insert` binds it::
+
+    from urwid.command_map import Command
+
+    keys = urwid.command_map.copy()
+    keys.bind_readline()
+    keys.bind(Command.TOGGLE_OVERWRITE, "insert")
+    edit._command_map = keys
+
+The edit.py_ example program sets such a map on its text, with a status line that shows "OVR",
+and lists the keys in :menuselection:`Help --> Keys`.
+
 An application that shows the cursor position of an :class:`Edit` connects to its ``"edit_pos"`` signal.
 Every cursor move sends this signal with the old and the new position,
 whether it comes from keys, the mouse, a new text or the ``edit_pos`` property.

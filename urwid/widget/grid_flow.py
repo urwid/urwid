@@ -357,10 +357,25 @@ class GridFlow(
 
     @property
     def focus(self) -> AbstractFlowWidget | None:
-        """The child widget in focus or None when GridFlow is empty."""
+        """The child widget in focus or None when GridFlow is empty.
+
+        Setting it to a child widget or its position focuses that child.
+
+        :raises ValueError: on assignment, the widget is not in the contents.
+        :raises IndexError: on assignment, the position is past the contents.
+        """
         if not self.contents:
             return None
         return self.contents[self.focus_position][0]
+
+    @focus.setter
+    def focus(self, item: AbstractFlowWidget | int) -> None:
+        """Focus *item*, a child widget or its position.
+
+        :raises ValueError: *item* is a widget that is not in the contents.
+        :raises IndexError: *item* is a position past the contents.
+        """
+        self._set_focus(item)
 
     def _layout(self, size: tuple[int] | tuple[()]) -> tuple[int, tuple[int, ...]]:
         """Return the number of screen columns to lay the cells out in, and the width of each cell.

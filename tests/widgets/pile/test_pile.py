@@ -141,11 +141,6 @@ class PileContentsTest(PileTestBase):
         with self.assertRaises(urwid.PileError):
             urwid.Pile.options(urwid.GIVEN, 1.5)
 
-    def test_focus_setter_widget_not_found(self) -> None:
-        pile = urwid.Pile([urwid.Text("one")])
-        with self.assertRaises(ValueError):
-            pile.focus = urwid.Text("other")
-
     def test_get_pref_col_not_selectable(self) -> None:
         pile = urwid.Pile([urwid.Text("one")])
         self.assertIsNone(pile.get_pref_col((10,)))

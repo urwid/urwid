@@ -219,6 +219,10 @@ class _EditKeys(_EditRender):
                 self._edit_depth = depth
             return key
 
+        if command == Command.TOGGLE_OVERWRITE:
+            self.overwrite = not self.overwrite
+            return None
+
         if command == Command.UNDO:
             return None if self.undo() else key
 

@@ -920,5 +920,100 @@ class EditKeypressMovementTest(unittest.TestCase):
             self.assertEqual(self.t4.edit_text, "û")
 
 
+class EditOverwriteTest(unittest.TestCase):
+    """Overwriting: typed text replaces the characters after the cursor, up to the end of the line."""
+
+    def overwriting(self, text: str, pos: int, **kwargs: typing.Any) -> urwid.Edit:
+        """Return an edit of *text* with the cursor at *pos*, overwriting, with Insert bound to toggle it."""
+        e = urwid.Edit("", text, edit_pos=pos, overwrite=True, **kwargs)
+        e._command_map = urwid.CommandMap()
+        e._command_map.bind(Command.TOGGLE_OVERWRITE, "insert")
+        return e
+
+    def test_typed_text_replaces_up_to_the_line_end(self) -> None:
+        """Each key replaces one character; a line break and a key past the text end are inserted."""
+        e = self.overwriting("abc\ndef", 1, multiline=True)
+        for key in "XYZ":
+            self.assertIsNone(e.keypress((20,), key))
+        self.assertEqual(("aXYZ\ndef", 4), (e.edit_text, e.edit_pos))
+        self.assertIsNone(e.keypress((20,), "enter"))
+        self.assertEqual("aXYZ\n\ndef", e.edit_text, "a line break is inserted")
+        e.set_edit_pos(len(e.edit_text))
+        e.keypress((20,), "!")
+        self.assertEqual("aXYZ\n\ndef!", e.edit_text, "at the end of the text a key inserts")
+
+    def test_what_is_inserted_instead(self) -> None:
+        """A combining mark, a selection, a whole cluster and text with a line break."""
+        for label, text, pos, inserted, highlight, expected in (
+            ("a combining mark joins the character before", "abc", 1, "\N{COMBINING ACUTE ACCENT}", None, "a\u0301bc"),
+            ("a selection is replaced as it is", "abcdef", 1, "X", (1, 4), "aXef"),
+            ("a cluster replaces a whole cluster", "a\U0001f469\u200d\U0001f4bbb", 1, "Q", None, "aQb"),
+            ("text with a line break", "abc", 1, "X\nY", None, "aX\nYbc"),
+        ):
+            with self.subTest(label):
+                e = self.overwriting(text, pos, multiline=True)
+                e.highlight = highlight
+                e.insert_text(inserted)
+                self.assertEqual(expected, e.edit_text)
+
+    def test_bytes(self) -> None:
+        """A bytes edit overwrites byte by byte."""
+        e = urwid.Edit(b"", b"abc", edit_pos=1, overwrite=True)  # type: ignore[arg-type]
+        e.insert_text(b"XY")  # type: ignore[arg-type]
+        self.assertEqual((b"aXY", 3), (e.edit_text, e.edit_pos))
+
+    def test_a_full_edit_still_overwrites(self) -> None:
+        """Overwriting keeps the length, so an edit at max_length still takes keys over its text."""
+        e = self.overwriting("1234", 0, max_length=4)
+        self.assertIsNone(e.keypress((20,), "9"))
+        self.assertEqual("9234", e.edit_text)
+        e.set_edit_pos(4)
+        self.assertEqual("5", e.keypress((20,), "5"), "past the end the key would make the text longer")
+
+    def test_one_undo_step_per_run(self) -> None:
+        """A run of overwriting keys is one undo step."""
+        e = self.overwriting("abcd", 0, undo_limit=10)
+        for key in "XY":
+            e.keypress((20,), key)
+        self.assertEqual("XYcd", e.edit_text)
+        self.assertTrue(e.undo())
+        self.assertEqual(("abcd", 0), (e.edit_text, e.edit_pos))
+
+    def test_toggle_signal_and_cursor_shape(self) -> None:
+        """The key switches the mode, the signal follows each change, and the cursor shows the mode."""
+        e = self.overwriting("abc", 1)
+        seen: list[bool] = []
+        urwid.connect_signal(e, "overwrite", lambda _w, overwrite: seen.append(overwrite))
+        self.assertEqual("block", e.render((10,), focus=True).cursor_shape)
+        self.assertIsNone(e.keypress((10,), "insert"))
+        self.assertEqual("bar", e.render((10,), focus=True).cursor_shape)
+        self.assertIsNone(e.render((10,)).cursor_shape, "an unfocused edit has no cursor")
+        plain = urwid.Edit("", "abc")
+        self.assertIsNone(plain.render((10,), focus=True).cursor_shape, "no key switches it: the display's default")
+        plain.overwrite = True
+        self.assertEqual("block", plain.render((10,), focus=True).cursor_shape)
+        e.overwrite = False
+        e.overwrite = True
+        self.assertEqual([False, True], seen, "sent once per change")
+        e.keypress((10,), "X")
+        self.assertEqual("aXc", e.edit_text)
+
+    def test_yank_inserts(self) -> None:
+        """The text a delete command put in the kill buffer comes back inserted, as readline yanks."""
+        e = self.overwriting("hello world", 11, kill_buffer=[])
+        e._command_map.bind_readline()
+        self.assertIsNone(e.keypress((20,), "ctrl w"))
+        e.set_edit_pos(0)
+        self.assertIsNone(e.keypress((20,), "ctrl y"))
+        self.assertEqual(("worldhello ", True), (e.edit_text, e.overwrite))
+
+    def test_insert_is_unbound_by_default(self) -> None:
+        """Without a binding Insert is returned, and the mode is off."""
+        e = urwid.Edit("", "abc", edit_pos=1)
+        self.assertEqual("insert", e.keypress((10,), "insert"))
+        self.assertFalse(e.overwrite)
+        self.assertIn("overwrite=True", repr(urwid.Edit(overwrite=True)))
+
+
 if __name__ == "__main__":
     unittest.main()

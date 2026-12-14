@@ -1,3 +1,4 @@
 windowsize --usehints $TERMWINDOWID 72 18 sleep 0.5 key --window $TERMWINDOWID Escape e sleep 0.5 key --window $TERMWINDOWID h Down Down Down Down Down Down End
-key --window $TERMWINDOWID Escape f
+key --window $TERMWINDOWID Escape h k
+key --window $TERMWINDOWID Tab Return Escape f
 key --window $TERMWINDOWID o
