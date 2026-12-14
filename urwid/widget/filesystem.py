@@ -26,6 +26,8 @@ import fnmatch
 import os
 import re
 import stat
+import string
+import sys
 import typing
 
 if typing.TYPE_CHECKING:
@@ -91,7 +93,7 @@ class FileEntry:
     holds surrogate escapes.
     """
 
-    #: The last component of :attr:`path`.
+    #: The last component of :attr:`path`; for a root such as ``C:\``, the path without its trailing separator.
     name: str
     #: The path as listed or as looked up, not resolved.
     path: str
@@ -149,7 +151,7 @@ class DirectoryReader:
     It is not a sandbox: an accepted path can change before the application opens it.
 
     :meth:`scan` is the only method that enumerates and :meth:`entry` the only one that looks up one path,
-    so a subclass for another file system overrides those two.
+    so a subclass for another file system overrides those two, and :meth:`roots` for its top directories.
     """
 
     __slots__ = ("__weakref__", "_patterns", "_root", "_root_dir", "_show", "show_hidden")
@@ -192,6 +194,26 @@ class DirectoryReader:
     def patterns(self) -> tuple[str, ...]:
         """:mod:`fnmatch` patterns that a name other than a directory has to match."""
         return self._patterns
+
+    def roots(self) -> tuple[str, ...]:
+        r"""Return the top directories that the file chooser offers side by side.
+
+        On Windows without a root directory, these are the drive roots, such as ``C:\``.
+        Elsewhere, and with a root directory, there are none.
+        No drive is read to list them, so a drive without a medium is listed as well.
+        """
+        if sys.platform != "win32":
+            return ()
+        if self._root_dir is not None:
+            return ()
+        if sys.version_info >= (3, 12):
+            return tuple(os.listdrives())  # pylint: disable=no-member  # os.listdrives exists on Windows only
+        import ctypes  # needed on Windows before Python 3.12 only
+
+        # one bit per drive letter, from A on; remove this branch once Python 3.12 is the oldest supported release
+        # pyrefly: ignore[missing-attribute]  # ctypes.windll exists on Windows only
+        mask: int = ctypes.windll.kernel32.GetLogicalDrives()
+        return tuple(f"{letter}:\\" for index, letter in enumerate(string.ascii_uppercase) if mask >> index & 1)
 
     def resolve(self, path: str | os.PathLike[str]) -> str:
         """Return the resolved form of the existing *path*.
