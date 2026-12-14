@@ -145,7 +145,8 @@ class ThemeTest(unittest.TestCase):
 
     def test_a_syntax_role_colors_every_token_type_mapped_to_it(self) -> None:
         colors = {**dict(monokai_dark.THEME.colors or {}), "string": "#123456"}
-        theme = theming.Theme(name="test", colors=colors, basic=monokai_dark.THEME.basic)
+        basic = {**monokai_dark.THEME.basic, "string": monokai_dark.THEME.basic["yellow"]}
+        theme = theming.Theme(name="test", colors=colors, basic=basic)
         self.assertEqual(dict(theming.SYNTAX), dict(theme.syntax))
         entries = {entry[0]: entry for entry in theme.syntax_palette()}
         for token in (("Literal", "String", "Double"), ("Literal", "Date"), ("Comment", "PreprocFile")):
@@ -169,19 +170,23 @@ class ThemeTest(unittest.TestCase):
             (monokai_dark.THEME, ("Punctuation",)),
             (catppuccin_mocha.THEME, ("Name", "Label")),
         ):
-            theme = dataclasses.replace(
-                shipped,
-                colors={**dict(shipped.colors or {}), "panel_text": "#000000"},
-                basic={**shipped.basic, "panel_text": theming.BasicColors("black", "black")},
-            )
+            colors = {**dict(shipped.colors or {}), "panel_text": "#000000"}
+            basic = {**shipped.basic, "panel_text": theming.BasicColors("black", "black")}
+            theme = dataclasses.replace(shipped, colors=colors, basic=basic)
             with self.subTest(theme.name):
                 attr = theme.token_attr(token)
                 panel_entry = {e[0]: e for e in theme.syntax_palette(background="@panel")}[attr]
                 self.assertEqual(("black", "#000000"), (panel_entry[1], panel_entry[4]))
                 text = dict(theme.colors or {})["text"]
                 self.assertEqual(text, {e[0]: e for e in theme.syntax_palette()}[attr][4])
-                # without the map, the role keeps its own color
-                plain = dataclasses.replace(theme, syntax_roles={})
+                # given its own color and no color role, the role keeps its own color
+                syntax_role = shipped.syntax[token].foreground.removeprefix(theming.ROLE_PREFIX)
+                plain = dataclasses.replace(
+                    theme,
+                    colors={**colors, syntax_role: text},
+                    basic={**basic, syntax_role: basic["text"]},
+                    syntax_roles={},
+                )
                 self.assertEqual(text, {e[0]: e for e in plain.syntax_palette(background="@panel")}[attr][4])
 
     def test_invalid_theme(self) -> None:
@@ -189,6 +194,8 @@ class ThemeTest(unittest.TestCase):
         basic = dict(monokai_dark.THEME.basic)
         cases = {
             "missing role": ({k: v for k, v in colors.items() if k != "red"}, basic, {}),
+            "unknown role": ({**colors, "magenta": "#ff00ff"}, {**basic, "magenta": ("light magenta", "black")}, {}),
+            "syntax role in one table only": (colors, {**basic, "string": basic["yellow"]}, {}),
             "upper case color": ({**colors, "red": "#F92672"}, basic, {}),
             "named color": ({**colors, "red": "light red"}, basic, {}),
             "bright 16-color background": (colors, {**basic, "red": ("light red", "light red")}, {}),
@@ -206,7 +213,92 @@ class ThemeTest(unittest.TestCase):
             ("to a role of other colors", {"punctuation": "red"}),
         ):
             with self.subTest(label), self.assertRaises(ValueError):
-                theming.Theme(name="test", colors=colors, basic=basic, syntax_roles=syntax_roles)
+                theming.Theme(
+                    name="test",
+                    colors={**colors, "punctuation": colors["text"]},
+                    basic={**basic, "punctuation": basic["text"]},
+                    syntax_roles=syntax_roles,
+                )
+
+    def test_syntax_roles_default_to_color_roles(self) -> None:
+        """A theme of the color roles only takes the colors of :data:`theming.DEFAULT_SYNTAX_ROLES` for code."""
+        shipped = monokai_dark.THEME
+        colors = {**{role: dict(shipped.colors or {})[role] for role in theming.COLOR_ROLES}, "panel_text": "#000000"}
+        basic = {role: shipped.basic[role] for role in theming.COLOR_ROLES}
+        theme = theming.Theme(name="test", colors=colors, basic=basic)
+        self.assertEqual({}, dict(theme.syntax_roles))
+        for syntax_role, color_role in theming.DEFAULT_SYNTAX_ROLES.items():
+            with self.subTest(syntax_role):
+                self.assertEqual(colors[color_role], theme.color(f"@{syntax_role}"))
+        self.assertNotIn("red", theming.DEFAULT_SYNTAX_ROLES.values())
+        panel = {entry[0]: entry for entry in theme.syntax_palette(background="@panel")}
+        self.assertEqual("#000000", panel[("Punctuation",)][4], "a role of the text color follows its surface")
+        self.assertEqual(colors["text"], {e[0]: e for e in theme.syntax_palette()}[("Punctuation",)][4])
+        bluer = dataclasses.replace(theme, colors={**colors, "blue": "#0000ff"})
+        self.assertEqual("#0000ff", bluer.color("@keyword"), "a syntax role follows the color role it takes")
+
+    def test_given_syntax_colors_and_roles_win_over_the_default(self) -> None:
+        """A syntax color or color role the theme gives is kept, and the rest take the default."""
+        shipped = monokai_dark.THEME
+        colors = {**{role: dict(shipped.colors or {})[role] for role in theming.COLOR_ROLES}, "string": "#123456"}
+        basic = {
+            **{role: shipped.basic[role] for role in theming.COLOR_ROLES},
+            "string": theming.BasicColors("white", "black"),
+        }
+        theme = theming.Theme(name="test", colors=colors, basic=basic, syntax_roles={"keyword": "red"})
+        self.assertEqual("#123456", theme.color("@string"))
+        self.assertEqual("white", {e[0]: e for e in theme.syntax_palette()}[("Literal", "String")][1])
+        self.assertEqual(colors["red"], theme.color("@keyword"))
+        self.assertEqual(colors["text"], theme.color("@type"))
+
+    def test_extend(self) -> None:
+        """Extra roles take the colors of their built-in role or their own, in themes with and without high colors."""
+        theme = monokai_dark.THEME.extend({"hint": "comment", "alert": "red"}, colors={"alert": "#ff0000"})
+        self.assertEqual("#75715e", theme.color("@hint"))
+        self.assertEqual("#ff0000,bold", theme.color("@alert,bold"))
+        self.assertEqual(
+            [("a", "black", "light gray", None, "#ff0000", "#272822")],
+            theme.palette([("a", "black", "light gray", None, "@alert", "@background")]),
+        )
+        again = theme.extend({"hint": "green", "quote": "string"})
+        self.assertEqual(
+            ("#a6e22e", "#ff0000", "#e6db74"), (again.color("@hint"), again.color("@alert"), again.color("@quote"))
+        )
+        self.assertEqual(monokai_dark.THEME.syntax_palette(), again.syntax_palette())
+        with self.assertRaises(ValueError):
+            monokai_dark.THEME.color("@hint")
+        remapped = theme.extend({"alert": "green"})
+        self.assertEqual("#a6e22e", remapped.color("@alert"), "a new built-in role drops the earlier color")
+        sidebar = monokai_dark.THEME.extend({"sidebar": "panel"}, colors={"sidebar": "#101010"})
+        entries = {e[0]: e for e in sidebar.syntax_palette(background="@sidebar")}
+        self.assertEqual(("#101010", "black"), (entries[("Keyword",)][5], entries[("Keyword",)][2]))
+        self.assertEqual("#f8f8f2", entries[("Punctuation",)][4], "the surface text of the built-in panel")
+        with self.assertRaises(ValueError):
+            sidebar.syntax_palette(background="@sidebar,bold")
+        basic_only = linux.THEME.extend({"hint": "comment"})
+        self.assertEqual(
+            ("dark gray", "black"), (basic_only.color("@hint"), basic_only.color("@hint", background=True))
+        )
+        self.assertEqual(
+            [("a", "white", "black", None, "white", "black")],
+            basic_only.palette([("a", "white", "black", None, "@hint", "@background")]),
+        )
+
+    def test_invalid_extension(self) -> None:
+        """An extra role must be a new lower-case name, taking the colors of a built-in role."""
+        for label, roles, colors in (
+            ("upper case", {"Hint": "comment"}, None),
+            ("not a name", {"hint-text": "comment"}, None),
+            ("a built-in role", {"red": "comment"}, None),
+            ("an unknown built-in role", {"hint": "magenta"}, None),
+            ("another extra role", {"hint": "comment", "note": "hint"}, None),
+            ("a color of a role that is not extra", {"hint": "comment"}, {"red": "#000000"}),
+            ("a named color", {"hint": "comment"}, {"hint": "red"}),
+        ):
+            with self.subTest(label), self.assertRaises(ValueError):
+                monokai_dark.THEME.extend(roles, colors=colors)
+        with self.assertRaises(ValueError):
+            linux.THEME.extend({"hint": "comment"}, colors={"hint": "#000000"})
 
     def test_theme_without_high_colors(self) -> None:
         entry = ("status", "black", "dark green", "standout", "@background,bold", "@green")

@@ -282,7 +282,7 @@ Themes
 ------
 
 A theme gives a color to each of a fixed set of roles, such as ``"background"``, ``"panel"`` or ``"cyan"``
-(see :data:`~urwid.display.theming.ROLES`).
+(see :data:`~urwid.display.theming.COLOR_ROLES`).
 Each of the three surfaces has a text role of its own:
 ``"text"`` on ``"background"``, ``"panel_text"`` on ``"panel"`` and ``"selection_text"`` on ``"selection"``,
 so a theme can draw dark text on a light panel over a dark background.
@@ -299,6 +299,18 @@ so one list of entries draws the program in every theme::
     palette = monokai_dark.THEME.palette([
         ('body', 'light gray', 'black', '', '@text', '@background'),
         ('status', 'black', 'dark green', 'standout', '@background,bold', '@green'),
+    ])
+
+A program that needs roles of its own, such as the request methods of an HTTP tool or the nicknames of a chat,
+adds them with :meth:`Theme.extend() <urwid.display.theming.Theme.extend>`.
+Each extra role takes the colors of a built-in role, unless the program gives it a color of its own,
+so every theme draws the program::
+
+    from urwid.display import theming
+
+    theme = theming.load(name).extend({'hint': 'comment', 'alert': 'red'}, colors={'alert': '#ff5f5f'})
+    palette = theme.palette([
+        ('alert', 'light red', 'black', 'bold', '@alert,bold', '@background'),
     ])
 
 Each theme is a module of its own in the namespace package ``urwid.display.themes``,
@@ -325,14 +337,17 @@ because the package directory of urwid is where the theme modules are looked for
 
 A theme also styles syntax tokens.
 :data:`~urwid.display.theming.SYNTAX` maps the ``pygments`` token types to syntax roles,
-such as ``"keyword"``, ``"string"`` or ``"function"`` (see :data:`~urwid.display.theming.SYNTAX_ROLES`),
-and the theme gives each syntax role a color like any other role.
+such as ``"keyword"``, ``"string"`` or ``"function"`` (see :data:`~urwid.display.theming.SYNTAX_ROLES`).
+A syntax role takes the colors of a color role, named in
+:attr:`Theme.syntax_roles <urwid.display.theming.Theme.syntax_roles>`, unless the theme gives it colors of its own.
+A syntax role that the theme gives neither colors nor a color role takes the color role of
+:data:`~urwid.display.theming.DEFAULT_SYNTAX_ROLES`:
+keywords, tags and preprocessor lines blue, strings green, constants and escapes orange, and the rest text.
+So a theme of a program that shows no code gives the color roles only.
+The Monokai and Catppuccin themes name the color roles of their own code colors.
 A theme with its own code colors therefore changes the colors of those roles, not the token table.
-A theme can also record which color role a syntax role takes its color from
-(:attr:`Theme.syntax_roles <urwid.display.theming.Theme.syntax_roles>`);
-the theme's colors must then give the syntax role the colors of that role.
 A syntax role that takes the color of ``"text"``, such as ``"punctuation"`` in Monokai,
-then follows the surface the code is on, as a token styled ``"@text"`` does.
+follows the surface the code is on, as a token styled ``"@text"`` does.
 :meth:`Theme.syntax_palette() <urwid.display.theming.Theme.syntax_palette>` returns a palette entry
 for each token type it styles, named by the ``pygments`` token type tuple, such as ``("Literal", "String")``,
 and :class:`~urwid.display.theming.Highlighter` colors the text of an :class:`Edit` with a ``pygments`` lexer

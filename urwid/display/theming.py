@@ -41,6 +41,8 @@ if typing.TYPE_CHECKING:
     from urwid.util import _TagMarkup
 
 __all__ = (
+    "COLOR_ROLES",
+    "DEFAULT_SYNTAX_ROLES",
     "PACKAGE",
     "ROLES",
     "ROLE_PREFIX",
@@ -57,7 +59,8 @@ __all__ = (
 )
 
 #: The roles of syntax tokens, named after the highlight captures of tree-sitter.
-#: :data:`SYNTAX` maps the token types to them, and each theme gives them a color.
+#: :data:`SYNTAX` maps the token types to them.
+#: A theme gives them colors of their own, or they take the colors of a color role, see :attr:`Theme.syntax_roles`.
 SYNTAX_ROLES: typing.Final = (
     "keyword",
     "type",  # type and class names
@@ -79,9 +82,8 @@ SYNTAX_ROLES: typing.Final = (
 #: whatever color names urwid accepts.
 ROLE_PREFIX: typing.Final = "@"
 
-#: The roles a theme gives a color to; palette entries name a role, written after :data:`ROLE_PREFIX`,
-#: instead of a color.
-ROLES: typing.Final = (
+#: The roles every theme gives a color to: the surfaces, the text on them, and the named colors.
+COLOR_ROLES: typing.Final = (
     "background",  # the screen
     "panel",  # bars, dialogs and buttons on the background
     "selection",  # selected text, and buttons on a panel
@@ -100,7 +102,31 @@ ROLES: typing.Final = (
     "blue",
     "purple",
     "pink",
-    *SYNTAX_ROLES,
+)
+
+#: The roles of a theme; palette entries name a role, written after :data:`ROLE_PREFIX`, instead of a color.
+#: A program adds roles of its own with :meth:`Theme.extend`.
+ROLES: typing.Final = (*COLOR_ROLES, *SYNTAX_ROLES)
+
+#: Color role of each syntax role that a theme gives neither a color nor a color role of its own.
+#: Keywords, tags and preprocessor lines are blue, strings green, constants and escapes orange, and the rest text,
+#: so code stays readable in a theme of any colors, and red keeps meaning an error.
+DEFAULT_SYNTAX_ROLES: typing.Final[Mapping[str, str]] = types.MappingProxyType(
+    {
+        "keyword": "blue",
+        "type": "text",
+        "function": "text",
+        "attribute": "text",
+        "builtin": "text",
+        "constant": "orange",
+        "string": "green",
+        "escape": "orange",
+        "operator": "text",
+        "punctuation": "text",
+        "tag": "blue",
+        "label": "text",
+        "preprocessor": "blue",
+    }
 )
 
 #: A palette entry as :meth:`BaseScreen.register_palette <urwid.BaseScreen.register_palette>` takes it:
@@ -190,6 +216,7 @@ PACKAGE: typing.Final = "urwid.display.themes"
 #: the role of the text drawn on each role that is a surface for text
 _SURFACE_TEXT: typing.Final = {"background": "text", "panel": "panel_text", "selection": "selection_text"}
 _HIGH_COLOR: typing.Final = re.compile(r"#[0-9a-f]{6}")
+_EXTRA_ROLE: typing.Final = re.compile(r"[a-z][a-z0-9_]*")
 
 
 def _role(spec: str) -> str | None:
@@ -212,6 +239,7 @@ class Theme:
     so one list of entries draws the program in any theme.
     A theme without high colors, such as :mod:`urwid.display.themes.linux`, uses the 16-color fields
     of each entry on every terminal instead.
+    A program with roles of its own adds them with :meth:`extend`, and every theme then draws them.
 
     >>> from urwid.display.themes import monokai_dark
     >>> monokai_dark.THEME.palette([("status", "black", "dark green", "standout", "@background,bold", "@green")])
@@ -220,9 +248,11 @@ class Theme:
 
     #: Name of the theme for a person to read.
     name: str
-    #: ``#rrggbb`` color of each of the :data:`ROLES`, or ``None`` for a theme of the 16 basic colors only.
+    #: ``#rrggbb`` color of each role the theme gives, or ``None`` for a theme of the 16 basic colors only.
+    #: A theme gives every one of the :data:`COLOR_ROLES` and may give syntax roles, the same ones as in :attr:`basic`.
+    #: A syntax role it does not give takes the colors of a color role, see :attr:`syntax_roles`.
     colors: Mapping[str, str] | None
-    #: 16-color foreground and background of each of the :data:`ROLES`, for the syntax palette.
+    #: 16-color foreground and background of each role the theme gives, for the syntax palette.
     #: A background is one of the 8 colors every terminal has as a background.
     #: The 16-color fields of a program's own palette entries assume a black terminal background,
     #: so a light theme uses the same table as a dark one, and its syntax palette matches them.
@@ -232,29 +262,43 @@ class Theme:
     #: A token type without a style of its own takes the style of its nearest parent, see :meth:`token_attr`.
     #: :data:`SYNTAX` unless given, which styles the tokens by the :data:`SYNTAX_ROLES`.
     syntax: Mapping[tuple[str, ...], SyntaxStyle] = dataclasses.field(default_factory=lambda: SYNTAX)
-    #: Color role each syntax role takes its color from, such as ``{"punctuation": "text"}``.
-    #: Empty unless given.
-    #: The colors of a syntax role still come from :attr:`colors` and :attr:`basic`, which must give it those of
-    #: its color role.
+    #: Color role each syntax role takes its colors from, such as ``{"punctuation": "text"}``.
+    #: A syntax role that the theme gives neither colors nor a color role takes the one of
+    #: :data:`DEFAULT_SYNTAX_ROLES`.
+    #: A syntax role given both colors and a color role must have the colors of that role.
     #: A syntax role that takes the color of ``"text"`` is drawn in the text role of the surface it is on,
     #: see :meth:`syntax_palette`.
     syntax_roles: Mapping[str, str] = dataclasses.field(default_factory=dict)
+    #: Roles a program adds, each with the built-in role it takes its colors from, see :meth:`extend`.
+    extra_roles: Mapping[str, str] = dataclasses.field(default_factory=dict)
+    #: ``#rrggbb`` color the theme gives a role of :attr:`extra_roles` instead of the color of its built-in role.
+    extra_colors: Mapping[str, str] = dataclasses.field(default_factory=dict)
+    # color role of every syntax role that has one: of syntax_roles, else of DEFAULT_SYNTAX_ROLES for a role not given
+    _color_roles: Mapping[str, str] = dataclasses.field(init=False, repr=False)
 
     def __post_init__(self) -> None:
         """Check every role and color, and keep read-only copies of the mappings.
 
-        :raises ValueError: a role is missing or unknown, a color is not ``#rrggbb`` in lower case,
+        :raises ValueError: a color role is missing, a role is unknown, :attr:`colors` and :attr:`basic` give
+            different syntax roles, a color is not ``#rrggbb`` in lower case,
             a 16-color foreground is not one of the 16 basic colors,
             a 16-color background is not one of the 8 basic backgrounds,
             a syntax style names an unknown role, the background of a syntax style has settings,
             or :attr:`syntax_roles` maps a name that is not a syntax role, or to one that is not a color role,
             or to a color role whose colors differ from those the theme gives the syntax role.
+            Also when an extra role is not a lower-case name or is a built-in role, its built-in role is unknown,
+            or :attr:`extra_colors` colors a role that is not extra, or is given to a theme without high colors.
         """
         tables = {"basic": self.basic} if self.colors is None else {"colors": self.colors, "basic": self.basic}
         for field, table in tables.items():
-            if set(table) != set(ROLES):
-                raise ValueError(f"{field} of theme {self.name!r} must have the roles {ROLES}, not {sorted(table)}")
-        for role, color in (self.colors or {}).items():
+            if not set(COLOR_ROLES) <= set(table) <= set(ROLES):
+                raise ValueError(
+                    f"{field} of theme {self.name!r} must have the roles {COLOR_ROLES} and may have syntax roles, "
+                    f"not {sorted(table)}"
+                )
+        if self.colors is not None and set(self.colors) != set(self.basic):
+            raise ValueError(f"colors and basic of theme {self.name!r} give different syntax roles")
+        for role, color in {**(self.colors or {}), **self.extra_colors}.items():
             if not _HIGH_COLOR.fullmatch(color):
                 raise ValueError(f"color of {role!r} in theme {self.name!r} is not '#rrggbb': {color!r}")
         for role, (foreground, background) in self.basic.items():
@@ -269,43 +313,99 @@ class Theme:
             if style.background is not None and "," in style.background:
                 raise ValueError(f"background of {token} in theme {self.name!r} has settings: {style.background!r}")
         for syntax_role, color_role in self.syntax_roles.items():
-            if syntax_role not in SYNTAX_ROLES or color_role not in ROLES or color_role in SYNTAX_ROLES:
+            if syntax_role not in SYNTAX_ROLES or color_role not in COLOR_ROLES:
                 raise ValueError(
                     f"syntax_roles of theme {self.name!r} maps {syntax_role!r} to {color_role!r}: "
-                    "the keys are syntax roles, the values other roles"
+                    "the keys are syntax roles, the values color roles"
                 )
             for field, table in tables.items():
-                if table[syntax_role] != table[color_role]:
+                if syntax_role in table and table[syntax_role] != table[color_role]:
                     raise ValueError(
                         f"{field} of theme {self.name!r} gives {syntax_role!r} other colors than {color_role!r}, "
                         "which syntax_roles says it takes"
                     )
+        for role, built_in in self.extra_roles.items():
+            if not _EXTRA_ROLE.fullmatch(role) or role in ROLES or built_in not in ROLES:
+                raise ValueError(
+                    f"extra role {role!r} of theme {self.name!r} must be a lower-case name other than a built-in role, "
+                    f"and take the colors of a built-in role, not {built_in!r}"
+                )
+        if unknown := set(self.extra_colors) - set(self.extra_roles):
+            raise ValueError(f"extra_colors of theme {self.name!r} color roles that are not extra: {sorted(unknown)}")
+        if self.colors is None and self.extra_colors:
+            raise ValueError(f"theme {self.name!r} has no high colors, so it has no extra_colors")
+        color_roles = {role: DEFAULT_SYNTAX_ROLES[role] for role in SYNTAX_ROLES if role not in self.basic}
+        color_roles.update(self.syntax_roles)
         if self.colors is not None:
             object.__setattr__(self, "colors", types.MappingProxyType(dict(self.colors)))
         object.__setattr__(self, "basic", types.MappingProxyType(dict(self.basic)))
         object.__setattr__(self, "syntax", types.MappingProxyType(dict(self.syntax)))
         object.__setattr__(self, "syntax_roles", types.MappingProxyType(dict(self.syntax_roles)))
+        object.__setattr__(self, "extra_roles", types.MappingProxyType(dict(self.extra_roles)))
+        object.__setattr__(self, "extra_colors", types.MappingProxyType(dict(self.extra_colors)))
+        object.__setattr__(self, "_color_roles", types.MappingProxyType(color_roles))
+
+    def _given(self, role: str) -> str:
+        """Return the role whose colors the theme gives for the built-in *role*: itself, or the color role it takes."""
+        return role if role in self.basic else self._color_roles[role]
+
+    def extend(self, roles: Mapping[str, str], *, colors: Mapping[str, str] | None = None) -> Theme:
+        """Return the theme with the roles of a program added.
+
+        A palette entry names an extra role after :data:`ROLE_PREFIX`, as it names a built-in role.
+        Each extra role takes the colors of the built-in role *roles* gives it, unless *colors* gives it a color.
+        A role the theme already has as extra takes its new built-in role, and keeps an earlier color only when it
+        is not given a new built-in role.
+
+        >>> from urwid.display.themes import monokai_dark
+        >>> theme = monokai_dark.THEME.extend({"hint": "comment", "alert": "red"}, colors={"alert": "#ff0000"})
+        >>> theme.color("@hint"), theme.color("@alert,bold")
+        ('#75715e', '#ff0000,bold')
+
+        :param roles: the built-in role of each extra role
+        :param colors: ``#rrggbb`` color of extra roles, for a theme with high colors
+        :raises ValueError: an extra role is not a lower-case name or is a built-in role,
+            or the role it takes the colors of is not built in.
+            Also when *colors* names a role that is not extra, holds a color other than ``#rrggbb`` in lower case,
+            or is given to a theme without high colors.
+        """
+        kept = {role: color for role, color in self.extra_colors.items() if role not in roles}
+        return dataclasses.replace(
+            self,
+            extra_roles={**self.extra_roles, **roles},
+            extra_colors={**kept, **(colors or {})},
+        )
 
     def color(self, spec: str, *, background: bool = False) -> str:
         """Return *spec* with a role at its start replaced by the color of the role.
 
         A spec that does not start with :data:`ROLE_PREFIX`, such as ``"inherit"``, ``"yellow"`` or ``"#000000"``,
         is a color and is returned as it is.
+        An extra role, see :meth:`extend`, has the color of :attr:`extra_colors` or of its built-in role.
         A theme without high colors gives the 16-color foreground of the role,
         or its background when *background* is set.
 
         >>> from urwid.display.themes import monokai_dark
-        >>> monokai_dark.THEME.color("@cyan,bold"), monokai_dark.THEME.color("yellow")
-        ('#66d9ef,bold', 'yellow')
+        >>> (
+        ...     monokai_dark.THEME.color("@cyan,bold"),
+        ...     monokai_dark.THEME.color("@keyword"),
+        ...     monokai_dark.THEME.color("yellow"),
+        ... )
+        ('#66d9ef,bold', '#f92672', 'yellow')
 
-        :raises ValueError: *spec* starts with :data:`ROLE_PREFIX` but names none of the :data:`ROLES`.
+        :raises ValueError: *spec* starts with :data:`ROLE_PREFIX` but names none of the :data:`ROLES`
+            and none of the :attr:`extra_roles`.
         """
-        role = _role(spec)
-        if role is None:
-            if spec.startswith(ROLE_PREFIX):
-                raise ValueError(f"unknown role in {spec!r}; the roles are {', '.join(ROLES)}")
+        if not spec.startswith(ROLE_PREFIX):
             return spec
-        _role_name, comma, settings = spec.partition(",")
+        name, comma, settings = spec.partition(",")
+        role = name.removeprefix(ROLE_PREFIX)
+        if role in self.extra_colors:
+            return self.extra_colors[role] + comma + settings
+        role = self.extra_roles.get(role, role)
+        if role not in ROLES:
+            raise ValueError(f"unknown role in {spec!r}; the roles are {', '.join((*ROLES, *self.extra_roles))}")
+        role = self._given(role)
         if self.colors is None:
             basic = self.basic[role]
             return (basic.background if background else basic.foreground) + comma + settings
@@ -337,31 +437,34 @@ class Theme:
 
         A token styled ``"@text"`` without a background of its own is drawn in the text role of *background*,
         such as ``"@panel_text"`` on ``"@panel"``.
-        So is a token styled with a syntax role that :attr:`syntax_roles` maps to ``"text"``.
+        So is a token styled with a syntax role that takes the color of ``"text"``, see :attr:`syntax_roles`.
+        An extra role as *background* counts as the built-in role it takes its colors from.
 
         :param background: role of the background of a token without a background of its own,
             the background of the text the tokens are drawn in.
-        :raises ValueError: *background* is not one of the roles, written after :data:`ROLE_PREFIX` such as
-            ``"@panel"``, or has settings after a comma.
+        :raises ValueError: *background* is not one of the roles or of the :attr:`extra_roles`,
+            written after :data:`ROLE_PREFIX` such as ``"@panel"``, or has settings after a comma.
         """
-        background_role = _role(background)
-        if background_role is None or "," in background:
+        name = background.removeprefix(ROLE_PREFIX)
+        surface = self.extra_roles.get(name, name)
+        if not background.startswith(ROLE_PREFIX) or "," in background or surface not in ROLES:
             raise ValueError(f"not a role: {background!r}")
         entries: list[PaletteEntry] = []
         for token, (style_foreground, token_background, mono) in self.syntax.items():
             role = typing.cast("str", _role(style_foreground))
             _role_spec, comma, settings = style_foreground.partition(",")
-            if token_background is None and "text" in {role, self.syntax_roles.get(role)}:
-                role = _SURFACE_TEXT.get(background_role, role)
-            back = typing.cast("str", _role(token_background)) if token_background else background_role
+            if token_background is None and "text" in {role, self._color_roles.get(role)}:
+                role = _SURFACE_TEXT.get(surface, role)
+            back = typing.cast("str", _role(token_background)) if token_background else surface
+            high_back = token_background or background
             entries.append(
                 (
                     token,
-                    self.basic[role].foreground + comma + settings,
-                    self.basic[back].background,
+                    self.basic[self._given(role)].foreground + comma + settings,
+                    self.basic[self._given(back)].background,
                     mono,
                     self.color(ROLE_PREFIX + role + comma + settings),
-                    self.color(ROLE_PREFIX + back, background=True),
+                    self.color(high_back, background=True),
                 )
             )
         return entries

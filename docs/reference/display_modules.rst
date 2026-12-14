@@ -148,11 +148,16 @@ Themes
 
 .. autodata:: PACKAGE
 
+.. autodata:: COLOR_ROLES
+
 .. autodata:: ROLES
 
 .. autodata:: ROLE_PREFIX
 
 .. autodata:: SYNTAX_ROLES
+
+.. autodata:: DEFAULT_SYNTAX_ROLES
+   :no-value:
 
 .. autodata:: SYNTAX
    :no-value:
@@ -160,7 +165,8 @@ Themes
 .. autodata:: PaletteEntry
 
 .. autoclass:: Theme
-   :members: name, colors, basic, syntax, color, palette, syntax_palette, token_attr
+   :members: name, colors, basic, syntax, syntax_roles, extra_roles, extra_colors, extend, color, palette,
+      syntax_palette, token_attr
 
 .. autoclass:: BasicColors
 
