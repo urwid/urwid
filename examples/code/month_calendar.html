@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+
+<html lang="en" data-content_root="../../">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+    <title>month_calendar.py &#8212; Urwid 5.3.0</title>
+    <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=03e43079" />
+    <link rel="stylesheet" type="text/css" href="../../_static/classic.css?v=65f223dd" />
+    <link rel="stylesheet" type="text/css" href="../../_static/urwid_theme.css?v=de5f08c4" />
+    
+    <script src="../../_static/documentation_options.js?v=5c0b1849"></script>
+    <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    
+    <link rel="canonical" href="https://urwid.org/examples/code/month_calendar.html" />
+    <link rel="index" title="Index" href="../../genindex.html" />
+    <link rel="search" title="Search" href="../../search.html" />
+    <link rel="next" title="less.py" href="less.html" />
+    <link rel="prev" title="edit.py" href="edit.html" /> 
+  </head><body>
+    <div class="related" role="navigation" aria-label="Related">
+      <h3>Navigation</h3>
+      <ul>
+        <li class="right" style="margin-right: 10px">
+          <a href="../../genindex.html" title="General Index"
+             accesskey="I">index</a></li>
+        <li class="right" >
+          <a href="less.html" title="less.py"
+             accesskey="N">next</a> |</li>
+        <li class="right" >
+          <a href="edit.html" title="edit.py"
+             accesskey="P">previous</a> |</li>
+        <li class="nav-item nav-item-0"><a href="../../index.html">Urwid 5.3.0</a> &#187;</li>
+          <li class="nav-item nav-item-1"><a href="../index.html" accesskey="U">Example Programs</a> &#187;</li>
+        <li class="nav-item nav-item-this"><a href="">month_calendar.py</a></li> 
+      </ul>
+    </div>  
+
+    <div class="document">
+      <div class="documentwrapper">
+        <div class="bodywrapper">
+          <div class="body" role="main">
+            
+  <section id="month-calendar-py">
+<h1>month_calendar.py<a class="headerlink" href="#month-calendar-py" title="Link to this heading">¶</a></h1>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="linenos">  1</span><span class="ch">#!/usr/bin/env python3</span>
+<span class="linenos">  2</span><span class="c1">#</span>
+<span class="linenos">  3</span><span class="c1"># Urwid example: the current month as a table of big dates</span>
+<span class="linenos">  4</span><span class="c1">#    Copyright (C) 2026 Urwid developers</span>
+<span class="linenos">  5</span><span class="c1">#</span>
+<span class="linenos">  6</span><span class="c1">#    This library is free software; you can redistribute it and/or</span>
+<span class="linenos">  7</span><span class="c1">#    modify it under the terms of the GNU Lesser General Public</span>
+<span class="linenos">  8</span><span class="c1">#    License as published by the Free Software Foundation; either</span>
+<span class="linenos">  9</span><span class="c1">#    version 2.1 of the License, or (at your option) any later version.</span>
+<span class="linenos"> 10</span><span class="c1">#</span>
+<span class="linenos"> 11</span><span class="c1">#    This library is distributed in the hope that it will be useful,</span>
+<span class="linenos"> 12</span><span class="c1">#    but WITHOUT ANY WARRANTY; without even the implied warranty of</span>
+<span class="linenos"> 13</span><span class="c1">#    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU</span>
+<span class="linenos"> 14</span><span class="c1">#    Lesser General Public License for more details.</span>
+<span class="linenos"> 15</span><span class="c1">#</span>
+<span class="linenos"> 16</span><span class="c1">#    You should have received a copy of the GNU Lesser General Public</span>
+<span class="linenos"> 17</span><span class="c1">#    License along with this library; if not, write to the Free Software</span>
+<span class="linenos"> 18</span><span class="c1">#    Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA</span>
+<span class="linenos"> 19</span><span class="c1">#</span>
+<span class="linenos"> 20</span><span class="c1"># Urwid web site: https://urwid.org/</span>
+<span class="linenos"> 21</span><span class="c1">#</span>
+<span class="linenos"> 22</span><span class="c1"># /// script</span>
+<span class="linenos"> 23</span><span class="c1"># requires-python = "&gt;=3.11"</span>
+<span class="linenos"> 24</span><span class="c1"># dependencies = [</span>
+<span class="linenos"> 25</span><span class="c1">#     "urwid&gt;=5.3",</span>
+<span class="linenos"> 26</span><span class="c1">#     "babel&gt;=2.18",</span>
+<span class="linenos"> 27</span><span class="c1"># ]</span>
+<span class="linenos"> 28</span><span class="c1"># ///</span>
+<span class="linenos"> 29</span><span class="sd">"""Example: the current month as a table of big dates, with a clock beside it.</span>
+<span class="linenos"> 30</span>
+<span class="linenos"> 31</span><span class="sd">It is not a working calendar: it shows how a :class:`urwid.Table` lays out cells and scrolls them.</span>
+<span class="linenos"> 32</span>
+<span class="linenos"> 33</span><span class="sd">- Every date is a :class:`urwid.BigText` cell; the column headers are the names of the weekdays.</span>
+<span class="linenos"> 34</span><span class="sd">- The first column holds the week numbers and stays in place while the dates scroll sideways</span>
+<span class="linenos"> 35</span><span class="sd">  (``frozen_columns=1``).</span>
+<span class="linenos"> 36</span><span class="sd">- Today has its own colour, and the dates before it are dimmed.</span>
+<span class="linenos"> 37</span><span class="sd">- Six weeks of three-row dates, the header and the title need 20 rows, and the table with the panel about 78 columns,</span>
+<span class="linenos"> 38</span><span class="sd">  so on a smaller terminal the table scrolls, with a scroll bar for each direction that overflows.</span>
+<span class="linenos"> 39</span><span class="sd">- On the right are the time, a check box that shows or hides the week numbers, and an Exit button.</span>
+<span class="linenos"> 40</span><span class="sd">  :kbd:`q` or :kbd:`Q` exits as well.</span>
+<span class="linenos"> 41</span>
+<span class="linenos"> 42</span><span class="sd">The arrows move between the dates; :kbd:`right` past the last date, and the mouse, reach the panel on the right.</span>
+<span class="linenos"> 43</span>
+<span class="linenos"> 44</span><span class="sd">The first day of the week, the week numbers and the names follow the locale of the environment (``LC_TIME``)</span>
+<span class="linenos"> 45</span><span class="sd">when ``babel`` is installed.</span>
+<span class="linenos"> 46</span><span class="sd">Without it, the names come from the C library's locale, the week starts on Monday and its number is the ISO week.</span>
+<span class="linenos"> 47</span><span class="sd">The month and today are fixed at start.</span>
+<span class="linenos"> 48</span><span class="sd">"""</span>
+<span class="linenos"> 49</span>
+<span class="linenos"> 50</span><span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
+<span class="linenos"> 51</span>
+<span class="linenos"> 52</span><span class="kn">import</span><span class="w"> </span><span class="nn">calendar</span>
+<span class="linenos"> 53</span><span class="kn">import</span><span class="w"> </span><span class="nn">contextlib</span>
+<span class="linenos"> 54</span><span class="kn">import</span><span class="w"> </span><span class="nn">dataclasses</span>
+<span class="linenos"> 55</span><span class="kn">import</span><span class="w"> </span><span class="nn">datetime</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">dt</span>
+<span class="linenos"> 56</span><span class="kn">import</span><span class="w"> </span><span class="nn">locale</span>
+<span class="linenos"> 57</span><span class="kn">import</span><span class="w"> </span><span class="nn">typing</span>
+<span class="linenos"> 58</span>
+<span class="linenos"> 59</span><span class="kn">import</span><span class="w"> </span><span class="nn">urwid</span>
+<span class="linenos"> 60</span><span class="kn">from</span><span class="w"> </span><span class="nn">urwid.display.themes</span><span class="w"> </span><span class="kn">import</span> <span class="n">monokai_dark</span>
+<span class="linenos"> 61</span>
+<span class="linenos"> 62</span><span class="k">if</span> <span class="n">typing</span><span class="o">.</span><span class="n">TYPE_CHECKING</span><span class="p">:</span>
+<span class="linenos"> 63</span>    <span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Sequence</span>
+<span class="linenos"> 64</span>
+<span class="linenos"> 65</span><span class="c1"># The dark Monokai theme: (name, 16-color fg, 16-color bg, monochrome settings, foreground role, background role).</span>
+<span class="linenos"> 66</span><span class="n">PALETTE</span><span class="p">:</span> <span class="n">typing</span><span class="o">.</span><span class="n">Final</span> <span class="o">=</span> <span class="n">monokai_dark</span><span class="o">.</span><span class="n">THEME</span><span class="o">.</span><span class="n">palette</span><span class="p">(</span>
+<span class="linenos"> 67</span>    <span class="p">[</span>
+<span class="linenos"> 68</span>        <span class="p">(</span><span class="s2">"body"</span><span class="p">,</span> <span class="s2">"light gray"</span><span class="p">,</span> <span class="s2">"black"</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="s2">"@text"</span><span class="p">,</span> <span class="s2">"@background"</span><span class="p">),</span>
+<span class="linenos"> 69</span>        <span class="p">(</span><span class="s2">"title"</span><span class="p">,</span> <span class="s2">"yellow,bold"</span><span class="p">,</span> <span class="s2">"black"</span><span class="p">,</span> <span class="s2">"bold"</span><span class="p">,</span> <span class="s2">"@yellow,bold"</span><span class="p">,</span> <span class="s2">"@background"</span><span class="p">),</span>
+<span class="linenos"> 70</span>        <span class="p">(</span><span class="s2">"header"</span><span class="p">,</span> <span class="s2">"black"</span><span class="p">,</span> <span class="s2">"dark green"</span><span class="p">,</span> <span class="s2">"standout"</span><span class="p">,</span> <span class="s2">"@background"</span><span class="p">,</span> <span class="s2">"@green"</span><span class="p">),</span>
+<span class="linenos"> 71</span>        <span class="p">(</span><span class="s2">"week"</span><span class="p">,</span> <span class="s2">"light cyan"</span><span class="p">,</span> <span class="s2">"black"</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="s2">"@cyan"</span><span class="p">,</span> <span class="s2">"@background"</span><span class="p">),</span>
+<span class="linenos"> 72</span>        <span class="p">(</span><span class="s2">"past"</span><span class="p">,</span> <span class="s2">"dark gray"</span><span class="p">,</span> <span class="s2">"black"</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="s2">"@comment"</span><span class="p">,</span> <span class="s2">"@background"</span><span class="p">),</span>
+<span class="linenos"> 73</span>        <span class="p">(</span><span class="s2">"past focus"</span><span class="p">,</span> <span class="s2">"black"</span><span class="p">,</span> <span class="s2">"dark cyan"</span><span class="p">,</span> <span class="s2">"standout"</span><span class="p">,</span> <span class="s2">"@background"</span><span class="p">,</span> <span class="s2">"@cyan"</span><span class="p">),</span>
+<span class="linenos"> 74</span>        <span class="p">(</span><span class="s2">"today"</span><span class="p">,</span> <span class="s2">"white,bold"</span><span class="p">,</span> <span class="s2">"dark red"</span><span class="p">,</span> <span class="s2">"bold"</span><span class="p">,</span> <span class="s2">"@background,bold"</span><span class="p">,</span> <span class="s2">"@red"</span><span class="p">),</span>
+<span class="linenos"> 75</span>        <span class="p">(</span><span class="s2">"today focus"</span><span class="p">,</span> <span class="s2">"dark red,bold"</span><span class="p">,</span> <span class="s2">"dark cyan"</span><span class="p">,</span> <span class="s2">"bold,standout"</span><span class="p">,</span> <span class="s2">"@red,bold"</span><span class="p">,</span> <span class="s2">"@cyan"</span><span class="p">),</span>
+<span class="linenos"> 76</span>        <span class="p">(</span><span class="s2">"future"</span><span class="p">,</span> <span class="s2">"light gray"</span><span class="p">,</span> <span class="s2">"black"</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="s2">"@text"</span><span class="p">,</span> <span class="s2">"@background"</span><span class="p">),</span>
+<span class="linenos"> 77</span>        <span class="p">(</span><span class="s2">"future focus"</span><span class="p">,</span> <span class="s2">"black,bold"</span><span class="p">,</span> <span class="s2">"dark cyan"</span><span class="p">,</span> <span class="s2">"bold,standout"</span><span class="p">,</span> <span class="s2">"@background,bold"</span><span class="p">,</span> <span class="s2">"@cyan"</span><span class="p">),</span>
+<span class="linenos"> 78</span>        <span class="p">(</span><span class="s2">"clock"</span><span class="p">,</span> <span class="s2">"light green,bold"</span><span class="p">,</span> <span class="s2">"black"</span><span class="p">,</span> <span class="s2">"bold"</span><span class="p">,</span> <span class="s2">"@green,bold"</span><span class="p">,</span> <span class="s2">"@background"</span><span class="p">),</span>
+<span class="linenos"> 79</span>        <span class="p">(</span><span class="s2">"button"</span><span class="p">,</span> <span class="s2">"light gray"</span><span class="p">,</span> <span class="s2">"black"</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="s2">"@panel_text"</span><span class="p">,</span> <span class="s2">"@panel"</span><span class="p">),</span>
+<span class="linenos"> 80</span>        <span class="p">(</span><span class="s2">"button focus"</span><span class="p">,</span> <span class="s2">"black"</span><span class="p">,</span> <span class="s2">"dark cyan"</span><span class="p">,</span> <span class="s2">"standout"</span><span class="p">,</span> <span class="s2">"@background"</span><span class="p">,</span> <span class="s2">"@cyan"</span><span class="p">),</span>
+<span class="linenos"> 81</span>    <span class="p">]</span>
+<span class="linenos"> 82</span><span class="p">)</span>
+<span class="linenos"> 83</span><span class="c1">#: The width of the panel on the right of the table.</span>
+<span class="linenos"> 84</span><span class="n">PANEL_WIDTH</span><span class="p">:</span> <span class="n">typing</span><span class="o">.</span><span class="n">Final</span> <span class="o">=</span> <span class="mi">18</span>
+<span class="linenos"> 85</span>
+<span class="linenos"> 86</span>
+<span class="linenos"> 87</span><span class="nd">@dataclasses</span><span class="o">.</span><span class="n">dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">slots</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">weakref_slot</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="linenos"> 88</span><span class="k">class</span><span class="w"> </span><span class="nc">CalendarNames</span><span class="p">:</span>
+<span class="linenos"> 89</span><span class="w">    </span><span class="sd">"""How the calendar orders, numbers and names days and weeks."""</span>
+<span class="linenos"> 90</span>
+<span class="linenos"> 91</span>    <span class="c1">#: The first day of the week: 0 is Monday, as in the :mod:`calendar` module.</span>
+<span class="linenos"> 92</span>    <span class="n">first_weekday</span><span class="p">:</span> <span class="nb">int</span>
+<span class="linenos"> 93</span>    <span class="c1">#: The short names of the weekdays, Monday first.</span>
+<span class="linenos"> 94</span>    <span class="n">day_names</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span>
+<span class="linenos"> 95</span>    <span class="n">week_number</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">dt</span><span class="o">.</span><span class="n">date</span><span class="p">],</span> <span class="nb">int</span><span class="p">]</span>
+<span class="linenos"> 96</span>    <span class="n">month_title</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">dt</span><span class="o">.</span><span class="n">date</span><span class="p">],</span> <span class="nb">str</span><span class="p">]</span>
+<span class="linenos"> 97</span>    <span class="n">clock_text</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">dt</span><span class="o">.</span><span class="n">datetime</span><span class="p">],</span> <span class="nb">str</span><span class="p">]</span>
+<span class="linenos"> 98</span>
+<span class="linenos"> 99</span>
+<span class="linenos">100</span><span class="k">def</span><span class="w"> </span><span class="nf">system_names</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="n">CalendarNames</span><span class="p">:</span>
+<span class="linenos">101</span><span class="w">    </span><span class="sd">"""Return the names of the C library's locale, with weeks from Monday numbered as ISO weeks."""</span>
+<span class="linenos">102</span>    <span class="k">return</span> <span class="n">CalendarNames</span><span class="p">(</span>
+<span class="linenos">103</span>        <span class="n">first_weekday</span><span class="o">=</span><span class="n">calendar</span><span class="o">.</span><span class="n">MONDAY</span><span class="p">,</span>
+<span class="linenos">104</span>        <span class="n">day_names</span><span class="o">=</span><span class="nb">tuple</span><span class="p">(</span><span class="n">calendar</span><span class="o">.</span><span class="n">day_abbr</span><span class="p">),</span>
+<span class="linenos">105</span>        <span class="n">week_number</span><span class="o">=</span><span class="k">lambda</span> <span class="n">day</span><span class="p">:</span> <span class="n">day</span><span class="o">.</span><span class="n">isocalendar</span><span class="p">()</span><span class="o">.</span><span class="n">week</span><span class="p">,</span>
+<span class="linenos">106</span>        <span class="n">month_title</span><span class="o">=</span><span class="k">lambda</span> <span class="n">day</span><span class="p">:</span> <span class="n">day</span><span class="o">.</span><span class="n">strftime</span><span class="p">(</span><span class="s2">"%B %Y"</span><span class="p">),</span>
+<span class="linenos">107</span>        <span class="n">clock_text</span><span class="o">=</span><span class="k">lambda</span> <span class="n">now</span><span class="p">:</span> <span class="n">now</span><span class="o">.</span><span class="n">strftime</span><span class="p">(</span><span class="s2">"</span><span class="si">%X</span><span class="s2">"</span><span class="p">),</span>
+<span class="linenos">108</span>    <span class="p">)</span>
+<span class="linenos">109</span>
+<span class="linenos">110</span>
+<span class="linenos">111</span><span class="k">def</span><span class="w"> </span><span class="nf">babel_names</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">CalendarNames</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="linenos">112</span><span class="w">    </span><span class="sd">"""Return the names of the locale *name*, such as ``"de_DE"``, from ``babel``.</span>
+<span class="linenos">113</span>
+<span class="linenos">114</span><span class="sd">    :returns: ``None`` for the C locale (*name* ``None``), and when ``babel`` is not installed or does not know</span>
+<span class="linenos">115</span><span class="sd">        the locale.</span>
+<span class="linenos">116</span><span class="sd">    """</span>
+<span class="linenos">117</span>    <span class="k">if</span> <span class="n">name</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+<span class="linenos">118</span>        <span class="k">return</span> <span class="kc">None</span>
+<span class="linenos">119</span>    <span class="k">try</span><span class="p">:</span>
+<span class="linenos">120</span>        <span class="kn">import</span><span class="w"> </span><span class="nn">babel</span>  <span class="c1"># pylint: disable=import-outside-toplevel</span>
+<span class="linenos">121</span>        <span class="kn">import</span><span class="w"> </span><span class="nn">babel.dates</span>  <span class="c1"># pylint: disable=import-outside-toplevel</span>
+<span class="linenos">122</span>    <span class="k">except</span> <span class="ne">ImportError</span><span class="p">:</span>
+<span class="linenos">123</span>        <span class="k">return</span> <span class="kc">None</span>
+<span class="linenos">124</span>    <span class="k">try</span><span class="p">:</span>
+<span class="linenos">125</span>        <span class="n">known</span> <span class="o">=</span> <span class="n">babel</span><span class="o">.</span><span class="n">Locale</span><span class="o">.</span><span class="n">parse</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
+<span class="linenos">126</span>    <span class="k">except</span> <span class="p">(</span><span class="n">babel</span><span class="o">.</span><span class="n">UnknownLocaleError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">):</span>
+<span class="linenos">127</span>        <span class="k">return</span> <span class="kc">None</span>
+<span class="linenos">128</span>    <span class="n">days</span> <span class="o">=</span> <span class="n">known</span><span class="o">.</span><span class="n">days</span><span class="p">[</span><span class="s2">"format"</span><span class="p">][</span><span class="s2">"abbreviated"</span><span class="p">]</span>
+<span class="linenos">129</span>    <span class="k">return</span> <span class="n">CalendarNames</span><span class="p">(</span>
+<span class="linenos">130</span>        <span class="n">first_weekday</span><span class="o">=</span><span class="n">known</span><span class="o">.</span><span class="n">first_week_day</span><span class="p">,</span>
+<span class="linenos">131</span>        <span class="n">day_names</span><span class="o">=</span><span class="nb">tuple</span><span class="p">(</span><span class="n">days</span><span class="p">[</span><span class="n">weekday</span><span class="p">]</span> <span class="k">for</span> <span class="n">weekday</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">7</span><span class="p">)),</span>
+<span class="linenos">132</span>        <span class="n">week_number</span><span class="o">=</span><span class="k">lambda</span> <span class="n">day</span><span class="p">:</span> <span class="nb">int</span><span class="p">(</span><span class="n">babel</span><span class="o">.</span><span class="n">dates</span><span class="o">.</span><span class="n">format_date</span><span class="p">(</span><span class="n">day</span><span class="p">,</span> <span class="s2">"w"</span><span class="p">,</span> <span class="n">locale</span><span class="o">=</span><span class="n">known</span><span class="p">)),</span>
+<span class="linenos">133</span>        <span class="n">month_title</span><span class="o">=</span><span class="k">lambda</span> <span class="n">day</span><span class="p">:</span> <span class="n">babel</span><span class="o">.</span><span class="n">dates</span><span class="o">.</span><span class="n">format_date</span><span class="p">(</span><span class="n">day</span><span class="p">,</span> <span class="s2">"LLLL y"</span><span class="p">,</span> <span class="n">locale</span><span class="o">=</span><span class="n">known</span><span class="p">),</span>
+<span class="linenos">134</span>        <span class="n">clock_text</span><span class="o">=</span><span class="k">lambda</span> <span class="n">now</span><span class="p">:</span> <span class="n">babel</span><span class="o">.</span><span class="n">dates</span><span class="o">.</span><span class="n">format_time</span><span class="p">(</span><span class="n">now</span><span class="p">,</span> <span class="s2">"medium"</span><span class="p">,</span> <span class="n">locale</span><span class="o">=</span><span class="n">known</span><span class="p">),</span>
+<span class="linenos">135</span>    <span class="p">)</span>
+<span class="linenos">136</span>
+<span class="linenos">137</span>
+<span class="linenos">138</span><span class="k">class</span><span class="w"> </span><span class="nc">DayCell</span><span class="p">(</span><span class="n">urwid</span><span class="o">.</span><span class="n">WidgetWrap</span><span class="p">[</span><span class="n">urwid</span><span class="o">.</span><span class="n">BigText</span><span class="p">]):</span>
+<span class="linenos">139</span><span class="w">    </span><span class="sd">"""A date in big digits that takes the focus, so that the arrows move between the dates."""</span>
+<span class="linenos">140</span>
+<span class="linenos">141</span>    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">day</span><span class="p">:</span> <span class="n">dt</span><span class="o">.</span><span class="n">date</span><span class="p">,</span> <span class="n">font</span><span class="p">:</span> <span class="n">urwid</span><span class="o">.</span><span class="n">Font</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="linenos">142</span><span class="w">        </span><span class="sd">"""Draw the day of the month of *day* in *font*."""</span>
+<span class="linenos">143</span>        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">urwid</span><span class="o">.</span><span class="n">BigText</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">day</span><span class="o">.</span><span class="n">day</span><span class="p">),</span> <span class="n">font</span><span class="p">))</span>
+<span class="linenos">144</span>        <span class="bp">self</span><span class="o">.</span><span class="n">day</span> <span class="o">=</span> <span class="n">day</span>
+<span class="linenos">145</span>
+<span class="linenos">146</span>    <span class="k">def</span><span class="w"> </span><span class="nf">selectable</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="linenos">147</span><span class="w">        </span><span class="sd">"""Return ``True``: a date takes the focus."""</span>
+<span class="linenos">148</span>        <span class="k">return</span> <span class="kc">True</span>
+<span class="linenos">149</span>
+<span class="linenos">150</span>    <span class="k">def</span><span class="w"> </span><span class="nf">keypress</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">size</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[()],</span> <span class="n">key</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>  <span class="c1"># type: ignore[override]</span>
+<span class="linenos">151</span><span class="w">        </span><span class="sd">"""Return every key, for the table to move the focus."""</span>
+<span class="linenos">152</span>        <span class="k">return</span> <span class="n">key</span>
+<span class="linenos">153</span>
+<span class="linenos">154</span>
+<span class="linenos">155</span><span class="k">class</span><span class="w"> </span><span class="nc">CalendarApp</span><span class="p">:</span>
+<span class="linenos">156</span><span class="w">    </span><span class="sd">"""The month table, and the clock, the week numbers check box and the Exit button beside it."""</span>
+<span class="linenos">157</span>
+<span class="linenos">158</span>    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
+<span class="linenos">159</span>        <span class="bp">self</span><span class="p">,</span>
+<span class="linenos">160</span>        <span class="n">today</span><span class="p">:</span> <span class="n">dt</span><span class="o">.</span><span class="n">date</span><span class="p">,</span>
+<span class="linenos">161</span>        <span class="n">names</span><span class="p">:</span> <span class="n">CalendarNames</span><span class="p">,</span>
+<span class="linenos">162</span>        <span class="o">*</span><span class="p">,</span>
+<span class="linenos">163</span>        <span class="n">clock</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[],</span> <span class="n">dt</span><span class="o">.</span><span class="n">datetime</span><span class="p">],</span>
+<span class="linenos">164</span>    <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="linenos">165</span><span class="w">        </span><span class="sd">"""Build the month of *today* with *names*; *clock* returns the time the clock shows."""</span>
+<span class="linenos">166</span>        <span class="bp">self</span><span class="o">.</span><span class="n">names</span> <span class="o">=</span> <span class="n">names</span>
+<span class="linenos">167</span>        <span class="bp">self</span><span class="o">.</span><span class="n">clock</span> <span class="o">=</span> <span class="n">clock</span>
+<span class="linenos">168</span>        <span class="n">font</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">Thin3x3Font</span><span class="p">()</span>
+<span class="linenos">169</span>        <span class="n">weeks</span> <span class="o">=</span> <span class="n">calendar</span><span class="o">.</span><span class="n">Calendar</span><span class="p">(</span><span class="n">names</span><span class="o">.</span><span class="n">first_weekday</span><span class="p">)</span><span class="o">.</span><span class="n">monthdatescalendar</span><span class="p">(</span><span class="n">today</span><span class="o">.</span><span class="n">year</span><span class="p">,</span> <span class="n">today</span><span class="o">.</span><span class="n">month</span><span class="p">)</span>
+<span class="linenos">170</span>        <span class="n">columns</span> <span class="o">=</span> <span class="p">[</span><span class="n">urwid</span><span class="o">.</span><span class="n">TableColumn</span><span class="p">(</span><span class="s2">""</span><span class="p">,</span> <span class="n">align</span><span class="o">=</span><span class="n">urwid</span><span class="o">.</span><span class="n">RIGHT</span><span class="p">)]</span>
+<span class="linenos">171</span>        <span class="n">columns</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span>
+<span class="linenos">172</span>            <span class="n">urwid</span><span class="o">.</span><span class="n">TableColumn</span><span class="p">(</span><span class="n">names</span><span class="o">.</span><span class="n">day_names</span><span class="p">[(</span><span class="n">names</span><span class="o">.</span><span class="n">first_weekday</span> <span class="o">+</span> <span class="n">offset</span><span class="p">)</span> <span class="o">%</span> <span class="mi">7</span><span class="p">],</span> <span class="n">align</span><span class="o">=</span><span class="n">urwid</span><span class="o">.</span><span class="n">RIGHT</span><span class="p">)</span>
+<span class="linenos">173</span>            <span class="k">for</span> <span class="n">offset</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">7</span><span class="p">)</span>
+<span class="linenos">174</span>        <span class="p">)</span>
+<span class="linenos">175</span>        <span class="bp">self</span><span class="o">.</span><span class="n">table</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">Table</span><span class="p">(</span>
+<span class="linenos">176</span>            <span class="n">columns</span><span class="p">,</span>
+<span class="linenos">177</span>            <span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">week_row</span><span class="p">(</span><span class="n">week</span><span class="p">,</span> <span class="n">today</span><span class="p">,</span> <span class="n">font</span><span class="p">)</span> <span class="k">for</span> <span class="n">week</span> <span class="ow">in</span> <span class="n">weeks</span><span class="p">],</span>
+<span class="linenos">178</span>            <span class="n">header_attr</span><span class="o">=</span><span class="s2">"header"</span><span class="p">,</span>
+<span class="linenos">179</span>            <span class="n">dividechars</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
+<span class="linenos">180</span>            <span class="n">scrollbar</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+<span class="linenos">181</span>            <span class="n">overflow</span><span class="o">=</span><span class="s2">"scroll"</span><span class="p">,</span>
+<span class="linenos">182</span>            <span class="n">overflow_scrollbar</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+<span class="linenos">183</span>            <span class="n">frozen_columns</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
+<span class="linenos">184</span>        <span class="p">)</span>
+<span class="linenos">185</span>        <span class="n">row</span> <span class="o">=</span> <span class="nb">next</span><span class="p">(</span><span class="n">index</span> <span class="k">for</span> <span class="n">index</span><span class="p">,</span> <span class="n">week</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">weeks</span><span class="p">)</span> <span class="k">if</span> <span class="n">today</span> <span class="ow">in</span> <span class="n">week</span><span class="p">)</span>
+<span class="linenos">186</span>        <span class="bp">self</span><span class="o">.</span><span class="n">table</span><span class="o">.</span><span class="n">focus_position</span> <span class="o">=</span> <span class="n">row</span>
+<span class="linenos">187</span>        <span class="bp">self</span><span class="o">.</span><span class="n">table</span><span class="o">.</span><span class="n">body</span><span class="p">[</span><span class="n">row</span><span class="p">]</span><span class="o">.</span><span class="n">focus_position</span> <span class="o">=</span> <span class="mi">1</span> <span class="o">+</span> <span class="n">weeks</span><span class="p">[</span><span class="n">row</span><span class="p">]</span><span class="o">.</span><span class="n">index</span><span class="p">(</span><span class="n">today</span><span class="p">)</span>
+<span class="linenos">188</span>
+<span class="linenos">189</span>        <span class="bp">self</span><span class="o">.</span><span class="n">clock_text</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">Text</span><span class="p">(</span><span class="s2">""</span><span class="p">,</span> <span class="n">align</span><span class="o">=</span><span class="n">urwid</span><span class="o">.</span><span class="n">CENTER</span><span class="p">)</span>
+<span class="linenos">190</span>        <span class="bp">self</span><span class="o">.</span><span class="n">week_box</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">CheckBox</span><span class="p">(</span><span class="s2">"Week numbers"</span><span class="p">,</span> <span class="n">state</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="linenos">191</span>        <span class="n">urwid</span><span class="o">.</span><span class="n">connect_signal</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">week_box</span><span class="p">,</span> <span class="s2">"change"</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">show_weeks</span><span class="p">)</span>
+<span class="linenos">192</span>        <span class="n">exit_button</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">Button</span><span class="p">(</span><span class="s2">"Exit"</span><span class="p">,</span> <span class="n">on_press</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">exit</span><span class="p">)</span>
+<span class="linenos">193</span>        <span class="n">panel</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">Pile</span><span class="p">(</span>
+<span class="linenos">194</span>            <span class="p">[</span>
+<span class="linenos">195</span>                <span class="p">(</span><span class="n">urwid</span><span class="o">.</span><span class="n">PACK</span><span class="p">,</span> <span class="n">urwid</span><span class="o">.</span><span class="n">AttrMap</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">clock_text</span><span class="p">,</span> <span class="s2">"clock"</span><span class="p">)),</span>
+<span class="linenos">196</span>                <span class="p">(</span><span class="n">urwid</span><span class="o">.</span><span class="n">PACK</span><span class="p">,</span> <span class="n">urwid</span><span class="o">.</span><span class="n">Divider</span><span class="p">()),</span>
+<span class="linenos">197</span>                <span class="p">(</span><span class="n">urwid</span><span class="o">.</span><span class="n">PACK</span><span class="p">,</span> <span class="n">urwid</span><span class="o">.</span><span class="n">AttrMap</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">week_box</span><span class="p">,</span> <span class="s2">"button"</span><span class="p">,</span> <span class="s2">"button focus"</span><span class="p">)),</span>
+<span class="linenos">198</span>                <span class="n">urwid</span><span class="o">.</span><span class="n">SolidFill</span><span class="p">(</span><span class="s2">" "</span><span class="p">),</span>
+<span class="linenos">199</span>                <span class="p">(</span><span class="n">urwid</span><span class="o">.</span><span class="n">PACK</span><span class="p">,</span> <span class="n">urwid</span><span class="o">.</span><span class="n">AttrMap</span><span class="p">(</span><span class="n">exit_button</span><span class="p">,</span> <span class="s2">"button"</span><span class="p">,</span> <span class="s2">"button focus"</span><span class="p">)),</span>
+<span class="linenos">200</span>            <span class="p">]</span>
+<span class="linenos">201</span>        <span class="p">)</span>
+<span class="linenos">202</span>        <span class="n">title</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">AttrMap</span><span class="p">(</span><span class="n">urwid</span><span class="o">.</span><span class="n">Text</span><span class="p">(</span><span class="n">names</span><span class="o">.</span><span class="n">month_title</span><span class="p">(</span><span class="n">today</span><span class="p">),</span> <span class="n">align</span><span class="o">=</span><span class="n">urwid</span><span class="o">.</span><span class="n">CENTER</span><span class="p">),</span> <span class="s2">"title"</span><span class="p">)</span>
+<span class="linenos">203</span>        <span class="bp">self</span><span class="o">.</span><span class="n">top</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">AttrMap</span><span class="p">(</span>
+<span class="linenos">204</span>            <span class="n">urwid</span><span class="o">.</span><span class="n">Columns</span><span class="p">(</span>
+<span class="linenos">205</span>                <span class="p">[</span><span class="n">urwid</span><span class="o">.</span><span class="n">Frame</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">table</span><span class="p">,</span> <span class="n">header</span><span class="o">=</span><span class="n">title</span><span class="p">),</span> <span class="p">(</span><span class="n">PANEL_WIDTH</span><span class="p">,</span> <span class="n">panel</span><span class="p">)],</span>
+<span class="linenos">206</span>                <span class="n">dividechars</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
+<span class="linenos">207</span>            <span class="p">),</span>
+<span class="linenos">208</span>            <span class="s2">"body"</span><span class="p">,</span>
+<span class="linenos">209</span>        <span class="p">)</span>
+<span class="linenos">210</span>        <span class="bp">self</span><span class="o">.</span><span class="n">update_clock</span><span class="p">()</span>
+<span class="linenos">211</span>
+<span class="linenos">212</span>    <span class="k">def</span><span class="w"> </span><span class="nf">week_row</span><span class="p">(</span>
+<span class="linenos">213</span>        <span class="bp">self</span><span class="p">,</span>
+<span class="linenos">214</span>        <span class="n">week</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">dt</span><span class="o">.</span><span class="n">date</span><span class="p">],</span>
+<span class="linenos">215</span>        <span class="n">today</span><span class="p">:</span> <span class="n">dt</span><span class="o">.</span><span class="n">date</span><span class="p">,</span>
+<span class="linenos">216</span>        <span class="n">font</span><span class="p">:</span> <span class="n">urwid</span><span class="o">.</span><span class="n">Font</span><span class="p">,</span>
+<span class="linenos">217</span>    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">urwid</span><span class="o">.</span><span class="n">Widget</span> <span class="o">|</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]:</span>
+<span class="linenos">218</span><span class="w">        </span><span class="sd">"""Return the cells of one week: its number, then a date for each day of this month."""</span>
+<span class="linenos">219</span>        <span class="n">cells</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">urwid</span><span class="o">.</span><span class="n">Widget</span> <span class="o">|</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[(</span><span class="s2">"week"</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">names</span><span class="o">.</span><span class="n">week_number</span><span class="p">(</span><span class="n">week</span><span class="p">[</span><span class="mi">0</span><span class="p">])))]</span>
+<span class="linenos">220</span>        <span class="k">for</span> <span class="n">day</span> <span class="ow">in</span> <span class="n">week</span><span class="p">:</span>
+<span class="linenos">221</span>            <span class="k">if</span> <span class="n">day</span><span class="o">.</span><span class="n">month</span> <span class="o">!=</span> <span class="n">today</span><span class="o">.</span><span class="n">month</span><span class="p">:</span>
+<span class="linenos">222</span>                <span class="n">cells</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="s2">""</span><span class="p">,</span> <span class="s2">""</span><span class="p">))</span>
+<span class="linenos">223</span>                <span class="k">continue</span>
+<span class="linenos">224</span>            <span class="n">kind</span> <span class="o">=</span> <span class="s2">"past"</span> <span class="k">if</span> <span class="n">day</span> <span class="o">&lt;</span> <span class="n">today</span> <span class="k">else</span> <span class="s2">"today"</span> <span class="k">if</span> <span class="n">day</span> <span class="o">==</span> <span class="n">today</span> <span class="k">else</span> <span class="s2">"future"</span>
+<span class="linenos">225</span>            <span class="n">cells</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">urwid</span><span class="o">.</span><span class="n">AttrMap</span><span class="p">(</span><span class="n">DayCell</span><span class="p">(</span><span class="n">day</span><span class="p">,</span> <span class="n">font</span><span class="p">),</span> <span class="n">kind</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">kind</span><span class="si">}</span><span class="s2"> focus"</span><span class="p">))</span>
+<span class="linenos">226</span>        <span class="k">return</span> <span class="n">cells</span>
+<span class="linenos">227</span>
+<span class="linenos">228</span>    <span class="k">def</span><span class="w"> </span><span class="nf">show_weeks</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">_check_box</span><span class="p">:</span> <span class="n">urwid</span><span class="o">.</span><span class="n">CheckBox</span><span class="p">,</span> <span class="n">state</span><span class="p">:</span> <span class="nb">bool</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="linenos">229</span><span class="w">        </span><span class="sd">"""Show or hide the week numbers; while they are hidden, every column scrolls."""</span>
+<span class="linenos">230</span>        <span class="bp">self</span><span class="o">.</span><span class="n">table</span><span class="o">.</span><span class="n">layout</span><span class="o">.</span><span class="n">column_order</span> <span class="o">=</span> <span class="nb">range</span><span class="p">(</span><span class="mi">8</span><span class="p">)</span> <span class="k">if</span> <span class="n">state</span> <span class="k">else</span> <span class="nb">range</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">8</span><span class="p">)</span>
+<span class="linenos">231</span>        <span class="bp">self</span><span class="o">.</span><span class="n">table</span><span class="o">.</span><span class="n">frozen_columns</span> <span class="o">=</span> <span class="mi">1</span> <span class="k">if</span> <span class="n">state</span> <span class="k">else</span> <span class="mi">0</span>
+<span class="linenos">232</span>
+<span class="linenos">233</span>    <span class="k">def</span><span class="w"> </span><span class="nf">update_clock</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">dt</span><span class="o">.</span><span class="n">datetime</span><span class="p">:</span>
+<span class="linenos">234</span><span class="w">        </span><span class="sd">"""Show the time now, and return it."""</span>
+<span class="linenos">235</span>        <span class="n">now</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">clock</span><span class="p">()</span>
+<span class="linenos">236</span>        <span class="bp">self</span><span class="o">.</span><span class="n">clock_text</span><span class="o">.</span><span class="n">set_text</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">names</span><span class="o">.</span><span class="n">clock_text</span><span class="p">(</span><span class="n">now</span><span class="p">))</span>
+<span class="linenos">237</span>        <span class="k">return</span> <span class="n">now</span>
+<span class="linenos">238</span>
+<span class="linenos">239</span>    <span class="k">def</span><span class="w"> </span><span class="nf">tick</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">loop</span><span class="p">:</span> <span class="n">urwid</span><span class="o">.</span><span class="n">MainLoop</span><span class="p">,</span> <span class="n">_user_data</span><span class="p">:</span> <span class="nb">object</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="linenos">240</span><span class="w">        </span><span class="sd">"""Show the time, and come back at the start of the next second."""</span>
+<span class="linenos">241</span>        <span class="n">now</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">update_clock</span><span class="p">()</span>
+<span class="linenos">242</span>        <span class="n">loop</span><span class="o">.</span><span class="n">set_alarm_in</span><span class="p">(</span><span class="mi">1</span> <span class="o">-</span> <span class="n">now</span><span class="o">.</span><span class="n">microsecond</span> <span class="o">/</span> <span class="mi">1_000_000</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">tick</span><span class="p">)</span>
+<span class="linenos">243</span>
+<span class="linenos">244</span>    <span class="k">def</span><span class="w"> </span><span class="nf">exit</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">_button</span><span class="p">:</span> <span class="n">urwid</span><span class="o">.</span><span class="n">Button</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">typing</span><span class="o">.</span><span class="n">NoReturn</span><span class="p">:</span>
+<span class="linenos">245</span><span class="w">        </span><span class="sd">"""Stop the program."""</span>
+<span class="linenos">246</span>        <span class="k">raise</span> <span class="n">urwid</span><span class="o">.</span><span class="n">ExitMainLoop</span>
+<span class="linenos">247</span>
+<span class="linenos">248</span>    <span class="k">def</span><span class="w"> </span><span class="nf">unhandled_input</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">key</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="linenos">249</span><span class="w">        </span><span class="sd">"""Stop the program on :kbd:`q` or :kbd:`Q`."""</span>
+<span class="linenos">250</span>        <span class="k">if</span> <span class="n">key</span> <span class="ow">in</span> <span class="p">{</span><span class="s2">"q"</span><span class="p">,</span> <span class="s2">"Q"</span><span class="p">}:</span>
+<span class="linenos">251</span>            <span class="bp">self</span><span class="o">.</span><span class="n">exit</span><span class="p">()</span>
+<span class="linenos">252</span>
+<span class="linenos">253</span>
+<span class="linenos">254</span><span class="k">def</span><span class="w"> </span><span class="nf">local_now</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="n">dt</span><span class="o">.</span><span class="n">datetime</span><span class="p">:</span>
+<span class="linenos">255</span><span class="w">    </span><span class="sd">"""Return the time now in the local time zone."""</span>
+<span class="linenos">256</span>    <span class="k">return</span> <span class="n">dt</span><span class="o">.</span><span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">()</span><span class="o">.</span><span class="n">astimezone</span><span class="p">()</span>
+<span class="linenos">257</span>
+<span class="linenos">258</span>
+<span class="linenos">259</span><span class="k">def</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+<span class="linenos">260</span><span class="w">    </span><span class="sd">"""Show the current month until Exit, :kbd:`q` or :kbd:`Q` is pressed."""</span>
+<span class="linenos">261</span>    <span class="c1"># an unknown locale in the environment leaves the C locale</span>
+<span class="linenos">262</span>    <span class="k">with</span> <span class="n">contextlib</span><span class="o">.</span><span class="n">suppress</span><span class="p">(</span><span class="n">locale</span><span class="o">.</span><span class="n">Error</span><span class="p">):</span>
+<span class="linenos">263</span>        <span class="n">locale</span><span class="o">.</span><span class="n">setlocale</span><span class="p">(</span><span class="n">locale</span><span class="o">.</span><span class="n">LC_ALL</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span>
+<span class="linenos">264</span>    <span class="c1"># babel is given the C library's time locale, so both agree on it</span>
+<span class="linenos">265</span>    <span class="n">names</span> <span class="o">=</span> <span class="n">babel_names</span><span class="p">(</span><span class="n">locale</span><span class="o">.</span><span class="n">getlocale</span><span class="p">(</span><span class="n">locale</span><span class="o">.</span><span class="n">LC_TIME</span><span class="p">)[</span><span class="mi">0</span><span class="p">])</span> <span class="ow">or</span> <span class="n">system_names</span><span class="p">()</span>
+<span class="linenos">266</span>    <span class="n">app</span> <span class="o">=</span> <span class="n">CalendarApp</span><span class="p">(</span><span class="n">local_now</span><span class="p">()</span><span class="o">.</span><span class="n">date</span><span class="p">(),</span> <span class="n">names</span><span class="p">,</span> <span class="n">clock</span><span class="o">=</span><span class="n">local_now</span><span class="p">)</span>
+<span class="linenos">267</span>    <span class="n">loop</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">MainLoop</span><span class="p">(</span><span class="n">app</span><span class="o">.</span><span class="n">top</span><span class="p">,</span> <span class="n">PALETTE</span><span class="p">,</span> <span class="n">unhandled_input</span><span class="o">=</span><span class="n">app</span><span class="o">.</span><span class="n">unhandled_input</span><span class="p">)</span>
+<span class="linenos">268</span>    <span class="n">app</span><span class="o">.</span><span class="n">tick</span><span class="p">(</span><span class="n">loop</span><span class="p">)</span>
+<span class="linenos">269</span>    <span class="n">loop</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
+<span class="linenos">270</span>    <span class="k">return</span> <span class="mi">0</span>
+<span class="linenos">271</span>
+<span class="linenos">272</span>
+<span class="linenos">273</span><span class="k">if</span> <span class="vm">__name__</span> <span class="o">==</span> <span class="s2">"__main__"</span><span class="p">:</span>
+<span class="linenos">274</span>    <span class="k">raise</span> <span class="ne">SystemExit</span><span class="p">(</span><span class="n">main</span><span class="p">())</span>
+</pre></div>
+</div>
+</section>
+
+
+            <div class="clearer"></div>
+          </div>
+        </div>
+      </div>
+      <div class="sphinxsidebar" role="navigation" aria-label="Main">
+        <div class="sphinxsidebarwrapper">
+            <p class="logo"><a href="../../index.html">
+              <img class="logo" src="../../_static/urwid-logo.png" alt="Logo of Urwid"/>
+            </a></p>
+  <div>
+    <h4>Previous topic</h4>
+    <p class="topless"><a href="edit.html"
+                          title="previous chapter">edit.py</a></p>
+  </div>
+  <div>
+    <h4>Next topic</h4>
+    <p class="topless"><a href="less.html"
+                          title="next chapter">less.py</a></p>
+  </div>
+  <div role="note" aria-label="source link">
+    <h3>This Page</h3>
+    <ul class="this-page-menu">
+      <li><a href="../../_sources/examples/code/month_calendar.rst.txt"
+            rel="nofollow">Show Source</a></li>
+    </ul>
+   </div>
+<search id="searchbox" style="display: none" role="search">
+  <h3 id="searchlabel">Quick search</h3>
+    <div class="searchformwrapper">
+    <form class="search" action="../../search.html" method="get">
+      <input type="text" name="q" aria-labelledby="searchlabel" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"/>
+      <input type="submit" value="Go" />
+    </form>
+    </div>
+</search>
+<script>document.getElementById('searchbox').style.display = "block"</script>
+        </div>
+      </div>
+      <div class="clearer"></div>
+    </div>
+    <div class="related" role="navigation" aria-label="Related">
+      <h3>Navigation</h3>
+      <ul>
+        <li class="right" style="margin-right: 10px">
+          <a href="../../genindex.html" title="General Index"
+             >index</a></li>
+        <li class="right" >
+          <a href="less.html" title="less.py"
+             >next</a> |</li>
+        <li class="right" >
+          <a href="edit.html" title="edit.py"
+             >previous</a> |</li>
+        <li class="nav-item nav-item-0"><a href="../../index.html">Urwid 5.3.0</a> &#187;</li>
+          <li class="nav-item nav-item-1"><a href="../index.html" >Example Programs</a> &#187;</li>
+        <li class="nav-item nav-item-this"><a href="">month_calendar.py</a></li> 
+      </ul>
+    </div>
+    <div class="footer" role="contentinfo">
+    &#169; Copyright 2014, Ian Ward et al.
+      Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0.
+    </div>
+  </body>
+</html>

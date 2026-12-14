@@ -7,6 +7,7 @@ MainLoop
 --------
 
 .. autoclass:: MainLoop
+   :inherited-members:
 
 .. autofunction:: get_running_loop
 

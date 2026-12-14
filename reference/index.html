@@ -5,12 +5,12 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Urwid Reference &#8212; Urwid 5.2.1</title>
+    <title>Urwid Reference &#8212; Urwid 5.3.0</title>
     <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=03e43079" />
     <link rel="stylesheet" type="text/css" href="../_static/classic.css?v=65f223dd" />
     <link rel="stylesheet" type="text/css" href="../_static/urwid_theme.css?v=de5f08c4" />
     
-    <script src="../_static/documentation_options.js?v=89a6d609"></script>
+    <script src="../_static/documentation_options.js?v=5c0b1849"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     
@@ -32,7 +32,7 @@
         <li class="right" >
           <a href="../manual/testing.html" title="Testing Widgets"
              accesskey="P">previous</a> |</li>
-        <li class="nav-item nav-item-0"><a href="../index.html">Urwid 5.2.1</a> &#187;</li>
+        <li class="nav-item nav-item-0"><a href="../index.html">Urwid 5.3.0</a> &#187;</li>
         <li class="nav-item nav-item-this"><a href="">Urwid Reference</a></li> 
       </ul>
     </div>  
@@ -55,6 +55,7 @@
 <li class="toctree-l4"><a class="reference internal" href="main_loop.html#urwid.MainLoop.draw_screen"><code class="docutils literal notranslate"><span class="pre">MainLoop.draw_screen()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="main_loop.html#urwid.MainLoop.entering_idle"><code class="docutils literal notranslate"><span class="pre">MainLoop.entering_idle()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="main_loop.html#urwid.MainLoop.input_filter"><code class="docutils literal notranslate"><span class="pre">MainLoop.input_filter()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="main_loop.html#urwid.MainLoop.pause"><code class="docutils literal notranslate"><span class="pre">MainLoop.pause()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="main_loop.html#urwid.MainLoop.paused"><code class="docutils literal notranslate"><span class="pre">MainLoop.paused()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="main_loop.html#urwid.MainLoop.poll_interval"><code class="docutils literal notranslate"><span class="pre">MainLoop.poll_interval</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="main_loop.html#urwid.MainLoop.pop_ups"><code class="docutils literal notranslate"><span class="pre">MainLoop.pop_ups</span></code></a></li>
@@ -62,13 +63,18 @@
 <li class="toctree-l4"><a class="reference internal" href="main_loop.html#urwid.MainLoop.remove_alarm"><code class="docutils literal notranslate"><span class="pre">MainLoop.remove_alarm()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="main_loop.html#urwid.MainLoop.remove_watch_file"><code class="docutils literal notranslate"><span class="pre">MainLoop.remove_watch_file()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="main_loop.html#urwid.MainLoop.remove_watch_pipe"><code class="docutils literal notranslate"><span class="pre">MainLoop.remove_watch_pipe()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="main_loop.html#urwid.MainLoop.request_redraw"><code class="docutils literal notranslate"><span class="pre">MainLoop.request_redraw()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="main_loop.html#urwid.MainLoop.resized"><code class="docutils literal notranslate"><span class="pre">MainLoop.resized()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="main_loop.html#urwid.MainLoop.run"><code class="docutils literal notranslate"><span class="pre">MainLoop.run()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="main_loop.html#urwid.MainLoop.set_alarm_at"><code class="docutils literal notranslate"><span class="pre">MainLoop.set_alarm_at()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="main_loop.html#urwid.MainLoop.set_alarm_in"><code class="docutils literal notranslate"><span class="pre">MainLoop.set_alarm_in()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="main_loop.html#urwid.MainLoop.start"><code class="docutils literal notranslate"><span class="pre">MainLoop.start()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="main_loop.html#urwid.MainLoop.stop"><code class="docutils literal notranslate"><span class="pre">MainLoop.stop()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="main_loop.html#urwid.MainLoop.submit_from_thread"><code class="docutils literal notranslate"><span class="pre">MainLoop.submit_from_thread()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="main_loop.html#urwid.MainLoop.subscribe_mouse_release"><code class="docutils literal notranslate"><span class="pre">MainLoop.subscribe_mouse_release()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="main_loop.html#urwid.MainLoop.subscribe_stop"><code class="docutils literal notranslate"><span class="pre">MainLoop.subscribe_stop()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="main_loop.html#urwid.MainLoop.unhandled_input"><code class="docutils literal notranslate"><span class="pre">MainLoop.unhandled_input()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="main_loop.html#urwid.MainLoop.unsubscribe_stop"><code class="docutils literal notranslate"><span class="pre">MainLoop.unsubscribe_stop()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="main_loop.html#urwid.MainLoop.watch_file"><code class="docutils literal notranslate"><span class="pre">MainLoop.watch_file()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="main_loop.html#urwid.MainLoop.watch_pipe"><code class="docutils literal notranslate"><span class="pre">MainLoop.watch_pipe()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="main_loop.html#urwid.MainLoop.widget"><code class="docutils literal notranslate"><span class="pre">MainLoop.widget</span></code></a></li>
@@ -200,6 +206,7 @@
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Widget._emit"><code class="docutils literal notranslate"><span class="pre">Widget._emit()</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Widget._invalidate"><code class="docutils literal notranslate"><span class="pre">Widget._invalidate()</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Widget.base_widget"><code class="docutils literal notranslate"><span class="pre">Widget.base_widget</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Widget.cached_size"><code class="docutils literal notranslate"><span class="pre">Widget.cached_size</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Widget.focus"><code class="docutils literal notranslate"><span class="pre">Widget.focus</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Widget.focus_position"><code class="docutils literal notranslate"><span class="pre">Widget.focus_position</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Widget.keypress"><code class="docutils literal notranslate"><span class="pre">Widget.keypress()</span></code></a></li>
@@ -269,6 +276,7 @@
 <li class="toctree-l4"><a class="reference internal" href="widget.html#urwid.Text"><code class="docutils literal notranslate"><span class="pre">Text</span></code></a><ul>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Text.attrib"><code class="docutils literal notranslate"><span class="pre">Text.attrib</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Text.get_line_translation"><code class="docutils literal notranslate"><span class="pre">Text.get_line_translation()</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Text.get_markup"><code class="docutils literal notranslate"><span class="pre">Text.get_markup()</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Text.get_text"><code class="docutils literal notranslate"><span class="pre">Text.get_text()</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Text.layout"><code class="docutils literal notranslate"><span class="pre">Text.layout</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Text.pack"><code class="docutils literal notranslate"><span class="pre">Text.pack()</span></code></a></li>
@@ -285,31 +293,43 @@
 </li>
 <li class="toctree-l3"><a class="reference internal" href="widget.html#edit">Edit</a><ul>
 <li class="toctree-l4"><a class="reference internal" href="widget.html#urwid.Edit"><code class="docutils literal notranslate"><span class="pre">Edit</span></code></a><ul>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Edit.allow_select"><code class="docutils literal notranslate"><span class="pre">Edit.allow_select</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Edit.attrib"><code class="docutils literal notranslate"><span class="pre">Edit.attrib</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Edit.cached_size"><code class="docutils literal notranslate"><span class="pre">Edit.cached_size</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Edit.caption"><code class="docutils literal notranslate"><span class="pre">Edit.caption</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Edit.completion_cycle"><code class="docutils literal notranslate"><span class="pre">Edit.completion_cycle</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Edit.edit_attrib"><code class="docutils literal notranslate"><span class="pre">Edit.edit_attrib</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Edit.edit_pos"><code class="docutils literal notranslate"><span class="pre">Edit.edit_pos</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Edit.edit_text"><code class="docutils literal notranslate"><span class="pre">Edit.edit_text</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Edit.editing"><code class="docutils literal notranslate"><span class="pre">Edit.editing()</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Edit.get_cursor_coords"><code class="docutils literal notranslate"><span class="pre">Edit.get_cursor_coords()</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Edit.get_edit_text"><code class="docutils literal notranslate"><span class="pre">Edit.get_edit_text()</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Edit.get_line_translation"><code class="docutils literal notranslate"><span class="pre">Edit.get_line_translation()</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Edit.get_pref_col"><code class="docutils literal notranslate"><span class="pre">Edit.get_pref_col()</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Edit.get_text"><code class="docutils literal notranslate"><span class="pre">Edit.get_text()</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Edit.highlight"><code class="docutils literal notranslate"><span class="pre">Edit.highlight</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Edit.highlighter"><code class="docutils literal notranslate"><span class="pre">Edit.highlighter</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Edit.insert_text"><code class="docutils literal notranslate"><span class="pre">Edit.insert_text()</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Edit.insert_text_result"><code class="docutils literal notranslate"><span class="pre">Edit.insert_text_result()</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Edit.keypress"><code class="docutils literal notranslate"><span class="pre">Edit.keypress()</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Edit.kill_buffer"><code class="docutils literal notranslate"><span class="pre">Edit.kill_buffer</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Edit.layout"><code class="docutils literal notranslate"><span class="pre">Edit.layout</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Edit.mask"><code class="docutils literal notranslate"><span class="pre">Edit.mask</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Edit.max_length"><code class="docutils literal notranslate"><span class="pre">Edit.max_length</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Edit.mouse_event"><code class="docutils literal notranslate"><span class="pre">Edit.mouse_event()</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Edit.move_cursor_to_coords"><code class="docutils literal notranslate"><span class="pre">Edit.move_cursor_to_coords()</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Edit.overwrite"><code class="docutils literal notranslate"><span class="pre">Edit.overwrite</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Edit.pack"><code class="docutils literal notranslate"><span class="pre">Edit.pack()</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Edit.placeholder"><code class="docutils literal notranslate"><span class="pre">Edit.placeholder</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Edit.placeholder_grow"><code class="docutils literal notranslate"><span class="pre">Edit.placeholder_grow</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Edit.position_coords"><code class="docutils literal notranslate"><span class="pre">Edit.position_coords()</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Edit.redo"><code class="docutils literal notranslate"><span class="pre">Edit.redo()</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Edit.rehighlight"><code class="docutils literal notranslate"><span class="pre">Edit.rehighlight()</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Edit.render"><code class="docutils literal notranslate"><span class="pre">Edit.render()</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Edit.rows"><code class="docutils literal notranslate"><span class="pre">Edit.rows()</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Edit.select_attr"><code class="docutils literal notranslate"><span class="pre">Edit.select_attr</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Edit.selectable"><code class="docutils literal notranslate"><span class="pre">Edit.selectable()</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Edit.selected_text"><code class="docutils literal notranslate"><span class="pre">Edit.selected_text</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Edit.set_align_mode"><code class="docutils literal notranslate"><span class="pre">Edit.set_align_mode()</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Edit.set_caption"><code class="docutils literal notranslate"><span class="pre">Edit.set_caption()</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Edit.set_edit_pos"><code class="docutils literal notranslate"><span class="pre">Edit.set_edit_pos()</span></code></a></li>
@@ -421,6 +441,97 @@
 </li>
 </ul>
 </li>
+<li class="toctree-l2"><a class="reference internal" href="widget.html#file-chooser-classes">File Chooser Classes</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="widget.html#filechooser">FileChooser</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="widget.html#urwid.FileChooser"><code class="docutils literal notranslate"><span class="pre">FileChooser</span></code></a><ul>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.FileChooser.accept"><code class="docutils literal notranslate"><span class="pre">FileChooser.accept()</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.FileChooser.clear_selection"><code class="docutils literal notranslate"><span class="pre">FileChooser.clear_selection()</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.FileChooser.current_dir"><code class="docutils literal notranslate"><span class="pre">FileChooser.current_dir</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.FileChooser.enter_selectable"><code class="docutils literal notranslate"><span class="pre">FileChooser.enter_selectable()</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.FileChooser.error"><code class="docutils literal notranslate"><span class="pre">FileChooser.error</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.FileChooser.keypress"><code class="docutils literal notranslate"><span class="pre">FileChooser.keypress()</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.FileChooser.make_cells"><code class="docutils literal notranslate"><span class="pre">FileChooser.make_cells()</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.FileChooser.mouse_event"><code class="docutils literal notranslate"><span class="pre">FileChooser.mouse_event()</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.FileChooser.path_edit"><code class="docutils literal notranslate"><span class="pre">FileChooser.path_edit</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.FileChooser.reader"><code class="docutils literal notranslate"><span class="pre">FileChooser.reader</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.FileChooser.refresh"><code class="docutils literal notranslate"><span class="pre">FileChooser.refresh()</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.FileChooser.select_all"><code class="docutils literal notranslate"><span class="pre">FileChooser.select_all()</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.FileChooser.selection"><code class="docutils literal notranslate"><span class="pre">FileChooser.selection</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.FileChooser.show_hidden"><code class="docutils literal notranslate"><span class="pre">FileChooser.show_hidden</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.FileChooser.table"><code class="docutils literal notranslate"><span class="pre">FileChooser.table</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.FileChooser.toggle_mark"><code class="docutils literal notranslate"><span class="pre">FileChooser.toggle_mark()</span></code></a></li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="widget.html#pathcompleter">PathCompleter</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="widget.html#urwid.PathCompleter"><code class="docutils literal notranslate"><span class="pre">PathCompleter</span></code></a><ul>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.PathCompleter.__call__"><code class="docutils literal notranslate"><span class="pre">PathCompleter.__call__()</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.PathCompleter.base_dir"><code class="docutils literal notranslate"><span class="pre">PathCompleter.base_dir</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.PathCompleter.expanduser"><code class="docutils literal notranslate"><span class="pre">PathCompleter.expanduser</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.PathCompleter.only_directories"><code class="docutils literal notranslate"><span class="pre">PathCompleter.only_directories</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.PathCompleter.reader"><code class="docutils literal notranslate"><span class="pre">PathCompleter.reader</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.PathCompleter.sort_key"><code class="docutils literal notranslate"><span class="pre">PathCompleter.sort_key</span></code></a></li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="widget.html#filekind">FileKind</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="widget.html#urwid.FileKind"><code class="docutils literal notranslate"><span class="pre">FileKind</span></code></a><ul>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.FileKind.ANY"><code class="docutils literal notranslate"><span class="pre">FileKind.ANY</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.FileKind.BLOCK_DEVICE"><code class="docutils literal notranslate"><span class="pre">FileKind.BLOCK_DEVICE</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.FileKind.BROKEN_LINK"><code class="docutils literal notranslate"><span class="pre">FileKind.BROKEN_LINK</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.FileKind.CHAR_DEVICE"><code class="docutils literal notranslate"><span class="pre">FileKind.CHAR_DEVICE</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.FileKind.DIRECTORY"><code class="docutils literal notranslate"><span class="pre">FileKind.DIRECTORY</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.FileKind.FIFO"><code class="docutils literal notranslate"><span class="pre">FileKind.FIFO</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.FileKind.FILE"><code class="docutils literal notranslate"><span class="pre">FileKind.FILE</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.FileKind.SOCKET"><code class="docutils literal notranslate"><span class="pre">FileKind.SOCKET</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.FileKind.SPECIAL"><code class="docutils literal notranslate"><span class="pre">FileKind.SPECIAL</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.FileKind.UNKNOWN"><code class="docutils literal notranslate"><span class="pre">FileKind.UNKNOWN</span></code></a></li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="widget.html#fileentry">FileEntry</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="widget.html#urwid.widget.FileEntry"><code class="docutils literal notranslate"><span class="pre">FileEntry</span></code></a><ul>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.widget.FileEntry.display_name"><code class="docutils literal notranslate"><span class="pre">FileEntry.display_name</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.widget.FileEntry.editable"><code class="docutils literal notranslate"><span class="pre">FileEntry.editable</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.widget.FileEntry.error"><code class="docutils literal notranslate"><span class="pre">FileEntry.error</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.widget.FileEntry.exists"><code class="docutils literal notranslate"><span class="pre">FileEntry.exists</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.widget.FileEntry.hidden"><code class="docutils literal notranslate"><span class="pre">FileEntry.hidden</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.widget.FileEntry.kind"><code class="docutils literal notranslate"><span class="pre">FileEntry.kind</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.widget.FileEntry.link_target"><code class="docutils literal notranslate"><span class="pre">FileEntry.link_target</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.widget.FileEntry.mtime"><code class="docutils literal notranslate"><span class="pre">FileEntry.mtime</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.widget.FileEntry.name"><code class="docutils literal notranslate"><span class="pre">FileEntry.name</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.widget.FileEntry.outside_root"><code class="docutils literal notranslate"><span class="pre">FileEntry.outside_root</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.widget.FileEntry.path"><code class="docutils literal notranslate"><span class="pre">FileEntry.path</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.widget.FileEntry.resolved"><code class="docutils literal notranslate"><span class="pre">FileEntry.resolved</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.widget.FileEntry.size"><code class="docutils literal notranslate"><span class="pre">FileEntry.size</span></code></a></li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="widget.html#directoryreader">DirectoryReader</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="widget.html#urwid.widget.DirectoryReader"><code class="docutils literal notranslate"><span class="pre">DirectoryReader</span></code></a><ul>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.widget.DirectoryReader.contains"><code class="docutils literal notranslate"><span class="pre">DirectoryReader.contains()</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.widget.DirectoryReader.entry"><code class="docutils literal notranslate"><span class="pre">DirectoryReader.entry()</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.widget.DirectoryReader.matches"><code class="docutils literal notranslate"><span class="pre">DirectoryReader.matches()</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.widget.DirectoryReader.name_key"><code class="docutils literal notranslate"><span class="pre">DirectoryReader.name_key()</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.widget.DirectoryReader.name_matches"><code class="docutils literal notranslate"><span class="pre">DirectoryReader.name_matches()</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.widget.DirectoryReader.patterns"><code class="docutils literal notranslate"><span class="pre">DirectoryReader.patterns</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.widget.DirectoryReader.read"><code class="docutils literal notranslate"><span class="pre">DirectoryReader.read()</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.widget.DirectoryReader.resolve"><code class="docutils literal notranslate"><span class="pre">DirectoryReader.resolve()</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.widget.DirectoryReader.root_dir"><code class="docutils literal notranslate"><span class="pre">DirectoryReader.root_dir</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.widget.DirectoryReader.roots"><code class="docutils literal notranslate"><span class="pre">DirectoryReader.roots()</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.widget.DirectoryReader.scan"><code class="docutils literal notranslate"><span class="pre">DirectoryReader.scan()</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.widget.DirectoryReader.show"><code class="docutils literal notranslate"><span class="pre">DirectoryReader.show</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.widget.DirectoryReader.show_hidden"><code class="docutils literal notranslate"><span class="pre">DirectoryReader.show_hidden</span></code></a></li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+</li>
 <li class="toctree-l2"><a class="reference internal" href="widget.html#control-widget-classes">Control Widget Classes</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="widget.html#button">Button</a><ul>
 <li class="toctree-l4"><a class="reference internal" href="widget.html#urwid.Button"><code class="docutils literal notranslate"><span class="pre">Button</span></code></a><ul>
@@ -429,6 +540,7 @@
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Button.label"><code class="docutils literal notranslate"><span class="pre">Button.label</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Button.mouse_event"><code class="docutils literal notranslate"><span class="pre">Button.mouse_event()</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Button.pack"><code class="docutils literal notranslate"><span class="pre">Button.pack()</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Button.press"><code class="docutils literal notranslate"><span class="pre">Button.press()</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Button.set_label"><code class="docutils literal notranslate"><span class="pre">Button.set_label()</span></code></a></li>
 </ul>
 </li>
@@ -524,6 +636,7 @@
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.ANSIText.attrib"><code class="docutils literal notranslate"><span class="pre">ANSIText.attrib</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.ANSIText.bel"><code class="docutils literal notranslate"><span class="pre">ANSIText.bel</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.ANSIText.from_lines"><code class="docutils literal notranslate"><span class="pre">ANSIText.from_lines()</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.ANSIText.get_markup"><code class="docutils literal notranslate"><span class="pre">ANSIText.get_markup()</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.ANSIText.get_text"><code class="docutils literal notranslate"><span class="pre">ANSIText.get_text()</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.ANSIText.last_attr"><code class="docutils literal notranslate"><span class="pre">ANSIText.last_attr</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.ANSIText.leds"><code class="docutils literal notranslate"><span class="pre">ANSIText.leds</span></code></a></li>
@@ -744,6 +857,7 @@
 <li class="toctree-l3"><a class="reference internal" href="widget.html#listbox">ListBox</a><ul>
 <li class="toctree-l4"><a class="reference internal" href="widget.html#urwid.ListBox"><code class="docutils literal notranslate"><span class="pre">ListBox</span></code></a><ul>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.ListBox.body"><code class="docutils literal notranslate"><span class="pre">ListBox.body</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.ListBox.cached_size"><code class="docutils literal notranslate"><span class="pre">ListBox.cached_size</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.ListBox.calculate_visible"><code class="docutils literal notranslate"><span class="pre">ListBox.calculate_visible()</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.ListBox.change_focus"><code class="docutils literal notranslate"><span class="pre">ListBox.change_focus()</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.ListBox.contents"><code class="docutils literal notranslate"><span class="pre">ListBox.contents</span></code></a></li>
@@ -800,11 +914,11 @@
 </li>
 <li class="toctree-l3"><a class="reference internal" href="widget.html#columns">Columns</a><ul>
 <li class="toctree-l4"><a class="reference internal" href="widget.html#urwid.Columns"><code class="docutils literal notranslate"><span class="pre">Columns</span></code></a><ul>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Columns.focus_position"><code class="docutils literal notranslate"><span class="pre">Columns.focus_position</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Columns.column_widths"><code class="docutils literal notranslate"><span class="pre">Columns.column_widths()</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Columns.contents"><code class="docutils literal notranslate"><span class="pre">Columns.contents</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Columns.dividechars"><code class="docutils literal notranslate"><span class="pre">Columns.dividechars</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Columns.focus"><code class="docutils literal notranslate"><span class="pre">Columns.focus</span></code></a></li>
-<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Columns.focus_position"><code class="docutils literal notranslate"><span class="pre">Columns.focus_position</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Columns.get_column_sizes"><code class="docutils literal notranslate"><span class="pre">Columns.get_column_sizes()</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Columns.get_cursor_coords"><code class="docutils literal notranslate"><span class="pre">Columns.get_cursor_coords()</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Columns.get_pref_col"><code class="docutils literal notranslate"><span class="pre">Columns.get_pref_col()</span></code></a></li>
@@ -825,9 +939,9 @@
 </li>
 <li class="toctree-l3"><a class="reference internal" href="widget.html#pile">Pile</a><ul>
 <li class="toctree-l4"><a class="reference internal" href="widget.html#urwid.Pile"><code class="docutils literal notranslate"><span class="pre">Pile</span></code></a><ul>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Pile.focus_position"><code class="docutils literal notranslate"><span class="pre">Pile.focus_position</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Pile.contents"><code class="docutils literal notranslate"><span class="pre">Pile.contents</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Pile.focus"><code class="docutils literal notranslate"><span class="pre">Pile.focus</span></code></a></li>
-<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Pile.focus_position"><code class="docutils literal notranslate"><span class="pre">Pile.focus_position</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Pile.get_cursor_coords"><code class="docutils literal notranslate"><span class="pre">Pile.get_cursor_coords()</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Pile.get_item_rows"><code class="docutils literal notranslate"><span class="pre">Pile.get_item_rows()</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Pile.get_item_size"><code class="docutils literal notranslate"><span class="pre">Pile.get_item_size()</span></code></a></li>
@@ -848,13 +962,13 @@
 </li>
 <li class="toctree-l3"><a class="reference internal" href="widget.html#gridflow">GridFlow</a><ul>
 <li class="toctree-l4"><a class="reference internal" href="widget.html#urwid.GridFlow"><code class="docutils literal notranslate"><span class="pre">GridFlow</span></code></a><ul>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.GridFlow.focus_position"><code class="docutils literal notranslate"><span class="pre">GridFlow.focus_position</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.GridFlow.align"><code class="docutils literal notranslate"><span class="pre">GridFlow.align</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.GridFlow.base_widget"><code class="docutils literal notranslate"><span class="pre">GridFlow.base_widget</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.GridFlow.cell_width"><code class="docutils literal notranslate"><span class="pre">GridFlow.cell_width</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.GridFlow.contents"><code class="docutils literal notranslate"><span class="pre">GridFlow.contents</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.GridFlow.enter_selectable"><code class="docutils literal notranslate"><span class="pre">GridFlow.enter_selectable()</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.GridFlow.focus"><code class="docutils literal notranslate"><span class="pre">GridFlow.focus</span></code></a></li>
-<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.GridFlow.focus_position"><code class="docutils literal notranslate"><span class="pre">GridFlow.focus_position</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.GridFlow.generate_display_widget"><code class="docutils literal notranslate"><span class="pre">GridFlow.generate_display_widget()</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.GridFlow.get_cursor_coords"><code class="docutils literal notranslate"><span class="pre">GridFlow.get_cursor_coords()</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.GridFlow.get_display_widget"><code class="docutils literal notranslate"><span class="pre">GridFlow.get_display_widget()</span></code></a></li>
@@ -876,27 +990,39 @@
 </li>
 <li class="toctree-l3"><a class="reference internal" href="widget.html#table">Table</a><ul>
 <li class="toctree-l4"><a class="reference internal" href="widget.html#urwid.Table"><code class="docutils literal notranslate"><span class="pre">Table</span></code></a><ul>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Table.Symbols"><code class="docutils literal notranslate"><span class="pre">Table.Symbols</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Table.body"><code class="docutils literal notranslate"><span class="pre">Table.body</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Table.cached_size"><code class="docutils literal notranslate"><span class="pre">Table.cached_size</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Table.cols_max"><code class="docutils literal notranslate"><span class="pre">Table.cols_max()</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Table.contents"><code class="docutils literal notranslate"><span class="pre">Table.contents</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Table.enter_selectable"><code class="docutils literal notranslate"><span class="pre">Table.enter_selectable()</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Table.focus"><code class="docutils literal notranslate"><span class="pre">Table.focus</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Table.focus_position"><code class="docutils literal notranslate"><span class="pre">Table.focus_position</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Table.footer"><code class="docutils literal notranslate"><span class="pre">Table.footer</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Table.forget_header_column"><code class="docutils literal notranslate"><span class="pre">Table.forget_header_column()</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Table.frozen_columns"><code class="docutils literal notranslate"><span class="pre">Table.frozen_columns</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Table.get_cursor_coords"><code class="docutils literal notranslate"><span class="pre">Table.get_cursor_coords()</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Table.get_hscrollpos"><code class="docutils literal notranslate"><span class="pre">Table.get_hscrollpos()</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Table.header_column"><code class="docutils literal notranslate"><span class="pre">Table.header_column</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Table.home_end"><code class="docutils literal notranslate"><span class="pre">Table.home_end</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Table.hscroll_viewport"><code class="docutils literal notranslate"><span class="pre">Table.hscroll_viewport()</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Table.keypress"><code class="docutils literal notranslate"><span class="pre">Table.keypress()</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Table.layout"><code class="docutils literal notranslate"><span class="pre">Table.layout</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Table.mark_sorted"><code class="docutils literal notranslate"><span class="pre">Table.mark_sorted()</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Table.max_rows"><code class="docutils literal notranslate"><span class="pre">Table.max_rows</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Table.maxlen"><code class="docutils literal notranslate"><span class="pre">Table.maxlen</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Table.mouse_event"><code class="docutils literal notranslate"><span class="pre">Table.mouse_event()</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Table.options"><code class="docutils literal notranslate"><span class="pre">Table.options()</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Table.overflow"><code class="docutils literal notranslate"><span class="pre">Table.overflow</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Table.overflow_markers"><code class="docutils literal notranslate"><span class="pre">Table.overflow_markers</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Table.overflow_scrollbar"><code class="docutils literal notranslate"><span class="pre">Table.overflow_scrollbar</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Table.pack"><code class="docutils literal notranslate"><span class="pre">Table.pack()</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Table.render"><code class="docutils literal notranslate"><span class="pre">Table.render()</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Table.row_attr"><code class="docutils literal notranslate"><span class="pre">Table.row_attr</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Table.rows"><code class="docutils literal notranslate"><span class="pre">Table.rows()</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Table.selectable"><code class="docutils literal notranslate"><span class="pre">Table.selectable()</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Table.set_focus"><code class="docutils literal notranslate"><span class="pre">Table.set_focus()</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Table.set_hscrollpos"><code class="docutils literal notranslate"><span class="pre">Table.set_hscrollpos()</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Table.sizing"><code class="docutils literal notranslate"><span class="pre">Table.sizing()</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Table.sort"><code class="docutils literal notranslate"><span class="pre">Table.sort()</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Table.sort_column"><code class="docutils literal notranslate"><span class="pre">Table.sort_column</span></code></a></li>
@@ -918,6 +1044,7 @@
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.TableRow.focus_attr"><code class="docutils literal notranslate"><span class="pre">TableRow.focus_attr</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.TableRow.focus_position"><code class="docutils literal notranslate"><span class="pre">TableRow.focus_position</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.TableRow.index"><code class="docutils literal notranslate"><span class="pre">TableRow.index</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.TableRow.invalidate"><code class="docutils literal notranslate"><span class="pre">TableRow.invalidate()</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.TableRow.layout"><code class="docutils literal notranslate"><span class="pre">TableRow.layout</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.TableRow.options"><code class="docutils literal notranslate"><span class="pre">TableRow.options()</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.TableRow.render"><code class="docutils literal notranslate"><span class="pre">TableRow.render()</span></code></a></li>
@@ -935,6 +1062,7 @@
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.TableColumn.attr"><code class="docutils literal notranslate"><span class="pre">TableColumn.attr</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.TableColumn.key"><code class="docutils literal notranslate"><span class="pre">TableColumn.key</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.TableColumn.label"><code class="docutils literal notranslate"><span class="pre">TableColumn.label</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.TableColumn.max_width"><code class="docutils literal notranslate"><span class="pre">TableColumn.max_width</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.TableColumn.min_width"><code class="docutils literal notranslate"><span class="pre">TableColumn.min_width</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.TableColumn.priority"><code class="docutils literal notranslate"><span class="pre">TableColumn.priority</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.TableColumn.width"><code class="docutils literal notranslate"><span class="pre">TableColumn.width</span></code></a></li>
@@ -950,8 +1078,10 @@
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.widget.TableLayout.columns"><code class="docutils literal notranslate"><span class="pre">TableLayout.columns</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.widget.TableLayout.dividechars"><code class="docutils literal notranslate"><span class="pre">TableLayout.dividechars</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.widget.TableLayout.invalidate_widths"><code class="docutils literal notranslate"><span class="pre">TableLayout.invalidate_widths()</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.widget.TableLayout.keep_widest"><code class="docutils literal notranslate"><span class="pre">TableLayout.keep_widest</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.widget.TableLayout.natural_width"><code class="docutils literal notranslate"><span class="pre">TableLayout.natural_width()</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.widget.TableLayout.row"><code class="docutils literal notranslate"><span class="pre">TableLayout.row()</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.widget.TableLayout.widen"><code class="docutils literal notranslate"><span class="pre">TableLayout.widen()</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.widget.TableLayout.widths"><code class="docutils literal notranslate"><span class="pre">TableLayout.widths()</span></code></a></li>
 </ul>
 </li>
@@ -959,6 +1089,7 @@
 </li>
 <li class="toctree-l3"><a class="reference internal" href="widget.html#tabs">Tabs</a><ul>
 <li class="toctree-l4"><a class="reference internal" href="widget.html#urwid.Tabs"><code class="docutils literal notranslate"><span class="pre">Tabs</span></code></a><ul>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Tabs.focus_position"><code class="docutils literal notranslate"><span class="pre">Tabs.focus_position</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Tabs.Symbols"><code class="docutils literal notranslate"><span class="pre">Tabs.Symbols</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Tabs.attr_map"><code class="docutils literal notranslate"><span class="pre">Tabs.attr_map</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Tabs.bar_position"><code class="docutils literal notranslate"><span class="pre">Tabs.bar_position</span></code></a></li>
@@ -968,7 +1099,6 @@
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Tabs.enter_selectable"><code class="docutils literal notranslate"><span class="pre">Tabs.enter_selectable()</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Tabs.focus"><code class="docutils literal notranslate"><span class="pre">Tabs.focus</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Tabs.focus_map"><code class="docutils literal notranslate"><span class="pre">Tabs.focus_map</span></code></a></li>
-<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Tabs.focus_position"><code class="docutils literal notranslate"><span class="pre">Tabs.focus_position</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Tabs.get_cursor_coords"><code class="docutils literal notranslate"><span class="pre">Tabs.get_cursor_coords()</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Tabs.keypress"><code class="docutils literal notranslate"><span class="pre">Tabs.keypress()</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Tabs.mouse_event"><code class="docutils literal notranslate"><span class="pre">Tabs.mouse_event()</span></code></a></li>
@@ -982,7 +1112,48 @@
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Tabs.underline"><code class="docutils literal notranslate"><span class="pre">Tabs.underline</span></code></a></li>
 </ul>
 </li>
-<li class="toctree-l4"><a class="reference internal" href="widget.html#urwid.widget.tabs.TabsSymbols"><code class="docutils literal notranslate"><span class="pre">TabsSymbols</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="widget.html#urwid.widget.constants.OverflowSymbols"><code class="docutils literal notranslate"><span class="pre">OverflowSymbols</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="widget.html#collapsible">Collapsible</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="widget.html#urwid.Collapsible"><code class="docutils literal notranslate"><span class="pre">Collapsible</span></code></a><ul>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Collapsible.Symbols"><code class="docutils literal notranslate"><span class="pre">Collapsible.Symbols</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Collapsible.attr_map"><code class="docutils literal notranslate"><span class="pre">Collapsible.attr_map</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Collapsible.body"><code class="docutils literal notranslate"><span class="pre">Collapsible.body</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Collapsible.contents"><code class="docutils literal notranslate"><span class="pre">Collapsible.contents</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Collapsible.expanded"><code class="docutils literal notranslate"><span class="pre">Collapsible.expanded</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Collapsible.focus"><code class="docutils literal notranslate"><span class="pre">Collapsible.focus</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Collapsible.focus_map"><code class="docutils literal notranslate"><span class="pre">Collapsible.focus_map</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Collapsible.focus_position"><code class="docutils literal notranslate"><span class="pre">Collapsible.focus_position</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Collapsible.get_cursor_coords"><code class="docutils literal notranslate"><span class="pre">Collapsible.get_cursor_coords()</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Collapsible.get_pref_col"><code class="docutils literal notranslate"><span class="pre">Collapsible.get_pref_col()</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Collapsible.header"><code class="docutils literal notranslate"><span class="pre">Collapsible.header</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Collapsible.indicators"><code class="docutils literal notranslate"><span class="pre">Collapsible.indicators</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Collapsible.keypress"><code class="docutils literal notranslate"><span class="pre">Collapsible.keypress()</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Collapsible.mouse_event"><code class="docutils literal notranslate"><span class="pre">Collapsible.mouse_event()</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Collapsible.move_cursor_to_coords"><code class="docutils literal notranslate"><span class="pre">Collapsible.move_cursor_to_coords()</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Collapsible.render"><code class="docutils literal notranslate"><span class="pre">Collapsible.render()</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Collapsible.rows"><code class="docutils literal notranslate"><span class="pre">Collapsible.rows()</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Collapsible.sizing"><code class="docutils literal notranslate"><span class="pre">Collapsible.sizing()</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Collapsible.title"><code class="docutils literal notranslate"><span class="pre">Collapsible.title</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Collapsible.toggle"><code class="docutils literal notranslate"><span class="pre">Collapsible.toggle()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l4"><a class="reference internal" href="widget.html#urwid.CollapsibleTitle"><code class="docutils literal notranslate"><span class="pre">CollapsibleTitle</span></code></a><ul>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.CollapsibleTitle.Symbols"><code class="docutils literal notranslate"><span class="pre">CollapsibleTitle.Symbols</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.CollapsibleTitle.attr_map"><code class="docutils literal notranslate"><span class="pre">CollapsibleTitle.attr_map</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.CollapsibleTitle.expanded"><code class="docutils literal notranslate"><span class="pre">CollapsibleTitle.expanded</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.CollapsibleTitle.focus_map"><code class="docutils literal notranslate"><span class="pre">CollapsibleTitle.focus_map</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.CollapsibleTitle.get_cursor_coords"><code class="docutils literal notranslate"><span class="pre">CollapsibleTitle.get_cursor_coords()</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.CollapsibleTitle.indicators"><code class="docutils literal notranslate"><span class="pre">CollapsibleTitle.indicators</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.CollapsibleTitle.keypress"><code class="docutils literal notranslate"><span class="pre">CollapsibleTitle.keypress()</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.CollapsibleTitle.mouse_event"><code class="docutils literal notranslate"><span class="pre">CollapsibleTitle.mouse_event()</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.CollapsibleTitle.render"><code class="docutils literal notranslate"><span class="pre">CollapsibleTitle.render()</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.CollapsibleTitle.rows"><code class="docutils literal notranslate"><span class="pre">CollapsibleTitle.rows()</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.CollapsibleTitle.title"><code class="docutils literal notranslate"><span class="pre">CollapsibleTitle.title</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.CollapsibleTitle.toggle"><code class="docutils literal notranslate"><span class="pre">CollapsibleTitle.toggle()</span></code></a></li>
+</ul>
+</li>
 </ul>
 </li>
 <li class="toctree-l3"><a class="reference internal" href="widget.html#boxadapter">BoxAdapter</a><ul>
@@ -1079,10 +1250,13 @@
 </li>
 <li class="toctree-l3"><a class="reference internal" href="widget.html#progressbar">ProgressBar</a><ul>
 <li class="toctree-l4"><a class="reference internal" href="widget.html#urwid.ProgressBar"><code class="docutils literal notranslate"><span class="pre">ProgressBar</span></code></a><ul>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.ProgressBar.complete"><code class="docutils literal notranslate"><span class="pre">ProgressBar.complete</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.ProgressBar.done"><code class="docutils literal notranslate"><span class="pre">ProgressBar.done</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.ProgressBar.get_text"><code class="docutils literal notranslate"><span class="pre">ProgressBar.get_text()</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.ProgressBar.normal"><code class="docutils literal notranslate"><span class="pre">ProgressBar.normal</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.ProgressBar.render"><code class="docutils literal notranslate"><span class="pre">ProgressBar.render()</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.ProgressBar.rows"><code class="docutils literal notranslate"><span class="pre">ProgressBar.rows()</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.ProgressBar.satt"><code class="docutils literal notranslate"><span class="pre">ProgressBar.satt</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.ProgressBar.set_completion"><code class="docutils literal notranslate"><span class="pre">ProgressBar.set_completion()</span></code></a></li>
 </ul>
 </li>
@@ -1121,15 +1295,21 @@
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Terminal.add_watch"><code class="docutils literal notranslate"><span class="pre">Terminal.add_watch()</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Terminal.beep"><code class="docutils literal notranslate"><span class="pre">Terminal.beep()</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Terminal.change_focus"><code class="docutils literal notranslate"><span class="pre">Terminal.change_focus()</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Terminal.exit_status"><code class="docutils literal notranslate"><span class="pre">Terminal.exit_status</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Terminal.feed"><code class="docutils literal notranslate"><span class="pre">Terminal.feed()</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Terminal.flush_responses"><code class="docutils literal notranslate"><span class="pre">Terminal.flush_responses()</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Terminal.get_cursor_coords"><code class="docutils literal notranslate"><span class="pre">Terminal.get_cursor_coords()</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Terminal.keypress"><code class="docutils literal notranslate"><span class="pre">Terminal.keypress()</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Terminal.leds"><code class="docutils literal notranslate"><span class="pre">Terminal.leds()</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Terminal.master"><code class="docutils literal notranslate"><span class="pre">Terminal.master</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Terminal.mouse_event"><code class="docutils literal notranslate"><span class="pre">Terminal.mouse_event()</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Terminal.pid"><code class="docutils literal notranslate"><span class="pre">Terminal.pid</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Terminal.progress"><code class="docutils literal notranslate"><span class="pre">Terminal.progress()</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Terminal.remove_watch"><code class="docutils literal notranslate"><span class="pre">Terminal.remove_watch()</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Terminal.render"><code class="docutils literal notranslate"><span class="pre">Terminal.render()</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Terminal.request_terminate"><code class="docutils literal notranslate"><span class="pre">Terminal.request_terminate()</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Terminal.respond"><code class="docutils literal notranslate"><span class="pre">Terminal.respond()</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Terminal.scroll_on_output"><code class="docutils literal notranslate"><span class="pre">Terminal.scroll_on_output</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Terminal.set_termsize"><code class="docutils literal notranslate"><span class="pre">Terminal.set_termsize()</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Terminal.set_title"><code class="docutils literal notranslate"><span class="pre">Terminal.set_title()</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Terminal.spawn"><code class="docutils literal notranslate"><span class="pre">Terminal.spawn()</span></code></a></li>
@@ -1146,6 +1326,7 @@
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.TerminalOutput.leds"><code class="docutils literal notranslate"><span class="pre">TerminalOutput.leds()</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.TerminalOutput.lf_to_crlf"><code class="docutils literal notranslate"><span class="pre">TerminalOutput.lf_to_crlf</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.TerminalOutput.mouse_event"><code class="docutils literal notranslate"><span class="pre">TerminalOutput.mouse_event()</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.TerminalOutput.progress"><code class="docutils literal notranslate"><span class="pre">TerminalOutput.progress()</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.TerminalOutput.render"><code class="docutils literal notranslate"><span class="pre">TerminalOutput.render()</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.TerminalOutput.respond"><code class="docutils literal notranslate"><span class="pre">TerminalOutput.respond()</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.TerminalOutput.set_title"><code class="docutils literal notranslate"><span class="pre">TerminalOutput.set_title()</span></code></a></li>
@@ -1153,6 +1334,46 @@
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.TerminalOutput.write"><code class="docutils literal notranslate"><span class="pre">TerminalOutput.write()</span></code></a></li>
 </ul>
 </li>
+<li class="toctree-l4"><a class="reference internal" href="widget.html#urwid.TerminalTransport"><code class="docutils literal notranslate"><span class="pre">TerminalTransport</span></code></a><ul>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.TerminalTransport.close"><code class="docutils literal notranslate"><span class="pre">TerminalTransport.close()</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.TerminalTransport.exit_status"><code class="docutils literal notranslate"><span class="pre">TerminalTransport.exit_status</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.TerminalTransport.fileno"><code class="docutils literal notranslate"><span class="pre">TerminalTransport.fileno()</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.TerminalTransport.read"><code class="docutils literal notranslate"><span class="pre">TerminalTransport.read()</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.TerminalTransport.resize"><code class="docutils literal notranslate"><span class="pre">TerminalTransport.resize()</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.TerminalTransport.start"><code class="docutils literal notranslate"><span class="pre">TerminalTransport.start()</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.TerminalTransport.write"><code class="docutils literal notranslate"><span class="pre">TerminalTransport.write()</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.TerminalTransport.write_report"><code class="docutils literal notranslate"><span class="pre">TerminalTransport.write_report()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l4"><a class="reference internal" href="widget.html#urwid.ThreadedTransport"><code class="docutils literal notranslate"><span class="pre">ThreadedTransport</span></code></a><ul>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.ThreadedTransport.close"><code class="docutils literal notranslate"><span class="pre">ThreadedTransport.close()</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.ThreadedTransport.connect"><code class="docutils literal notranslate"><span class="pre">ThreadedTransport.connect()</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.ThreadedTransport.disconnect"><code class="docutils literal notranslate"><span class="pre">ThreadedTransport.disconnect()</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.ThreadedTransport.fileno"><code class="docutils literal notranslate"><span class="pre">ThreadedTransport.fileno()</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.ThreadedTransport.read"><code class="docutils literal notranslate"><span class="pre">ThreadedTransport.read()</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.ThreadedTransport.receive"><code class="docutils literal notranslate"><span class="pre">ThreadedTransport.receive()</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.ThreadedTransport.resize"><code class="docutils literal notranslate"><span class="pre">ThreadedTransport.resize()</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.ThreadedTransport.send"><code class="docutils literal notranslate"><span class="pre">ThreadedTransport.send()</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.ThreadedTransport.send_size"><code class="docutils literal notranslate"><span class="pre">ThreadedTransport.send_size()</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.ThreadedTransport.start"><code class="docutils literal notranslate"><span class="pre">ThreadedTransport.start()</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.ThreadedTransport.write"><code class="docutils literal notranslate"><span class="pre">ThreadedTransport.write()</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.ThreadedTransport.write_report"><code class="docutils literal notranslate"><span class="pre">ThreadedTransport.write_report()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l4"><a class="reference internal" href="widget.html#urwid.ConPtyTransport"><code class="docutils literal notranslate"><span class="pre">ConPtyTransport</span></code></a><ul>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.ConPtyTransport.close"><code class="docutils literal notranslate"><span class="pre">ConPtyTransport.close()</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.ConPtyTransport.connect"><code class="docutils literal notranslate"><span class="pre">ConPtyTransport.connect()</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.ConPtyTransport.disconnect"><code class="docutils literal notranslate"><span class="pre">ConPtyTransport.disconnect()</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.ConPtyTransport.exit_status"><code class="docutils literal notranslate"><span class="pre">ConPtyTransport.exit_status</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.ConPtyTransport.receive"><code class="docutils literal notranslate"><span class="pre">ConPtyTransport.receive()</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.ConPtyTransport.send"><code class="docutils literal notranslate"><span class="pre">ConPtyTransport.send()</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.ConPtyTransport.send_size"><code class="docutils literal notranslate"><span class="pre">ConPtyTransport.send_size()</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.ConPtyTransport.start"><code class="docutils literal notranslate"><span class="pre">ConPtyTransport.start()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l4"><a class="reference internal" href="widget.html#urwid.vterm.TransportClosedError"><code class="docutils literal notranslate"><span class="pre">TransportClosedError</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="widget.html#urwid.vterm.InputClosedError"><code class="docutils literal notranslate"><span class="pre">InputClosedError</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="widget.html#urwid.vterm.SessionClosedError"><code class="docutils literal notranslate"><span class="pre">SessionClosedError</span></code></a></li>
 </ul>
 </li>
 </ul>
@@ -1160,24 +1381,38 @@
 <li class="toctree-l2"><a class="reference internal" href="widget.html#scroll-widget-classes">Scroll Widget Classes</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="widget.html#scrollable">Scrollable</a><ul>
 <li class="toctree-l4"><a class="reference internal" href="widget.html#urwid.Scrollable"><code class="docutils literal notranslate"><span class="pre">Scrollable</span></code></a><ul>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Scrollable.cols_max"><code class="docutils literal notranslate"><span class="pre">Scrollable.cols_max()</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Scrollable.flow"><code class="docutils literal notranslate"><span class="pre">Scrollable.flow</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Scrollable.get_cursor_coords"><code class="docutils literal notranslate"><span class="pre">Scrollable.get_cursor_coords()</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Scrollable.get_hscrollpos"><code class="docutils literal notranslate"><span class="pre">Scrollable.get_hscrollpos()</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Scrollable.get_pref_col"><code class="docutils literal notranslate"><span class="pre">Scrollable.get_pref_col()</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Scrollable.get_scrollpos"><code class="docutils literal notranslate"><span class="pre">Scrollable.get_scrollpos()</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Scrollable.hscroll_viewport"><code class="docutils literal notranslate"><span class="pre">Scrollable.hscroll_viewport()</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Scrollable.keypress"><code class="docutils literal notranslate"><span class="pre">Scrollable.keypress()</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Scrollable.mouse_event"><code class="docutils literal notranslate"><span class="pre">Scrollable.mouse_event()</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Scrollable.move_cursor_to_coords"><code class="docutils literal notranslate"><span class="pre">Scrollable.move_cursor_to_coords()</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Scrollable.natural_width"><code class="docutils literal notranslate"><span class="pre">Scrollable.natural_width</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Scrollable.page_keys"><code class="docutils literal notranslate"><span class="pre">Scrollable.page_keys</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Scrollable.render"><code class="docutils literal notranslate"><span class="pre">Scrollable.render()</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Scrollable.rows"><code class="docutils literal notranslate"><span class="pre">Scrollable.rows()</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Scrollable.rows_max"><code class="docutils literal notranslate"><span class="pre">Scrollable.rows_max()</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Scrollable.selectable"><code class="docutils literal notranslate"><span class="pre">Scrollable.selectable()</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Scrollable.set_hscrollpos"><code class="docutils literal notranslate"><span class="pre">Scrollable.set_hscrollpos()</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Scrollable.set_scrollpos"><code class="docutils literal notranslate"><span class="pre">Scrollable.set_scrollpos()</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.Scrollable.sizing"><code class="docutils literal notranslate"><span class="pre">Scrollable.sizing()</span></code></a></li>
 </ul>
 </li>
+<li class="toctree-l4"><a class="reference internal" href="widget.html#urwid.widget.scrollable.ScrollableError"><code class="docutils literal notranslate"><span class="pre">ScrollableError</span></code></a></li>
 </ul>
 </li>
 <li class="toctree-l3"><a class="reference internal" href="widget.html#scrollbar">ScrollBar</a><ul>
 <li class="toctree-l4"><a class="reference internal" href="widget.html#urwid.ScrollBar"><code class="docutils literal notranslate"><span class="pre">ScrollBar</span></code></a><ul>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.ScrollBar.Symbols"><code class="docutils literal notranslate"><span class="pre">ScrollBar.Symbols</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.ScrollBar.get_cursor_coords"><code class="docutils literal notranslate"><span class="pre">ScrollBar.get_cursor_coords()</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.ScrollBar.get_pref_col"><code class="docutils literal notranslate"><span class="pre">ScrollBar.get_pref_col()</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.ScrollBar.keypress"><code class="docutils literal notranslate"><span class="pre">ScrollBar.keypress()</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.ScrollBar.mouse_event"><code class="docutils literal notranslate"><span class="pre">ScrollBar.mouse_event()</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.ScrollBar.move_cursor_to_coords"><code class="docutils literal notranslate"><span class="pre">ScrollBar.move_cursor_to_coords()</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.ScrollBar.render"><code class="docutils literal notranslate"><span class="pre">ScrollBar.render()</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.ScrollBar.rows"><code class="docutils literal notranslate"><span class="pre">ScrollBar.rows()</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.ScrollBar.scroll_by_focus"><code class="docutils literal notranslate"><span class="pre">ScrollBar.scroll_by_focus</span></code></a></li>
@@ -1227,6 +1462,75 @@
 <li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.widget.scrollable.ScrollbarSymbols.WHITE_VERTICAL_RECTANGLE"><code class="docutils literal notranslate"><span class="pre">ScrollbarSymbols.WHITE_VERTICAL_RECTANGLE</span></code></a></li>
 </ul>
 </li>
+<li class="toctree-l4"><a class="reference internal" href="widget.html#urwid.widget.scrollable.SupportsScroll"><code class="docutils literal notranslate"><span class="pre">SupportsScroll</span></code></a><ul>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.widget.scrollable.SupportsScroll.get_scrollpos"><code class="docutils literal notranslate"><span class="pre">SupportsScroll.get_scrollpos()</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.widget.scrollable.SupportsScroll.rows_max"><code class="docutils literal notranslate"><span class="pre">SupportsScroll.rows_max()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l4"><a class="reference internal" href="widget.html#urwid.widget.scrollable.SupportsRelativeScroll"><code class="docutils literal notranslate"><span class="pre">SupportsRelativeScroll</span></code></a><ul>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.widget.scrollable.SupportsRelativeScroll.get_first_visible_pos"><code class="docutils literal notranslate"><span class="pre">SupportsRelativeScroll.get_first_visible_pos()</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.widget.scrollable.SupportsRelativeScroll.get_visible_amount"><code class="docutils literal notranslate"><span class="pre">SupportsRelativeScroll.get_visible_amount()</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.widget.scrollable.SupportsRelativeScroll.require_relative_scroll"><code class="docutils literal notranslate"><span class="pre">SupportsRelativeScroll.require_relative_scroll()</span></code></a></li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="widget.html#horizontalscrollbar">HorizontalScrollBar</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="widget.html#urwid.HorizontalScrollBar"><code class="docutils literal notranslate"><span class="pre">HorizontalScrollBar</span></code></a><ul>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.HorizontalScrollBar.Symbols"><code class="docutils literal notranslate"><span class="pre">HorizontalScrollBar.Symbols</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.HorizontalScrollBar.get_cursor_coords"><code class="docutils literal notranslate"><span class="pre">HorizontalScrollBar.get_cursor_coords()</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.HorizontalScrollBar.get_pref_col"><code class="docutils literal notranslate"><span class="pre">HorizontalScrollBar.get_pref_col()</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.HorizontalScrollBar.keypress"><code class="docutils literal notranslate"><span class="pre">HorizontalScrollBar.keypress()</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.HorizontalScrollBar.mouse_event"><code class="docutils literal notranslate"><span class="pre">HorizontalScrollBar.mouse_event()</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.HorizontalScrollBar.move_cursor_to_coords"><code class="docutils literal notranslate"><span class="pre">HorizontalScrollBar.move_cursor_to_coords()</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.HorizontalScrollBar.original_widget"><code class="docutils literal notranslate"><span class="pre">HorizontalScrollBar.original_widget</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.HorizontalScrollBar.render"><code class="docutils literal notranslate"><span class="pre">HorizontalScrollBar.render()</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.HorizontalScrollBar.rows"><code class="docutils literal notranslate"><span class="pre">HorizontalScrollBar.rows()</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.HorizontalScrollBar.scrollbar_side"><code class="docutils literal notranslate"><span class="pre">HorizontalScrollBar.scrollbar_side</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.HorizontalScrollBar.scrolling_base_widget"><code class="docutils literal notranslate"><span class="pre">HorizontalScrollBar.scrolling_base_widget</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.HorizontalScrollBar.selectable"><code class="docutils literal notranslate"><span class="pre">HorizontalScrollBar.selectable()</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.HorizontalScrollBar.sizing"><code class="docutils literal notranslate"><span class="pre">HorizontalScrollBar.sizing()</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.HorizontalScrollBar.visible"><code class="docutils literal notranslate"><span class="pre">HorizontalScrollBar.visible</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l4"><a class="reference internal" href="widget.html#urwid.widget.scrollable.HorizontalScrollbarSymbols"><code class="docutils literal notranslate"><span class="pre">HorizontalScrollbarSymbols</span></code></a><ul>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.widget.scrollable.HorizontalScrollbarSymbols.ARROW_ASCII_LEFT"><code class="docutils literal notranslate"><span class="pre">HorizontalScrollbarSymbols.ARROW_ASCII_LEFT</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.widget.scrollable.HorizontalScrollbarSymbols.ARROW_ASCII_RIGHT"><code class="docutils literal notranslate"><span class="pre">HorizontalScrollbarSymbols.ARROW_ASCII_RIGHT</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.widget.scrollable.HorizontalScrollbarSymbols.ARROW_LEFT"><code class="docutils literal notranslate"><span class="pre">HorizontalScrollbarSymbols.ARROW_LEFT</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.widget.scrollable.HorizontalScrollbarSymbols.ARROW_RIGHT"><code class="docutils literal notranslate"><span class="pre">HorizontalScrollbarSymbols.ARROW_RIGHT</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.widget.scrollable.HorizontalScrollbarSymbols.ARROW_SMALL_TRIANGLE_LEFT"><code class="docutils literal notranslate"><span class="pre">HorizontalScrollbarSymbols.ARROW_SMALL_TRIANGLE_LEFT</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.widget.scrollable.HorizontalScrollbarSymbols.ARROW_SMALL_TRIANGLE_RIGHT"><code class="docutils literal notranslate"><span class="pre">HorizontalScrollbarSymbols.ARROW_SMALL_TRIANGLE_RIGHT</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.widget.scrollable.HorizontalScrollbarSymbols.ARROW_TRIANGLE_LEFT"><code class="docutils literal notranslate"><span class="pre">HorizontalScrollbarSymbols.ARROW_TRIANGLE_LEFT</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.widget.scrollable.HorizontalScrollbarSymbols.ARROW_TRIANGLE_RIGHT"><code class="docutils literal notranslate"><span class="pre">HorizontalScrollbarSymbols.ARROW_TRIANGLE_RIGHT</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.widget.scrollable.HorizontalScrollbarSymbols.ARROW_WHITE_TRIANGLE_LEFT"><code class="docutils literal notranslate"><span class="pre">HorizontalScrollbarSymbols.ARROW_WHITE_TRIANGLE_LEFT</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.widget.scrollable.HorizontalScrollbarSymbols.ARROW_WHITE_TRIANGLE_RIGHT"><code class="docutils literal notranslate"><span class="pre">HorizontalScrollbarSymbols.ARROW_WHITE_TRIANGLE_RIGHT</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.widget.scrollable.HorizontalScrollbarSymbols.BLACK_CIRCLE"><code class="docutils literal notranslate"><span class="pre">HorizontalScrollbarSymbols.BLACK_CIRCLE</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.widget.scrollable.HorizontalScrollbarSymbols.BLACK_SQUARE"><code class="docutils literal notranslate"><span class="pre">HorizontalScrollbarSymbols.BLACK_SQUARE</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.widget.scrollable.HorizontalScrollbarSymbols.BULLET"><code class="docutils literal notranslate"><span class="pre">HorizontalScrollbarSymbols.BULLET</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.widget.scrollable.HorizontalScrollbarSymbols.DARK_SHADE"><code class="docutils literal notranslate"><span class="pre">HorizontalScrollbarSymbols.DARK_SHADE</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.widget.scrollable.HorizontalScrollbarSymbols.DRAWING_DOUBLE"><code class="docutils literal notranslate"><span class="pre">HorizontalScrollbarSymbols.DRAWING_DOUBLE</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.widget.scrollable.HorizontalScrollbarSymbols.DRAWING_HEAVY"><code class="docutils literal notranslate"><span class="pre">HorizontalScrollbarSymbols.DRAWING_HEAVY</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.widget.scrollable.HorizontalScrollbarSymbols.DRAWING_HEAVY_2_DASH"><code class="docutils literal notranslate"><span class="pre">HorizontalScrollbarSymbols.DRAWING_HEAVY_2_DASH</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.widget.scrollable.HorizontalScrollbarSymbols.DRAWING_HEAVY_3_DASH"><code class="docutils literal notranslate"><span class="pre">HorizontalScrollbarSymbols.DRAWING_HEAVY_3_DASH</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.widget.scrollable.HorizontalScrollbarSymbols.DRAWING_HEAVY_4_DASH"><code class="docutils literal notranslate"><span class="pre">HorizontalScrollbarSymbols.DRAWING_HEAVY_4_DASH</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.widget.scrollable.HorizontalScrollbarSymbols.DRAWING_LIGHT"><code class="docutils literal notranslate"><span class="pre">HorizontalScrollbarSymbols.DRAWING_LIGHT</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.widget.scrollable.HorizontalScrollbarSymbols.DRAWING_LIGHT_2_DASH"><code class="docutils literal notranslate"><span class="pre">HorizontalScrollbarSymbols.DRAWING_LIGHT_2_DASH</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.widget.scrollable.HorizontalScrollbarSymbols.DRAWING_LIGHT_3_DASH"><code class="docutils literal notranslate"><span class="pre">HorizontalScrollbarSymbols.DRAWING_LIGHT_3_DASH</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.widget.scrollable.HorizontalScrollbarSymbols.DRAWING_LIGHT_4_DASH"><code class="docutils literal notranslate"><span class="pre">HorizontalScrollbarSymbols.DRAWING_LIGHT_4_DASH</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.widget.scrollable.HorizontalScrollbarSymbols.FULL_BLOCK"><code class="docutils literal notranslate"><span class="pre">HorizontalScrollbarSymbols.FULL_BLOCK</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.widget.scrollable.HorizontalScrollbarSymbols.LITE_SHADE"><code class="docutils literal notranslate"><span class="pre">HorizontalScrollbarSymbols.LITE_SHADE</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.widget.scrollable.HorizontalScrollbarSymbols.MEDIUM_SHADE"><code class="docutils literal notranslate"><span class="pre">HorizontalScrollbarSymbols.MEDIUM_SHADE</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.widget.scrollable.HorizontalScrollbarSymbols.MIDDLE_DOT"><code class="docutils literal notranslate"><span class="pre">HorizontalScrollbarSymbols.MIDDLE_DOT</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.widget.scrollable.HorizontalScrollbarSymbols.WHITE_CIRCLE"><code class="docutils literal notranslate"><span class="pre">HorizontalScrollbarSymbols.WHITE_CIRCLE</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.widget.scrollable.HorizontalScrollbarSymbols.WHITE_SQUARE"><code class="docutils literal notranslate"><span class="pre">HorizontalScrollbarSymbols.WHITE_SQUARE</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l4"><a class="reference internal" href="widget.html#urwid.widget.scrollable.SupportsHorizontalScroll"><code class="docutils literal notranslate"><span class="pre">SupportsHorizontalScroll</span></code></a><ul>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.widget.scrollable.SupportsHorizontalScroll.cols_max"><code class="docutils literal notranslate"><span class="pre">SupportsHorizontalScroll.cols_max()</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.widget.scrollable.SupportsHorizontalScroll.get_hscrollpos"><code class="docutils literal notranslate"><span class="pre">SupportsHorizontalScroll.get_hscrollpos()</span></code></a></li>
+<li class="toctree-l5"><a class="reference internal" href="widget.html#urwid.widget.scrollable.SupportsHorizontalScroll.hscroll_viewport"><code class="docutils literal notranslate"><span class="pre">SupportsHorizontalScroll.hscroll_viewport()</span></code></a></li>
+</ul>
+</li>
 </ul>
 </li>
 </ul>
@@ -1241,6 +1545,7 @@
 <li class="toctree-l3"><a class="reference internal" href="display_modules.html#urwid.BaseScreen.palette"><code class="docutils literal notranslate"><span class="pre">BaseScreen.palette</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="display_modules.html#urwid.BaseScreen.register_palette"><code class="docutils literal notranslate"><span class="pre">BaseScreen.register_palette()</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="display_modules.html#urwid.BaseScreen.register_palette_entry"><code class="docutils literal notranslate"><span class="pre">BaseScreen.register_palette_entry()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="display_modules.html#urwid.BaseScreen.remove_palette_entry"><code class="docutils literal notranslate"><span class="pre">BaseScreen.remove_palette_entry()</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="display_modules.html#urwid.BaseScreen.resolve_attr"><code class="docutils literal notranslate"><span class="pre">BaseScreen.resolve_attr()</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="display_modules.html#urwid.BaseScreen.set_mouse_tracking"><code class="docutils literal notranslate"><span class="pre">BaseScreen.set_mouse_tracking()</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="display_modules.html#urwid.BaseScreen.start"><code class="docutils literal notranslate"><span class="pre">BaseScreen.start()</span></code></a></li>
@@ -1256,27 +1561,77 @@
 <li class="toctree-l3"><a class="reference internal" href="display_modules.html#urwid.display.PaletteEntrySpecs.mono"><code class="docutils literal notranslate"><span class="pre">PaletteEntrySpecs.mono</span></code></a></li>
 </ul>
 </li>
+<li class="toctree-l2"><a class="reference internal" href="display_modules.html#urwid.display.PixelMouseEvent"><code class="docutils literal notranslate"><span class="pre">PixelMouseEvent</span></code></a></li>
 <li class="toctree-l2"><a class="reference internal" href="display_modules.html#module-urwid.display.raw">RAW display</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="display_modules.html#urwid.display.raw.Screen"><code class="docutils literal notranslate"><span class="pre">Screen</span></code></a><ul>
+<li class="toctree-l4"><a class="reference internal" href="display_modules.html#urwid.display.raw.Screen.set_terminal_properties"><code class="docutils literal notranslate"><span class="pre">Screen.set_terminal_properties()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="display_modules.html#urwid.display.raw.Screen.terminal_default_colors"><code class="docutils literal notranslate"><span class="pre">Screen.terminal_default_colors</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="display_modules.html#urwid.display.raw.Screen.cell_size"><code class="docutils literal notranslate"><span class="pre">Screen.cell_size</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="display_modules.html#urwid.display.raw.Screen.modify_terminal_palette"><code class="docutils literal notranslate"><span class="pre">Screen.modify_terminal_palette()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="display_modules.html#urwid.display.raw.Screen.reset_default_terminal_palette"><code class="docutils literal notranslate"><span class="pre">Screen.reset_default_terminal_palette()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="display_modules.html#urwid.display.raw.Screen.set_title"><code class="docutils literal notranslate"><span class="pre">Screen.set_title()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="display_modules.html#urwid.display.raw.Screen.copy_to_clipboard"><code class="docutils literal notranslate"><span class="pre">Screen.copy_to_clipboard()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="display_modules.html#urwid.display.raw.Screen.set_progress"><code class="docutils literal notranslate"><span class="pre">Screen.set_progress()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="display_modules.html#urwid.display.raw.Screen.set_cursor_shape"><code class="docutils literal notranslate"><span class="pre">Screen.set_cursor_shape()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="display_modules.html#urwid.display.raw.Screen.bell"><code class="docutils literal notranslate"><span class="pre">Screen.bell()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="display_modules.html#urwid.display.raw.Screen.notify"><code class="docutils literal notranslate"><span class="pre">Screen.notify()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="display_modules.html#urwid.display.raw.Screen.notify_resize"><code class="docutils literal notranslate"><span class="pre">Screen.notify_resize()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="display_modules.html#urwid.display.raw.Screen.tty_signal_keys"><code class="docutils literal notranslate"><span class="pre">Screen.tty_signal_keys()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="display_modules.html#urwid.display.raw.Screen.draw_screen"><code class="docutils literal notranslate"><span class="pre">Screen.draw_screen()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="display_modules.html#urwid.display.raw.Screen.get_available_raw_input"><code class="docutils literal notranslate"><span class="pre">Screen.get_available_raw_input()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="display_modules.html#urwid.display.raw.Screen.get_cols_rows"><code class="docutils literal notranslate"><span class="pre">Screen.get_cols_rows()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="display_modules.html#urwid.display.raw.Screen.get_input_descriptors"><code class="docutils literal notranslate"><span class="pre">Screen.get_input_descriptors()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="display_modules.html#urwid.display.raw.Screen.hook_event_loop"><code class="docutils literal notranslate"><span class="pre">Screen.hook_event_loop()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="display_modules.html#urwid.display.raw.Screen.request_suspend"><code class="docutils literal notranslate"><span class="pre">Screen.request_suspend()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="display_modules.html#urwid.display.raw.Screen.signal_init"><code class="docutils literal notranslate"><span class="pre">Screen.signal_init()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="display_modules.html#urwid.display.raw.Screen.signal_restore"><code class="docutils literal notranslate"><span class="pre">Screen.signal_restore()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="display_modules.html#urwid.display.raw.Screen.start"><code class="docutils literal notranslate"><span class="pre">Screen.start()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="display_modules.html#urwid.display.raw.Screen.stop"><code class="docutils literal notranslate"><span class="pre">Screen.stop()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="display_modules.html#urwid.display.raw.Screen.stop_sequence"><code class="docutils literal notranslate"><span class="pre">Screen.stop_sequence()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="display_modules.html#urwid.display.raw.Screen.unhook_event_loop"><code class="docutils literal notranslate"><span class="pre">Screen.unhook_event_loop()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="display_modules.html#urwid.display.raw.TerminalProperties"><code class="docutils literal notranslate"><span class="pre">TerminalProperties</span></code></a><ul>
+<li class="toctree-l4"><a class="reference internal" href="display_modules.html#urwid.display.raw.TerminalProperties.fbterm_colors"><code class="docutils literal notranslate"><span class="pre">TerminalProperties.fbterm_colors</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="display_modules.html#urwid.display.raw.detect_terminal_properties"><code class="docutils literal notranslate"><span class="pre">detect_terminal_properties()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="display_modules.html#urwid.display.raw.SuspendRequest"><code class="docutils literal notranslate"><span class="pre">SuspendRequest</span></code></a><ul>
+<li class="toctree-l4"><a class="reference internal" href="display_modules.html#urwid.display.raw.SuspendRequest.__enter__"><code class="docutils literal notranslate"><span class="pre">SuspendRequest.__enter__()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="display_modules.html#urwid.display.raw.SuspendRequest.__exit__"><code class="docutils literal notranslate"><span class="pre">SuspendRequest.__exit__()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="display_modules.html#urwid.display.raw.SuspendRequest.add_restart_callback"><code class="docutils literal notranslate"><span class="pre">SuspendRequest.add_restart_callback()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="display_modules.html#urwid.display.raw.SuspendRequest.keep_stopped"><code class="docutils literal notranslate"><span class="pre">SuspendRequest.keep_stopped()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="display_modules.html#urwid.display.raw.SuspendRequest.outcome"><code class="docutils literal notranslate"><span class="pre">SuspendRequest.outcome</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="display_modules.html#urwid.display.raw.SuspendRequest.stop_process"><code class="docutils literal notranslate"><span class="pre">SuspendRequest.stop_process()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="display_modules.html#urwid.display.raw.SuspendReply"><code class="docutils literal notranslate"><span class="pre">SuspendReply</span></code></a><ul>
+<li class="toctree-l4"><a class="reference internal" href="display_modules.html#urwid.display.raw.SuspendReply.ALREADY_SUSPENDING"><code class="docutils literal notranslate"><span class="pre">SuspendReply.ALREADY_SUSPENDING</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="display_modules.html#urwid.display.raw.SuspendReply.CHANGING_TERMINAL"><code class="docutils literal notranslate"><span class="pre">SuspendReply.CHANGING_TERMINAL</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="display_modules.html#urwid.display.raw.SuspendReply.NOT_RUNNING"><code class="docutils literal notranslate"><span class="pre">SuspendReply.NOT_RUNNING</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="display_modules.html#urwid.display.raw.SuspendReply.RECORDED"><code class="docutils literal notranslate"><span class="pre">SuspendReply.RECORDED</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="display_modules.html#urwid.display.raw.SuspendOutcome"><code class="docutils literal notranslate"><span class="pre">SuspendOutcome</span></code></a><ul>
+<li class="toctree-l4"><a class="reference internal" href="display_modules.html#urwid.display.raw.SuspendOutcome.CANCELLED"><code class="docutils literal notranslate"><span class="pre">SuspendOutcome.CANCELLED</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="display_modules.html#urwid.display.raw.SuspendOutcome.EXPIRED"><code class="docutils literal notranslate"><span class="pre">SuspendOutcome.EXPIRED</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="display_modules.html#urwid.display.raw.SuspendOutcome.FAILED"><code class="docutils literal notranslate"><span class="pre">SuspendOutcome.FAILED</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="display_modules.html#urwid.display.raw.SuspendOutcome.RESTORE_FAILED"><code class="docutils literal notranslate"><span class="pre">SuspendOutcome.RESTORE_FAILED</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="display_modules.html#urwid.display.raw.SuspendOutcome.SIGNALLED"><code class="docutils literal notranslate"><span class="pre">SuspendOutcome.SIGNALLED</span></code></a></li>
 </ul>
 </li>
 </ul>
 </li>
 <li class="toctree-l2"><a class="reference internal" href="display_modules.html#module-urwid.display.curses">Curses display</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="display_modules.html#urwid.display.curses.Screen"><code class="docutils literal notranslate"><span class="pre">Screen</span></code></a><ul>
+<li class="toctree-l4"><a class="reference internal" href="display_modules.html#urwid.display.curses.Screen.bell"><code class="docutils literal notranslate"><span class="pre">Screen.bell()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="display_modules.html#urwid.display.curses.Screen.clear"><code class="docutils literal notranslate"><span class="pre">Screen.clear()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="display_modules.html#urwid.display.curses.Screen.draw_screen"><code class="docutils literal notranslate"><span class="pre">Screen.draw_screen()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="display_modules.html#urwid.display.curses.Screen.get_cols_rows"><code class="docutils literal notranslate"><span class="pre">Screen.get_cols_rows()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="display_modules.html#urwid.display.curses.Screen.get_input"><code class="docutils literal notranslate"><span class="pre">Screen.get_input()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="display_modules.html#urwid.display.curses.Screen.set_input_timeouts"><code class="docutils literal notranslate"><span class="pre">Screen.set_input_timeouts()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="display_modules.html#urwid.display.curses.Screen.set_mouse_tracking"><code class="docutils literal notranslate"><span class="pre">Screen.set_mouse_tracking()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="display_modules.html#urwid.display.curses.Screen.tty_signal_keys"><code class="docutils literal notranslate"><span class="pre">Screen.tty_signal_keys()</span></code></a></li>
 </ul>
 </li>
 </ul>
@@ -1301,14 +1656,20 @@
 </li>
 <li class="toctree-l2"><a class="reference internal" href="display_modules.html#module-urwid.display.websocket">WebSocket display</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="display_modules.html#urwid.display.websocket.Screen"><code class="docutils literal notranslate"><span class="pre">Screen</span></code></a><ul>
+<li class="toctree-l4"><a class="reference internal" href="display_modules.html#urwid.display.websocket.Screen.bell"><code class="docutils literal notranslate"><span class="pre">Screen.bell()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="display_modules.html#urwid.display.websocket.Screen.cell_size"><code class="docutils literal notranslate"><span class="pre">Screen.cell_size</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="display_modules.html#urwid.display.websocket.Screen.clear"><code class="docutils literal notranslate"><span class="pre">Screen.clear()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="display_modules.html#urwid.display.websocket.Screen.close"><code class="docutils literal notranslate"><span class="pre">Screen.close()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="display_modules.html#urwid.display.websocket.Screen.closed"><code class="docutils literal notranslate"><span class="pre">Screen.closed</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="display_modules.html#urwid.display.websocket.Screen.copy_to_clipboard"><code class="docutils literal notranslate"><span class="pre">Screen.copy_to_clipboard()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="display_modules.html#urwid.display.websocket.Screen.draw_screen"><code class="docutils literal notranslate"><span class="pre">Screen.draw_screen()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="display_modules.html#urwid.display.websocket.Screen.feed"><code class="docutils literal notranslate"><span class="pre">Screen.feed()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="display_modules.html#urwid.display.websocket.Screen.get_cols_rows"><code class="docutils literal notranslate"><span class="pre">Screen.get_cols_rows()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="display_modules.html#urwid.display.websocket.Screen.hook_event_loop"><code class="docutils literal notranslate"><span class="pre">Screen.hook_event_loop()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="display_modules.html#urwid.display.websocket.Screen.notify"><code class="docutils literal notranslate"><span class="pre">Screen.notify()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="display_modules.html#urwid.display.websocket.Screen.set_mouse_tracking"><code class="docutils literal notranslate"><span class="pre">Screen.set_mouse_tracking()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="display_modules.html#urwid.display.websocket.Screen.set_progress"><code class="docutils literal notranslate"><span class="pre">Screen.set_progress()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="display_modules.html#urwid.display.websocket.Screen.set_title"><code class="docutils literal notranslate"><span class="pre">Screen.set_title()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="display_modules.html#urwid.display.websocket.Screen.unhook_event_loop"><code class="docutils literal notranslate"><span class="pre">Screen.unhook_event_loop()</span></code></a></li>
 </ul>
 </li>
@@ -1328,6 +1689,16 @@
 <li class="toctree-l3"><a class="reference internal" href="display_modules.html#urwid.display.websocket.MAX_ROWS"><code class="docutils literal notranslate"><span class="pre">MAX_ROWS</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="display_modules.html#urwid.display.websocket.MAX_MESSAGE_LENGTH"><code class="docutils literal notranslate"><span class="pre">MAX_MESSAGE_LENGTH</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="display_modules.html#urwid.display.websocket.MAX_PENDING_INPUT"><code class="docutils literal notranslate"><span class="pre">MAX_PENDING_INPUT</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="display_modules.html#ansi-text">ANSI text</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="display_modules.html#urwid.display.attr_spec_to_sgr"><code class="docutils literal notranslate"><span class="pre">attr_spec_to_sgr()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="display_modules.html#urwid.display.markup_to_ansi"><code class="docutils literal notranslate"><span class="pre">markup_to_ansi()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="display_modules.html#urwid.display.canvas_to_ansi"><code class="docutils literal notranslate"><span class="pre">canvas_to_ansi()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="display_modules.html#html-text">HTML text</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="display_modules.html#urwid.display.canvas_to_html"><code class="docutils literal notranslate"><span class="pre">canvas_to_html()</span></code></a></li>
 </ul>
 </li>
 <li class="toctree-l2"><a class="reference internal" href="display_modules.html#module-urwid.display.html_fragment">HTML fragment</a><ul>
@@ -1383,6 +1754,58 @@
 </li>
 </ul>
 </li>
+<li class="toctree-l2"><a class="reference internal" href="display_modules.html#module-urwid.display.theming">Themes</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="display_modules.html#urwid.display.theming.PACKAGE"><code class="docutils literal notranslate"><span class="pre">PACKAGE</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="display_modules.html#urwid.display.theming.COLOR_ROLES"><code class="docutils literal notranslate"><span class="pre">COLOR_ROLES</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="display_modules.html#urwid.display.theming.ROLES"><code class="docutils literal notranslate"><span class="pre">ROLES</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="display_modules.html#urwid.display.theming.ROLE_PREFIX"><code class="docutils literal notranslate"><span class="pre">ROLE_PREFIX</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="display_modules.html#urwid.display.theming.SYNTAX_ROLES"><code class="docutils literal notranslate"><span class="pre">SYNTAX_ROLES</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="display_modules.html#urwid.display.theming.DEFAULT_SYNTAX_ROLES"><code class="docutils literal notranslate"><span class="pre">DEFAULT_SYNTAX_ROLES</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="display_modules.html#urwid.display.theming.SYNTAX"><code class="docutils literal notranslate"><span class="pre">SYNTAX</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="display_modules.html#urwid.display.theming.PaletteEntry"><code class="docutils literal notranslate"><span class="pre">PaletteEntry</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="display_modules.html#urwid.display.theming.Theme"><code class="docutils literal notranslate"><span class="pre">Theme</span></code></a><ul>
+<li class="toctree-l4"><a class="reference internal" href="display_modules.html#urwid.display.theming.Theme.basic"><code class="docutils literal notranslate"><span class="pre">Theme.basic</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="display_modules.html#urwid.display.theming.Theme.color"><code class="docutils literal notranslate"><span class="pre">Theme.color()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="display_modules.html#urwid.display.theming.Theme.colors"><code class="docutils literal notranslate"><span class="pre">Theme.colors</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="display_modules.html#urwid.display.theming.Theme.extend"><code class="docutils literal notranslate"><span class="pre">Theme.extend()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="display_modules.html#urwid.display.theming.Theme.extra_colors"><code class="docutils literal notranslate"><span class="pre">Theme.extra_colors</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="display_modules.html#urwid.display.theming.Theme.extra_roles"><code class="docutils literal notranslate"><span class="pre">Theme.extra_roles</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="display_modules.html#urwid.display.theming.Theme.name"><code class="docutils literal notranslate"><span class="pre">Theme.name</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="display_modules.html#urwid.display.theming.Theme.palette"><code class="docutils literal notranslate"><span class="pre">Theme.palette()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="display_modules.html#urwid.display.theming.Theme.syntax"><code class="docutils literal notranslate"><span class="pre">Theme.syntax</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="display_modules.html#urwid.display.theming.Theme.syntax_palette"><code class="docutils literal notranslate"><span class="pre">Theme.syntax_palette()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="display_modules.html#urwid.display.theming.Theme.syntax_roles"><code class="docutils literal notranslate"><span class="pre">Theme.syntax_roles</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="display_modules.html#urwid.display.theming.Theme.token_attr"><code class="docutils literal notranslate"><span class="pre">Theme.token_attr()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="display_modules.html#urwid.display.theming.BasicColors"><code class="docutils literal notranslate"><span class="pre">BasicColors</span></code></a><ul>
+<li class="toctree-l4"><a class="reference internal" href="display_modules.html#urwid.display.theming.BasicColors.background"><code class="docutils literal notranslate"><span class="pre">BasicColors.background</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="display_modules.html#urwid.display.theming.BasicColors.foreground"><code class="docutils literal notranslate"><span class="pre">BasicColors.foreground</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="display_modules.html#urwid.display.theming.SyntaxStyle"><code class="docutils literal notranslate"><span class="pre">SyntaxStyle</span></code></a><ul>
+<li class="toctree-l4"><a class="reference internal" href="display_modules.html#urwid.display.theming.SyntaxStyle.background"><code class="docutils literal notranslate"><span class="pre">SyntaxStyle.background</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="display_modules.html#urwid.display.theming.SyntaxStyle.foreground"><code class="docutils literal notranslate"><span class="pre">SyntaxStyle.foreground</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="display_modules.html#urwid.display.theming.SyntaxStyle.mono"><code class="docutils literal notranslate"><span class="pre">SyntaxStyle.mono</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="display_modules.html#urwid.display.theming.Highlighter"><code class="docutils literal notranslate"><span class="pre">Highlighter</span></code></a><ul>
+<li class="toctree-l4"><a class="reference internal" href="display_modules.html#urwid.display.theming.Highlighter.__call__"><code class="docutils literal notranslate"><span class="pre">Highlighter.__call__()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="display_modules.html#urwid.display.theming.Lexer"><code class="docutils literal notranslate"><span class="pre">Lexer</span></code></a><ul>
+<li class="toctree-l4"><a class="reference internal" href="display_modules.html#urwid.display.theming.Lexer.get_tokens_unprocessed"><code class="docutils literal notranslate"><span class="pre">Lexer.get_tokens_unprocessed()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="display_modules.html#urwid.display.theming.available"><code class="docutils literal notranslate"><span class="pre">available()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="display_modules.html#urwid.display.theming.load"><code class="docutils literal notranslate"><span class="pre">load()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="display_modules.html#urwid.display.themes.catppuccin_mocha.THEME"><code class="docutils literal notranslate"><span class="pre">THEME</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="display_modules.html#urwid.display.themes.catppuccin_latte.THEME"><code class="docutils literal notranslate"><span class="pre">THEME</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="display_modules.html#urwid.display.themes.monokai_dark.THEME"><code class="docutils literal notranslate"><span class="pre">THEME</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="display_modules.html#urwid.display.themes.monokai_light.THEME"><code class="docutils literal notranslate"><span class="pre">THEME</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="display_modules.html#urwid.display.themes.linux.THEME"><code class="docutils literal notranslate"><span class="pre">THEME</span></code></a></li>
+</ul>
+</li>
 </ul>
 </li>
 <li class="toctree-l1"><a class="reference internal" href="list_walkers.html">List Walker Classes</a><ul>
@@ -1398,6 +1821,7 @@
 <li class="toctree-l2"><a class="reference internal" href="list_walkers.html#list-like-list-walkers">List-like List Walkers</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="list_walkers.html#urwid.SimpleFocusListWalker"><code class="docutils literal notranslate"><span class="pre">SimpleFocusListWalker</span></code></a><ul>
 <li class="toctree-l4"><a class="reference internal" href="list_walkers.html#urwid.SimpleFocusListWalker.next_position"><code class="docutils literal notranslate"><span class="pre">SimpleFocusListWalker.next_position()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="list_walkers.html#urwid.SimpleFocusListWalker.position_index"><code class="docutils literal notranslate"><span class="pre">SimpleFocusListWalker.position_index()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="list_walkers.html#urwid.SimpleFocusListWalker.positions"><code class="docutils literal notranslate"><span class="pre">SimpleFocusListWalker.positions()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="list_walkers.html#urwid.SimpleFocusListWalker.prev_position"><code class="docutils literal notranslate"><span class="pre">SimpleFocusListWalker.prev_position()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="list_walkers.html#urwid.SimpleFocusListWalker.set_focus"><code class="docutils literal notranslate"><span class="pre">SimpleFocusListWalker.set_focus()</span></code></a></li>
@@ -1407,6 +1831,7 @@
 <li class="toctree-l3"><a class="reference internal" href="list_walkers.html#urwid.SimpleListWalker"><code class="docutils literal notranslate"><span class="pre">SimpleListWalker</span></code></a><ul>
 <li class="toctree-l4"><a class="reference internal" href="list_walkers.html#urwid.SimpleListWalker.contents"><code class="docutils literal notranslate"><span class="pre">SimpleListWalker.contents</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="list_walkers.html#urwid.SimpleListWalker.next_position"><code class="docutils literal notranslate"><span class="pre">SimpleListWalker.next_position()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="list_walkers.html#urwid.SimpleListWalker.position_index"><code class="docutils literal notranslate"><span class="pre">SimpleListWalker.position_index()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="list_walkers.html#urwid.SimpleListWalker.positions"><code class="docutils literal notranslate"><span class="pre">SimpleListWalker.positions()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="list_walkers.html#urwid.SimpleListWalker.prev_position"><code class="docutils literal notranslate"><span class="pre">SimpleListWalker.prev_position()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="list_walkers.html#urwid.SimpleListWalker.set_focus"><code class="docutils literal notranslate"><span class="pre">SimpleListWalker.set_focus()</span></code></a></li>
@@ -1419,6 +1844,7 @@
 <li class="toctree-l3"><a class="reference internal" href="list_walkers.html#urwid.SimpleFocusDequeWalker"><code class="docutils literal notranslate"><span class="pre">SimpleFocusDequeWalker</span></code></a><ul>
 <li class="toctree-l4"><a class="reference internal" href="list_walkers.html#urwid.SimpleFocusDequeWalker.copy"><code class="docutils literal notranslate"><span class="pre">SimpleFocusDequeWalker.copy()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="list_walkers.html#urwid.SimpleFocusDequeWalker.next_position"><code class="docutils literal notranslate"><span class="pre">SimpleFocusDequeWalker.next_position()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="list_walkers.html#urwid.SimpleFocusDequeWalker.position_index"><code class="docutils literal notranslate"><span class="pre">SimpleFocusDequeWalker.position_index()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="list_walkers.html#urwid.SimpleFocusDequeWalker.positions"><code class="docutils literal notranslate"><span class="pre">SimpleFocusDequeWalker.positions()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="list_walkers.html#urwid.SimpleFocusDequeWalker.prev_position"><code class="docutils literal notranslate"><span class="pre">SimpleFocusDequeWalker.prev_position()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="list_walkers.html#urwid.SimpleFocusDequeWalker.set_focus"><code class="docutils literal notranslate"><span class="pre">SimpleFocusDequeWalker.set_focus()</span></code></a></li>
@@ -1427,7 +1853,9 @@
 </li>
 <li class="toctree-l3"><a class="reference internal" href="list_walkers.html#urwid.SimpleDequeWalker"><code class="docutils literal notranslate"><span class="pre">SimpleDequeWalker</span></code></a><ul>
 <li class="toctree-l4"><a class="reference internal" href="list_walkers.html#urwid.SimpleDequeWalker.contents"><code class="docutils literal notranslate"><span class="pre">SimpleDequeWalker.contents</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="list_walkers.html#urwid.SimpleDequeWalker.copy"><code class="docutils literal notranslate"><span class="pre">SimpleDequeWalker.copy()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="list_walkers.html#urwid.SimpleDequeWalker.next_position"><code class="docutils literal notranslate"><span class="pre">SimpleDequeWalker.next_position()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="list_walkers.html#urwid.SimpleDequeWalker.position_index"><code class="docutils literal notranslate"><span class="pre">SimpleDequeWalker.position_index()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="list_walkers.html#urwid.SimpleDequeWalker.positions"><code class="docutils literal notranslate"><span class="pre">SimpleDequeWalker.positions()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="list_walkers.html#urwid.SimpleDequeWalker.prev_position"><code class="docutils literal notranslate"><span class="pre">SimpleDequeWalker.prev_position()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="list_walkers.html#urwid.SimpleDequeWalker.set_focus"><code class="docutils literal notranslate"><span class="pre">SimpleDequeWalker.set_focus()</span></code></a></li>
@@ -1440,6 +1868,7 @@
 <li class="toctree-l3"><a class="reference internal" href="list_walkers.html#urwid.FilteredListWalker"><code class="docutils literal notranslate"><span class="pre">FilteredListWalker</span></code></a><ul>
 <li class="toctree-l4"><a class="reference internal" href="list_walkers.html#urwid.FilteredListWalker.get_focus"><code class="docutils literal notranslate"><span class="pre">FilteredListWalker.get_focus()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="list_walkers.html#urwid.FilteredListWalker.next_position"><code class="docutils literal notranslate"><span class="pre">FilteredListWalker.next_position()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="list_walkers.html#urwid.FilteredListWalker.position_index"><code class="docutils literal notranslate"><span class="pre">FilteredListWalker.position_index()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="list_walkers.html#urwid.FilteredListWalker.positions"><code class="docutils literal notranslate"><span class="pre">FilteredListWalker.positions()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="list_walkers.html#urwid.FilteredListWalker.predicate"><code class="docutils literal notranslate"><span class="pre">FilteredListWalker.predicate</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="list_walkers.html#urwid.FilteredListWalker.prev_position"><code class="docutils literal notranslate"><span class="pre">FilteredListWalker.prev_position()</span></code></a></li>
@@ -1447,6 +1876,57 @@
 <li class="toctree-l4"><a class="reference internal" href="list_walkers.html#urwid.FilteredListWalker.set_focus"><code class="docutils literal notranslate"><span class="pre">FilteredListWalker.set_focus()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="list_walkers.html#urwid.FilteredListWalker.set_predicate"><code class="docutils literal notranslate"><span class="pre">FilteredListWalker.set_predicate()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="list_walkers.html#urwid.FilteredListWalker.source"><code class="docutils literal notranslate"><span class="pre">FilteredListWalker.source</span></code></a></li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="list_walkers.html#record-list-walkers">Record List Walkers</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="list_walkers.html#urwid.RecordListWalker"><code class="docutils literal notranslate"><span class="pre">RecordListWalker</span></code></a><ul>
+<li class="toctree-l4"><a class="reference internal" href="list_walkers.html#urwid.RecordListWalker.focus_key"><code class="docutils literal notranslate"><span class="pre">RecordListWalker.focus_key</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="list_walkers.html#urwid.RecordListWalker.get_focus"><code class="docutils literal notranslate"><span class="pre">RecordListWalker.get_focus()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="list_walkers.html#urwid.RecordListWalker.get_next"><code class="docutils literal notranslate"><span class="pre">RecordListWalker.get_next()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="list_walkers.html#urwid.RecordListWalker.get_prev"><code class="docutils literal notranslate"><span class="pre">RecordListWalker.get_prev()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="list_walkers.html#urwid.RecordListWalker.load_at"><code class="docutils literal notranslate"><span class="pre">RecordListWalker.load_at()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="list_walkers.html#urwid.RecordListWalker.load_more"><code class="docutils literal notranslate"><span class="pre">RecordListWalker.load_more()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="list_walkers.html#urwid.RecordListWalker.next_position"><code class="docutils literal notranslate"><span class="pre">RecordListWalker.next_position()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="list_walkers.html#urwid.RecordListWalker.position"><code class="docutils literal notranslate"><span class="pre">RecordListWalker.position()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="list_walkers.html#urwid.RecordListWalker.position_at_index"><code class="docutils literal notranslate"><span class="pre">RecordListWalker.position_at_index()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="list_walkers.html#urwid.RecordListWalker.position_index"><code class="docutils literal notranslate"><span class="pre">RecordListWalker.position_index()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="list_walkers.html#urwid.RecordListWalker.positions"><code class="docutils literal notranslate"><span class="pre">RecordListWalker.positions()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="list_walkers.html#urwid.RecordListWalker.prev_position"><code class="docutils literal notranslate"><span class="pre">RecordListWalker.prev_position()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="list_walkers.html#urwid.RecordListWalker.records"><code class="docutils literal notranslate"><span class="pre">RecordListWalker.records</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="list_walkers.html#urwid.RecordListWalker.refresh"><code class="docutils literal notranslate"><span class="pre">RecordListWalker.refresh()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="list_walkers.html#urwid.RecordListWalker.set_focus"><code class="docutils literal notranslate"><span class="pre">RecordListWalker.set_focus()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="list_walkers.html#urwid.RecordListWalker.sort"><code class="docutils literal notranslate"><span class="pre">RecordListWalker.sort()</span></code></a></li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="list_walkers.html#grouping-list-walkers">Grouping List Walkers</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="list_walkers.html#urwid.GroupedListWalker"><code class="docutils literal notranslate"><span class="pre">GroupedListWalker</span></code></a><ul>
+<li class="toctree-l4"><a class="reference internal" href="list_walkers.html#urwid.GroupedListWalker.add_group"><code class="docutils literal notranslate"><span class="pre">GroupedListWalker.add_group()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="list_walkers.html#urwid.GroupedListWalker.get_focus"><code class="docutils literal notranslate"><span class="pre">GroupedListWalker.get_focus()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="list_walkers.html#urwid.GroupedListWalker.group_maxlen"><code class="docutils literal notranslate"><span class="pre">GroupedListWalker.group_maxlen</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="list_walkers.html#urwid.GroupedListWalker.groups"><code class="docutils literal notranslate"><span class="pre">GroupedListWalker.groups</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="list_walkers.html#urwid.GroupedListWalker.maxlen"><code class="docutils literal notranslate"><span class="pre">GroupedListWalker.maxlen</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="list_walkers.html#urwid.GroupedListWalker.next_position"><code class="docutils literal notranslate"><span class="pre">GroupedListWalker.next_position()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="list_walkers.html#urwid.GroupedListWalker.positions"><code class="docutils literal notranslate"><span class="pre">GroupedListWalker.positions()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="list_walkers.html#urwid.GroupedListWalker.prev_position"><code class="docutils literal notranslate"><span class="pre">GroupedListWalker.prev_position()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="list_walkers.html#urwid.GroupedListWalker.remove_group"><code class="docutils literal notranslate"><span class="pre">GroupedListWalker.remove_group()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="list_walkers.html#urwid.GroupedListWalker.set_focus"><code class="docutils literal notranslate"><span class="pre">GroupedListWalker.set_focus()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="list_walkers.html#urwid.RowGroup"><code class="docutils literal notranslate"><span class="pre">RowGroup</span></code></a><ul>
+<li class="toctree-l4"><a class="reference internal" href="list_walkers.html#urwid.RowGroup.PINNED"><code class="docutils literal notranslate"><span class="pre">RowGroup.PINNED</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="list_walkers.html#urwid.RowGroup.append"><code class="docutils literal notranslate"><span class="pre">RowGroup.append()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="list_walkers.html#urwid.RowGroup.clear"><code class="docutils literal notranslate"><span class="pre">RowGroup.clear()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="list_walkers.html#urwid.RowGroup.dropped"><code class="docutils literal notranslate"><span class="pre">RowGroup.dropped</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="list_walkers.html#urwid.RowGroup.expanded"><code class="docutils literal notranslate"><span class="pre">RowGroup.expanded</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="list_walkers.html#urwid.RowGroup.extend"><code class="docutils literal notranslate"><span class="pre">RowGroup.extend()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="list_walkers.html#urwid.RowGroup.first"><code class="docutils literal notranslate"><span class="pre">RowGroup.first</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="list_walkers.html#urwid.RowGroup.header"><code class="docutils literal notranslate"><span class="pre">RowGroup.header</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="list_walkers.html#urwid.RowGroup.maxlen"><code class="docutils literal notranslate"><span class="pre">RowGroup.maxlen</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="list_walkers.html#urwid.RowGroup.pinned"><code class="docutils literal notranslate"><span class="pre">RowGroup.pinned</span></code></a></li>
 </ul>
 </li>
 </ul>
@@ -1512,6 +1992,7 @@
 </li>
 <li class="toctree-l1"><a class="reference internal" href="global_settings.html">Global Settings</a><ul>
 <li class="toctree-l2"><a class="reference internal" href="global_settings.html#urwid.set_encoding"><code class="docutils literal notranslate"><span class="pre">set_encoding()</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="global_settings.html#urwid.util.get_encoding"><code class="docutils literal notranslate"><span class="pre">get_encoding()</span></code></a></li>
 <li class="toctree-l2"><a class="reference internal" href="global_settings.html#urwid.set_ascii_fallbacks"><code class="docutils literal notranslate"><span class="pre">set_ascii_fallbacks()</span></code></a></li>
 <li class="toctree-l2"><a class="reference internal" href="global_settings.html#urwid.get_ascii_fallbacks"><code class="docutils literal notranslate"><span class="pre">get_ascii_fallbacks()</span></code></a></li>
 <li class="toctree-l2"><a class="reference internal" href="global_settings.html#urwid.get_encoding_mode"><code class="docutils literal notranslate"><span class="pre">get_encoding_mode()</span></code></a></li>
@@ -1541,6 +2022,7 @@
 <li class="toctree-l3"><a class="reference internal" href="attrspec.html#urwid.AttrSpec.hyperlink"><code class="docutils literal notranslate"><span class="pre">AttrSpec.hyperlink</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="attrspec.html#urwid.AttrSpec.italics"><code class="docutils literal notranslate"><span class="pre">AttrSpec.italics</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="attrspec.html#urwid.AttrSpec.layered_over"><code class="docutils literal notranslate"><span class="pre">AttrSpec.layered_over()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="attrspec.html#urwid.AttrSpec.overline"><code class="docutils literal notranslate"><span class="pre">AttrSpec.overline</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="attrspec.html#urwid.AttrSpec.standout"><code class="docutils literal notranslate"><span class="pre">AttrSpec.standout</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="attrspec.html#urwid.AttrSpec.strikethrough"><code class="docutils literal notranslate"><span class="pre">AttrSpec.strikethrough</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="attrspec.html#urwid.AttrSpec.style_only"><code class="docutils literal notranslate"><span class="pre">AttrSpec.style_only()</span></code></a></li>
@@ -1565,6 +2047,7 @@
 <li class="toctree-l4"><a class="reference internal" href="canvas.html#urwid.Canvas.cols"><code class="docutils literal notranslate"><span class="pre">Canvas.cols()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="canvas.html#urwid.Canvas.content"><code class="docutils literal notranslate"><span class="pre">Canvas.content()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="canvas.html#urwid.Canvas.cursor"><code class="docutils literal notranslate"><span class="pre">Canvas.cursor</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="canvas.html#urwid.Canvas.cursor_shape"><code class="docutils literal notranslate"><span class="pre">Canvas.cursor_shape</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="canvas.html#urwid.Canvas.decoded_text"><code class="docutils literal notranslate"><span class="pre">Canvas.decoded_text</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="canvas.html#urwid.Canvas.finalize"><code class="docutils literal notranslate"><span class="pre">Canvas.finalize()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="canvas.html#urwid.Canvas.get_cursor"><code class="docutils literal notranslate"><span class="pre">Canvas.get_cursor()</span></code></a></li>
@@ -1618,6 +2101,7 @@
 <li class="toctree-l4"><a class="reference internal" href="canvas.html#urwid.CompositeCanvas.trim_end"><code class="docutils literal notranslate"><span class="pre">CompositeCanvas.trim_end()</span></code></a></li>
 </ul>
 </li>
+<li class="toctree-l3"><a class="reference internal" href="canvas.html#urwid.canvas.CURSOR_SHAPES"><code class="docutils literal notranslate"><span class="pre">CURSOR_SHAPES</span></code></a></li>
 </ul>
 </li>
 <li class="toctree-l2"><a class="reference internal" href="canvas.html#terminal-canvas">Terminal Canvas</a><ul>
@@ -1667,6 +2151,7 @@
 </li>
 <li class="toctree-l2"><a class="reference internal" href="canvas.html#canvascache">CanvasCache</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="canvas.html#urwid.CanvasCache"><code class="docutils literal notranslate"><span class="pre">CanvasCache</span></code></a><ul>
+<li class="toctree-l4"><a class="reference internal" href="canvas.html#urwid.CanvasCache.cached_size"><code class="docutils literal notranslate"><span class="pre">CanvasCache.cached_size()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="canvas.html#urwid.CanvasCache.cleanup"><code class="docutils literal notranslate"><span class="pre">CanvasCache.cleanup()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="canvas.html#urwid.CanvasCache.clear"><code class="docutils literal notranslate"><span class="pre">CanvasCache.clear()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="canvas.html#urwid.CanvasCache.fetch"><code class="docutils literal notranslate"><span class="pre">CanvasCache.fetch()</span></code></a></li>
@@ -1722,6 +2207,12 @@
 <li class="toctree-l4"><a class="reference internal" href="testing.html#urwid.testing.VirtualClockEventLoop.run_until_idle"><code class="docutils literal notranslate"><span class="pre">VirtualClockEventLoop.run_until_idle()</span></code></a></li>
 </ul>
 </li>
+<li class="toctree-l3"><a class="reference internal" href="testing.html#urwid.testing.VirtualClockAsyncioLoop"><code class="docutils literal notranslate"><span class="pre">VirtualClockAsyncioLoop</span></code></a><ul>
+<li class="toctree-l4"><a class="reference internal" href="testing.html#urwid.testing.VirtualClockAsyncioLoop.run_forever"><code class="docutils literal notranslate"><span class="pre">VirtualClockAsyncioLoop.run_forever()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="testing.html#urwid.testing.VirtualClockAsyncioLoop.shutdown_default_executor"><code class="docutils literal notranslate"><span class="pre">VirtualClockAsyncioLoop.shutdown_default_executor()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="testing.html#urwid.testing.VirtualClockAsyncioLoop.time"><code class="docutils literal notranslate"><span class="pre">VirtualClockAsyncioLoop.time()</span></code></a></li>
+</ul>
+</li>
 </ul>
 </li>
 </ul>
@@ -1770,9 +2261,15 @@
 <li class="toctree-l3"><a class="reference internal" href="command_map.html#urwid.CommandMap.bind_readline"><code class="docutils literal notranslate"><span class="pre">CommandMap.bind_readline()</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="command_map.html#urwid.CommandMap.clear_command"><code class="docutils literal notranslate"><span class="pre">CommandMap.clear_command()</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="command_map.html#urwid.CommandMap.copy"><code class="docutils literal notranslate"><span class="pre">CommandMap.copy()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="command_map.html#urwid.CommandMap.describe"><code class="docutils literal notranslate"><span class="pre">CommandMap.describe()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="command_map.html#urwid.CommandMap.description"><code class="docutils literal notranslate"><span class="pre">CommandMap.description()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="command_map.html#urwid.CommandMap.help_rows"><code class="docutils literal notranslate"><span class="pre">CommandMap.help_rows()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="command_map.html#urwid.CommandMap.keys_for"><code class="docutils literal notranslate"><span class="pre">CommandMap.keys_for()</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="command_map.html#urwid.CommandMap.restore_defaults"><code class="docutils literal notranslate"><span class="pre">CommandMap.restore_defaults()</span></code></a></li>
 </ul>
 </li>
+<li class="toctree-l2"><a class="reference internal" href="command_map.html#urwid.key_label"><code class="docutils literal notranslate"><span class="pre">key_label()</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="command_map.html#urwid.KEY_LABELS"><code class="docutils literal notranslate"><span class="pre">KEY_LABELS</span></code></a></li>
 </ul>
 </li>
 <li class="toctree-l1"><a class="reference internal" href="constants.html">Constants</a><ul>
@@ -1903,6 +2400,7 @@
 <li class="toctree-l2"><a class="reference internal" href="exceptions.html#urwid.GridFlowError"><code class="docutils literal notranslate"><span class="pre">GridFlowError</span></code></a></li>
 <li class="toctree-l2"><a class="reference internal" href="exceptions.html#urwid.TableError"><code class="docutils literal notranslate"><span class="pre">TableError</span></code></a></li>
 <li class="toctree-l2"><a class="reference internal" href="exceptions.html#urwid.TabsError"><code class="docutils literal notranslate"><span class="pre">TabsError</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="exceptions.html#urwid.CollapsibleError"><code class="docutils literal notranslate"><span class="pre">CollapsibleError</span></code></a></li>
 <li class="toctree-l2"><a class="reference internal" href="exceptions.html#urwid.BoxAdapterError"><code class="docutils literal notranslate"><span class="pre">BoxAdapterError</span></code></a></li>
 <li class="toctree-l2"><a class="reference internal" href="exceptions.html#urwid.OverlayError"><code class="docutils literal notranslate"><span class="pre">OverlayError</span></code></a></li>
 <li class="toctree-l2"><a class="reference internal" href="exceptions.html#urwid.TextError"><code class="docutils literal notranslate"><span class="pre">TextError</span></code></a></li>
@@ -1994,7 +2492,7 @@
         <li class="right" >
           <a href="../manual/testing.html" title="Testing Widgets"
              >previous</a> |</li>
-        <li class="nav-item nav-item-0"><a href="../index.html">Urwid 5.2.1</a> &#187;</li>
+        <li class="nav-item nav-item-0"><a href="../index.html">Urwid 5.3.0</a> &#187;</li>
         <li class="nav-item nav-item-this"><a href="">Urwid Reference</a></li> 
       </ul>
     </div>

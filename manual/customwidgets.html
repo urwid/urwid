@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+
+<html lang="en" data-content_root="../">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+    <title>Custom Widgets &#8212; Urwid 5.3.0</title>
+    <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=03e43079" />
+    <link rel="stylesheet" type="text/css" href="../_static/classic.css?v=65f223dd" />
+    <link rel="stylesheet" type="text/css" href="../_static/urwid_theme.css?v=de5f08c4" />
+    
+    <script src="../_static/documentation_options.js?v=5c0b1849"></script>
+    <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    
+    <link rel="canonical" href="https://urwid.org/manual/customwidgets.html" />
+    <link rel="index" title="Index" href="../genindex.html" />
+    <link rel="search" title="Search" href="../search.html" />
+    <link rel="next" title="User Input" href="userinput.html" />
+    <link rel="prev" title="Terminal Widgets" href="terminal.html" /> 
+  </head><body>
+    <div class="related" role="navigation" aria-label="Related">
+      <h3>Navigation</h3>
+      <ul>
+        <li class="right" style="margin-right: 10px">
+          <a href="../genindex.html" title="General Index"
+             accesskey="I">index</a></li>
+        <li class="right" >
+          <a href="userinput.html" title="User Input"
+             accesskey="N">next</a> |</li>
+        <li class="right" >
+          <a href="terminal.html" title="Terminal Widgets"
+             accesskey="P">previous</a> |</li>
+        <li class="nav-item nav-item-0"><a href="../index.html">Urwid 5.3.0</a> &#187;</li>
+          <li class="nav-item nav-item-1"><a href="index.html" accesskey="U">Urwid Manual</a> &#187;</li>
+        <li class="nav-item nav-item-this"><a href="">Custom Widgets</a></li> 
+      </ul>
+    </div>  
+
+    <div class="document">
+      <div class="documentwrapper">
+        <div class="bodywrapper">
+          <div class="body" role="main">
+            
+  <section id="custom-widgets">
+<span id="id1"></span><h1>Custom Widgets<a class="headerlink" href="#custom-widgets" title="Link to this heading">¶</a></h1>
+<p>The easiest way to create a widget in Urwid is to extend another widget.
+A new type of widget that uses other widgets to display its content, such as a new type of button or control,
+starts by extending <a class="reference internal" href="../reference/widget.html#urwid.WidgetWrap" title="urwid.WidgetWrap"><code class="xref py py-class docutils literal notranslate"><span class="pre">WidgetWrap</span></code></a> and passing the display widget to its constructor.</p>
+<p>The <a class="reference internal" href="../reference/widget.html#urwid.Widget" title="urwid.Widget"><code class="xref py py-class docutils literal notranslate"><span class="pre">Widget</span></code></a> interface is described in detail in the
+<a class="reference internal" href="../reference/widget.html#urwid.Widget" title="urwid.Widget"><code class="xref py py-class docutils literal notranslate"><span class="pre">Widget</span> <span class="pre">base</span> <span class="pre">class</span> <span class="pre">reference</span></code></a>.
+Read it to change the behavior of an existing widget, to build a new widget class from scratch,
+or to understand the library better.</p>
+<p>Urwid widgets typically have no size.
+A widget does not store its size on screen.
+Instead, it is passed that information when it needs it.</p>
+<p>This choice has some advantages:</p>
+<ul class="simple">
+<li><p>widgets can be reused in different locations</p></li>
+<li><p>reused widgets only need to be rendered once per size displayed</p></li>
+<li><p>widgets don’t need to know their parents</p></li>
+<li><p>there is less data to store and update</p></li>
+<li><p>there are no widgets that have not received their size yet</p></li>
+<li><p>the same widgets can be displayed at different sizes to different users
+simultaneously</p></li>
+</ul>
+<p>It also has disadvantages:</p>
+<ul class="simple">
+<li><p>a widget’s size on screen is difficult to determine</p></li>
+<li><p>methods take more parameters</p></li>
+<li><p>methods repeat the same size calculations</p></li>
+</ul>
+<p>To find the size a widget was rendered at, <a class="reference internal" href="../reference/widget.html#urwid.Widget.cached_size" title="urwid.Widget.cached_size"><code class="xref py py-attr docutils literal notranslate"><span class="pre">Widget.cached_size</span></code></a> reads it from the
+<a class="reference internal" href="canvascache.html#canvas-cache"><span class="std std-ref">canvas cache</span></a>, while that canvas is still cached.</p>
+<p>A widget does not store its focus state either, so the focus state is also passed to the methods that need it.</p>
+<section id="modifying-existing-widgets">
+<h2>Modifying Existing Widgets<a class="headerlink" href="#modifying-existing-widgets" title="Link to this heading">¶</a></h2>
+<p>The easiest way to create a custom widget is to modify an existing widget,
+either by subclassing it or by wrapping it.
+Subclass the original widget when you need to interact with it at a very low level,
+such as for a custom edit widget that behaves differently from the usual Edit widgets.
+Wrap it when the custom widget does not need tight coupling with the original widget.</p>
+<p>The <a class="reference internal" href="../reference/widget.html#urwid.WidgetWrap" title="urwid.WidgetWrap"><code class="xref py py-class docutils literal notranslate"><span class="pre">WidgetWrap</span></code></a> class simplifies wrapping existing widgets.
+To create a custom widget, subclass WidgetWrap and pass a widget to WidgetWrap’s constructor.</p>
+<p>This is an example of a custom widget that uses WidgetWrap:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="linenos"> 1</span><span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
+<span class="linenos"> 2</span>
+<span class="linenos"> 3</span><span class="kn">import</span><span class="w"> </span><span class="nn">urwid</span>
+<span class="linenos"> 4</span>
+<span class="linenos"> 5</span>
+<span class="linenos"> 6</span><span class="k">class</span><span class="w"> </span><span class="nc">QuestionnaireItem</span><span class="p">(</span><span class="n">urwid</span><span class="o">.</span><span class="n">WidgetWrap</span><span class="p">[</span><span class="n">urwid</span><span class="o">.</span><span class="n">GridFlow</span><span class="p">]):</span>
+<span class="linenos"> 7</span>    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="linenos"> 8</span>        <span class="bp">self</span><span class="o">.</span><span class="n">options</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">urwid</span><span class="o">.</span><span class="n">RadioButton</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+<span class="linenos"> 9</span>        <span class="n">unsure</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">RadioButton</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">options</span><span class="p">,</span> <span class="s2">"Unsure"</span><span class="p">)</span>
+<span class="linenos">10</span>        <span class="n">yes</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">RadioButton</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">options</span><span class="p">,</span> <span class="s2">"Yes"</span><span class="p">)</span>
+<span class="linenos">11</span>        <span class="n">no</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">RadioButton</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">options</span><span class="p">,</span> <span class="s2">"No"</span><span class="p">)</span>
+<span class="linenos">12</span>        <span class="n">display_widget</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">GridFlow</span><span class="p">([</span><span class="n">unsure</span><span class="p">,</span> <span class="n">yes</span><span class="p">,</span> <span class="n">no</span><span class="p">],</span> <span class="mi">15</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="s2">"left"</span><span class="p">)</span>
+<span class="linenos">13</span>        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">display_widget</span><span class="p">)</span>
+<span class="linenos">14</span>
+<span class="linenos">15</span>    <span class="k">def</span><span class="w"> </span><span class="nf">get_state</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="linenos">16</span>        <span class="k">return</span> <span class="nb">next</span><span class="p">(</span><span class="n">o</span><span class="o">.</span><span class="n">label</span> <span class="k">for</span> <span class="n">o</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">options</span> <span class="k">if</span> <span class="n">o</span><span class="o">.</span><span class="n">state</span> <span class="ow">is</span> <span class="kc">True</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>The code above creates a group of RadioButtons and provides a method to
+query the state of the buttons.</p>
+</section>
+<section id="widgets-from-scratch">
+<h2>Widgets from Scratch<a class="headerlink" href="#widgets-from-scratch" title="Link to this heading">¶</a></h2>
+<p>Widgets must inherit from <a class="reference internal" href="../reference/widget.html#urwid.Widget" title="urwid.Widget"><code class="xref py py-class docutils literal notranslate"><span class="pre">Widget</span></code></a>.
+Box widgets must implement the <a class="reference internal" href="../reference/widget.html#urwid.Widget.render" title="urwid.Widget.render"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Widget.render()</span></code></a> method,
+and flow widgets must implement <a class="reference internal" href="../reference/widget.html#urwid.Widget.render" title="urwid.Widget.render"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Widget.render()</span></code></a> and <a class="reference internal" href="../reference/widget.html#urwid.Widget.rows" title="urwid.Widget.rows"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Widget.rows()</span></code></a>.
+<a class="reference internal" href="../reference/widget.html#urwid.Widget.selectable" title="urwid.Widget.selectable"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Widget.selectable()</span></code></a> returns <code class="docutils literal notranslate"><span class="pre">self._selectable</span></code>, <code class="docutils literal notranslate"><span class="pre">False</span></code> by default,
+so a widget overrides it or sets <code class="docutils literal notranslate"><span class="pre">_selectable</span></code> only when it takes keys.</p>
+<p>The default <a class="reference internal" href="../reference/widget.html#urwid.Widget.sizing" title="urwid.Widget.sizing"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Widget.sizing()</span></code></a> method returns the set of sizing modes in <code class="docutils literal notranslate"><span class="pre">self._sizing</span></code>,
+so the flow and box widgets below define a <code class="docutils literal notranslate"><span class="pre">_sizing</span></code> attribute.</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="linenos"> 1</span><span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
+<span class="linenos"> 2</span>
+<span class="linenos"> 3</span><span class="kn">import</span><span class="w"> </span><span class="nn">urwid</span>
+<span class="linenos"> 4</span>
+<span class="linenos"> 5</span>
+<span class="linenos"> 6</span><span class="k">class</span><span class="w"> </span><span class="nc">Pudding</span><span class="p">(</span><span class="n">urwid</span><span class="o">.</span><span class="n">Widget</span><span class="p">):</span>
+<span class="linenos"> 7</span>    <span class="n">_sizing</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">((</span><span class="n">urwid</span><span class="o">.</span><span class="n">FLOW</span><span class="p">,))</span>
+<span class="linenos"> 8</span>
+<span class="linenos"> 9</span>    <span class="k">def</span><span class="w"> </span><span class="nf">rows</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">size</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">],</span> <span class="n">focus</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+<span class="linenos">10</span>        <span class="k">return</span> <span class="mi">1</span>
+<span class="linenos">11</span>
+<span class="linenos">12</span>    <span class="k">def</span><span class="w"> </span><span class="nf">render</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">size</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">],</span> <span class="n">focus</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">urwid</span><span class="o">.</span><span class="n">TextCanvas</span><span class="p">:</span>
+<span class="linenos">13</span>        <span class="p">(</span><span class="n">maxcol</span><span class="p">,)</span> <span class="o">=</span> <span class="n">size</span>
+<span class="linenos">14</span>        <span class="n">num_pudding</span> <span class="o">=</span> <span class="n">maxcol</span> <span class="o">//</span> <span class="nb">len</span><span class="p">(</span><span class="s2">"Pudding"</span><span class="p">)</span>
+<span class="linenos">15</span>        <span class="k">return</span> <span class="n">urwid</span><span class="o">.</span><span class="n">TextCanvas</span><span class="p">([</span><span class="sa">b</span><span class="s2">"Pudding"</span> <span class="o">*</span> <span class="n">num_pudding</span><span class="p">],</span> <span class="n">maxcol</span><span class="o">=</span><span class="n">maxcol</span><span class="p">)</span>
+<span class="linenos">16</span>
+<span class="linenos">17</span>
+<span class="linenos">18</span><span class="k">class</span><span class="w"> </span><span class="nc">BoxPudding</span><span class="p">(</span><span class="n">urwid</span><span class="o">.</span><span class="n">Widget</span><span class="p">):</span>
+<span class="linenos">19</span>    <span class="n">_sizing</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">((</span><span class="n">urwid</span><span class="o">.</span><span class="n">BOX</span><span class="p">,))</span>
+<span class="linenos">20</span>
+<span class="linenos">21</span>    <span class="k">def</span><span class="w"> </span><span class="nf">render</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">size</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">],</span> <span class="n">focus</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">urwid</span><span class="o">.</span><span class="n">TextCanvas</span><span class="p">:</span>
+<span class="linenos">22</span>        <span class="p">(</span><span class="n">maxcol</span><span class="p">,</span> <span class="n">maxrow</span><span class="p">)</span> <span class="o">=</span> <span class="n">size</span>
+<span class="linenos">23</span>        <span class="n">num_pudding</span> <span class="o">=</span> <span class="n">maxcol</span> <span class="o">//</span> <span class="nb">len</span><span class="p">(</span><span class="s2">"Pudding"</span><span class="p">)</span>
+<span class="linenos">24</span>        <span class="k">return</span> <span class="n">urwid</span><span class="o">.</span><span class="n">TextCanvas</span><span class="p">([</span><span class="sa">b</span><span class="s2">"Pudding"</span> <span class="o">*</span> <span class="n">num_pudding</span><span class="p">]</span> <span class="o">*</span> <span class="n">maxrow</span><span class="p">,</span> <span class="n">maxcol</span><span class="o">=</span><span class="n">maxcol</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>The code above implements two widget classes.
+Pudding is a flow widget, and BoxPudding is a box widget.
+Pudding renders as much “Pudding” as fits in a single row,
+and BoxPudding renders as much “Pudding” as fits into the entire area given.</p>
+<p>The focus parameter of the rows and render methods must have a default value of False.
+For flow widgets, the number of rows returned by the rows method must match the number of rows
+rendered by the render method.</p>
+<p>The <code class="docutils literal notranslate"><span class="pre">rows()</span></code> methods may be called many times during input handling and rendering,
+so keep them fast to keep the application responsive.
+If a display widget takes a long time to create, consider caching it.</p>
+<p>A widget can behave as either a flow widget or a box widget, depending on what is required:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="linenos"> 1</span><span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
+<span class="linenos"> 2</span>
+<span class="linenos"> 3</span><span class="kn">import</span><span class="w"> </span><span class="nn">urwid</span>
+<span class="linenos"> 4</span>
+<span class="linenos"> 5</span>
+<span class="linenos"> 6</span><span class="k">class</span><span class="w"> </span><span class="nc">MultiPudding</span><span class="p">(</span><span class="n">urwid</span><span class="o">.</span><span class="n">Widget</span><span class="p">):</span>
+<span class="linenos"> 7</span>    <span class="n">_sizing</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">((</span><span class="n">urwid</span><span class="o">.</span><span class="n">FLOW</span><span class="p">,</span> <span class="n">urwid</span><span class="o">.</span><span class="n">BOX</span><span class="p">))</span>
+<span class="linenos"> 8</span>
+<span class="linenos"> 9</span>    <span class="k">def</span><span class="w"> </span><span class="nf">rows</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">size</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">],</span> <span class="n">focus</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+<span class="linenos">10</span>        <span class="k">return</span> <span class="mi">1</span>
+<span class="linenos">11</span>
+<span class="linenos">12</span>    <span class="k">def</span><span class="w"> </span><span class="nf">render</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">size</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">|</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">],</span> <span class="n">focus</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">urwid</span><span class="o">.</span><span class="n">TextCanvas</span><span class="p">:</span>
+<span class="linenos">13</span>        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">size</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span><span class="p">:</span>
+<span class="linenos">14</span>            <span class="p">(</span><span class="n">maxcol</span><span class="p">,)</span> <span class="o">=</span> <span class="n">size</span>
+<span class="linenos">15</span>            <span class="n">maxrow</span> <span class="o">=</span> <span class="mi">1</span>
+<span class="linenos">16</span>        <span class="k">else</span><span class="p">:</span>
+<span class="linenos">17</span>            <span class="p">(</span><span class="n">maxcol</span><span class="p">,</span> <span class="n">maxrow</span><span class="p">)</span> <span class="o">=</span> <span class="n">size</span>
+<span class="linenos">18</span>        <span class="n">num_pudding</span> <span class="o">=</span> <span class="n">maxcol</span> <span class="o">//</span> <span class="nb">len</span><span class="p">(</span><span class="s2">"Pudding"</span><span class="p">)</span>
+<span class="linenos">19</span>        <span class="k">return</span> <span class="n">urwid</span><span class="o">.</span><span class="n">TextCanvas</span><span class="p">([</span><span class="sa">b</span><span class="s2">"Pudding"</span> <span class="o">*</span> <span class="n">num_pudding</span><span class="p">]</span> <span class="o">*</span> <span class="n">maxrow</span><span class="p">,</span> <span class="n">maxcol</span><span class="o">=</span><span class="n">maxcol</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>MultiPudding works in place of either Pudding or BoxPudding above.
+The number of elements in the size tuple tells it whether the containing widget
+expects a flow widget or a box widget.</p>
+</section>
+<section id="selectable-widgets">
+<h2>Selectable Widgets<a class="headerlink" href="#selectable-widgets" title="Link to this heading">¶</a></h2>
+<p>Selectable widgets, such as Edit and Button widgets, let the user interact with the application.
+A widget is selectable if its selectable method returns True.
+Selectable widgets must implement the <a class="reference internal" href="../reference/widget.html#urwid.Widget.keypress" title="urwid.Widget.keypress"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Widget.keypress()</span></code></a> method to handle keyboard input.</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">urwid</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">SelectablePudding</span><span class="p">(</span><span class="n">urwid</span><span class="o">.</span><span class="n">Widget</span><span class="p">):</span>
+    <span class="n">_sizing</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">((</span><span class="n">urwid</span><span class="o">.</span><span class="n">FLOW</span><span class="p">,))</span>
+    <span class="n">_selectable</span> <span class="o">=</span> <span class="kc">True</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">pudding</span> <span class="o">=</span> <span class="s2">"pudding"</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">rows</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">size</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">],</span> <span class="n">focus</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+        <span class="k">return</span> <span class="mi">1</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">render</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">size</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">],</span> <span class="n">focus</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">urwid</span><span class="o">.</span><span class="n">TextCanvas</span><span class="p">:</span>
+        <span class="p">(</span><span class="n">maxcol</span><span class="p">,)</span> <span class="o">=</span> <span class="n">size</span>
+        <span class="n">num_pudding</span> <span class="o">=</span> <span class="n">maxcol</span> <span class="o">//</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">pudding</span><span class="p">)</span>
+        <span class="n">pudding</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">pudding</span>
+        <span class="k">if</span> <span class="n">focus</span><span class="p">:</span>
+            <span class="n">pudding</span> <span class="o">=</span> <span class="n">pudding</span><span class="o">.</span><span class="n">upper</span><span class="p">()</span>
+        <span class="k">return</span> <span class="n">urwid</span><span class="o">.</span><span class="n">TextCanvas</span><span class="p">([</span><span class="n">pudding</span><span class="o">.</span><span class="n">encode</span><span class="p">(</span><span class="s2">"utf-8"</span><span class="p">)</span> <span class="o">*</span> <span class="n">num_pudding</span><span class="p">],</span> <span class="n">maxcol</span><span class="o">=</span><span class="n">maxcol</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">keypress</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">size</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">],</span> <span class="n">key</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">key</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">key</span>
+
+        <span class="k">if</span> <span class="n">key</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">pudding</span><span class="p">:</span>
+            <span class="c1"># remove letter from pudding</span>
+            <span class="n">n</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">pudding</span><span class="o">.</span><span class="n">index</span><span class="p">(</span><span class="n">key</span><span class="o">.</span><span class="n">lower</span><span class="p">())</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">pudding</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">pudding</span><span class="p">[:</span><span class="n">n</span><span class="p">]</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">pudding</span><span class="p">[</span><span class="n">n</span> <span class="o">+</span> <span class="mi">1</span> <span class="p">:]</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">pudding</span><span class="p">:</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">pudding</span> <span class="o">=</span> <span class="s2">"pudding"</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_invalidate</span><span class="p">()</span>
+            <span class="k">return</span> <span class="kc">None</span>
+
+        <span class="k">return</span> <span class="n">key</span>
+</pre></div>
+</div>
+<p>The SelectablePudding widget displays its contents in uppercase when it is in focus.
+The user “eats” the pudding by pressing each of the letters
+<kbd class="kbd docutils literal notranslate">P</kbd>, <kbd class="kbd docutils literal notranslate">U</kbd>, <kbd class="kbd docutils literal notranslate">D</kbd>, <kbd class="kbd docutils literal notranslate">D</kbd>, <kbd class="kbd docutils literal notranslate">I</kbd>, <kbd class="kbd docutils literal notranslate">N</kbd> and <kbd class="kbd docutils literal notranslate">G</kbd> on the keyboard.
+When the user has “eaten” all the pudding, the widget resets to its initial state.</p>
+<p>The keypress method returns the keys it does not handle, so that another widget can handle them.
+Follow this convention unless you have a strong reason not to.
+In this case the widget returns <kbd class="kbd docutils literal notranslate">Up</kbd> and <kbd class="kbd docutils literal notranslate">Down</kbd>,
+so that a <a class="reference internal" href="../reference/widget.html#urwid.ListBox" title="urwid.ListBox"><code class="xref py py-class docutils literal notranslate"><span class="pre">ListBox</span></code></a> containing it behaves as the user expects
+and changes the focus or scrolls.</p>
+</section>
+<section id="widget-displaying-the-cursor">
+<span id="custom-widgets-cursor"></span><h2>Widget Displaying the Cursor<a class="headerlink" href="#widget-displaying-the-cursor" title="Link to this heading">¶</a></h2>
+<p>Widgets that display the cursor must implement the
+<a class="reference internal" href="../reference/widget.html#urwid.Widget.get_cursor_coords" title="urwid.Widget.get_cursor_coords"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Widget.get_cursor_coords()</span></code></a> method.
+Like the rows method of flow widgets, this method lets other widgets
+make layout decisions without rendering the entire widget.
+In particular, the <a class="reference internal" href="../reference/widget.html#urwid.ListBox" title="urwid.ListBox"><code class="xref py py-class docutils literal notranslate"><span class="pre">ListBox</span></code></a> widget uses get_cursor_coords to
+make sure that the cursor is visible within its focus widget.</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="linenos"> 1</span><span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
+<span class="linenos"> 2</span>
+<span class="linenos"> 3</span><span class="kn">import</span><span class="w"> </span><span class="nn">urwid</span>
+<span class="linenos"> 4</span>
+<span class="linenos"> 5</span>
+<span class="linenos"> 6</span><span class="k">class</span><span class="w"> </span><span class="nc">CursorPudding</span><span class="p">(</span><span class="n">urwid</span><span class="o">.</span><span class="n">Widget</span><span class="p">):</span>
+<span class="linenos"> 7</span>    <span class="n">_sizing</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">([</span><span class="s2">"flow"</span><span class="p">])</span>
+<span class="linenos"> 8</span>    <span class="n">_selectable</span> <span class="o">=</span> <span class="kc">True</span>
+<span class="linenos"> 9</span>
+<span class="linenos">10</span>    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="linenos">11</span>        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">()</span>
+<span class="linenos">12</span>        <span class="bp">self</span><span class="o">.</span><span class="n">cursor_col</span> <span class="o">=</span> <span class="mi">0</span>
+<span class="linenos">13</span>
+<span class="linenos">14</span>    <span class="k">def</span><span class="w"> </span><span class="nf">rows</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">size</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">],</span> <span class="n">focus</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+<span class="linenos">15</span>        <span class="k">return</span> <span class="mi">1</span>
+<span class="linenos">16</span>
+<span class="linenos">17</span>    <span class="k">def</span><span class="w"> </span><span class="nf">render</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">size</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">],</span> <span class="n">focus</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">urwid</span><span class="o">.</span><span class="n">TextCanvas</span><span class="p">:</span>
+<span class="linenos">18</span>        <span class="p">(</span><span class="n">maxcol</span><span class="p">,)</span> <span class="o">=</span> <span class="n">size</span>
+<span class="linenos">19</span>        <span class="n">num_pudding</span> <span class="o">=</span> <span class="n">maxcol</span> <span class="o">//</span> <span class="nb">len</span><span class="p">(</span><span class="s2">"Pudding"</span><span class="p">)</span>
+<span class="linenos">20</span>        <span class="n">cursor</span> <span class="o">=</span> <span class="kc">None</span>
+<span class="linenos">21</span>        <span class="k">if</span> <span class="n">focus</span><span class="p">:</span>
+<span class="linenos">22</span>            <span class="n">cursor</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_cursor_coords</span><span class="p">(</span><span class="n">size</span><span class="p">)</span>
+<span class="linenos">23</span>        <span class="k">return</span> <span class="n">urwid</span><span class="o">.</span><span class="n">TextCanvas</span><span class="p">([</span><span class="sa">b</span><span class="s2">"Pudding"</span> <span class="o">*</span> <span class="n">num_pudding</span><span class="p">],</span> <span class="p">[],</span> <span class="n">cursor</span><span class="o">=</span><span class="n">cursor</span><span class="p">,</span> <span class="n">maxcol</span><span class="o">=</span><span class="n">maxcol</span><span class="p">)</span>
+<span class="linenos">24</span>
+<span class="linenos">25</span>    <span class="k">def</span><span class="w"> </span><span class="nf">get_cursor_coords</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">size</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">]:</span>
+<span class="linenos">26</span>        <span class="p">(</span><span class="n">maxcol</span><span class="p">,)</span> <span class="o">=</span> <span class="n">size</span>
+<span class="linenos">27</span>        <span class="n">col</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">cursor_col</span><span class="p">,</span> <span class="n">maxcol</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span>
+<span class="linenos">28</span>        <span class="k">return</span> <span class="n">col</span><span class="p">,</span> <span class="mi">0</span>
+<span class="linenos">29</span>
+<span class="linenos">30</span>    <span class="k">def</span><span class="w"> </span><span class="nf">keypress</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">size</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">],</span> <span class="n">key</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="linenos">31</span>        <span class="p">(</span><span class="n">maxcol</span><span class="p">,)</span> <span class="o">=</span> <span class="n">size</span>
+<span class="linenos">32</span>        <span class="k">if</span> <span class="n">key</span> <span class="o">==</span> <span class="s2">"left"</span><span class="p">:</span>
+<span class="linenos">33</span>            <span class="n">col</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">cursor_col</span> <span class="o">-</span> <span class="mi">1</span>
+<span class="linenos">34</span>        <span class="k">elif</span> <span class="n">key</span> <span class="o">==</span> <span class="s2">"right"</span><span class="p">:</span>
+<span class="linenos">35</span>            <span class="n">col</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">cursor_col</span> <span class="o">+</span> <span class="mi">1</span>
+<span class="linenos">36</span>        <span class="k">else</span><span class="p">:</span>
+<span class="linenos">37</span>            <span class="k">return</span> <span class="n">key</span>
+<span class="linenos">38</span>        <span class="bp">self</span><span class="o">.</span><span class="n">cursor_col</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="nb">min</span><span class="p">(</span><span class="n">maxcol</span> <span class="o">-</span> <span class="mi">1</span><span class="p">,</span> <span class="n">col</span><span class="p">))</span>
+<span class="linenos">39</span>        <span class="bp">self</span><span class="o">.</span><span class="n">_invalidate</span><span class="p">()</span>
+<span class="linenos">40</span>        <span class="k">return</span> <span class="kc">None</span>
+</pre></div>
+</div>
+<p>CursorPudding lets the user move the cursor through the widget by pressing <kbd class="kbd docutils literal notranslate">Left</kbd> and <kbd class="kbd docutils literal notranslate">Right</kbd>.
+The cursor must only be added to the canvas when the widget is in focus.
+The get_cursor_coords method must always return the same cursor coordinates that render does.</p>
+<p>A widget can give its cursor a shape, such as a bar while it inserts text and a block while it overwrites it,
+by setting <a class="reference internal" href="../reference/canvas.html#urwid.Canvas.cursor_shape" title="urwid.Canvas.cursor_shape"><code class="xref py py-attr docutils literal notranslate"><span class="pre">Canvas.cursor_shape</span></code></a> after the cursor, to one of <a class="reference internal" href="../reference/canvas.html#urwid.canvas.CURSOR_SHAPES" title="urwid.canvas.CURSOR_SHAPES"><code class="xref py py-data docutils literal notranslate"><span class="pre">urwid.canvas.CURSOR_SHAPES</span></code></a>.
+Containers keep the shape with the cursor, and the raw display and the web displays draw it.
+Without a shape the cursor takes the one <a class="reference internal" href="../reference/display_modules.html#urwid.display.raw.Screen.set_cursor_shape" title="urwid.display.raw.Screen.set_cursor_shape"><code class="xref py py-meth docutils literal notranslate"><span class="pre">display.raw.Screen.set_cursor_shape()</span></code></a> sets, or the terminal’s own.
+On the web displays it takes the one their <code class="docutils literal notranslate"><span class="pre">set_cursor_shape()</span></code> sets, or a steady block.
+<a class="reference internal" href="../reference/widget.html#urwid.Edit" title="urwid.Edit"><code class="xref py py-class docutils literal notranslate"><span class="pre">Edit</span></code></a> does this while a key can switch it between inserting and overwriting, see <a class="reference internal" href="../reference/widget.html#urwid.Edit.overwrite" title="urwid.Edit.overwrite"><code class="xref py py-attr docutils literal notranslate"><span class="pre">Edit.overwrite</span></code></a>.</p>
+<p>A widget displaying a cursor may implement <a class="reference internal" href="../reference/widget.html#urwid.Widget.get_pref_col" title="urwid.Widget.get_pref_col"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Widget.get_pref_col()</span></code></a>.
+This method returns the preferred column for the cursor,
+and is called when the focus moves up or down off this widget.</p>
+<p>Another optional method is <a class="reference internal" href="../reference/widget.html#urwid.Widget.move_cursor_to_coords" title="urwid.Widget.move_cursor_to_coords"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Widget.move_cursor_to_coords()</span></code></a>.
+It lets other widgets try to position the cursor within this widget.
+The <a class="reference internal" href="../reference/widget.html#urwid.ListBox" title="urwid.ListBox"><code class="xref py py-class docutils literal notranslate"><span class="pre">ListBox</span></code></a> widget calls <a class="reference internal" href="../reference/widget.html#urwid.Widget.move_cursor_to_coords" title="urwid.Widget.move_cursor_to_coords"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Widget.move_cursor_to_coords()</span></code></a> when it changes the focus
+and when the user presses <kbd class="kbd docutils literal notranslate">Page Up</kbd> or <kbd class="kbd docutils literal notranslate">Page Down</kbd>.
+This method must return <code class="docutils literal notranslate"><span class="pre">True</span></code> on success and <code class="docutils literal notranslate"><span class="pre">False</span></code> on failure.
+If the cursor may be placed at any position within the specified row, not only at the exact column specified,
+then this method must move the cursor to that position and return <code class="docutils literal notranslate"><span class="pre">True</span></code>.</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="linenos">1</span>    <span class="k">def</span><span class="w"> </span><span class="nf">get_pref_col</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">size</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+<span class="linenos">2</span>        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">cursor_col</span>
+<span class="linenos">3</span>
+<span class="linenos">4</span>    <span class="k">def</span><span class="w"> </span><span class="nf">move_cursor_to_coords</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">size</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">],</span> <span class="n">col</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">row</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="linenos">5</span>        <span class="k">assert</span> <span class="n">row</span> <span class="o">==</span> <span class="mi">0</span>  <span class="c1"># noqa: S101  # in examples we can use `assert`</span>
+<span class="linenos">6</span>        <span class="bp">self</span><span class="o">.</span><span class="n">cursor_col</span> <span class="o">=</span> <span class="n">col</span>
+<span class="linenos">7</span>        <span class="k">return</span> <span class="kc">True</span>
+</pre></div>
+</div>
+</section>
+<section id="widget-metaclass">
+<h2>Widget Metaclass<a class="headerlink" href="#widget-metaclass" title="Link to this heading">¶</a></h2>
+<p>The <a class="reference internal" href="../reference/widget.html#urwid.Widget" title="urwid.Widget"><code class="xref py py-class docutils literal notranslate"><span class="pre">Widget</span></code></a> base class has a metaclass that uses <a class="reference internal" href="../reference/meta.html#urwid.MetaSignals" title="urwid.MetaSignals"><code class="xref py py-class docutils literal notranslate"><span class="pre">MetaSignals</span></code></a>,
+so a class can define its signals as a list of signal names in a <code class="docutils literal notranslate"><span class="pre">signals</span></code> class attribute.
+This is equivalent to calling <a class="reference internal" href="../reference/signals.html#urwid.register_signal" title="urwid.register_signal"><code class="xref py py-func docutils literal notranslate"><span class="pre">register_signal()</span></code></a> after the class definition,
+with the class and the list of its signals and those defined in its superclasses.</p>
+<p>The metaclass also wraps the methods each widget class defines:</p>
+<ul class="simple">
+<li><p><a class="reference internal" href="../reference/widget.html#urwid.Widget.render" title="urwid.Widget.render"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Widget.render()</span></code></a> stores the canvas it returns in the <a class="reference internal" href="../reference/canvas.html#urwid.CanvasCache" title="urwid.CanvasCache"><code class="xref py py-class docutils literal notranslate"><span class="pre">CanvasCache</span></code></a>,
+and <a class="reference internal" href="../reference/widget.html#urwid.Widget.rows" title="urwid.Widget.rows"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Widget.rows()</span></code></a> is answered from the cache when a canvas of that size is there.
+A class with <code class="docutils literal notranslate"><span class="pre">no_cache</span></code> lists the methods that are not cached.
+<code class="docutils literal notranslate"><span class="pre">ignore_focus</span> <span class="pre">=</span> <span class="pre">True</span></code> makes the cache treat the focused and unfocused renders as the same.</p></li>
+<li><p><a class="reference internal" href="../reference/widget.html#urwid.Widget.render" title="urwid.Widget.render"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Widget.render()</span></code></a>, <a class="reference internal" href="../reference/widget.html#urwid.Widget.rows" title="urwid.Widget.rows"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Widget.rows()</span></code></a>, <a class="reference internal" href="../reference/widget.html#urwid.Widget.pack" title="urwid.Widget.pack"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Widget.pack()</span></code></a>, <a class="reference internal" href="../reference/widget.html#urwid.Widget.keypress" title="urwid.Widget.keypress"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Widget.keypress()</span></code></a> and
+<a class="reference internal" href="../reference/widget.html#urwid.Widget.mouse_event" title="urwid.Widget.mouse_event"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Widget.mouse_event()</span></code></a> check that the size they are given matches the widget’s sizing,
+and raise <a class="reference internal" href="../reference/exceptions.html#urwid.WidgetSizingError" title="urwid.WidgetSizingError"><code class="xref py py-exc docutils literal notranslate"><span class="pre">WidgetSizingError</span></code></a> for a size the widget does not support.</p></li>
+</ul>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<p><a class="reference internal" href="../reference/meta.html#urwid.WidgetMeta" title="urwid.WidgetMeta"><code class="xref py py-class docutils literal notranslate"><span class="pre">Widget</span> <span class="pre">metaclass</span> <span class="pre">WidgetMeta</span></code></a></p>
+</div>
+</section>
+</section>
+
+
+            <div class="clearer"></div>
+          </div>
+        </div>
+      </div>
+      <div class="sphinxsidebar" role="navigation" aria-label="Main">
+        <div class="sphinxsidebarwrapper">
+            <p class="logo"><a href="../index.html">
+              <img class="logo" src="../_static/urwid-logo.png" alt="Logo of Urwid"/>
+            </a></p><h3>Table of contents</h3>
+    <ul><li><a href="index.html">Manual</a></li><ul>
+<li><a class="reference internal" href="#">Custom Widgets</a><ul>
+<li><a class="reference internal" href="#modifying-existing-widgets">Modifying Existing Widgets</a></li>
+<li><a class="reference internal" href="#widgets-from-scratch">Widgets from Scratch</a></li>
+<li><a class="reference internal" href="#selectable-widgets">Selectable Widgets</a></li>
+<li><a class="reference internal" href="#widget-displaying-the-cursor">Widget Displaying the Cursor</a></li>
+<li><a class="reference internal" href="#widget-metaclass">Widget Metaclass</a></li>
+</ul>
+</li>
+</ul>
+
+    </ul>
+  <div>
+    <h4>Previous topic</h4>
+    <p class="topless"><a href="terminal.html"
+                          title="previous chapter">Terminal Widgets</a></p>
+  </div>
+  <div>
+    <h4>Next topic</h4>
+    <p class="topless"><a href="userinput.html"
+                          title="next chapter">User Input</a></p>
+  </div>
+  <div role="note" aria-label="source link">
+    <h3>This Page</h3>
+    <ul class="this-page-menu">
+      <li><a href="../_sources/manual/customwidgets.rst.txt"
+            rel="nofollow">Show Source</a></li>
+    </ul>
+   </div>
+<search id="searchbox" style="display: none" role="search">
+  <h3 id="searchlabel">Quick search</h3>
+    <div class="searchformwrapper">
+    <form class="search" action="../search.html" method="get">
+      <input type="text" name="q" aria-labelledby="searchlabel" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"/>
+      <input type="submit" value="Go" />
+    </form>
+    </div>
+</search>
+<script>document.getElementById('searchbox').style.display = "block"</script>
+        </div>
+      </div>
+      <div class="clearer"></div>
+    </div>
+    <div class="related" role="navigation" aria-label="Related">
+      <h3>Navigation</h3>
+      <ul>
+        <li class="right" style="margin-right: 10px">
+          <a href="../genindex.html" title="General Index"
+             >index</a></li>
+        <li class="right" >
+          <a href="userinput.html" title="User Input"
+             >next</a> |</li>
+        <li class="right" >
+          <a href="terminal.html" title="Terminal Widgets"
+             >previous</a> |</li>
+        <li class="nav-item nav-item-0"><a href="../index.html">Urwid 5.3.0</a> &#187;</li>
+          <li class="nav-item nav-item-1"><a href="index.html" >Urwid Manual</a> &#187;</li>
+        <li class="nav-item nav-item-this"><a href="">Custom Widgets</a></li> 
+      </ul>
+    </div>
+    <div class="footer" role="contentinfo">
+    &#169; Copyright 2014, Ian Ward et al.
+      Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0.
+    </div>
+  </body>
+</html>

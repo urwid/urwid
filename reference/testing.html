@@ -5,12 +5,12 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Testing Helpers &#8212; Urwid 5.2.1</title>
+    <title>Testing Helpers &#8212; Urwid 5.3.0</title>
     <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=03e43079" />
     <link rel="stylesheet" type="text/css" href="../_static/classic.css?v=65f223dd" />
     <link rel="stylesheet" type="text/css" href="../_static/urwid_theme.css?v=de5f08c4" />
     
-    <script src="../_static/documentation_options.js?v=89a6d609"></script>
+    <script src="../_static/documentation_options.js?v=5c0b1849"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     
@@ -32,7 +32,7 @@
         <li class="right" >
           <a href="canvas.html" title="Canvas Classes and Functions"
              accesskey="P">previous</a> |</li>
-        <li class="nav-item nav-item-0"><a href="../index.html">Urwid 5.2.1</a> &#187;</li>
+        <li class="nav-item nav-item-0"><a href="../index.html">Urwid 5.3.0</a> &#187;</li>
           <li class="nav-item nav-item-1"><a href="index.html" accesskey="U">Urwid Reference</a> &#187;</li>
         <li class="nav-item nav-item-this"><a href="">Testing Helpers</a></li> 
       </ul>
@@ -130,7 +130,7 @@ so <em>text</em> is found even where the canvas splits it.</p>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="urwid.testing.resolve_attr">
-<span class="sig-prename descclassname"><span class="pre">urwid.testing.</span></span><span class="sig-name descname"><span class="pre">resolve_attr</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">attr</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Hashable</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">palette</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Iterable</span><span class="p"><span class="pre">[</span></span><span class="pre">PaletteEntry</span><span class="p"><span class="pre">]</span></span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">colors</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">256</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference internal" href="attrspec.html#urwid.AttrSpec" title="urwid.AttrSpec"><span class="pre">AttrSpec</span></a></span></span><a class="headerlink" href="#urwid.testing.resolve_attr" title="Link to this definition">¶</a></dt>
+<span class="sig-prename descclassname"><span class="pre">urwid.testing.</span></span><span class="sig-name descname"><span class="pre">resolve_attr</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">attr</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Hashable</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">palette</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Iterable</span><span class="p"><span class="pre">[</span></span><a class="reference internal" href="display_modules.html#urwid.display.theming.PaletteEntry" title="urwid.display.theming.PaletteEntry"><span class="pre">PaletteEntry</span></a><span class="p"><span class="pre">]</span></span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">colors</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">256</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference internal" href="attrspec.html#urwid.AttrSpec" title="urwid.AttrSpec"><span class="pre">AttrSpec</span></a></span></span><a class="headerlink" href="#urwid.testing.resolve_attr" title="Link to this definition">¶</a></dt>
 <dd><p>Return the <a class="reference internal" href="attrspec.html#urwid.AttrSpec" title="urwid.AttrSpec"><code class="xref py py-class docutils literal notranslate"><span class="pre">AttrSpec</span></code></a> a screen with <em>palette</em> draws display attribute <em>attr</em> with.</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">resolve_attr</span><span class="p">(</span><span class="s2">"bold"</span><span class="p">,</span> <span class="p">[(</span><span class="s2">"bold"</span><span class="p">,</span> <span class="s2">"dark red,bold"</span><span class="p">,</span> <span class="s2">"default"</span><span class="p">)],</span> <span class="n">colors</span><span class="o">=</span><span class="mi">16</span><span class="p">)</span>
 <span class="go">AttrSpec('dark red,bold', 'default')</span>
@@ -155,7 +155,7 @@ so <em>text</em> is found even where the canvas splits it.</p>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="urwid.testing.resolve_runs">
-<span class="sig-prename descclassname"><span class="pre">urwid.testing.</span></span><span class="sig-name descname"><span class="pre">resolve_runs</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">runs</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Iterable</span><span class="p"><span class="pre">[</span></span><span class="pre">Iterable</span><span class="p"><span class="pre">[</span></span><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">Hashable</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">str</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span></span></em>, <em class="sig-param"><span class="n"><span class="pre">palette</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Iterable</span><span class="p"><span class="pre">[</span></span><span class="pre">PaletteEntry</span><span class="p"><span class="pre">]</span></span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">colors</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">256</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">list</span><span class="p"><span class="pre">[</span></span><span class="pre">list</span><span class="p"><span class="pre">[</span></span><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><a class="reference internal" href="attrspec.html#urwid.AttrSpec" title="urwid.AttrSpec"><span class="pre">AttrSpec</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">str</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span></span></span><a class="headerlink" href="#urwid.testing.resolve_runs" title="Link to this definition">¶</a></dt>
+<span class="sig-prename descclassname"><span class="pre">urwid.testing.</span></span><span class="sig-name descname"><span class="pre">resolve_runs</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">runs</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Iterable</span><span class="p"><span class="pre">[</span></span><span class="pre">Iterable</span><span class="p"><span class="pre">[</span></span><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">Hashable</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">str</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span></span></em>, <em class="sig-param"><span class="n"><span class="pre">palette</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Iterable</span><span class="p"><span class="pre">[</span></span><a class="reference internal" href="display_modules.html#urwid.display.theming.PaletteEntry" title="urwid.display.theming.PaletteEntry"><span class="pre">PaletteEntry</span></a><span class="p"><span class="pre">]</span></span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">colors</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">256</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">list</span><span class="p"><span class="pre">[</span></span><span class="pre">list</span><span class="p"><span class="pre">[</span></span><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><a class="reference internal" href="attrspec.html#urwid.AttrSpec" title="urwid.AttrSpec"><span class="pre">AttrSpec</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">str</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span></span></span><a class="headerlink" href="#urwid.testing.resolve_runs" title="Link to this definition">¶</a></dt>
 <dd><p>Resolve the attribute of every run returned by <a class="reference internal" href="#urwid.testing.render_runs" title="urwid.testing.render_runs"><code class="xref py py-func docutils literal notranslate"><span class="pre">render_runs()</span></code></a>, keeping the text.</p>
 <p>Runs are not merged again, although two attributes may resolve to the same <a class="reference internal" href="attrspec.html#urwid.AttrSpec" title="urwid.AttrSpec"><code class="xref py py-class docutils literal notranslate"><span class="pre">AttrSpec</span></code></a>.</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">urwid</span><span class="w"> </span><span class="kn">import</span> <span class="n">Text</span>
@@ -626,6 +626,97 @@ real time.</p></li>
 
 </dd></dl>
 
+<dl class="py class">
+<dt class="sig sig-object py" id="urwid.testing.VirtualClockAsyncioLoop">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">urwid.testing.</span></span><span class="sig-name descname"><span class="pre">VirtualClockAsyncioLoop</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">timeout</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">float</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">5.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">pause</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">float</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">0.0</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#urwid.testing.VirtualClockAsyncioLoop" title="Link to this definition">¶</a></dt>
+<dd><p><code class="xref py py-mod docutils literal notranslate"><span class="pre">asyncio</span></code> event loop whose timers come due on a clock of its own, which jumps to the next timer.</p>
+<p>It is the <code class="xref py py-mod docutils literal notranslate"><span class="pre">asyncio</span></code> counterpart of <a class="reference internal" href="#urwid.testing.VirtualClockEventLoop" title="urwid.testing.VirtualClockEventLoop"><code class="xref py py-class docutils literal notranslate"><span class="pre">VirtualClockEventLoop</span></code></a>, for an application that runs
+<a class="reference internal" href="main_loop.html#urwid.MainLoop" title="urwid.MainLoop"><code class="xref py py-class docutils literal notranslate"><span class="pre">MainLoop</span></code></a> on <a class="reference internal" href="main_loop.html#urwid.AsyncioEventLoop" title="urwid.AsyncioEventLoop"><code class="xref py py-class docutils literal notranslate"><span class="pre">AsyncioEventLoop</span></code></a>:
+<code class="xref py py-meth docutils literal notranslate"><span class="pre">call_later()</span></code>, <code class="xref py py-func docutils literal notranslate"><span class="pre">asyncio.sleep()</span></code>, <code class="xref py py-func docutils literal notranslate"><span class="pre">asyncio.timeout()</span></code> and the alarms of
+<a class="reference internal" href="main_loop.html#urwid.AsyncioEventLoop" title="urwid.AsyncioEventLoop"><code class="xref py py-class docutils literal notranslate"><span class="pre">AsyncioEventLoop</span></code></a> run on this clock, without real delays.
+<a class="reference internal" href="#urwid.testing.VirtualClockAsyncioLoop.time" title="urwid.testing.VirtualClockAsyncioLoop.time"><code class="xref py py-meth docutils literal notranslate"><span class="pre">time()</span></code></a> reads the clock, which starts at 0.</p>
+<p>Watched files are polled without waiting, and the clock moves only while none of them is readable.
+A loop with no timer scheduled waits for a file in real time:
+<code class="xref py py-meth docutils literal notranslate"><span class="pre">call_soon_threadsafe()</span></code>, <code class="xref py py-func docutils literal notranslate"><span class="pre">asyncio.run_coroutine_threadsafe()</span></code> and
+<a class="reference internal" href="main_loop.html#urwid.MainLoop.call_from_thread" title="urwid.MainLoop.call_from_thread"><code class="xref py py-meth docutils literal notranslate"><span class="pre">call_from_thread()</span></code></a> wake it, so it serves other threads as an ordinary loop does.
+Each run of the loop, such as one <code class="xref py py-meth docutils literal notranslate"><span class="pre">run()</span></code>, raises <code class="xref py py-exc docutils literal notranslate"><span class="pre">TimeoutError</span></code> once it has run for
+<em>timeout</em> seconds of real time, so a test that would wait forever fails instead.
+<code class="xref py py-meth docutils literal notranslate"><span class="pre">close()</span></code> runs the loop up to three more times, to cancel the tasks left and shut down the
+asynchronous generators and the default executor, each with a limit of its own.
+Timers due less than the resolution of <code class="xref py py-func docutils literal notranslate"><span class="pre">time.monotonic()</span></code> apart, about 15 ms on Windows before
+Python 3.13, fire together, and timers due at the same time fire in no set order.</p>
+<p>The clock is the loop’s own: code that reads <code class="xref py py-func docutils literal notranslate"><span class="pre">time.monotonic()</span></code> itself does not see it move,
+and a thread that answers in real time answers after a timer that is due later on this clock,
+unless <em>pause</em> gives it that time.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="k">with</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">Runner</span><span class="p">(</span><span class="n">loop_factory</span><span class="o">=</span><span class="n">VirtualClockAsyncioLoop</span><span class="p">)</span> <span class="k">as</span> <span class="n">runner</span><span class="p">:</span>
+<span class="gp">... </span>    <span class="n">runner</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="n">asyncio</span><span class="o">.</span><span class="n">sleep</span><span class="p">(</span><span class="mi">3600</span><span class="p">))</span>
+<span class="gp">... </span>    <span class="n">runner</span><span class="o">.</span><span class="n">get_loop</span><span class="p">()</span><span class="o">.</span><span class="n">time</span><span class="p">()</span>
+<span class="go">3600.0</span>
+</pre></div>
+</div>
+<p>A <a class="reference internal" href="main_loop.html#urwid.MainLoop" title="urwid.MainLoop"><code class="xref py py-class docutils literal notranslate"><span class="pre">MainLoop</span></code></a> started on an unscripted <a class="reference internal" href="#urwid.testing.ScriptedScreen" title="urwid.testing.ScriptedScreen"><code class="xref py py-class docutils literal notranslate"><span class="pre">ScriptedScreen</span></code></a> fires its alarms on this clock:</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">urwid</span><span class="w"> </span><span class="kn">import</span> <span class="n">AsyncioEventLoop</span><span class="p">,</span> <span class="n">Filler</span><span class="p">,</span> <span class="n">MainLoop</span><span class="p">,</span> <span class="n">Text</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+<span class="gp">... </span>    <span class="n">text</span> <span class="o">=</span> <span class="n">Text</span><span class="p">(</span><span class="s2">"start"</span><span class="p">)</span>
+<span class="gp">... </span>    <span class="n">screen</span> <span class="o">=</span> <span class="n">ScriptedScreen</span><span class="p">(</span><span class="n">size</span><span class="o">=</span><span class="p">(</span><span class="mi">5</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span> <span class="n">inputs</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span>
+<span class="gp">... </span>    <span class="n">loop</span> <span class="o">=</span> <span class="n">MainLoop</span><span class="p">(</span><span class="n">Filler</span><span class="p">(</span><span class="n">text</span><span class="p">),</span> <span class="n">screen</span><span class="o">=</span><span class="n">screen</span><span class="p">,</span> <span class="n">event_loop</span><span class="o">=</span><span class="n">AsyncioEventLoop</span><span class="p">())</span>
+<span class="gp">... </span>    <span class="k">with</span> <span class="n">loop</span><span class="o">.</span><span class="n">start</span><span class="p">():</span>
+<span class="gp">... </span>        <span class="n">_</span> <span class="o">=</span> <span class="n">loop</span><span class="o">.</span><span class="n">set_alarm_in</span><span class="p">(</span><span class="mi">10</span><span class="p">,</span> <span class="k">lambda</span> <span class="o">*</span><span class="n">_</span><span class="p">:</span> <span class="n">text</span><span class="o">.</span><span class="n">set_text</span><span class="p">(</span><span class="s2">"alarm"</span><span class="p">))</span>
+<span class="gp">... </span>        <span class="k">await</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">sleep</span><span class="p">(</span><span class="mi">10</span><span class="p">)</span>
+<span class="gp">... </span>        <span class="k">await</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">sleep</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>
+<span class="gp">... </span>    <span class="k">return</span> <span class="p">[</span><span class="n">frame</span><span class="o">.</span><span class="n">decoded_text</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="k">for</span> <span class="n">frame</span> <span class="ow">in</span> <span class="n">screen</span><span class="o">.</span><span class="n">canvases</span><span class="p">]</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="k">with</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">Runner</span><span class="p">(</span><span class="n">loop_factory</span><span class="o">=</span><span class="n">VirtualClockAsyncioLoop</span><span class="p">)</span> <span class="k">as</span> <span class="n">runner</span><span class="p">:</span>
+<span class="gp">... </span>    <span class="n">runner</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="n">main</span><span class="p">())</span>
+<span class="go">['start', 'alarm']</span>
+</pre></div>
+</div>
+<p>Create a loop whose clock reads 0.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>timeout</strong> – seconds of real time each run of the loop may take</p></li>
+<li><p><strong>pause</strong> – seconds of real time to watch the files before each jump of the clock to the next timer,
+so another thread can answer first; the pauses count toward <em>timeout</em></p></li>
+</ul>
+</dd>
+<dt class="field-even">Raises<span class="colon">:</span></dt>
+<dd class="field-even"><p><strong>ValueError</strong> – <em>timeout</em> is not positive or not finite, or <em>pause</em> is negative or not finite.</p>
+</dd>
+</dl>
+<dl class="py method">
+<dt class="sig sig-object py" id="urwid.testing.VirtualClockAsyncioLoop.run_forever">
+<span class="sig-name descname"><span class="pre">run_forever</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">None</span></span></span><a class="headerlink" href="#urwid.testing.VirtualClockAsyncioLoop.run_forever" title="Link to this definition">¶</a></dt>
+<dd><p>Run the loop until <code class="xref py py-meth docutils literal notranslate"><span class="pre">stop()</span></code> is called, for at most <em>timeout</em> seconds of real time.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>TimeoutError</strong> – the loop still ran after <em>timeout</em> seconds of real time.</p></li>
+<li><p><strong>RuntimeError</strong> – the loop is running already or closed, or another event loop runs in this thread.</p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="urwid.testing.VirtualClockAsyncioLoop.shutdown_default_executor">
+<span class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">shutdown_default_executor</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">timeout</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">float</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">None</span></span></span><a class="headerlink" href="#urwid.testing.VirtualClockAsyncioLoop.shutdown_default_executor" title="Link to this definition">¶</a></dt>
+<dd><p>Wait for the threads of the default executor to end.</p>
+<p>The wait has no timer, since the loop’s clock would jump to it at once; the run’s real-time limit bounds it.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>timeout</strong> – ignored</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="urwid.testing.VirtualClockAsyncioLoop.time">
+<span class="sig-name descname"><span class="pre">time</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">float</span></span></span><a class="headerlink" href="#urwid.testing.VirtualClockAsyncioLoop.time" title="Link to this definition">¶</a></dt>
+<dd><p>Return the time of the loop’s clock, in seconds since the loop was created.</p>
+</dd></dl>
+
+</dd></dl>
+
 </section>
 </section>
 
@@ -684,6 +775,12 @@ real time.</p></li>
 <li><a class="reference internal" href="#urwid.testing.VirtualClockEventLoop.run_until_idle"><code class="docutils literal notranslate"><span class="pre">VirtualClockEventLoop.run_until_idle()</span></code></a></li>
 </ul>
 </li>
+<li><a class="reference internal" href="#urwid.testing.VirtualClockAsyncioLoop"><code class="docutils literal notranslate"><span class="pre">VirtualClockAsyncioLoop</span></code></a><ul>
+<li><a class="reference internal" href="#urwid.testing.VirtualClockAsyncioLoop.run_forever"><code class="docutils literal notranslate"><span class="pre">VirtualClockAsyncioLoop.run_forever()</span></code></a></li>
+<li><a class="reference internal" href="#urwid.testing.VirtualClockAsyncioLoop.shutdown_default_executor"><code class="docutils literal notranslate"><span class="pre">VirtualClockAsyncioLoop.shutdown_default_executor()</span></code></a></li>
+<li><a class="reference internal" href="#urwid.testing.VirtualClockAsyncioLoop.time"><code class="docutils literal notranslate"><span class="pre">VirtualClockAsyncioLoop.time()</span></code></a></li>
+</ul>
+</li>
 </ul>
 </li>
 </ul>
@@ -734,7 +831,7 @@ real time.</p></li>
         <li class="right" >
           <a href="canvas.html" title="Canvas Classes and Functions"
              >previous</a> |</li>
-        <li class="nav-item nav-item-0"><a href="../index.html">Urwid 5.2.1</a> &#187;</li>
+        <li class="nav-item nav-item-0"><a href="../index.html">Urwid 5.3.0</a> &#187;</li>
           <li class="nav-item nav-item-1"><a href="index.html" >Urwid Reference</a> &#187;</li>
         <li class="nav-item nav-item-this"><a href="">Testing Helpers</a></li> 
       </ul>

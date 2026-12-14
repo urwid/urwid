@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+
+<html lang="en" data-content_root="../../">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+    <title>normal_buffer.py &#8212; Urwid 5.3.0</title>
+    <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=03e43079" />
+    <link rel="stylesheet" type="text/css" href="../../_static/classic.css?v=65f223dd" />
+    <link rel="stylesheet" type="text/css" href="../../_static/urwid_theme.css?v=de5f08c4" />
+    
+    <script src="../../_static/documentation_options.js?v=5c0b1849"></script>
+    <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    
+    <link rel="canonical" href="https://urwid.org/examples/code/normal_buffer.html" />
+    <link rel="index" title="Index" href="../../genindex.html" />
+    <link rel="search" title="Search" href="../../search.html" />
+    <link rel="next" title="thread_worker.py" href="thread_worker.html" />
+    <link rel="prev" title="inline_tasks.py" href="inline_tasks.html" /> 
+  </head><body>
+    <div class="related" role="navigation" aria-label="Related">
+      <h3>Navigation</h3>
+      <ul>
+        <li class="right" style="margin-right: 10px">
+          <a href="../../genindex.html" title="General Index"
+             accesskey="I">index</a></li>
+        <li class="right" >
+          <a href="thread_worker.html" title="thread_worker.py"
+             accesskey="N">next</a> |</li>
+        <li class="right" >
+          <a href="inline_tasks.html" title="inline_tasks.py"
+             accesskey="P">previous</a> |</li>
+        <li class="nav-item nav-item-0"><a href="../../index.html">Urwid 5.3.0</a> &#187;</li>
+          <li class="nav-item nav-item-1"><a href="../index.html" accesskey="U">Example Programs</a> &#187;</li>
+        <li class="nav-item nav-item-this"><a href="">normal_buffer.py</a></li> 
+      </ul>
+    </div>  
+
+    <div class="document">
+      <div class="documentwrapper">
+        <div class="bodywrapper">
+          <div class="body" role="main">
+            
+  <section id="normal-buffer-py">
+<h1>normal_buffer.py<a class="headerlink" href="#normal-buffer-py" title="Link to this heading">¶</a></h1>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="linenos">  1</span><span class="ch">#!/usr/bin/env python3</span>
+<span class="linenos">  2</span><span class="c1">#</span>
+<span class="linenos">  3</span><span class="c1"># Urwid example: a full-screen application in the terminal's normal buffer</span>
+<span class="linenos">  4</span><span class="c1">#    Copyright (C) 2026 Urwid developers</span>
+<span class="linenos">  5</span><span class="c1">#</span>
+<span class="linenos">  6</span><span class="c1">#    This library is free software; you can redistribute it and/or</span>
+<span class="linenos">  7</span><span class="c1">#    modify it under the terms of the GNU Lesser General Public</span>
+<span class="linenos">  8</span><span class="c1">#    License as published by the Free Software Foundation; either</span>
+<span class="linenos">  9</span><span class="c1">#    version 2.1 of the License, or (at your option) any later version.</span>
+<span class="linenos"> 10</span><span class="c1">#</span>
+<span class="linenos"> 11</span><span class="c1">#    This library is distributed in the hope that it will be useful,</span>
+<span class="linenos"> 12</span><span class="c1">#    but WITHOUT ANY WARRANTY; without even the implied warranty of</span>
+<span class="linenos"> 13</span><span class="c1">#    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU</span>
+<span class="linenos"> 14</span><span class="c1">#    Lesser General Public License for more details.</span>
+<span class="linenos"> 15</span><span class="c1">#</span>
+<span class="linenos"> 16</span><span class="c1">#    You should have received a copy of the GNU Lesser General Public</span>
+<span class="linenos"> 17</span><span class="c1">#    License along with this library; if not, write to the Free Software</span>
+<span class="linenos"> 18</span><span class="c1">#    Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA</span>
+<span class="linenos"> 19</span><span class="c1">#</span>
+<span class="linenos"> 20</span><span class="c1"># Urwid web site: https://urwid.org/</span>
+<span class="linenos"> 21</span><span class="c1">#</span>
+<span class="linenos"> 22</span><span class="c1"># /// script</span>
+<span class="linenos"> 23</span><span class="c1"># requires-python = "&gt;=3.11"</span>
+<span class="linenos"> 24</span><span class="c1"># dependencies = [</span>
+<span class="linenos"> 25</span><span class="c1">#     "urwid&gt;=5.3",</span>
+<span class="linenos"> 26</span><span class="c1"># ]</span>
+<span class="linenos"> 27</span><span class="c1"># ///</span>
+<span class="linenos"> 28</span><span class="sd">"""Example: an application that fills the terminal, in the normal buffer.</span>
+<span class="linenos"> 29</span>
+<span class="linenos"> 30</span><span class="sd">The screen draws in the terminal's normal buffer instead of the alternate screen.</span>
+<span class="linenos"> 31</span><span class="sd">Each frame takes every row, so the shell's earlier output scrolls into the terminal's history above the first frame,</span>
+<span class="linenos"> 32</span><span class="sd">and the frames replace the visible screen. Use it to check the normal buffer by hand:</span>
+<span class="linenos"> 33</span>
+<span class="linenos"> 34</span><span class="sd">- resize the window: after a width change the visible rows scroll into the history and the frame starts again</span>
+<span class="linenos"> 35</span><span class="sd">  on the first row;</span>
+<span class="linenos"> 36</span><span class="sd">- click the items and scroll with the wheel: the header shows each input event, with the row it reached;</span>
+<span class="linenos"> 37</span><span class="sd">- press :kbd:`p` to pause the screen, as for another program: the frame is erased, a prompt waits for</span>
+<span class="linenos"> 38</span><span class="sd">  :kbd:`Enter`, and the frame is drawn again below what was typed;</span>
+<span class="linenos"> 39</span><span class="sd">- press :kbd:`e` to print a line above the frame with ``print_above()``;</span>
+<span class="linenos"> 40</span><span class="sd">- press :kbd:`ctrl z` to suspend, on POSIX systems, and :kbd:`q` to exit.</span>
+<span class="linenos"> 41</span>
+<span class="linenos"> 42</span><span class="sd">The last frame stays on the terminal, or is erased with ``--erase-on-exit``.</span>
+<span class="linenos"> 43</span>
+<span class="linenos"> 44</span><span class="sd">The script reads and writes no files. It exits with status 0.</span>
+<span class="linenos"> 45</span><span class="sd">"""</span>
+<span class="linenos"> 46</span>
+<span class="linenos"> 47</span><span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
+<span class="linenos"> 48</span>
+<span class="linenos"> 49</span><span class="kn">import</span><span class="w"> </span><span class="nn">argparse</span>
+<span class="linenos"> 50</span><span class="kn">import</span><span class="w"> </span><span class="nn">contextlib</span>
+<span class="linenos"> 51</span><span class="kn">import</span><span class="w"> </span><span class="nn">time</span>
+<span class="linenos"> 52</span><span class="kn">import</span><span class="w"> </span><span class="nn">typing</span>
+<span class="linenos"> 53</span>
+<span class="linenos"> 54</span><span class="kn">import</span><span class="w"> </span><span class="nn">urwid</span>
+<span class="linenos"> 55</span>
+<span class="linenos"> 56</span><span class="k">if</span> <span class="n">typing</span><span class="o">.</span><span class="n">TYPE_CHECKING</span><span class="p">:</span>
+<span class="linenos"> 57</span>    <span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Sequence</span>
+<span class="linenos"> 58</span>
+<span class="linenos"> 59</span><span class="c1"># Items in the list, more than a terminal shows, so the list scrolls.</span>
+<span class="linenos"> 60</span><span class="n">ITEMS</span><span class="p">:</span> <span class="n">typing</span><span class="o">.</span><span class="n">Final</span> <span class="o">=</span> <span class="mi">60</span>
+<span class="linenos"> 61</span><span class="n">PALETTE</span><span class="p">:</span> <span class="n">typing</span><span class="o">.</span><span class="n">Final</span> <span class="o">=</span> <span class="p">(</span>
+<span class="linenos"> 62</span>    <span class="p">(</span><span class="s2">"header"</span><span class="p">,</span> <span class="s2">"black"</span><span class="p">,</span> <span class="s2">"light gray"</span><span class="p">),</span>
+<span class="linenos"> 63</span>    <span class="p">(</span><span class="s2">"item"</span><span class="p">,</span> <span class="s2">"light gray"</span><span class="p">,</span> <span class="s2">"default"</span><span class="p">),</span>
+<span class="linenos"> 64</span>    <span class="p">(</span><span class="s2">"item focus"</span><span class="p">,</span> <span class="s2">"black"</span><span class="p">,</span> <span class="s2">"dark cyan"</span><span class="p">),</span>
+<span class="linenos"> 65</span>    <span class="p">(</span><span class="s2">"footer"</span><span class="p">,</span> <span class="s2">"black"</span><span class="p">,</span> <span class="s2">"dark green"</span><span class="p">),</span>
+<span class="linenos"> 66</span><span class="p">)</span>
+<span class="linenos"> 67</span>
+<span class="linenos"> 68</span>
+<span class="linenos"> 69</span><span class="k">def</span><span class="w"> </span><span class="nf">parse_args</span><span class="p">(</span><span class="n">argv</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">argparse</span><span class="o">.</span><span class="n">Namespace</span><span class="p">:</span>
+<span class="linenos"> 70</span><span class="w">    </span><span class="sd">"""Parse the command line and return the parsed arguments."""</span>
+<span class="linenos"> 71</span>    <span class="n">parser</span> <span class="o">=</span> <span class="n">argparse</span><span class="o">.</span><span class="n">ArgumentParser</span><span class="p">(</span><span class="n">description</span><span class="o">=</span><span class="s2">"A full-screen application in the terminal's normal buffer."</span><span class="p">)</span>
+<span class="linenos"> 72</span>    <span class="n">parser</span><span class="o">.</span><span class="n">add_argument</span><span class="p">(</span>
+<span class="linenos"> 73</span>        <span class="s2">"--erase-on-exit"</span><span class="p">,</span>
+<span class="linenos"> 74</span>        <span class="n">action</span><span class="o">=</span><span class="s2">"store_true"</span><span class="p">,</span>
+<span class="linenos"> 75</span>        <span class="n">help</span><span class="o">=</span><span class="s2">"erase the last frame when the program exits, instead of leaving it on the terminal"</span><span class="p">,</span>
+<span class="linenos"> 76</span>    <span class="p">)</span>
+<span class="linenos"> 77</span>    <span class="k">return</span> <span class="n">parser</span><span class="o">.</span><span class="n">parse_args</span><span class="p">(</span><span class="n">argv</span><span class="p">)</span>
+<span class="linenos"> 78</span>
+<span class="linenos"> 79</span>
+<span class="linenos"> 80</span><span class="k">def</span><span class="w"> </span><span class="nf">main</span><span class="p">(</span><span class="n">argv</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+<span class="linenos"> 81</span><span class="w">    </span><span class="sd">"""Run the application until :kbd:`q` is pressed, and return the exit status."""</span>
+<span class="linenos"> 82</span>    <span class="n">args</span> <span class="o">=</span> <span class="n">parse_args</span><span class="p">(</span><span class="n">argv</span><span class="p">)</span>
+<span class="linenos"> 83</span>    <span class="n">screen</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">display</span><span class="o">.</span><span class="n">raw</span><span class="o">.</span><span class="n">Screen</span><span class="p">(</span><span class="n">alternate_buffer</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">erase_on_exit</span><span class="o">=</span><span class="n">args</span><span class="o">.</span><span class="n">erase_on_exit</span><span class="p">)</span>
+<span class="linenos"> 84</span>    <span class="n">size</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">Text</span><span class="p">(</span><span class="s2">""</span><span class="p">)</span>
+<span class="linenos"> 85</span>    <span class="n">event</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">Text</span><span class="p">(</span><span class="s2">"no input yet"</span><span class="p">)</span>
+<span class="linenos"> 86</span>    <span class="n">pressed</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">Text</span><span class="p">(</span><span class="s2">""</span><span class="p">)</span>
+<span class="linenos"> 87</span>
+<span class="linenos"> 88</span>    <span class="k">def</span><span class="w"> </span><span class="nf">press</span><span class="p">(</span><span class="n">button</span><span class="p">:</span> <span class="n">urwid</span><span class="o">.</span><span class="n">Button</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="linenos"> 89</span>        <span class="n">pressed</span><span class="o">.</span><span class="n">set_text</span><span class="p">(</span><span class="sa">f</span><span class="s2">"pressed: </span><span class="si">{</span><span class="n">button</span><span class="o">.</span><span class="n">label</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+<span class="linenos"> 90</span>
+<span class="linenos"> 91</span>    <span class="n">items</span> <span class="o">=</span> <span class="p">[</span>
+<span class="linenos"> 92</span>        <span class="n">urwid</span><span class="o">.</span><span class="n">AttrMap</span><span class="p">(</span><span class="n">urwid</span><span class="o">.</span><span class="n">Button</span><span class="p">(</span><span class="sa">f</span><span class="s2">"item </span><span class="si">{</span><span class="n">number</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="n">on_press</span><span class="o">=</span><span class="n">press</span><span class="p">),</span> <span class="s2">"item"</span><span class="p">,</span> <span class="s2">"item focus"</span><span class="p">)</span>
+<span class="linenos"> 93</span>        <span class="k">for</span> <span class="n">number</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="n">ITEMS</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span>
+<span class="linenos"> 94</span>    <span class="p">]</span>
+<span class="linenos"> 95</span>    <span class="n">header</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">AttrMap</span><span class="p">(</span><span class="n">urwid</span><span class="o">.</span><span class="n">Pile</span><span class="p">([</span><span class="n">size</span><span class="p">,</span> <span class="n">event</span><span class="p">,</span> <span class="n">pressed</span><span class="p">]),</span> <span class="s2">"header"</span><span class="p">)</span>
+<span class="linenos"> 96</span>    <span class="n">footer</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">AttrMap</span><span class="p">(</span>
+<span class="linenos"> 97</span>        <span class="n">urwid</span><span class="o">.</span><span class="n">Text</span><span class="p">(</span><span class="s2">"p: pause   e: print above   ctrl z: suspend   q: quit"</span><span class="p">),</span>
+<span class="linenos"> 98</span>        <span class="s2">"footer"</span><span class="p">,</span>
+<span class="linenos"> 99</span>    <span class="p">)</span>
+<span class="linenos">100</span>    <span class="n">frame</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">Frame</span><span class="p">(</span><span class="n">urwid</span><span class="o">.</span><span class="n">ListBox</span><span class="p">(</span><span class="n">urwid</span><span class="o">.</span><span class="n">SimpleFocusListWalker</span><span class="p">(</span><span class="n">items</span><span class="p">)),</span> <span class="n">header</span><span class="o">=</span><span class="n">header</span><span class="p">,</span> <span class="n">footer</span><span class="o">=</span><span class="n">footer</span><span class="p">)</span>
+<span class="linenos">101</span>
+<span class="linenos">102</span>    <span class="k">def</span><span class="w"> </span><span class="nf">show_size</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="linenos">103</span>        <span class="n">cols</span><span class="p">,</span> <span class="n">rows</span> <span class="o">=</span> <span class="n">screen</span><span class="o">.</span><span class="n">get_cols_rows</span><span class="p">()</span>
+<span class="linenos">104</span>        <span class="n">size</span><span class="o">.</span><span class="n">set_text</span><span class="p">(</span><span class="sa">f</span><span class="s2">"normal buffer, </span><span class="si">{</span><span class="n">cols</span><span class="si">}</span><span class="s2"> columns by </span><span class="si">{</span><span class="n">rows</span><span class="si">}</span><span class="s2"> rows"</span><span class="p">)</span>
+<span class="linenos">105</span>
+<span class="linenos">106</span>    <span class="k">def</span><span class="w"> </span><span class="nf">record_input</span><span class="p">(</span>
+<span class="linenos">107</span>        <span class="n">keys</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span> <span class="o">|</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">]],</span>
+<span class="linenos">108</span>        <span class="n">_raw</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">],</span>
+<span class="linenos">109</span>    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span> <span class="o">|</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">]]:</span>
+<span class="linenos">110</span>        <span class="c1"># every event, mouse events with the column and the frame row they reached</span>
+<span class="linenos">111</span>        <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">keys</span><span class="p">:</span>
+<span class="linenos">112</span>            <span class="k">if</span> <span class="n">key</span> <span class="o">==</span> <span class="s2">"window resize"</span><span class="p">:</span>
+<span class="linenos">113</span>                <span class="n">show_size</span><span class="p">()</span>
+<span class="linenos">114</span>            <span class="n">event</span><span class="o">.</span><span class="n">set_text</span><span class="p">(</span><span class="sa">f</span><span class="s2">"last input: </span><span class="si">{</span><span class="n">key</span><span class="si">!r}</span><span class="s2">"</span><span class="p">)</span>
+<span class="linenos">115</span>        <span class="k">return</span> <span class="n">keys</span>
+<span class="linenos">116</span>
+<span class="linenos">117</span>    <span class="k">def</span><span class="w"> </span><span class="nf">unhandled</span><span class="p">(</span><span class="n">key</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="linenos">118</span>        <span class="k">if</span> <span class="n">key</span> <span class="ow">in</span> <span class="p">{</span><span class="s2">"q"</span><span class="p">,</span> <span class="s2">"Q"</span><span class="p">}:</span>
+<span class="linenos">119</span>            <span class="k">raise</span> <span class="n">urwid</span><span class="o">.</span><span class="n">ExitMainLoop</span>
+<span class="linenos">120</span>        <span class="k">if</span> <span class="n">key</span> <span class="ow">in</span> <span class="p">{</span><span class="s2">"p"</span><span class="p">,</span> <span class="s2">"P"</span><span class="p">}:</span>
+<span class="linenos">121</span>            <span class="c1"># ctrl d ends the prompt as Enter does</span>
+<span class="linenos">122</span>            <span class="k">with</span> <span class="n">loop</span><span class="o">.</span><span class="n">paused</span><span class="p">(),</span> <span class="n">contextlib</span><span class="o">.</span><span class="n">suppress</span><span class="p">(</span><span class="ne">EOFError</span><span class="p">):</span>
+<span class="linenos">123</span>                <span class="nb">input</span><span class="p">(</span><span class="s2">"The screen is paused. Type a line and press Enter to return: "</span><span class="p">)</span>
+<span class="linenos">124</span>        <span class="k">elif</span> <span class="n">key</span> <span class="ow">in</span> <span class="p">{</span><span class="s2">"e"</span><span class="p">,</span> <span class="s2">"E"</span><span class="p">}:</span>
+<span class="linenos">125</span>            <span class="n">screen</span><span class="o">.</span><span class="n">print_above</span><span class="p">(</span><span class="sa">f</span><span class="s2">"printed above the frame at </span><span class="si">{</span><span class="n">time</span><span class="o">.</span><span class="n">strftime</span><span class="p">(</span><span class="s1">'%H:%M:%S'</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+<span class="linenos">126</span>
+<span class="linenos">127</span>    <span class="n">loop</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">MainLoop</span><span class="p">(</span><span class="n">frame</span><span class="p">,</span> <span class="n">PALETTE</span><span class="p">,</span> <span class="n">screen</span><span class="o">=</span><span class="n">screen</span><span class="p">,</span> <span class="n">input_filter</span><span class="o">=</span><span class="n">record_input</span><span class="p">,</span> <span class="n">unhandled_input</span><span class="o">=</span><span class="n">unhandled</span><span class="p">)</span>
+<span class="linenos">128</span>    <span class="n">show_size</span><span class="p">()</span>
+<span class="linenos">129</span>    <span class="n">loop</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
+<span class="linenos">130</span>    <span class="k">return</span> <span class="mi">0</span>
+<span class="linenos">131</span>
+<span class="linenos">132</span>
+<span class="linenos">133</span><span class="k">if</span> <span class="vm">__name__</span> <span class="o">==</span> <span class="s2">"__main__"</span><span class="p">:</span>
+<span class="linenos">134</span>    <span class="k">raise</span> <span class="ne">SystemExit</span><span class="p">(</span><span class="n">main</span><span class="p">())</span>
+</pre></div>
+</div>
+</section>
+
+
+            <div class="clearer"></div>
+          </div>
+        </div>
+      </div>
+      <div class="sphinxsidebar" role="navigation" aria-label="Main">
+        <div class="sphinxsidebarwrapper">
+            <p class="logo"><a href="../../index.html">
+              <img class="logo" src="../../_static/urwid-logo.png" alt="Logo of Urwid"/>
+            </a></p>
+  <div>
+    <h4>Previous topic</h4>
+    <p class="topless"><a href="inline_tasks.html"
+                          title="previous chapter">inline_tasks.py</a></p>
+  </div>
+  <div>
+    <h4>Next topic</h4>
+    <p class="topless"><a href="thread_worker.html"
+                          title="next chapter">thread_worker.py</a></p>
+  </div>
+  <div role="note" aria-label="source link">
+    <h3>This Page</h3>
+    <ul class="this-page-menu">
+      <li><a href="../../_sources/examples/code/normal_buffer.rst.txt"
+            rel="nofollow">Show Source</a></li>
+    </ul>
+   </div>
+<search id="searchbox" style="display: none" role="search">
+  <h3 id="searchlabel">Quick search</h3>
+    <div class="searchformwrapper">
+    <form class="search" action="../../search.html" method="get">
+      <input type="text" name="q" aria-labelledby="searchlabel" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"/>
+      <input type="submit" value="Go" />
+    </form>
+    </div>
+</search>
+<script>document.getElementById('searchbox').style.display = "block"</script>
+        </div>
+      </div>
+      <div class="clearer"></div>
+    </div>
+    <div class="related" role="navigation" aria-label="Related">
+      <h3>Navigation</h3>
+      <ul>
+        <li class="right" style="margin-right: 10px">
+          <a href="../../genindex.html" title="General Index"
+             >index</a></li>
+        <li class="right" >
+          <a href="thread_worker.html" title="thread_worker.py"
+             >next</a> |</li>
+        <li class="right" >
+          <a href="inline_tasks.html" title="inline_tasks.py"
+             >previous</a> |</li>
+        <li class="nav-item nav-item-0"><a href="../../index.html">Urwid 5.3.0</a> &#187;</li>
+          <li class="nav-item nav-item-1"><a href="../index.html" >Example Programs</a> &#187;</li>
+        <li class="nav-item nav-item-this"><a href="">normal_buffer.py</a></li> 
+      </ul>
+    </div>
+    <div class="footer" role="contentinfo">
+    &#169; Copyright 2014, Ian Ward et al.
+      Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0.
+    </div>
+  </body>
+</html>

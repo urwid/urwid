@@ -5,12 +5,12 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>MainLoop and Event Loops &#8212; Urwid 5.2.1</title>
+    <title>MainLoop and Event Loops &#8212; Urwid 5.3.0</title>
     <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=03e43079" />
     <link rel="stylesheet" type="text/css" href="../_static/classic.css?v=65f223dd" />
     <link rel="stylesheet" type="text/css" href="../_static/urwid_theme.css?v=de5f08c4" />
     
-    <script src="../_static/documentation_options.js?v=89a6d609"></script>
+    <script src="../_static/documentation_options.js?v=5c0b1849"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     
@@ -32,7 +32,7 @@
         <li class="right" >
           <a href="index.html" title="Urwid Reference"
              accesskey="P">previous</a> |</li>
-        <li class="nav-item nav-item-0"><a href="../index.html">Urwid 5.2.1</a> &#187;</li>
+        <li class="nav-item nav-item-0"><a href="../index.html">Urwid 5.3.0</a> &#187;</li>
           <li class="nav-item nav-item-1"><a href="index.html" accesskey="U">Urwid Reference</a> &#187;</li>
         <li class="nav-item nav-item-this"><a href="">MainLoop and Event Loops</a></li> 
       </ul>
@@ -49,7 +49,7 @@
 <h2>MainLoop<a class="headerlink" href="#mainloop" title="Link to this heading">¶</a></h2>
 <dl class="py class">
 <dt class="sig sig-object py" id="urwid.MainLoop">
-<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">urwid.</span></span><span class="sig-name descname"><span class="pre">MainLoop</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">widget</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">AbstractWidget</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">palette</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Iterable</span><span class="p"><span class="pre">[</span></span><span class="pre">PaletteEntry</span><span class="p"><span class="pre">]</span></span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">screen</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="display_modules.html#urwid.BaseScreen" title="urwid.BaseScreen"><span class="pre">BaseScreen</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">handle_mouse</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">input_filter</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Callable</span><span class="p"><span class="pre">[</span></span><span class="p"><span class="pre">[</span></span><span class="pre">list</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">int</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">int</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">int</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">list</span><span class="p"><span class="pre">[</span></span><span class="pre">int</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">list</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">int</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">int</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">int</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">unhandled_input</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Callable</span><span class="p"><span class="pre">[</span></span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">int</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">int</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">int</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">bool</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">event_loop</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">EventLoop</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">pop_ups</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">poll_interval</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">float</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">resized</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Callable</span><span class="p"><span class="pre">[</span></span><span class="p"><span class="pre">[</span></span><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">int</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">int</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">None</span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">resize_delay</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">float</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">0.1</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#urwid.MainLoop" title="Link to this definition">¶</a></dt>
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">urwid.</span></span><span class="sig-name descname"><span class="pre">MainLoop</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">widget</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">AbstractWidget</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">palette</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Iterable</span><span class="p"><span class="pre">[</span></span><a class="reference internal" href="display_modules.html#urwid.display.theming.PaletteEntry" title="urwid.display.theming.PaletteEntry"><span class="pre">PaletteEntry</span></a><span class="p"><span class="pre">]</span></span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">screen</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="display_modules.html#urwid.BaseScreen" title="urwid.BaseScreen"><span class="pre">BaseScreen</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">handle_mouse</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">input_filter</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Callable</span><span class="p"><span class="pre">[</span></span><span class="p"><span class="pre">[</span></span><span class="pre">list</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">int</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">int</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">int</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">list</span><span class="p"><span class="pre">[</span></span><span class="pre">int</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">list</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">int</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">int</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">int</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">unhandled_input</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Callable</span><span class="p"><span class="pre">[</span></span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">int</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">int</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">int</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">bool</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">event_loop</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">EventLoop</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">pop_ups</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">poll_interval</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">float</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">resized</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Callable</span><span class="p"><span class="pre">[</span></span><span class="p"><span class="pre">[</span></span><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">int</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">int</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">None</span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">resize_delay</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">float</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">0.1</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#urwid.MainLoop" title="Link to this definition">¶</a></dt>
 <dd><p>This is the standard main loop implementation for a single interactive session.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -73,7 +73,7 @@ required by <a class="reference internal" href="widget.html#urwid.DropDown" titl
 <li><p><strong>poll_interval</strong> – seconds between checks of watched files and <a class="reference internal" href="#urwid.MainLoop.call_from_thread" title="urwid.MainLoop.call_from_thread"><code class="xref py py-meth docutils literal notranslate"><span class="pre">call_from_thread()</span></code></a> calls
 while the curses screen waits for input, except on Windows; stored as <a class="reference internal" href="#urwid.MainLoop.poll_interval" title="urwid.MainLoop.poll_interval"><code class="xref py py-attr docutils literal notranslate"><span class="pre">poll_interval</span></code></a>.
 <code class="docutils literal notranslate"><span class="pre">None</span></code>, the default, checks them only after input or an alarm.
-See <a class="reference internal" href="../manual/displaymodules.html#screens-without-event-loop-support"><span class="std std-ref">Screens Without Event Loop Support</span></a>.</p></li>
+See <a class="reference internal" href="../manual/mainloop.html#screens-without-event-loop-support"><span class="std std-ref">Screens Without Event Loop Support</span></a>.</p></li>
 <li><p><strong>resized</strong> – a function called with the new screen size once the screen stopped changing its size,
 called from <a class="reference internal" href="#urwid.MainLoop.resized" title="urwid.MainLoop.resized"><code class="xref py py-meth docutils literal notranslate"><span class="pre">resized()</span></code></a></p></li>
 <li><p><strong>resize_delay</strong> – seconds without a further resize that <a class="reference internal" href="#urwid.MainLoop.resized" title="urwid.MainLoop.resized"><code class="xref py py-meth docutils literal notranslate"><span class="pre">resized()</span></code></a> waits for, 0.1 by default</p></li>
@@ -151,7 +151,7 @@ event loop is about to go idle – including after handling input
 and after an alarm callback fires. So screen updates made from
 input handlers or alarm callbacks are redrawn automatically.</p>
 <p>If you modify the widgets displayed from a callback that does not go through the event loop’s idle handling,
-you will need to call this method yourself to repaint the screen.</p>
+call this method yourself to repaint the screen, or <a class="reference internal" href="#urwid.MainLoop.request_redraw" title="urwid.MainLoop.request_redraw"><code class="xref py py-meth docutils literal notranslate"><span class="pre">request_redraw()</span></code></a> to have one draw for many changes.</p>
 <div class="admonition important">
 <p class="admonition-title">Important</p>
 <p>Call it only from the thread running the event loop, like every other widget and screen change.
@@ -163,8 +163,10 @@ Another thread hands the work over with <a class="reference internal" href="#urw
 <dl class="py method">
 <dt class="sig sig-object py" id="urwid.MainLoop.entering_idle">
 <span class="sig-name descname"><span class="pre">entering_idle</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">None</span></span></span><a class="headerlink" href="#urwid.MainLoop.entering_idle" title="Link to this definition">¶</a></dt>
-<dd><p>Call <a class="reference internal" href="#urwid.MainLoop.draw_screen" title="urwid.MainLoop.draw_screen"><code class="xref py py-meth docutils literal notranslate"><span class="pre">draw_screen()</span></code></a> to update the screen when anything has changed.</p>
-<p>This method is called whenever the event loop is about to enter the idle state.</p>
+<dd><p>Call <a class="reference internal" href="#urwid.MainLoop.draw_screen" title="urwid.MainLoop.draw_screen"><code class="xref py py-meth docutils literal notranslate"><span class="pre">draw_screen()</span></code></a> while the screen is started.</p>
+<p>This method is called whenever the event loop is about to enter the idle state.
+It draws on every call.
+Unchanged widgets return their cached canvases, so a draw with no change is cheap.</p>
 </dd></dl>
 
 <dl class="py method">
@@ -174,6 +176,49 @@ Another thread hands the work over with <a class="reference internal" href="#urw
 <p>These values are passed to the <em>input_filter</em> function passed to the constructor. That function must
 return a list of keys to be passed to the widgets to handle. If no <em>input_filter</em> was defined this
 implementation will return all the input events.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="urwid.MainLoop.pause">
+<span class="sig-name descname"><span class="pre">pause</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">Callable</span><span class="p"><span class="pre">[</span></span><span class="p"><span class="pre">[</span></span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">None</span><span class="p"><span class="pre">]</span></span></span></span><a class="headerlink" href="#urwid.MainLoop.pause" title="Link to this definition">¶</a></dt>
+<dd><p>Hand the terminal to another program until the returned function is called.</p>
+<p>The steps are those of <a class="reference internal" href="#urwid.MainLoop.paused" title="urwid.MainLoop.paused"><code class="xref py py-meth docutils literal notranslate"><span class="pre">paused()</span></code></a>: this call does those of its entry, and the returned function those of
+its exit. Unlike <a class="reference internal" href="#urwid.MainLoop.paused" title="urwid.MainLoop.paused"><code class="xref py py-meth docutils literal notranslate"><span class="pre">paused()</span></code></a>, the event loop goes on in between: alarms, watched files and
+<a class="reference internal" href="#urwid.MainLoop.call_from_thread" title="urwid.MainLoop.call_from_thread"><code class="xref py py-meth docutils literal notranslate"><span class="pre">call_from_thread()</span></code></a> calls are served, while the screen reads no input and is not drawn on idle.
+So the terminal can be handed to code in another thread, such as a debugger or a password prompt,
+while the loop keeps serving its other channels.</p>
+<p>The returned function takes the terminal back. It acts once: a later call does nothing, and so does a call
+after the loop stopped, since the stop has given the terminal back already.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">urwid.testing</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">loop</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">MainLoop</span><span class="p">(</span><span class="n">urwid</span><span class="o">.</span><span class="n">SolidFill</span><span class="p">(),</span> <span class="n">screen</span><span class="o">=</span><span class="n">urwid</span><span class="o">.</span><span class="n">testing</span><span class="o">.</span><span class="n">ScriptedScreen</span><span class="p">(</span><span class="n">inputs</span><span class="o">=</span><span class="kc">None</span><span class="p">))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="k">with</span> <span class="n">loop</span><span class="o">.</span><span class="n">start</span><span class="p">():</span>
+<span class="gp">... </span>    <span class="n">resume</span> <span class="o">=</span> <span class="n">loop</span><span class="o">.</span><span class="n">pause</span><span class="p">()</span>
+<span class="gp">... </span>    <span class="n">loop</span><span class="o">.</span><span class="n">screen</span><span class="o">.</span><span class="n">started</span>
+<span class="gp">... </span>    <span class="n">resume</span><span class="p">()</span>
+<span class="gp">... </span>    <span class="n">loop</span><span class="o">.</span><span class="n">screen</span><span class="o">.</span><span class="n">started</span>
+<span class="go">False</span>
+<span class="go">True</span>
+</pre></div>
+</div>
+<div class="admonition important">
+<p class="admonition-title">Important</p>
+<p>Call it, and the function it returns, only from the thread running the event loop.
+Do not call <a class="reference internal" href="#urwid.MainLoop.draw_screen" title="urwid.MainLoop.draw_screen"><code class="xref py py-meth docutils literal notranslate"><span class="pre">draw_screen()</span></code></a> in between: the screen is stopped.</p>
+</div>
+<div class="admonition warning">
+<p class="admonition-title">Warning</p>
+<p>Do not use it with the web display, <a class="reference internal" href="display_modules.html#urwid.display.web.Screen" title="urwid.display.web.Screen"><code class="xref py py-class docutils literal notranslate"><span class="pre">urwid.display.web.Screen</span></code></a>, which has no terminal to hand over:
+stopping it ends the browser session, and starting it again reads a new client request from standard input.</p>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p>the function that takes the terminal back.</p>
+</dd>
+<dt class="field-even">Raises<span class="colon">:</span></dt>
+<dd class="field-even"><p><strong>CantUseExternalLoop</strong> – the screen runs its own input loop, such as the curses display, which would go on
+drawing on the stopped screen and reading its input; <a class="reference internal" href="#urwid.MainLoop.paused" title="urwid.MainLoop.paused"><code class="xref py py-meth docutils literal notranslate"><span class="pre">paused()</span></code></a> holds that loop instead.</p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="py method">
@@ -188,8 +233,14 @@ at the terminal’s current size.
 A size that changed during the block is reported to <a class="reference internal" href="#urwid.MainLoop.resized" title="urwid.MainLoop.resized"><code class="xref py py-meth docutils literal notranslate"><span class="pre">resized()</span></code></a>, like a resize,
 when the size was known before the block.
 A screen that is not started is left alone on both sides of the block.
-The screen is restarted the way <a class="reference internal" href="#urwid.MainLoop.start" title="urwid.MainLoop.start"><code class="xref py py-meth docutils literal notranslate"><span class="pre">start()</span></code></a> starts it:
-an application that started its screen with <code class="docutils literal notranslate"><span class="pre">alternate_buffer=False</span></code> comes back in the alternate buffer.</p>
+An unfinished mouse drag ends on entry, since its release goes to the other program:
+each <a class="reference internal" href="#urwid.MainLoop.subscribe_mouse_release" title="urwid.MainLoop.subscribe_mouse_release"><code class="xref py py-meth docutils literal notranslate"><span class="pre">subscribe_mouse_release()</span></code></a> callback is called with <code class="docutils literal notranslate"><span class="pre">None</span></code>.
+The screen is restarted with the arguments of its last start, as a call to
+<code class="xref py py-meth docutils literal notranslate"><span class="pre">BaseScreen.start()</span></code> without arguments restarts it:
+a screen started with <code class="docutils literal notranslate"><span class="pre">alternate_buffer=False</span></code> comes back in the normal buffer.
+Such a screen erases its frame before the stop, through its <code class="docutils literal notranslate"><span class="pre">erase_frame()</span></code> method,
+so the other program’s output follows the output from before the screen started,
+and the frame is drawn again below it.</p>
 <p>Run an editor on a file:</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">editor</span> <span class="o">=</span> <span class="n">shlex</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"EDITOR"</span><span class="p">,</span> <span class="s2">""</span><span class="p">))</span> <span class="ow">or</span> <span class="p">[</span><span class="s2">"vi"</span><span class="p">]</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="k">with</span> <span class="n">loop</span><span class="o">.</span><span class="n">paused</span><span class="p">():</span>
@@ -197,7 +248,8 @@ an application that started its screen with <code class="docutils literal notran
 </pre></div>
 </div>
 <p>The block runs in the event loop’s thread and holds it until the block ends,
-so no input, alarm or watched file is handled meanwhile: the terminal belongs to the other program.</p>
+so no input, alarm or watched file is handled meanwhile: the terminal belongs to the other program.
+<a class="reference internal" href="#urwid.MainLoop.pause" title="urwid.MainLoop.pause"><code class="xref py py-meth docutils literal notranslate"><span class="pre">pause()</span></code></a> hands the terminal over without holding the thread.</p>
 <div class="admonition important">
 <p class="admonition-title">Important</p>
 <p>Call it only from the thread running the event loop, like every other widget and screen change.</p>
@@ -215,7 +267,7 @@ stopping it ends the browser session, and starting it again reads a new client r
 <dd><p>Seconds between checks of watched files while the curses screen waits for input, or <code class="docutils literal notranslate"><span class="pre">None</span></code>.</p>
 <p><code class="docutils literal notranslate"><span class="pre">None</span></code> checks them only after input or an alarm.
 A change takes effect at the next wait for input, also while the loop runs.
-See <a class="reference internal" href="../manual/displaymodules.html#screens-without-event-loop-support"><span class="std std-ref">Screens Without Event Loop Support</span></a>.</p>
+See <a class="reference internal" href="../manual/mainloop.html#screens-without-event-loop-support"><span class="std std-ref">Screens Without Event Loop Support</span></a>.</p>
 </dd></dl>
 
 <dl class="py property">
@@ -226,21 +278,24 @@ See <a class="reference internal" href="../manual/displaymodules.html#screens-wi
 
 <dl class="py method">
 <dt class="sig sig-object py" id="urwid.MainLoop.process_input">
-<span class="sig-name descname"><span class="pre">process_input</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">keys</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Iterable</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">int</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">int</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">int</span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">Literal</span><span class="p"><span class="pre">[</span></span><span class="s"><span class="pre">'cursor</span> <span class="pre">position'</span></span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">int</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">int</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">bool</span></span></span><a class="headerlink" href="#urwid.MainLoop.process_input" title="Link to this definition">¶</a></dt>
+<span class="sig-name descname"><span class="pre">process_input</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">keys</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Iterable</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">int</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">int</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">int</span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">Literal</span><span class="p"><span class="pre">[</span></span><span class="s"><span class="pre">'cursor</span> <span class="pre">position'</span></span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">int</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">int</span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">Literal</span><span class="p"><span class="pre">[</span></span><span class="s"><span class="pre">'color</span> <span class="pre">scheme'</span></span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">Literal</span><span class="p"><span class="pre">[</span></span><span class="s"><span class="pre">'dark'</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="s"><span class="pre">'light'</span></span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">bool</span></span></span><a class="headerlink" href="#urwid.MainLoop.process_input" title="Link to this definition">¶</a></dt>
 <dd><p>Pass keyboard input and mouse events to <a class="reference internal" href="#urwid.MainLoop.widget" title="urwid.MainLoop.widget"><code class="xref py py-attr docutils literal notranslate"><span class="pre">widget</span></code></a>.</p>
 <p>This method is called automatically from the <a class="reference internal" href="#urwid.MainLoop.run" title="urwid.MainLoop.run"><code class="xref py py-meth docutils literal notranslate"><span class="pre">run()</span></code></a> method when
 there is input, but may also be called to simulate input from the user.</p>
 <p><em>keys</em> is a list of input returned from <a class="reference internal" href="#urwid.MainLoop.screen" title="urwid.MainLoop.screen"><code class="xref py py-attr docutils literal notranslate"><span class="pre">screen</span></code></a>’s get_input() method or its event loop hook.
 The input after a <code class="docutils literal notranslate"><span class="pre">&quot;window</span> <span class="pre">resize&quot;</span></code> is handled at the screen size read after it.
 The widgets handle it with this loop as the running loop, also when the loop is not started.
-A cursor position report is skipped, since no widget handles it.
-An application that queries the cursor position takes the report in its <em>input_filter</em>.</p>
+A cursor position report and a color scheme report are skipped, since no widget handles them.
+A mouse event that ends a drag calls the <a class="reference internal" href="#urwid.MainLoop.subscribe_mouse_release" title="urwid.MainLoop.subscribe_mouse_release"><code class="xref py py-meth docutils literal notranslate"><span class="pre">subscribe_mouse_release()</span></code></a> callbacks around its dispatch.
+An application that queries the cursor position, or turns color scheme reports on, takes the report in its
+<em>input_filter</em>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Returns<span class="colon">:</span></dt>
 <dd class="field-odd"><p><code class="docutils literal notranslate"><span class="pre">True</span></code> if any key was handled by a widget or the <a class="reference internal" href="#urwid.MainLoop.unhandled_input" title="urwid.MainLoop.unhandled_input"><code class="xref py py-meth docutils literal notranslate"><span class="pre">unhandled_input()</span></code></a> method.</p>
 </dd>
 <dt class="field-even">Raises<span class="colon">:</span></dt>
-<dd class="field-even"><p><strong>TypeError</strong> – an item of <em>keys</em> is neither a key name, a mouse event tuple nor a cursor position report.</p>
+<dd class="field-even"><p><strong>TypeError</strong> – an item of <em>keys</em> is neither a key name, a mouse event tuple, a cursor position report
+nor a color scheme report.</p>
 </dd>
 </dl>
 </dd></dl>
@@ -273,15 +328,32 @@ An application that queries the cursor position takes the report in its <em>inpu
 </dd></dl>
 
 <dl class="py method">
+<dt class="sig sig-object py" id="urwid.MainLoop.request_redraw">
+<span class="sig-name descname"><span class="pre">request_redraw</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">None</span></span></span><a class="headerlink" href="#urwid.MainLoop.request_redraw" title="Link to this definition">¶</a></dt>
+<dd><p>Draw the screen once, at the loop’s next idle pass.</p>
+<p>Call it after changing widgets from code the loop does not run itself,
+such as a callback given to asyncio directly or a coroutine resumed after an <code class="docutils literal notranslate"><span class="pre">await</span></code>.
+Safe from any thread and from a signal handler; requests made close together share one draw.
+Does nothing while the loop is not running.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>RuntimeError</strong> – the loop runs on an event loop that cannot watch files,
+such as <a class="reference internal" href="#urwid.AsyncioEventLoop" title="urwid.AsyncioEventLoop"><code class="xref py py-class docutils literal notranslate"><span class="pre">AsyncioEventLoop</span></code></a> on asyncio’s <code class="docutils literal notranslate"><span class="pre">ProactorEventLoop</span></code>, the default on Windows.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
 <dt class="sig sig-object py" id="urwid.MainLoop.resized">
 <span class="sig-name descname"><span class="pre">resized</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">size</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">int</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">int</span><span class="p"><span class="pre">]</span></span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">None</span></span></span><a class="headerlink" href="#urwid.MainLoop.resized" title="Link to this definition">¶</a></dt>
 <dd><p>Call the <em>resized</em> function passed to the constructor.</p>
 <p>A <code class="docutils literal notranslate"><span class="pre">&quot;window</span> <span class="pre">resize&quot;</span></code> never reaches <a class="reference internal" href="#urwid.MainLoop.unhandled_input" title="urwid.MainLoop.unhandled_input"><code class="xref py py-meth docutils literal notranslate"><span class="pre">unhandled_input()</span></code></a>, so an application that lays itself out
 by the screen size, such as one choosing its columns by the width, does it here.
-It reports changes only: the application lays itself out for the size it starts at by itself.
+It reports changes only: the application lays itself out for the size it starts at by itself,
+and a size it was last called with in this run of the loop is not reported again.
 A subclass may override this method instead of passing <em>resized</em>.</p>
 <p>It is called <em>resize_delay</em> seconds after the last resize of a series, once, with the size read then.
-A size that changed while <a class="reference internal" href="#urwid.MainLoop.paused" title="urwid.MainLoop.paused"><code class="xref py py-meth docutils literal notranslate"><span class="pre">paused()</span></code></a> held the terminal is reported the same way,
+A size that changed while <a class="reference internal" href="#urwid.MainLoop.paused" title="urwid.MainLoop.paused"><code class="xref py py-meth docutils literal notranslate"><span class="pre">paused()</span></code></a> or <a class="reference internal" href="#urwid.MainLoop.pause" title="urwid.MainLoop.pause"><code class="xref py py-meth docutils literal notranslate"><span class="pre">pause()</span></code></a> handed the terminal over is reported the same way,
 when the size was known before it.
 The widgets meanwhile render at every new size, so the screen stays correct while it changes.</p>
 <p>It runs on the thread running the event loop, like an alarm callback:</p>
@@ -416,7 +488,88 @@ and in everything that copies their context, and it accepts <a class="reference 
 <span class="sig-name descname"><span class="pre">stop</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">None</span></span></span><a class="headerlink" href="#urwid.MainLoop.stop" title="Link to this definition">¶</a></dt>
 <dd><p>Clean up any hooks added to the event loop.</p>
 <p>Only call this if you’re managing the event loop yourself, after the loop stops.</p>
-<p>The loop stops being the running loop everywhere <a class="reference internal" href="#urwid.MainLoop.start" title="urwid.MainLoop.start"><code class="xref py py-meth docutils literal notranslate"><span class="pre">start()</span></code></a> made it one, also when a cleanup step raises.</p>
+<p>An unfinished mouse drag ends first: each <a class="reference internal" href="#urwid.MainLoop.subscribe_mouse_release" title="urwid.MainLoop.subscribe_mouse_release"><code class="xref py py-meth docutils literal notranslate"><span class="pre">subscribe_mouse_release()</span></code></a> callback is called with <code class="docutils literal notranslate"><span class="pre">None</span></code>.
+The loop stops being the running loop everywhere <a class="reference internal" href="#urwid.MainLoop.start" title="urwid.MainLoop.start"><code class="xref py py-meth docutils literal notranslate"><span class="pre">start()</span></code></a> made it one, also when a step raises.
+The <a class="reference internal" href="#urwid.MainLoop.subscribe_stop" title="urwid.MainLoop.subscribe_stop"><code class="xref py py-meth docutils literal notranslate"><span class="pre">subscribe_stop()</span></code></a> callbacks are called last.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="urwid.MainLoop.submit_from_thread">
+<span class="sig-name descname"><span class="pre">submit_from_thread</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">callback</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Callable</span><span class="p"><span class="pre">[</span></span><span class="pre">_Spec</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">_T</span><span class="p"><span class="pre">]</span></span></span></em>, <em class="sig-param"><span class="positional-only-separator o"><abbr title="Positional-only parameter separator (PEP 570)"><span class="pre">/</span></abbr></span></em>, <em class="sig-param"><span class="o"><span class="pre">*</span></span><span class="n"><span class="pre">args</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">_Spec.args</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">_Spec.kwargs</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">concurrent.futures.Future</span><span class="p"><span class="pre">[</span></span><span class="pre">_T</span><span class="p"><span class="pre">]</span></span></span></span><a class="headerlink" href="#urwid.MainLoop.submit_from_thread" title="Link to this definition">¶</a></dt>
+<dd><p>Run <code class="docutils literal notranslate"><span class="pre">callback(*args,</span> <span class="pre">**kwargs)</span></code> on the thread running the event loop, soon, and return its future.</p>
+<p>The call is queued, run and dropped exactly as by <a class="reference internal" href="#urwid.MainLoop.call_from_thread" title="urwid.MainLoop.call_from_thread"><code class="xref py py-meth docutils literal notranslate"><span class="pre">call_from_thread()</span></code></a>.
+The returned future resolves with the callback’s return value.
+An exception raised by the callback resolves the future instead of being logged.
+<a class="reference internal" href="exceptions.html#urwid.ExitMainLoop" title="urwid.ExitMainLoop"><code class="xref py py-exc docutils literal notranslate"><span class="pre">ExitMainLoop</span></code></a> resolves the future as well, and still stops the loop.
+The future is cancelled when the loop stops before the call ran.
+Cancelling the future before the call runs skips the call.</p>
+<div class="admonition warning">
+<p class="admonition-title">Warning</p>
+<p>Waiting for the future on the loop thread never ends, because the call runs on that thread.</p>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p>a future of the callback’s result.</p>
+</dd>
+<dt class="field-even">Raises<span class="colon">:</span></dt>
+<dd class="field-even"><ul class="simple">
+<li><p><strong>TypeError</strong> – <em>callback</em> is an <code class="docutils literal notranslate"><span class="pre">async</span> <span class="pre">def</span></code> function, which this method cannot await.</p></li>
+<li><p><strong>RuntimeError</strong> – the loop is not running, under the same rules as <a class="reference internal" href="#urwid.MainLoop.call_from_thread" title="urwid.MainLoop.call_from_thread"><code class="xref py py-meth docutils literal notranslate"><span class="pre">call_from_thread()</span></code></a>.
+Also while it runs on an event loop that cannot watch files.</p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="urwid.MainLoop.subscribe_mouse_release">
+<span class="sig-name descname"><span class="pre">subscribe_mouse_release</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">callback</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Callable</span><span class="p"><span class="pre">[</span></span><span class="p"><span class="pre">...</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">object</span><span class="p"><span class="pre">]</span></span></span></em>, <em class="sig-param"><span class="o"><span class="pre">*</span></span><span class="n"><span class="pre">args</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Any</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">bool</span></span></span><a class="headerlink" href="#urwid.MainLoop.subscribe_mouse_release" title="Link to this definition">¶</a></dt>
+<dd><p>Call <em>callback</em> once, when the mouse drag that the press being dispatched starts ends.</p>
+<p>A widget subscribes from its <a class="reference internal" href="widget.html#urwid.Widget.mouse_event" title="urwid.Widget.mouse_event"><code class="xref py py-meth docutils literal notranslate"><span class="pre">mouse_event()</span></code></a> for a press,
+and learns that the drag ended although the release went to another widget.
+It tells a release over itself from one elsewhere by whether its own <code class="docutils literal notranslate"><span class="pre">mouse_event</span></code> received it,
+since a release is dispatched before the callbacks are called.</p>
+<p><em>callback</em> is called with <em>args</em> and the event that ends the drag:</p>
+<ul class="simple">
+<li><p>the <code class="docutils literal notranslate"><span class="pre">&quot;mouse</span> <span class="pre">release&quot;</span></code> event tuple of the button that started the drag,
+or of <a class="reference internal" href="constants.html#urwid.MouseButton.UNKNOWN" title="urwid.MouseButton.UNKNOWN"><code class="xref py py-attr docutils literal notranslate"><span class="pre">MouseButton.UNKNOWN</span></code></a>, which does not say which button was released;</p></li>
+<li><p>the next press of that button, when the terminal did not report the release,
+before that press is dispatched;</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">None</span></code>, when the loop stops, by <a class="reference internal" href="#urwid.MainLoop.stop" title="urwid.MainLoop.stop"><code class="xref py py-meth docutils literal notranslate"><span class="pre">stop()</span></code></a> or at the end of <a class="reference internal" href="#urwid.MainLoop.run" title="urwid.MainLoop.run"><code class="xref py py-meth docutils literal notranslate"><span class="pre">run()</span></code></a>,
+and on entry to <a class="reference internal" href="#urwid.MainLoop.paused" title="urwid.MainLoop.paused"><code class="xref py py-meth docutils literal notranslate"><span class="pre">paused()</span></code></a>.</p></li>
+</ul>
+<p>A press or a release of another button, such as a wheel step or a click of a second button, does not end it.
+Events that <em>input_filter</em> drops do not end a drag.
+A bound method is held through a weak reference, so a widget removed during a drag is not kept alive.
+A bound method of an object that cannot be weakly referenced, and any other callable, is held strongly
+until the drag ends.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p><code class="docutils literal notranslate"><span class="pre">True</span></code> if the callback was subscribed,
+<code class="docutils literal notranslate"><span class="pre">False</span></code> if this loop is not dispatching a <code class="docutils literal notranslate"><span class="pre">&quot;mouse</span> <span class="pre">press&quot;</span></code> in the calling thread,
+since that is the one event that starts a drag.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="urwid.MainLoop.subscribe_stop">
+<span class="sig-name descname"><span class="pre">subscribe_stop</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">callback</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Callable</span><span class="p"><span class="pre">[</span></span><span class="p"><span class="pre">...</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">object</span><span class="p"><span class="pre">]</span></span></span></em>, <em class="sig-param"><span class="o"><span class="pre">*</span></span><span class="n"><span class="pre">args</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Any</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">object</span></span></span><a class="headerlink" href="#urwid.MainLoop.subscribe_stop" title="Link to this definition">¶</a></dt>
+<dd><p>Call <em>callback</em> with <em>args</em> once, when the loop next stops.</p>
+<p>The loop stops by <a class="reference internal" href="#urwid.MainLoop.stop" title="urwid.MainLoop.stop"><code class="xref py py-meth docutils literal notranslate"><span class="pre">stop()</span></code></a> and at the end of <a class="reference internal" href="#urwid.MainLoop.run" title="urwid.MainLoop.run"><code class="xref py py-meth docutils literal notranslate"><span class="pre">run()</span></code></a>; <a class="reference internal" href="#urwid.MainLoop.paused" title="urwid.MainLoop.paused"><code class="xref py py-meth docutils literal notranslate"><span class="pre">paused()</span></code></a> does not stop it.
+The callbacks are called in the order they were subscribed,
+once the loop removed its own hooks, stopped the screen and stopped being the running loop.
+That is where code that registered alarms or watches through the loop removes them,
+when the event loop goes on running after the loop stopped.
+A bound method is held through a weak reference, so an object that subscribed is not kept alive.
+A bound method of an object that cannot be weakly referenced, and any other callable, is held strongly
+until the loop stops.
+Subscribe in the thread that runs the loop.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p>a handle for <a class="reference internal" href="#urwid.MainLoop.unsubscribe_stop" title="urwid.MainLoop.unsubscribe_stop"><code class="xref py py-meth docutils literal notranslate"><span class="pre">unsubscribe_stop()</span></code></a>.</p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="py method">
@@ -427,6 +580,18 @@ and in everything that copies their context, and it accepts <a class="reference 
 <p><em>input</em> is the keyboard or mouse input.</p>
 <p>The <em>unhandled_input</em> function should return <code class="docutils literal notranslate"><span class="pre">True</span></code> if it handled
 the input.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="urwid.MainLoop.unsubscribe_stop">
+<span class="sig-name descname"><span class="pre">unsubscribe_stop</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">handle</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">object</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">bool</span></span></span><a class="headerlink" href="#urwid.MainLoop.unsubscribe_stop" title="Link to this definition">¶</a></dt>
+<dd><p>Remove the callback <a class="reference internal" href="#urwid.MainLoop.subscribe_stop" title="urwid.MainLoop.subscribe_stop"><code class="xref py py-meth docutils literal notranslate"><span class="pre">subscribe_stop()</span></code></a> returned <em>handle</em> for.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p><code class="docutils literal notranslate"><span class="pre">True</span></code> if the callback was still subscribed,
+<code class="docutils literal notranslate"><span class="pre">False</span></code> if the loop stopped since then or it was removed already.</p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="py method">
@@ -467,11 +632,13 @@ and passed a single value containing data read from the pipe.</p>
 <p>This method may be used any time you want to update widgets from a subprocess.
 Another thread hands work to the loop with <a class="reference internal" href="#urwid.MainLoop.call_from_thread" title="urwid.MainLoop.call_from_thread"><code class="xref py py-meth docutils literal notranslate"><span class="pre">call_from_thread()</span></code></a> instead.</p>
 <p>Data may be written to the returned file descriptor with <code class="docutils literal notranslate"><span class="pre">os.write(fd,</span> <span class="pre">data)</span></code>.
-Ensure that data is less than 512 bytes (or 4K on Linux)
-so that the callback will be triggered just once with the complete value of data passed in.</p>
+The callback gets at most 4096 bytes per call.
+A larger write arrives split over several calls, and writes made before the loop wakes arrive joined,
+so data that needs message boundaries carries its own framing.</p>
 <p>If the callback returns <code class="docutils literal notranslate"><span class="pre">False</span></code> then the watch will be removed from <a class="reference internal" href="#urwid.MainLoop.event_loop" title="urwid.MainLoop.event_loop"><code class="xref py py-attr docutils literal notranslate"><span class="pre">event_loop</span></code></a>
 and the read end of the pipe will be closed.
 The same happens once every write end is closed: the callback then receives <code class="docutils literal notranslate"><span class="pre">b&quot;&quot;</span></code> one last time.
+A callback that raises keeps the watch, except on that last <code class="docutils literal notranslate"><span class="pre">b&quot;&quot;</span></code>, and the exception propagates.
 You are responsible for closing the write end of the pipe with <code class="docutils literal notranslate"><span class="pre">os.close(fd)</span></code>.</p>
 <div class="admonition note">
 <p class="admonition-title">Note</p>
@@ -491,7 +658,7 @@ implementation that supports one; see the note on <a class="reference internal" 
 
 <dl class="py function">
 <dt class="sig sig-object py" id="urwid.get_running_loop">
-<span class="sig-prename descclassname"><span class="pre">urwid.</span></span><span class="sig-name descname"><span class="pre">get_running_loop</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference internal" href="#urwid.MainLoop" title="urwid.event_loop.main_loop.MainLoop"><span class="pre">MainLoop</span></a></span></span><a class="headerlink" href="#urwid.get_running_loop" title="Link to this definition">¶</a></dt>
+<span class="sig-prename descclassname"><span class="pre">urwid.</span></span><span class="sig-name descname"><span class="pre">get_running_loop</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference internal" href="#urwid.MainLoop" title="urwid.MainLoop"><span class="pre">MainLoop</span></a></span></span><a class="headerlink" href="#urwid.get_running_loop" title="Link to this definition">¶</a></dt>
 <dd><p>Return the <a class="reference internal" href="#urwid.MainLoop" title="urwid.MainLoop"><code class="xref py py-class docutils literal notranslate"><span class="pre">MainLoop</span></code></a> running in the current thread or task.</p>
 <p>It is the loop <a class="reference internal" href="#urwid.get_running_loop_or_none" title="urwid.get_running_loop_or_none"><code class="xref py py-func docutils literal notranslate"><span class="pre">get_running_loop_or_none()</span></code></a> finds.</p>
 <dl class="field-list simple">
@@ -503,7 +670,7 @@ implementation that supports one; see the note on <a class="reference internal" 
 
 <dl class="py function">
 <dt class="sig sig-object py" id="urwid.get_running_loop_or_none">
-<span class="sig-prename descclassname"><span class="pre">urwid.</span></span><span class="sig-name descname"><span class="pre">get_running_loop_or_none</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference internal" href="#urwid.MainLoop" title="urwid.event_loop.main_loop.MainLoop"><span class="pre">MainLoop</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span></span><a class="headerlink" href="#urwid.get_running_loop_or_none" title="Link to this definition">¶</a></dt>
+<span class="sig-prename descclassname"><span class="pre">urwid.</span></span><span class="sig-name descname"><span class="pre">get_running_loop_or_none</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference internal" href="#urwid.MainLoop" title="urwid.MainLoop"><span class="pre">MainLoop</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span></span><a class="headerlink" href="#urwid.get_running_loop_or_none" title="Link to this definition">¶</a></dt>
 <dd><p>Return the <a class="reference internal" href="#urwid.MainLoop" title="urwid.MainLoop"><code class="xref py py-class docutils literal notranslate"><span class="pre">MainLoop</span></code></a> running in the current thread or task, or <code class="docutils literal notranslate"><span class="pre">None</span></code> when there is none.</p>
 <p>A loop is running between its <a class="reference internal" href="#urwid.MainLoop.start" title="urwid.MainLoop.start"><code class="xref py py-meth docutils literal notranslate"><span class="pre">start()</span></code></a> (or <a class="reference internal" href="#urwid.MainLoop.run" title="urwid.MainLoop.run"><code class="xref py py-meth docutils literal notranslate"><span class="pre">run()</span></code></a>) and its <a class="reference internal" href="#urwid.MainLoop.stop" title="urwid.MainLoop.stop"><code class="xref py py-meth docutils literal notranslate"><span class="pre">stop()</span></code></a>.
 It is also the running loop inside every alarm, watch, input and render call it makes,
@@ -634,15 +801,9 @@ A context copied from one where the loop runs sees it too, until the loop stops.
 <dd><p>Event loop based on the standard library <code class="docutils literal notranslate"><span class="pre">asyncio</span></code> module.</p>
 <div class="admonition note">
 <p class="admonition-title">Note</p>
-<p>If you make any changes to the urwid state outside of it
-handling input or responding to alarms (for example, from asyncio.Task
-running in background), and wish the screen to be
-redrawn, you must call <a class="reference internal" href="#urwid.MainLoop.draw_screen" title="urwid.MainLoop.draw_screen"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.draw_screen()</span></code></a> method of the
-main loop manually.</p>
-<dl class="simple">
-<dt>A good way to do this:</dt><dd><p>asyncio.get_running_loop().call_soon(main_loop.draw_screen)</p>
-</dd>
-</dl>
+<p>A change to widgets made outside the callbacks urwid registered (input, alarms, watched files,
+<a class="reference internal" href="#urwid.MainLoop.call_from_thread" title="urwid.MainLoop.call_from_thread"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.call_from_thread()</span></code></a>), for example from an <code class="xref py py-class docutils literal notranslate"><span class="pre">asyncio.Task</span></code>, is not drawn by itself.
+Call <a class="reference internal" href="#urwid.MainLoop.request_redraw" title="urwid.MainLoop.request_redraw"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.request_redraw()</span></code></a> after such a change.</p>
 </div>
 <div class="admonition note">
 <p class="admonition-title">Note</p>
@@ -1060,7 +1221,9 @@ callback in addition to a plain callable. A coroutine function is scheduled as
 an <code class="docutils literal notranslate"><span class="pre">asyncio.Task</span></code> on the IOLoop’s underlying asyncio loop instead of being
 called directly.</p>
 </div>
-<p>Wrap <cite>loop</cite>, or Tornado’s current IOLoop when none is given.</p>
+<p>Wrap <cite>loop</cite>, or the IOLoop of the thread’s asyncio loop when none is given.</p>
+<p>Without <cite>loop</cite>, outside a running asyncio loop, a new asyncio loop is made the thread’s current loop and
+wrapped. The instance owns it, and <code class="xref py py-meth docutils literal notranslate"><span class="pre">__del__()</span></code> closes it where that is safe.</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="urwid.TornadoEventLoop.alarm">
 <span class="sig-name descname"><span class="pre">alarm</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">seconds</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">float</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">callback</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Callable</span><span class="p"><span class="pre">[</span></span><span class="p"><span class="pre">[</span></span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">Any</span><span class="p"><span class="pre">]</span></span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">object</span></span></span><a class="headerlink" href="#urwid.TornadoEventLoop.alarm" title="Link to this definition">¶</a></dt>
@@ -1486,6 +1649,7 @@ such as <a class="reference internal" href="display_modules.html#urwid.display.w
 <li><a class="reference internal" href="#urwid.MainLoop.draw_screen"><code class="docutils literal notranslate"><span class="pre">MainLoop.draw_screen()</span></code></a></li>
 <li><a class="reference internal" href="#urwid.MainLoop.entering_idle"><code class="docutils literal notranslate"><span class="pre">MainLoop.entering_idle()</span></code></a></li>
 <li><a class="reference internal" href="#urwid.MainLoop.input_filter"><code class="docutils literal notranslate"><span class="pre">MainLoop.input_filter()</span></code></a></li>
+<li><a class="reference internal" href="#urwid.MainLoop.pause"><code class="docutils literal notranslate"><span class="pre">MainLoop.pause()</span></code></a></li>
 <li><a class="reference internal" href="#urwid.MainLoop.paused"><code class="docutils literal notranslate"><span class="pre">MainLoop.paused()</span></code></a></li>
 <li><a class="reference internal" href="#urwid.MainLoop.poll_interval"><code class="docutils literal notranslate"><span class="pre">MainLoop.poll_interval</span></code></a></li>
 <li><a class="reference internal" href="#urwid.MainLoop.pop_ups"><code class="docutils literal notranslate"><span class="pre">MainLoop.pop_ups</span></code></a></li>
@@ -1493,13 +1657,18 @@ such as <a class="reference internal" href="display_modules.html#urwid.display.w
 <li><a class="reference internal" href="#urwid.MainLoop.remove_alarm"><code class="docutils literal notranslate"><span class="pre">MainLoop.remove_alarm()</span></code></a></li>
 <li><a class="reference internal" href="#urwid.MainLoop.remove_watch_file"><code class="docutils literal notranslate"><span class="pre">MainLoop.remove_watch_file()</span></code></a></li>
 <li><a class="reference internal" href="#urwid.MainLoop.remove_watch_pipe"><code class="docutils literal notranslate"><span class="pre">MainLoop.remove_watch_pipe()</span></code></a></li>
+<li><a class="reference internal" href="#urwid.MainLoop.request_redraw"><code class="docutils literal notranslate"><span class="pre">MainLoop.request_redraw()</span></code></a></li>
 <li><a class="reference internal" href="#urwid.MainLoop.resized"><code class="docutils literal notranslate"><span class="pre">MainLoop.resized()</span></code></a></li>
 <li><a class="reference internal" href="#urwid.MainLoop.run"><code class="docutils literal notranslate"><span class="pre">MainLoop.run()</span></code></a></li>
 <li><a class="reference internal" href="#urwid.MainLoop.set_alarm_at"><code class="docutils literal notranslate"><span class="pre">MainLoop.set_alarm_at()</span></code></a></li>
 <li><a class="reference internal" href="#urwid.MainLoop.set_alarm_in"><code class="docutils literal notranslate"><span class="pre">MainLoop.set_alarm_in()</span></code></a></li>
 <li><a class="reference internal" href="#urwid.MainLoop.start"><code class="docutils literal notranslate"><span class="pre">MainLoop.start()</span></code></a></li>
 <li><a class="reference internal" href="#urwid.MainLoop.stop"><code class="docutils literal notranslate"><span class="pre">MainLoop.stop()</span></code></a></li>
+<li><a class="reference internal" href="#urwid.MainLoop.submit_from_thread"><code class="docutils literal notranslate"><span class="pre">MainLoop.submit_from_thread()</span></code></a></li>
+<li><a class="reference internal" href="#urwid.MainLoop.subscribe_mouse_release"><code class="docutils literal notranslate"><span class="pre">MainLoop.subscribe_mouse_release()</span></code></a></li>
+<li><a class="reference internal" href="#urwid.MainLoop.subscribe_stop"><code class="docutils literal notranslate"><span class="pre">MainLoop.subscribe_stop()</span></code></a></li>
 <li><a class="reference internal" href="#urwid.MainLoop.unhandled_input"><code class="docutils literal notranslate"><span class="pre">MainLoop.unhandled_input()</span></code></a></li>
+<li><a class="reference internal" href="#urwid.MainLoop.unsubscribe_stop"><code class="docutils literal notranslate"><span class="pre">MainLoop.unsubscribe_stop()</span></code></a></li>
 <li><a class="reference internal" href="#urwid.MainLoop.watch_file"><code class="docutils literal notranslate"><span class="pre">MainLoop.watch_file()</span></code></a></li>
 <li><a class="reference internal" href="#urwid.MainLoop.watch_pipe"><code class="docutils literal notranslate"><span class="pre">MainLoop.watch_pipe()</span></code></a></li>
 <li><a class="reference internal" href="#urwid.MainLoop.widget"><code class="docutils literal notranslate"><span class="pre">MainLoop.widget</span></code></a></li>
@@ -1663,7 +1832,7 @@ such as <a class="reference internal" href="display_modules.html#urwid.display.w
         <li class="right" >
           <a href="index.html" title="Urwid Reference"
              >previous</a> |</li>
-        <li class="nav-item nav-item-0"><a href="../index.html">Urwid 5.2.1</a> &#187;</li>
+        <li class="nav-item nav-item-0"><a href="../index.html">Urwid 5.3.0</a> &#187;</li>
           <li class="nav-item nav-item-1"><a href="index.html" >Urwid Reference</a> &#187;</li>
         <li class="nav-item nav-item-this"><a href="">MainLoop and Event Loops</a></li> 
       </ul>

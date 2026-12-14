@@ -4,12 +4,12 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title> &#8212; Urwid 5.2.1</title>
+    <title> &#8212; Urwid 5.3.0</title>
     <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=03e43079" />
     <link rel="stylesheet" type="text/css" href="_static/classic.css?v=65f223dd" />
     <link rel="stylesheet" type="text/css" href="_static/urwid_theme.css?v=de5f08c4" />
     
-    <script src="_static/documentation_options.js?v=89a6d609"></script>
+    <script src="_static/documentation_options.js?v=5c0b1849"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     
@@ -23,7 +23,7 @@
         <li class="right" style="margin-right: 10px">
           <a href="genindex.html" title="General Index"
              accesskey="I">index</a></li>
-        <li class="nav-item nav-item-0"><a href="#">Urwid 5.2.1</a> &#187;</li>
+        <li class="nav-item nav-item-0"><a href="#">Urwid 5.3.0</a> &#187;</li>
         <li class="nav-item nav-item-this"><a href=""></a></li> 
       </ul>
     </div>  
@@ -39,8 +39,8 @@
 
 <ul>
 
-<li><a href="https://pypi.org/packages/source/u/urwid/urwid-5.2.1.tar.gz"
->Download: urwid-5.2.1.tar.gz</a></li>
+<li><a href="https://pypi.org/packages/source/u/urwid/urwid-5.3.0.tar.gz"
+>Download: urwid-5.3.0.tar.gz</a></li>
 
 <li><a href="changelog.html">Changelog</a></li>
 </ul>
@@ -80,7 +80,8 @@
   <li>Curses display module requires additional setup (windows-curses package)</li>
   <li>Curses display module is not available on PyPy for Windows (no <code>_curses</code> module and no windows-curses wheels)</li>
   <li>ANSI support required</li>
-  <li>Not supported: Terminal widget, file descriptor operations (except sockets), ZMQ event loop</li>
+  <li>Not supported: file descriptor operations (except sockets), ZMQ event loop</li>
+  <li>Supported: the Terminal widget, with its child process on a Windows pseudoconsole (ConPTY) or over a transport</li>
   <li>Supported: TerminalOutput, which shows terminal output the application writes to it, with no child process</li>
   <li>ZMQ: Not available on Windows (platform limitation)</li>
   </ul>
@@ -150,7 +151,7 @@
 <td style="border: 1px solid #ccc; padding: 8px;">✓</td>
 <td style="border: 1px solid #ccc; padding: 8px;">✓</td>
 <td style="border: 1px solid #ccc; padding: 8px;">✓</td>
-<td style="border: 1px solid #ccc; padding: 8px;">fcntl, pty (stdlib; not supported on Windows either)</td>
+<td style="border: 1px solid #ccc; padding: 8px;">fcntl, pty (stdlib); a pseudoconsole (ConPTY) on Windows</td>
 </tr>
 </table>
 </div>
@@ -169,9 +170,9 @@
 <div class="section" id="big-buttons">
 <p><a class="reference external image-reference" href="examples/index.html"><img alt="_images/graph2.png" src="_images/graph2.png" width="200" style="padding-bottom: 5px" /><br />
 Examples</a></p>
-<p><a class="reference external image-reference" href="tutorial/index.html"><img alt="_images/highcolors1.png" src="_images/highcolors1.png" width="200" style="padding-bottom: 5px" /><br />
+<p><a class="reference external image-reference" href="tutorial/index.html"><img alt="_images/menu3.png" src="_images/menu3.png" width="200" style="padding-bottom: 5px" /><br />
 Tutorial</a></p>
-<p><a class="reference external image-reference" href="manual/index.html"><img alt="_images/introduction.png" src="_images/introduction.png" width="200" style="padding-bottom: 5px" /><br />
+<p><a class="reference external image-reference" href="manual/index.html"><img alt="_images/architecture.png" src="_images/architecture.png" width="200" style="padding-bottom: 5px" /><br />
 Manual</a></p>
 <p><a class="reference external image-reference" href="reference/index.html"><img alt="_images/urwid_widgets_1.png" src="_images/urwid_widgets_1.png" width="200" style="padding-bottom: 5px" /><br />
 Reference</a></p>
@@ -207,7 +208,7 @@ Reference</a></p>
         <li class="right" style="margin-right: 10px">
           <a href="genindex.html" title="General Index"
              >index</a></li>
-        <li class="nav-item nav-item-0"><a href="#">Urwid 5.2.1</a> &#187;</li>
+        <li class="nav-item nav-item-0"><a href="#">Urwid 5.3.0</a> &#187;</li>
         <li class="nav-item nav-item-this"><a href=""></a></li> 
       </ul>
     </div>

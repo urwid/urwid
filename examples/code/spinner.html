@@ -5,12 +5,12 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>spinner.py &#8212; Urwid 5.2.1</title>
+    <title>spinner.py &#8212; Urwid 5.3.0</title>
     <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=03e43079" />
     <link rel="stylesheet" type="text/css" href="../../_static/classic.css?v=65f223dd" />
     <link rel="stylesheet" type="text/css" href="../../_static/urwid_theme.css?v=de5f08c4" />
     
-    <script src="../../_static/documentation_options.js?v=89a6d609"></script>
+    <script src="../../_static/documentation_options.js?v=5c0b1849"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     
@@ -32,7 +32,7 @@
         <li class="right" >
           <a href="notifications.html" title="notifications.py"
              accesskey="P">previous</a> |</li>
-        <li class="nav-item nav-item-0"><a href="../../index.html">Urwid 5.2.1</a> &#187;</li>
+        <li class="nav-item nav-item-0"><a href="../../index.html">Urwid 5.3.0</a> &#187;</li>
           <li class="nav-item nav-item-1"><a href="../index.html" accesskey="U">Example Programs</a> &#187;</li>
         <li class="nav-item nav-item-this"><a href="">spinner.py</a></li> 
       </ul>
@@ -45,78 +45,115 @@
             
   <section id="spinner-py">
 <h1>spinner.py<a class="headerlink" href="#spinner-py" title="Link to this heading">¶</a></h1>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="linenos"> 1</span><span class="ch">#!/usr/bin/env python</span>
-<span class="linenos"> 2</span>
-<span class="linenos"> 3</span><span class="sd">"""Example: a spinner for every frame preset, started and stopped together.</span>
-<span class="linenos"> 4</span>
-<span class="linenos"> 5</span><span class="sd">Space starts or stops the spinners, + and - make them faster or slower,</span>
-<span class="linenos"> 6</span><span class="sd">s shows the next frame of the stopped spinners, and q exits.</span>
-<span class="linenos"> 7</span><span class="sd">"""</span>
-<span class="linenos"> 8</span>
-<span class="linenos"> 9</span><span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
-<span class="linenos">10</span>
-<span class="linenos">11</span><span class="kn">import</span><span class="w"> </span><span class="nn">urwid</span>
-<span class="linenos">12</span>
-<span class="linenos">13</span><span class="c1"># Bounds for + and -: a shorter interval redraws the screen almost continuously.</span>
-<span class="linenos">14</span><span class="n">MIN_INTERVAL</span> <span class="o">=</span> <span class="mf">0.0125</span>
-<span class="linenos">15</span><span class="n">MAX_INTERVAL</span> <span class="o">=</span> <span class="mf">1.6</span>
-<span class="linenos">16</span><span class="n">PALETTE</span> <span class="o">=</span> <span class="p">[(</span><span class="s2">"frame"</span><span class="p">,</span> <span class="s2">"light cyan"</span><span class="p">,</span> <span class="s2">""</span><span class="p">),</span> <span class="p">(</span><span class="s2">"help"</span><span class="p">,</span> <span class="s2">"black"</span><span class="p">,</span> <span class="s2">"light gray"</span><span class="p">)]</span>
-<span class="linenos">17</span>
-<span class="linenos">18</span>
-<span class="linenos">19</span><span class="k">def</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="linenos">20</span><span class="w">    </span><span class="sd">"""Build a row per frame preset and the key handling, and run the main loop."""</span>
-<span class="linenos">21</span>    <span class="n">spinners</span> <span class="o">=</span> <span class="p">[</span><span class="n">urwid</span><span class="o">.</span><span class="n">Spinner</span><span class="p">(</span><span class="n">frames</span><span class="p">)</span> <span class="k">for</span> <span class="n">frames</span> <span class="ow">in</span> <span class="n">urwid</span><span class="o">.</span><span class="n">Spinner</span><span class="o">.</span><span class="n">Frames</span><span class="p">]</span>
-<span class="linenos">22</span>    <span class="n">rows</span> <span class="o">=</span> <span class="p">[</span>
-<span class="linenos">23</span>        <span class="n">urwid</span><span class="o">.</span><span class="n">Columns</span><span class="p">([(</span><span class="n">urwid</span><span class="o">.</span><span class="n">PACK</span><span class="p">,</span> <span class="n">urwid</span><span class="o">.</span><span class="n">AttrMap</span><span class="p">(</span><span class="n">spinner</span><span class="p">,</span> <span class="s2">"frame"</span><span class="p">)),</span> <span class="n">urwid</span><span class="o">.</span><span class="n">Text</span><span class="p">(</span><span class="n">frames</span><span class="o">.</span><span class="n">name</span><span class="p">)],</span> <span class="n">dividechars</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
-<span class="linenos">24</span>        <span class="k">for</span> <span class="n">spinner</span><span class="p">,</span> <span class="n">frames</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">spinners</span><span class="p">,</span> <span class="n">urwid</span><span class="o">.</span><span class="n">Spinner</span><span class="o">.</span><span class="n">Frames</span><span class="p">,</span> <span class="n">strict</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-<span class="linenos">25</span>    <span class="p">]</span>
-<span class="linenos">26</span>    <span class="n">status</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">Text</span><span class="p">(</span><span class="s2">""</span><span class="p">)</span>
-<span class="linenos">27</span>
-<span class="linenos">28</span>    <span class="k">def</span><span class="w"> </span><span class="nf">show_status</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="linenos">29</span>        <span class="n">state</span> <span class="o">=</span> <span class="s2">"running"</span> <span class="k">if</span> <span class="n">spinners</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">running</span> <span class="k">else</span> <span class="s2">"stopped"</span>
-<span class="linenos">30</span>        <span class="n">status</span><span class="o">.</span><span class="n">set_text</span><span class="p">(</span>
-<span class="linenos">31</span>            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">state</span><span class="si">}</span><span class="s2">, </span><span class="si">{</span><span class="n">spinners</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">interval</span><span class="si">:</span><span class="s2">g</span><span class="si">}</span><span class="s2"> s per frame  space: start/stop  +/-: faster/slower  s: step  q: quit"</span>
-<span class="linenos">32</span>        <span class="p">)</span>
-<span class="linenos">33</span>
-<span class="linenos">34</span>    <span class="k">def</span><span class="w"> </span><span class="nf">start_all</span><span class="p">(</span><span class="n">_loop</span><span class="p">:</span> <span class="n">urwid</span><span class="o">.</span><span class="n">MainLoop</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">_data</span><span class="p">:</span> <span class="nb">object</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="linenos">35</span>        <span class="k">for</span> <span class="n">spinner</span> <span class="ow">in</span> <span class="n">spinners</span><span class="p">:</span>
-<span class="linenos">36</span>            <span class="n">spinner</span><span class="o">.</span><span class="n">start</span><span class="p">()</span>
-<span class="linenos">37</span>        <span class="n">show_status</span><span class="p">()</span>
-<span class="linenos">38</span>
-<span class="linenos">39</span>    <span class="k">def</span><span class="w"> </span><span class="nf">unhandled</span><span class="p">(</span><span class="n">key</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="linenos">40</span>        <span class="k">if</span> <span class="n">key</span> <span class="o">==</span> <span class="s2">"q"</span><span class="p">:</span>
-<span class="linenos">41</span>            <span class="k">for</span> <span class="n">spinner</span> <span class="ow">in</span> <span class="n">spinners</span><span class="p">:</span>
-<span class="linenos">42</span>                <span class="n">spinner</span><span class="o">.</span><span class="n">stop</span><span class="p">()</span>
-<span class="linenos">43</span>            <span class="k">raise</span> <span class="n">urwid</span><span class="o">.</span><span class="n">ExitMainLoop</span>
-<span class="linenos">44</span>        <span class="k">if</span> <span class="n">key</span> <span class="o">==</span> <span class="s2">" "</span><span class="p">:</span>
-<span class="linenos">45</span>            <span class="k">if</span> <span class="n">spinners</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">running</span><span class="p">:</span>
-<span class="linenos">46</span>                <span class="k">for</span> <span class="n">spinner</span> <span class="ow">in</span> <span class="n">spinners</span><span class="p">:</span>
-<span class="linenos">47</span>                    <span class="n">spinner</span><span class="o">.</span><span class="n">stop</span><span class="p">()</span>
-<span class="linenos">48</span>                <span class="n">show_status</span><span class="p">()</span>
-<span class="linenos">49</span>            <span class="k">else</span><span class="p">:</span>
-<span class="linenos">50</span>                <span class="n">start_all</span><span class="p">()</span>
-<span class="linenos">51</span>        <span class="k">elif</span> <span class="n">key</span> <span class="ow">in</span> <span class="p">{</span><span class="s2">"+"</span><span class="p">,</span> <span class="s2">"-"</span><span class="p">}:</span>
-<span class="linenos">52</span>            <span class="k">for</span> <span class="n">spinner</span> <span class="ow">in</span> <span class="n">spinners</span><span class="p">:</span>
-<span class="linenos">53</span>                <span class="n">spinner</span><span class="o">.</span><span class="n">interval</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">MAX_INTERVAL</span><span class="p">,</span> <span class="nb">max</span><span class="p">(</span><span class="n">MIN_INTERVAL</span><span class="p">,</span> <span class="n">spinner</span><span class="o">.</span><span class="n">interval</span> <span class="o">*</span> <span class="p">(</span><span class="mf">0.5</span> <span class="k">if</span> <span class="n">key</span> <span class="o">==</span> <span class="s2">"+"</span> <span class="k">else</span> <span class="mi">2</span><span class="p">)))</span>
-<span class="linenos">54</span>            <span class="n">show_status</span><span class="p">()</span>
-<span class="linenos">55</span>        <span class="k">elif</span> <span class="n">key</span> <span class="o">==</span> <span class="s2">"s"</span><span class="p">:</span>
-<span class="linenos">56</span>            <span class="k">for</span> <span class="n">spinner</span> <span class="ow">in</span> <span class="n">spinners</span><span class="p">:</span>
-<span class="linenos">57</span>                <span class="k">if</span> <span class="ow">not</span> <span class="n">spinner</span><span class="o">.</span><span class="n">running</span><span class="p">:</span>
-<span class="linenos">58</span>                    <span class="n">spinner</span><span class="o">.</span><span class="n">step</span><span class="p">()</span>
-<span class="linenos">59</span>
-<span class="linenos">60</span>    <span class="n">body</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">Filler</span><span class="p">(</span><span class="n">urwid</span><span class="o">.</span><span class="n">Pile</span><span class="p">(</span><span class="n">rows</span><span class="p">),</span> <span class="n">valign</span><span class="o">=</span><span class="n">urwid</span><span class="o">.</span><span class="n">TOP</span><span class="p">)</span>
-<span class="linenos">61</span>    <span class="n">frame</span><span class="p">:</span> <span class="n">urwid</span><span class="o">.</span><span class="n">Frame</span><span class="p">[</span><span class="n">urwid</span><span class="o">.</span><span class="n">Filler</span><span class="p">[</span><span class="n">urwid</span><span class="o">.</span><span class="n">Pile</span><span class="p">],</span> <span class="kc">None</span><span class="p">,</span> <span class="n">urwid</span><span class="o">.</span><span class="n">AttrMap</span><span class="p">[</span><span class="n">urwid</span><span class="o">.</span><span class="n">Text</span><span class="p">]]</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">Frame</span><span class="p">(</span>
-<span class="linenos">62</span>        <span class="n">body</span><span class="p">,</span>
-<span class="linenos">63</span>        <span class="n">footer</span><span class="o">=</span><span class="n">urwid</span><span class="o">.</span><span class="n">AttrMap</span><span class="p">(</span><span class="n">status</span><span class="p">,</span> <span class="s2">"help"</span><span class="p">),</span>
-<span class="linenos">64</span>    <span class="p">)</span>
-<span class="linenos">65</span>    <span class="n">loop</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">MainLoop</span><span class="p">(</span><span class="n">frame</span><span class="p">,</span> <span class="n">PALETTE</span><span class="p">,</span> <span class="n">unhandled_input</span><span class="o">=</span><span class="n">unhandled</span><span class="p">)</span>
-<span class="linenos">66</span>    <span class="c1"># Started from an alarm, where the loop is running, so the spinners find it without loop=.</span>
-<span class="linenos">67</span>    <span class="n">loop</span><span class="o">.</span><span class="n">set_alarm_in</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">start_all</span><span class="p">)</span>
-<span class="linenos">68</span>    <span class="n">loop</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
-<span class="linenos">69</span>
-<span class="linenos">70</span>
-<span class="linenos">71</span><span class="k">if</span> <span class="vm">__name__</span> <span class="o">==</span> <span class="s2">"__main__"</span><span class="p">:</span>
-<span class="linenos">72</span>    <span class="n">main</span><span class="p">()</span>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="linenos">  1</span><span class="ch">#!/usr/bin/env python3</span>
+<span class="linenos">  2</span><span class="c1">#</span>
+<span class="linenos">  3</span><span class="c1"># Urwid example: a spinner for every frame preset</span>
+<span class="linenos">  4</span><span class="c1">#    Copyright (C) 2026 Urwid developers</span>
+<span class="linenos">  5</span><span class="c1">#</span>
+<span class="linenos">  6</span><span class="c1">#    This library is free software; you can redistribute it and/or</span>
+<span class="linenos">  7</span><span class="c1">#    modify it under the terms of the GNU Lesser General Public</span>
+<span class="linenos">  8</span><span class="c1">#    License as published by the Free Software Foundation; either</span>
+<span class="linenos">  9</span><span class="c1">#    version 2.1 of the License, or (at your option) any later version.</span>
+<span class="linenos"> 10</span><span class="c1">#</span>
+<span class="linenos"> 11</span><span class="c1">#    This library is distributed in the hope that it will be useful,</span>
+<span class="linenos"> 12</span><span class="c1">#    but WITHOUT ANY WARRANTY; without even the implied warranty of</span>
+<span class="linenos"> 13</span><span class="c1">#    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU</span>
+<span class="linenos"> 14</span><span class="c1">#    Lesser General Public License for more details.</span>
+<span class="linenos"> 15</span><span class="c1">#</span>
+<span class="linenos"> 16</span><span class="c1">#    You should have received a copy of the GNU Lesser General Public</span>
+<span class="linenos"> 17</span><span class="c1">#    License along with this library; if not, write to the Free Software</span>
+<span class="linenos"> 18</span><span class="c1">#    Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA</span>
+<span class="linenos"> 19</span><span class="c1">#</span>
+<span class="linenos"> 20</span><span class="c1"># Urwid web site: https://urwid.org/</span>
+<span class="linenos"> 21</span><span class="c1">#</span>
+<span class="linenos"> 22</span><span class="c1"># /// script</span>
+<span class="linenos"> 23</span><span class="c1"># requires-python = "&gt;=3.11"</span>
+<span class="linenos"> 24</span><span class="c1"># dependencies = [</span>
+<span class="linenos"> 25</span><span class="c1">#     "urwid&gt;=5.3",</span>
+<span class="linenos"> 26</span><span class="c1"># ]</span>
+<span class="linenos"> 27</span><span class="c1"># ///</span>
+<span class="linenos"> 28</span><span class="sd">"""Example: a spinner for every frame preset, started and stopped together.</span>
+<span class="linenos"> 29</span>
+<span class="linenos"> 30</span><span class="sd">Space starts or stops the spinners, + and - make them faster or slower,</span>
+<span class="linenos"> 31</span><span class="sd">s shows the next frame of the stopped spinners, and q or Q exits.</span>
+<span class="linenos"> 32</span>
+<span class="linenos"> 33</span><span class="sd">The script reads and writes no files. It exits with status 0.</span>
+<span class="linenos"> 34</span><span class="sd">"""</span>
+<span class="linenos"> 35</span>
+<span class="linenos"> 36</span><span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
+<span class="linenos"> 37</span>
+<span class="linenos"> 38</span><span class="kn">import</span><span class="w"> </span><span class="nn">typing</span>
+<span class="linenos"> 39</span>
+<span class="linenos"> 40</span><span class="kn">import</span><span class="w"> </span><span class="nn">urwid</span>
+<span class="linenos"> 41</span><span class="kn">from</span><span class="w"> </span><span class="nn">urwid.display.themes</span><span class="w"> </span><span class="kn">import</span> <span class="n">monokai_dark</span>
+<span class="linenos"> 42</span>
+<span class="linenos"> 43</span><span class="c1"># Bounds for + and -: a shorter interval redraws the screen almost continuously.</span>
+<span class="linenos"> 44</span><span class="n">MIN_INTERVAL</span> <span class="o">=</span> <span class="mf">0.0125</span>
+<span class="linenos"> 45</span><span class="n">MAX_INTERVAL</span> <span class="o">=</span> <span class="mf">1.6</span>
+<span class="linenos"> 46</span><span class="c1"># The dark Monokai theme: (name, 16-color fg, 16-color bg, monochrome settings, foreground role, background role).</span>
+<span class="linenos"> 47</span><span class="n">PALETTE</span><span class="p">:</span> <span class="n">typing</span><span class="o">.</span><span class="n">Final</span> <span class="o">=</span> <span class="n">monokai_dark</span><span class="o">.</span><span class="n">THEME</span><span class="o">.</span><span class="n">palette</span><span class="p">(</span>
+<span class="linenos"> 48</span>    <span class="p">[</span>
+<span class="linenos"> 49</span>        <span class="p">(</span><span class="s2">"body"</span><span class="p">,</span> <span class="s2">"light gray"</span><span class="p">,</span> <span class="s2">"black"</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="s2">"@text"</span><span class="p">,</span> <span class="s2">"@background"</span><span class="p">),</span>
+<span class="linenos"> 50</span>        <span class="p">(</span><span class="s2">"frame"</span><span class="p">,</span> <span class="s2">"light cyan"</span><span class="p">,</span> <span class="s2">"black"</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="s2">"@cyan"</span><span class="p">,</span> <span class="s2">"@background"</span><span class="p">),</span>
+<span class="linenos"> 51</span>        <span class="p">(</span><span class="s2">"help"</span><span class="p">,</span> <span class="s2">"black"</span><span class="p">,</span> <span class="s2">"dark green"</span><span class="p">,</span> <span class="s2">"standout"</span><span class="p">,</span> <span class="s2">"@background"</span><span class="p">,</span> <span class="s2">"@green"</span><span class="p">),</span>
+<span class="linenos"> 52</span>    <span class="p">]</span>
+<span class="linenos"> 53</span><span class="p">)</span>
+<span class="linenos"> 54</span>
+<span class="linenos"> 55</span>
+<span class="linenos"> 56</span><span class="k">def</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="linenos"> 57</span><span class="w">    </span><span class="sd">"""Build a row per frame preset and the key handling, and run the main loop."""</span>
+<span class="linenos"> 58</span>    <span class="n">spinners</span> <span class="o">=</span> <span class="p">[</span><span class="n">urwid</span><span class="o">.</span><span class="n">Spinner</span><span class="p">(</span><span class="n">frames</span><span class="p">)</span> <span class="k">for</span> <span class="n">frames</span> <span class="ow">in</span> <span class="n">urwid</span><span class="o">.</span><span class="n">Spinner</span><span class="o">.</span><span class="n">Frames</span><span class="p">]</span>
+<span class="linenos"> 59</span>    <span class="n">rows</span> <span class="o">=</span> <span class="p">[</span>
+<span class="linenos"> 60</span>        <span class="n">urwid</span><span class="o">.</span><span class="n">Columns</span><span class="p">([(</span><span class="n">urwid</span><span class="o">.</span><span class="n">PACK</span><span class="p">,</span> <span class="n">urwid</span><span class="o">.</span><span class="n">AttrMap</span><span class="p">(</span><span class="n">spinner</span><span class="p">,</span> <span class="s2">"frame"</span><span class="p">)),</span> <span class="n">urwid</span><span class="o">.</span><span class="n">Text</span><span class="p">(</span><span class="n">frames</span><span class="o">.</span><span class="n">name</span><span class="p">)],</span> <span class="n">dividechars</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+<span class="linenos"> 61</span>        <span class="k">for</span> <span class="n">spinner</span><span class="p">,</span> <span class="n">frames</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">spinners</span><span class="p">,</span> <span class="n">urwid</span><span class="o">.</span><span class="n">Spinner</span><span class="o">.</span><span class="n">Frames</span><span class="p">,</span> <span class="n">strict</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="linenos"> 62</span>    <span class="p">]</span>
+<span class="linenos"> 63</span>    <span class="n">status</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">Text</span><span class="p">(</span><span class="s2">""</span><span class="p">)</span>
+<span class="linenos"> 64</span>
+<span class="linenos"> 65</span>    <span class="k">def</span><span class="w"> </span><span class="nf">show_status</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="linenos"> 66</span>        <span class="n">state</span> <span class="o">=</span> <span class="s2">"running"</span> <span class="k">if</span> <span class="n">spinners</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">running</span> <span class="k">else</span> <span class="s2">"stopped"</span>
+<span class="linenos"> 67</span>        <span class="n">status</span><span class="o">.</span><span class="n">set_text</span><span class="p">(</span>
+<span class="linenos"> 68</span>            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">state</span><span class="si">}</span><span class="s2">, </span><span class="si">{</span><span class="n">spinners</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">interval</span><span class="si">:</span><span class="s2">g</span><span class="si">}</span><span class="s2"> s per frame  space: start/stop  +/-: faster/slower  s: step  q: quit"</span>
+<span class="linenos"> 69</span>        <span class="p">)</span>
+<span class="linenos"> 70</span>
+<span class="linenos"> 71</span>    <span class="k">def</span><span class="w"> </span><span class="nf">start_all</span><span class="p">(</span><span class="n">_loop</span><span class="p">:</span> <span class="n">urwid</span><span class="o">.</span><span class="n">MainLoop</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">_data</span><span class="p">:</span> <span class="nb">object</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="linenos"> 72</span>        <span class="k">for</span> <span class="n">spinner</span> <span class="ow">in</span> <span class="n">spinners</span><span class="p">:</span>
+<span class="linenos"> 73</span>            <span class="n">spinner</span><span class="o">.</span><span class="n">start</span><span class="p">()</span>
+<span class="linenos"> 74</span>        <span class="n">show_status</span><span class="p">()</span>
+<span class="linenos"> 75</span>
+<span class="linenos"> 76</span>    <span class="k">def</span><span class="w"> </span><span class="nf">unhandled</span><span class="p">(</span><span class="n">key</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="linenos"> 77</span>        <span class="k">if</span> <span class="n">key</span> <span class="ow">in</span> <span class="p">{</span><span class="s2">"q"</span><span class="p">,</span> <span class="s2">"Q"</span><span class="p">}:</span>
+<span class="linenos"> 78</span>            <span class="k">for</span> <span class="n">spinner</span> <span class="ow">in</span> <span class="n">spinners</span><span class="p">:</span>
+<span class="linenos"> 79</span>                <span class="n">spinner</span><span class="o">.</span><span class="n">stop</span><span class="p">()</span>
+<span class="linenos"> 80</span>            <span class="k">raise</span> <span class="n">urwid</span><span class="o">.</span><span class="n">ExitMainLoop</span>
+<span class="linenos"> 81</span>        <span class="k">if</span> <span class="n">key</span> <span class="o">==</span> <span class="s2">" "</span><span class="p">:</span>
+<span class="linenos"> 82</span>            <span class="k">if</span> <span class="n">spinners</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">running</span><span class="p">:</span>
+<span class="linenos"> 83</span>                <span class="k">for</span> <span class="n">spinner</span> <span class="ow">in</span> <span class="n">spinners</span><span class="p">:</span>
+<span class="linenos"> 84</span>                    <span class="n">spinner</span><span class="o">.</span><span class="n">stop</span><span class="p">()</span>
+<span class="linenos"> 85</span>                <span class="n">show_status</span><span class="p">()</span>
+<span class="linenos"> 86</span>            <span class="k">else</span><span class="p">:</span>
+<span class="linenos"> 87</span>                <span class="n">start_all</span><span class="p">()</span>
+<span class="linenos"> 88</span>        <span class="k">elif</span> <span class="n">key</span> <span class="ow">in</span> <span class="p">{</span><span class="s2">"+"</span><span class="p">,</span> <span class="s2">"-"</span><span class="p">}:</span>
+<span class="linenos"> 89</span>            <span class="k">for</span> <span class="n">spinner</span> <span class="ow">in</span> <span class="n">spinners</span><span class="p">:</span>
+<span class="linenos"> 90</span>                <span class="n">spinner</span><span class="o">.</span><span class="n">interval</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">MAX_INTERVAL</span><span class="p">,</span> <span class="nb">max</span><span class="p">(</span><span class="n">MIN_INTERVAL</span><span class="p">,</span> <span class="n">spinner</span><span class="o">.</span><span class="n">interval</span> <span class="o">*</span> <span class="p">(</span><span class="mf">0.5</span> <span class="k">if</span> <span class="n">key</span> <span class="o">==</span> <span class="s2">"+"</span> <span class="k">else</span> <span class="mi">2</span><span class="p">)))</span>
+<span class="linenos"> 91</span>            <span class="n">show_status</span><span class="p">()</span>
+<span class="linenos"> 92</span>        <span class="k">elif</span> <span class="n">key</span> <span class="o">==</span> <span class="s2">"s"</span><span class="p">:</span>
+<span class="linenos"> 93</span>            <span class="k">for</span> <span class="n">spinner</span> <span class="ow">in</span> <span class="n">spinners</span><span class="p">:</span>
+<span class="linenos"> 94</span>                <span class="k">if</span> <span class="ow">not</span> <span class="n">spinner</span><span class="o">.</span><span class="n">running</span><span class="p">:</span>
+<span class="linenos"> 95</span>                    <span class="n">spinner</span><span class="o">.</span><span class="n">step</span><span class="p">()</span>
+<span class="linenos"> 96</span>
+<span class="linenos"> 97</span>    <span class="n">body</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">Filler</span><span class="p">(</span><span class="n">urwid</span><span class="o">.</span><span class="n">Pile</span><span class="p">(</span><span class="n">rows</span><span class="p">),</span> <span class="n">valign</span><span class="o">=</span><span class="n">urwid</span><span class="o">.</span><span class="n">TOP</span><span class="p">)</span>
+<span class="linenos"> 98</span>    <span class="n">frame</span><span class="p">:</span> <span class="n">urwid</span><span class="o">.</span><span class="n">Frame</span><span class="p">[</span><span class="n">urwid</span><span class="o">.</span><span class="n">AttrMap</span><span class="p">[</span><span class="n">urwid</span><span class="o">.</span><span class="n">Filler</span><span class="p">[</span><span class="n">urwid</span><span class="o">.</span><span class="n">Pile</span><span class="p">]],</span> <span class="kc">None</span><span class="p">,</span> <span class="n">urwid</span><span class="o">.</span><span class="n">AttrMap</span><span class="p">[</span><span class="n">urwid</span><span class="o">.</span><span class="n">Text</span><span class="p">]]</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">Frame</span><span class="p">(</span>
+<span class="linenos"> 99</span>        <span class="n">urwid</span><span class="o">.</span><span class="n">AttrMap</span><span class="p">(</span><span class="n">body</span><span class="p">,</span> <span class="s2">"body"</span><span class="p">),</span>
+<span class="linenos">100</span>        <span class="n">footer</span><span class="o">=</span><span class="n">urwid</span><span class="o">.</span><span class="n">AttrMap</span><span class="p">(</span><span class="n">status</span><span class="p">,</span> <span class="s2">"help"</span><span class="p">),</span>
+<span class="linenos">101</span>    <span class="p">)</span>
+<span class="linenos">102</span>    <span class="n">loop</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">MainLoop</span><span class="p">(</span><span class="n">frame</span><span class="p">,</span> <span class="n">PALETTE</span><span class="p">,</span> <span class="n">unhandled_input</span><span class="o">=</span><span class="n">unhandled</span><span class="p">)</span>
+<span class="linenos">103</span>    <span class="c1"># Started from an alarm, where the loop is running, so the spinners find it without loop=.</span>
+<span class="linenos">104</span>    <span class="n">loop</span><span class="o">.</span><span class="n">set_alarm_in</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">start_all</span><span class="p">)</span>
+<span class="linenos">105</span>    <span class="n">loop</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
+<span class="linenos">106</span>
+<span class="linenos">107</span>
+<span class="linenos">108</span><span class="k">if</span> <span class="vm">__name__</span> <span class="o">==</span> <span class="s2">"__main__"</span><span class="p">:</span>
+<span class="linenos">109</span>    <span class="n">main</span><span class="p">()</span>
 </pre></div>
 </div>
 </section>
@@ -174,7 +211,7 @@
         <li class="right" >
           <a href="notifications.html" title="notifications.py"
              >previous</a> |</li>
-        <li class="nav-item nav-item-0"><a href="../../index.html">Urwid 5.2.1</a> &#187;</li>
+        <li class="nav-item nav-item-0"><a href="../../index.html">Urwid 5.3.0</a> &#187;</li>
           <li class="nav-item nav-item-1"><a href="../index.html" >Example Programs</a> &#187;</li>
         <li class="nav-item nav-item-this"><a href="">spinner.py</a></li> 
       </ul>

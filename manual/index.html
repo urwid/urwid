@@ -5,12 +5,12 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Urwid Manual &#8212; Urwid 5.2.1</title>
+    <title>Urwid Manual &#8212; Urwid 5.3.0</title>
     <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=03e43079" />
     <link rel="stylesheet" type="text/css" href="../_static/classic.css?v=65f223dd" />
     <link rel="stylesheet" type="text/css" href="../_static/urwid_theme.css?v=de5f08c4" />
     
-    <script src="../_static/documentation_options.js?v=89a6d609"></script>
+    <script src="../_static/documentation_options.js?v=5c0b1849"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     
@@ -32,7 +32,7 @@
         <li class="right" >
           <a href="../tutorial/index.html" title="Urwid Tutorial"
              accesskey="P">previous</a> |</li>
-        <li class="nav-item nav-item-0"><a href="../index.html">Urwid 5.2.1</a> &#187;</li>
+        <li class="nav-item nav-item-0"><a href="../index.html">Urwid 5.3.0</a> &#187;</li>
         <li class="nav-item nav-item-this"><a href="">Urwid Manual</a></li> 
       </ul>
     </div>  
@@ -47,20 +47,33 @@
 <div class="toctree-wrapper compound">
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="overview.html">Library Overview</a></li>
+<li class="toctree-l1"><a class="reference internal" href="architecture.html">Architecture</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="architecture.html#components">Components</a></li>
+<li class="toctree-l2"><a class="reference internal" href="architecture.html#one-pass-through-the-loop">One Pass Through the Loop</a></li>
+<li class="toctree-l2"><a class="reference internal" href="architecture.html#sizes">Sizes</a></li>
+<li class="toctree-l2"><a class="reference internal" href="architecture.html#input-goes-down-the-focus-chain">Input Goes Down the Focus Chain</a></li>
+<li class="toctree-l2"><a class="reference internal" href="architecture.html#canvases-and-the-cache">Canvases and the Cache</a></li>
+<li class="toctree-l2"><a class="reference internal" href="architecture.html#display-attributes-and-the-palette">Display Attributes and the Palette</a></li>
+<li class="toctree-l2"><a class="reference internal" href="architecture.html#signals">Signals</a></li>
+<li class="toctree-l2"><a class="reference internal" href="architecture.html#threads">Threads</a></li>
+</ul>
+</li>
 <li class="toctree-l1"><a class="reference internal" href="mainloop.html">Main Loop</a><ul>
 <li class="toctree-l2"><a class="reference internal" href="mainloop.html#widgets-displayed">Widgets Displayed</a></li>
+<li class="toctree-l2"><a class="reference internal" href="mainloop.html#drawing-the-screen">Drawing the Screen</a></li>
+<li class="toctree-l2"><a class="reference internal" href="mainloop.html#simulating-input">Simulating Input</a></li>
+<li class="toctree-l2"><a class="reference internal" href="mainloop.html#watching-files-and-pipes">Watching Files and Pipes</a></li>
 <li class="toctree-l2"><a class="reference internal" href="mainloop.html#reacting-to-a-resize">Reacting to a Resize</a></li>
 <li class="toctree-l2"><a class="reference internal" href="mainloop.html#running-another-program-in-the-terminal">Running Another Program in the Terminal</a></li>
+<li class="toctree-l2"><a class="reference internal" href="mainloop.html#event-loops">Event Loops</a></li>
 <li class="toctree-l2"><a class="reference internal" href="mainloop.html#reaching-the-running-loop">Reaching the Running Loop</a></li>
 <li class="toctree-l2"><a class="reference internal" href="mainloop.html#work-from-another-thread">Work From Another Thread</a></li>
-<li class="toctree-l2"><a class="reference internal" href="mainloop.html#event-loops">Event Loops</a></li>
 </ul>
 </li>
 <li class="toctree-l1"><a class="reference internal" href="displaymodules.html">Display Modules</a><ul>
 <li class="toctree-l2"><a class="reference internal" href="displaymodules.html#raw-and-curses-display-modules">Raw and Curses Display Modules</a></li>
-<li class="toctree-l2"><a class="reference internal" href="displaymodules.html#screens-without-event-loop-support">Screens Without Event Loop Support</a></li>
 <li class="toctree-l2"><a class="reference internal" href="displaymodules.html#other-display-modules">Other Display Modules</a></li>
-<li class="toctree-l2"><a class="reference internal" href="displaymodules.html#setting-a-palette">Setting a Palette</a></li>
+<li class="toctree-l2"><a class="reference internal" href="displaymodules.html#writing-a-display-module">Writing a Display Module</a></li>
 </ul>
 </li>
 <li class="toctree-l1"><a class="reference internal" href="widgets.html">Widgets</a><ul>
@@ -71,23 +84,56 @@
 <li class="toctree-l2"><a class="reference internal" href="widgets.html#decoration-widgets">Decoration Widgets</a></li>
 <li class="toctree-l2"><a class="reference internal" href="widgets.html#pop-up-widgets">Pop-up Widgets</a></li>
 <li class="toctree-l2"><a class="reference internal" href="widgets.html#special-widgets">Special Widgets</a></li>
-<li class="toctree-l2"><a class="reference internal" href="widgets.html#container-widgets">Container Widgets</a></li>
-<li class="toctree-l2"><a class="reference internal" href="widgets.html#scrollable-widgets">Scrollable Widgets</a></li>
-<li class="toctree-l2"><a class="reference internal" href="widgets.html#listbox-contents">ListBox Contents</a></li>
-<li class="toctree-l2"><a class="reference internal" href="widgets.html#custom-widgets">Custom Widgets</a></li>
-<li class="toctree-l2"><a class="reference internal" href="widgets.html#widget-metaclass">Widget Metaclass</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="containers.html">Container Widgets</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="containers.html#sizing-options-of-pile-and-columns-children">Sizing Options of Pile and Columns Children</a></li>
+<li class="toctree-l2"><a class="reference internal" href="containers.html#moving-the-focus-with-tab">Moving the Focus with Tab</a></li>
+<li class="toctree-l2"><a class="reference internal" href="containers.html#asking-for-the-focus-from-a-mouse-event">Asking for the Focus from a Mouse Event</a></li>
+<li class="toctree-l2"><a class="reference internal" href="containers.html#reacting-to-focus-changes">Reacting to Focus Changes</a></li>
+<li class="toctree-l2"><a class="reference internal" href="containers.html#pile-widgets">Pile Widgets</a></li>
+<li class="toctree-l2"><a class="reference internal" href="containers.html#columns-widgets">Columns Widgets</a></li>
+<li class="toctree-l2"><a class="reference internal" href="containers.html#gridflow-widgets">GridFlow Widgets</a></li>
+<li class="toctree-l2"><a class="reference internal" href="containers.html#frame-widgets">Frame Widgets</a></li>
+<li class="toctree-l2"><a class="reference internal" href="containers.html#table-widgets">Table Widgets</a></li>
+<li class="toctree-l2"><a class="reference internal" href="containers.html#tabs-widgets">Tabs Widgets</a></li>
+<li class="toctree-l2"><a class="reference internal" href="containers.html#collapsible-widgets">Collapsible Widgets</a></li>
+<li class="toctree-l2"><a class="reference internal" href="containers.html#overlay-widgets">Overlay Widgets</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="listbox.html">Lists and Scrolling</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="listbox.html#listbox-contents">ListBox Contents</a></li>
+<li class="toctree-l2"><a class="reference internal" href="listbox.html#scrollable-widgets">Scrollable Widgets</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="terminal.html">Terminal Widgets</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="terminal.html#terminal-and-terminaloutput">Terminal and TerminalOutput</a></li>
+<li class="toctree-l2"><a class="reference internal" href="terminal.html#showing-output-without-a-child-process">Showing Output Without a Child Process</a></li>
+<li class="toctree-l2"><a class="reference internal" href="terminal.html#connecting-a-transport">Connecting a Transport</a></li>
+<li class="toctree-l2"><a class="reference internal" href="terminal.html#keys-sent-to-the-child">Keys Sent to the Child</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="customwidgets.html">Custom Widgets</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="customwidgets.html#modifying-existing-widgets">Modifying Existing Widgets</a></li>
+<li class="toctree-l2"><a class="reference internal" href="customwidgets.html#widgets-from-scratch">Widgets from Scratch</a></li>
+<li class="toctree-l2"><a class="reference internal" href="customwidgets.html#selectable-widgets">Selectable Widgets</a></li>
+<li class="toctree-l2"><a class="reference internal" href="customwidgets.html#widget-displaying-the-cursor">Widget Displaying the Cursor</a></li>
+<li class="toctree-l2"><a class="reference internal" href="customwidgets.html#widget-metaclass">Widget Metaclass</a></li>
 </ul>
 </li>
 <li class="toctree-l1"><a class="reference internal" href="userinput.html">User Input</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="userinput.html#how-input-reaches-the-widgets">How Input Reaches the Widgets</a></li>
 <li class="toctree-l2"><a class="reference internal" href="userinput.html#keyboard-input">Keyboard Input</a></li>
 <li class="toctree-l2"><a class="reference internal" href="userinput.html#window-resize">Window Resize</a></li>
 <li class="toctree-l2"><a class="reference internal" href="userinput.html#mouse-input">Mouse Input</a></li>
 </ul>
 </li>
 <li class="toctree-l1"><a class="reference internal" href="textlayout.html">Text Layout</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="textlayout.html#character-widths">Character Widths</a></li>
 <li class="toctree-l2"><a class="reference internal" href="textlayout.html#tab-characters">Tab Characters</a></li>
 <li class="toctree-l2"><a class="reference internal" href="textlayout.html#custom-text-layouts">Custom Text Layouts</a></li>
 <li class="toctree-l2"><a class="reference internal" href="textlayout.html#text-layout-structures">Text Layout Structures</a></li>
+<li class="toctree-l2"><a class="reference internal" href="textlayout.html#from-layout-to-canvas">From Layout to Canvas</a></li>
 </ul>
 </li>
 <li class="toctree-l1"><a class="reference internal" href="encodings.html">Encodings Supported</a><ul>
@@ -98,6 +144,7 @@
 </li>
 <li class="toctree-l1"><a class="reference internal" href="displayattributes.html">Display Attributes</a><ul>
 <li class="toctree-l2"><a class="reference internal" href="displayattributes.html#using-display-attributes">Using Display Attributes</a></li>
+<li class="toctree-l2"><a class="reference internal" href="displayattributes.html#setting-a-palette">Setting a Palette</a></li>
 <li class="toctree-l2"><a class="reference internal" href="displayattributes.html#foreground-and-background-settings">Foreground and Background Settings</a></li>
 <li class="toctree-l2"><a class="reference internal" href="displayattributes.html#recommended-combinations">Recommended Combinations</a></li>
 </ul>
@@ -176,7 +223,7 @@
         <li class="right" >
           <a href="../tutorial/index.html" title="Urwid Tutorial"
              >previous</a> |</li>
-        <li class="nav-item nav-item-0"><a href="../index.html">Urwid 5.2.1</a> &#187;</li>
+        <li class="nav-item nav-item-0"><a href="../index.html">Urwid 5.3.0</a> &#187;</li>
         <li class="nav-item nav-item-this"><a href="">Urwid Manual</a></li> 
       </ul>
     </div>

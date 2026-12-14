@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+
+<html lang="en" data-content_root="../../">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+    <title>ps.py &#8212; Urwid 5.3.0</title>
+    <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=03e43079" />
+    <link rel="stylesheet" type="text/css" href="../../_static/classic.css?v=65f223dd" />
+    <link rel="stylesheet" type="text/css" href="../../_static/urwid_theme.css?v=de5f08c4" />
+    
+    <script src="../../_static/documentation_options.js?v=5c0b1849"></script>
+    <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    
+    <link rel="canonical" href="https://urwid.org/examples/code/ps.html" />
+    <link rel="index" title="Index" href="../../genindex.html" />
+    <link rel="search" title="Search" href="../../search.html" />
+    <link rel="next" title="browse.py" href="browse.html" />
+    <link rel="prev" title="less.py" href="less.html" /> 
+  </head><body>
+    <div class="related" role="navigation" aria-label="Related">
+      <h3>Navigation</h3>
+      <ul>
+        <li class="right" style="margin-right: 10px">
+          <a href="../../genindex.html" title="General Index"
+             accesskey="I">index</a></li>
+        <li class="right" >
+          <a href="browse.html" title="browse.py"
+             accesskey="N">next</a> |</li>
+        <li class="right" >
+          <a href="less.html" title="less.py"
+             accesskey="P">previous</a> |</li>
+        <li class="nav-item nav-item-0"><a href="../../index.html">Urwid 5.3.0</a> &#187;</li>
+          <li class="nav-item nav-item-1"><a href="../index.html" accesskey="U">Example Programs</a> &#187;</li>
+        <li class="nav-item nav-item-this"><a href="">ps.py</a></li> 
+      </ul>
+    </div>  
+
+    <div class="document">
+      <div class="documentwrapper">
+        <div class="bodywrapper">
+          <div class="body" role="main">
+            
+  <section id="ps-py">
+<h1>ps.py<a class="headerlink" href="#ps-py" title="Link to this heading">¶</a></h1>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="linenos">  1</span><span class="ch">#!/usr/bin/env python3</span>
+<span class="linenos">  2</span><span class="c1">#</span>
+<span class="linenos">  3</span><span class="c1"># Urwid example: the processes of the current user in a table</span>
+<span class="linenos">  4</span><span class="c1">#    Copyright (C) 2026 Urwid developers</span>
+<span class="linenos">  5</span><span class="c1">#</span>
+<span class="linenos">  6</span><span class="c1">#    This library is free software; you can redistribute it and/or</span>
+<span class="linenos">  7</span><span class="c1">#    modify it under the terms of the GNU Lesser General Public</span>
+<span class="linenos">  8</span><span class="c1">#    License as published by the Free Software Foundation; either</span>
+<span class="linenos">  9</span><span class="c1">#    version 2.1 of the License, or (at your option) any later version.</span>
+<span class="linenos"> 10</span><span class="c1">#</span>
+<span class="linenos"> 11</span><span class="c1">#    This library is distributed in the hope that it will be useful,</span>
+<span class="linenos"> 12</span><span class="c1">#    but WITHOUT ANY WARRANTY; without even the implied warranty of</span>
+<span class="linenos"> 13</span><span class="c1">#    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU</span>
+<span class="linenos"> 14</span><span class="c1">#    Lesser General Public License for more details.</span>
+<span class="linenos"> 15</span><span class="c1">#</span>
+<span class="linenos"> 16</span><span class="c1">#    You should have received a copy of the GNU Lesser General Public</span>
+<span class="linenos"> 17</span><span class="c1">#    License along with this library; if not, write to the Free Software</span>
+<span class="linenos"> 18</span><span class="c1">#    Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA</span>
+<span class="linenos"> 19</span><span class="c1">#</span>
+<span class="linenos"> 20</span><span class="c1"># Urwid web site: https://urwid.org/</span>
+<span class="linenos"> 21</span><span class="c1">#</span>
+<span class="linenos"> 22</span><span class="c1"># /// script</span>
+<span class="linenos"> 23</span><span class="c1"># requires-python = "&gt;=3.11"</span>
+<span class="linenos"> 24</span><span class="c1"># dependencies = [</span>
+<span class="linenos"> 25</span><span class="c1">#     "psutil&gt;=7.2.2",</span>
+<span class="linenos"> 26</span><span class="c1">#     "urwid&gt;=5.3",</span>
+<span class="linenos"> 27</span><span class="c1"># ]</span>
+<span class="linenos"> 28</span><span class="c1"># ///</span>
+<span class="linenos"> 29</span><span class="sd">"""Example: the processes of the current user in a table, read once when the program starts.</span>
+<span class="linenos"> 30</span>
+<span class="linenos"> 31</span><span class="sd">The processes are records in a :class:`urwid.RecordListWalker`, and a :class:`urwid.Table` built with ``body=`` shows</span>
+<span class="linenos"> 32</span><span class="sd">them: a row is built for a process only when the table shows it.</span>
+<span class="linenos"> 33</span><span class="sd">``psutil`` reads the processes, so the program runs on Linux, the BSDs, macOS and Windows.</span>
+<span class="linenos"> 34</span>
+<span class="linenos"> 35</span><span class="sd">Keys and mouse:</span>
+<span class="linenos"> 36</span>
+<span class="linenos"> 37</span><span class="sd">- the arrows, :kbd:`page up`, :kbd:`page down`, :kbd:`home`, :kbd:`end` and the mouse wheel scroll;</span>
+<span class="linenos"> 38</span><span class="sd">- a click or a drag on the scroll bar goes to that place in the list;</span>
+<span class="linenos"> 39</span><span class="sd">- a click on a column label sorts by that column, and a second click on it reverses the order;</span>
+<span class="linenos"> 40</span><span class="sd">- :kbd:`up` at the first row focuses the labels, :kbd:`left` and :kbd:`right` move between them,</span>
+<span class="linenos"> 41</span><span class="sd">  :kbd:`enter` sorts as a click does, and :kbd:`down` goes back to the list;</span>
+<span class="linenos"> 42</span><span class="sd">- :kbd:`q`, :kbd:`Q` or :kbd:`esc` quits.</span>
+<span class="linenos"> 43</span>
+<span class="linenos"> 44</span><span class="sd">The list starts sorted by PID.</span>
+<span class="linenos"> 45</span>
+<span class="linenos"> 46</span><span class="sd">The table is drawn in the dark Monokai theme, and in the light one while the terminal's colors are light.</span>
+<span class="linenos"> 47</span><span class="sd">The screen asks a terminal that reports its color scheme for it, and the theme follows each change</span>
+<span class="linenos"> 48</span><span class="sd">(see :ref:`color-scheme`).</span>
+<span class="linenos"> 49</span>
+<span class="linenos"> 50</span><span class="sd">An error from ``psutil`` while the processes are read ends the program with a traceback and exit status 1.</span>
+<span class="linenos"> 51</span><span class="sd">"""</span>
+<span class="linenos"> 52</span>
+<span class="linenos"> 53</span><span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
+<span class="linenos"> 54</span>
+<span class="linenos"> 55</span><span class="kn">import</span><span class="w"> </span><span class="nn">dataclasses</span>
+<span class="linenos"> 56</span><span class="kn">import</span><span class="w"> </span><span class="nn">datetime</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">dt</span>
+<span class="linenos"> 57</span><span class="kn">import</span><span class="w"> </span><span class="nn">sys</span>
+<span class="linenos"> 58</span><span class="kn">import</span><span class="w"> </span><span class="nn">types</span>
+<span class="linenos"> 59</span><span class="kn">import</span><span class="w"> </span><span class="nn">typing</span>
+<span class="linenos"> 60</span>
+<span class="linenos"> 61</span><span class="kn">import</span><span class="w"> </span><span class="nn">psutil</span>
+<span class="linenos"> 62</span>
+<span class="linenos"> 63</span><span class="kn">import</span><span class="w"> </span><span class="nn">urwid</span>
+<span class="linenos"> 64</span><span class="kn">from</span><span class="w"> </span><span class="nn">urwid.display.themes</span><span class="w"> </span><span class="kn">import</span> <span class="n">monokai_dark</span><span class="p">,</span> <span class="n">monokai_light</span>
+<span class="linenos"> 65</span><span class="kn">from</span><span class="w"> </span><span class="nn">urwid.widget</span><span class="w"> </span><span class="kn">import</span> <span class="n">TableLayout</span>
+<span class="linenos"> 66</span>
+<span class="linenos"> 67</span><span class="k">if</span> <span class="n">typing</span><span class="o">.</span><span class="n">TYPE_CHECKING</span><span class="p">:</span>
+<span class="linenos"> 68</span>    <span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Hashable</span><span class="p">,</span> <span class="n">Iterable</span>
+<span class="linenos"> 69</span>
+<span class="linenos"> 70</span>    <span class="kn">from</span><span class="w"> </span><span class="nn">_typeshed</span><span class="w"> </span><span class="kn">import</span> <span class="n">SupportsRichComparison</span>
+<span class="linenos"> 71</span>
+<span class="linenos"> 72</span><span class="c1"># (name, 16-color fg, 16-color bg, monochrome settings, foreground role, background role)</span>
+<span class="linenos"> 73</span><span class="n">ENTRIES</span><span class="p">:</span> <span class="n">typing</span><span class="o">.</span><span class="n">Final</span> <span class="o">=</span> <span class="p">(</span>
+<span class="linenos"> 74</span>    <span class="p">(</span><span class="s2">"body"</span><span class="p">,</span> <span class="s2">"light gray"</span><span class="p">,</span> <span class="s2">"black"</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="s2">"@text"</span><span class="p">,</span> <span class="s2">"@background"</span><span class="p">),</span>
+<span class="linenos"> 75</span>    <span class="p">(</span><span class="s2">"header"</span><span class="p">,</span> <span class="s2">"black"</span><span class="p">,</span> <span class="s2">"dark cyan"</span><span class="p">,</span> <span class="s2">"standout"</span><span class="p">,</span> <span class="s2">"@background"</span><span class="p">,</span> <span class="s2">"@cyan"</span><span class="p">),</span>
+<span class="linenos"> 76</span>    <span class="p">(</span><span class="s2">"focus"</span><span class="p">,</span> <span class="s2">"black"</span><span class="p">,</span> <span class="s2">"light gray"</span><span class="p">,</span> <span class="s2">"standout"</span><span class="p">,</span> <span class="s2">"@background"</span><span class="p">,</span> <span class="s2">"@text"</span><span class="p">),</span>
+<span class="linenos"> 77</span>    <span class="p">(</span><span class="s2">"status"</span><span class="p">,</span> <span class="s2">"black"</span><span class="p">,</span> <span class="s2">"dark green"</span><span class="p">,</span> <span class="s2">"standout"</span><span class="p">,</span> <span class="s2">"@background"</span><span class="p">,</span> <span class="s2">"@green"</span><span class="p">),</span>
+<span class="linenos"> 78</span><span class="p">)</span>
+<span class="linenos"> 79</span><span class="c1"># The palette for each color scheme the terminal reports: the dark and the light Monokai theme.</span>
+<span class="linenos"> 80</span><span class="n">PALETTES</span><span class="p">:</span> <span class="n">typing</span><span class="o">.</span><span class="n">Final</span> <span class="o">=</span> <span class="n">types</span><span class="o">.</span><span class="n">MappingProxyType</span><span class="p">(</span>
+<span class="linenos"> 81</span>    <span class="p">{</span>
+<span class="linenos"> 82</span>        <span class="s2">"dark"</span><span class="p">:</span> <span class="n">monokai_dark</span><span class="o">.</span><span class="n">THEME</span><span class="o">.</span><span class="n">palette</span><span class="p">(</span><span class="n">ENTRIES</span><span class="p">),</span>
+<span class="linenos"> 83</span>        <span class="s2">"light"</span><span class="p">:</span> <span class="n">monokai_light</span><span class="o">.</span><span class="n">THEME</span><span class="o">.</span><span class="n">palette</span><span class="p">(</span><span class="n">ENTRIES</span><span class="p">),</span>
+<span class="linenos"> 84</span>    <span class="p">}</span>
+<span class="linenos"> 85</span><span class="p">)</span>
+<span class="linenos"> 86</span><span class="c1"># The attributes read from each process: one call per process reads them all.</span>
+<span class="linenos"> 87</span><span class="n">ATTRS</span><span class="p">:</span> <span class="n">typing</span><span class="o">.</span><span class="n">Final</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"pid"</span><span class="p">,</span> <span class="s2">"username"</span><span class="p">,</span> <span class="s2">"status"</span><span class="p">,</span> <span class="s2">"memory_info"</span><span class="p">,</span> <span class="s2">"create_time"</span><span class="p">,</span> <span class="s2">"name"</span><span class="p">,</span> <span class="s2">"cmdline"</span><span class="p">)</span>
+<span class="linenos"> 88</span><span class="c1"># C0 and C1 control characters and DEL, shown as "?": a command line is text the program did not write,</span>
+<span class="linenos"> 89</span><span class="c1"># and the terminal would execute them.</span>
+<span class="linenos"> 90</span><span class="n">CONTROLS</span><span class="p">:</span> <span class="n">typing</span><span class="o">.</span><span class="n">Final</span> <span class="o">=</span> <span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">([</span><span class="o">*</span><span class="nb">range</span><span class="p">(</span><span class="mh">0x20</span><span class="p">),</span> <span class="o">*</span><span class="nb">range</span><span class="p">(</span><span class="mh">0x7F</span><span class="p">,</span> <span class="mh">0xA0</span><span class="p">)],</span> <span class="s2">"?"</span><span class="p">)</span>
+<span class="linenos"> 91</span>
+<span class="linenos"> 92</span>
+<span class="linenos"> 93</span><span class="nd">@dataclasses</span><span class="o">.</span><span class="n">dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">slots</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">weakref_slot</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="linenos"> 94</span><span class="k">class</span><span class="w"> </span><span class="nc">Process</span><span class="p">:</span>
+<span class="linenos"> 95</span><span class="w">    </span><span class="sd">"""One process as read when the program started."""</span>
+<span class="linenos"> 96</span>
+<span class="linenos"> 97</span>    <span class="n">pid</span><span class="p">:</span> <span class="nb">int</span>
+<span class="linenos"> 98</span>    <span class="n">status</span><span class="p">:</span> <span class="nb">str</span>
+<span class="linenos"> 99</span>    <span class="c1">#: resident memory in bytes, ``None`` when the system did not give it</span>
+<span class="linenos">100</span>    <span class="n">rss</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span>
+<span class="linenos">101</span>    <span class="n">started</span><span class="p">:</span> <span class="n">dt</span><span class="o">.</span><span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span>
+<span class="linenos">102</span>    <span class="n">command</span><span class="p">:</span> <span class="nb">str</span>
+<span class="linenos">103</span>
+<span class="linenos">104</span>
+<span class="linenos">105</span><span class="k">def</span><span class="w"> </span><span class="nf">read_processes</span><span class="p">(</span><span class="n">user</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">Process</span><span class="p">]:</span>
+<span class="linenos">106</span><span class="w">    </span><span class="sd">"""Return the processes that *user* runs, by process ID, the order ``psutil`` gives them in.</span>
+<span class="linenos">107</span>
+<span class="linenos">108</span><span class="sd">    A process the system does not let the user read the attributes of shows what is known of it.</span>
+<span class="linenos">109</span><span class="sd">    A process that ends while it is read is left out.</span>
+<span class="linenos">110</span><span class="sd">    """</span>
+<span class="linenos">111</span>    <span class="n">processes</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">Process</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+<span class="linenos">112</span>    <span class="k">for</span> <span class="n">process</span> <span class="ow">in</span> <span class="n">psutil</span><span class="o">.</span><span class="n">process_iter</span><span class="p">(</span><span class="n">ATTRS</span><span class="p">,</span> <span class="n">ad_value</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+<span class="linenos">113</span>        <span class="n">info</span> <span class="o">=</span> <span class="n">process</span><span class="o">.</span><span class="n">info</span>
+<span class="linenos">114</span>        <span class="k">if</span> <span class="n">info</span><span class="p">[</span><span class="s2">"username"</span><span class="p">]</span> <span class="o">!=</span> <span class="n">user</span><span class="p">:</span>
+<span class="linenos">115</span>            <span class="k">continue</span>
+<span class="linenos">116</span>        <span class="n">created</span> <span class="o">=</span> <span class="n">info</span><span class="p">[</span><span class="s2">"create_time"</span><span class="p">]</span>
+<span class="linenos">117</span>        <span class="n">processes</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+<span class="linenos">118</span>            <span class="n">Process</span><span class="p">(</span>
+<span class="linenos">119</span>                <span class="n">pid</span><span class="o">=</span><span class="n">info</span><span class="p">[</span><span class="s2">"pid"</span><span class="p">],</span>
+<span class="linenos">120</span>                <span class="n">status</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">info</span><span class="p">[</span><span class="s2">"status"</span><span class="p">]</span> <span class="ow">or</span> <span class="s2">"?"</span><span class="p">),</span>
+<span class="linenos">121</span>                <span class="n">rss</span><span class="o">=</span><span class="kc">None</span> <span class="k">if</span> <span class="n">info</span><span class="p">[</span><span class="s2">"memory_info"</span><span class="p">]</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">info</span><span class="p">[</span><span class="s2">"memory_info"</span><span class="p">]</span><span class="o">.</span><span class="n">rss</span><span class="p">,</span>
+<span class="linenos">122</span>                <span class="n">started</span><span class="o">=</span><span class="kc">None</span> <span class="k">if</span> <span class="n">created</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">dt</span><span class="o">.</span><span class="n">datetime</span><span class="o">.</span><span class="n">fromtimestamp</span><span class="p">(</span><span class="n">created</span><span class="p">)</span><span class="o">.</span><span class="n">astimezone</span><span class="p">(),</span>
+<span class="linenos">123</span>                <span class="c1"># a kernel thread or a process of another session can have no command line, only a name</span>
+<span class="linenos">124</span>                <span class="n">command</span><span class="o">=</span><span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">info</span><span class="p">[</span><span class="s2">"cmdline"</span><span class="p">]</span> <span class="ow">or</span> <span class="p">())</span> <span class="ow">or</span> <span class="sa">f</span><span class="s2">"[</span><span class="si">{</span><span class="n">info</span><span class="p">[</span><span class="s1">'name'</span><span class="p">]</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="s1">'?'</span><span class="si">}</span><span class="s2">]"</span><span class="p">,</span>
+<span class="linenos">125</span>            <span class="p">)</span>
+<span class="linenos">126</span>        <span class="p">)</span>
+<span class="linenos">127</span>    <span class="k">return</span> <span class="n">processes</span>
+<span class="linenos">128</span>
+<span class="linenos">129</span>
+<span class="linenos">130</span><span class="k">def</span><span class="w"> </span><span class="nf">_cells</span><span class="p">(</span><span class="n">process</span><span class="p">:</span> <span class="n">Process</span><span class="p">,</span> <span class="n">today</span><span class="p">:</span> <span class="n">dt</span><span class="o">.</span><span class="n">date</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+<span class="linenos">131</span><span class="w">    </span><span class="sd">"""Return the text of each column for *process*.</span>
+<span class="linenos">132</span>
+<span class="linenos">133</span><span class="sd">    Resident memory is in MiB with one decimal.</span>
+<span class="linenos">134</span><span class="sd">    A start on *today* is shown as a time of day, an earlier one as a date.</span>
+<span class="linenos">135</span><span class="sd">    A value the system did not give is ``"-"``.</span>
+<span class="linenos">136</span><span class="sd">    """</span>
+<span class="linenos">137</span>    <span class="n">started</span> <span class="o">=</span> <span class="n">process</span><span class="o">.</span><span class="n">started</span>
+<span class="linenos">138</span>    <span class="k">return</span> <span class="p">[</span>
+<span class="linenos">139</span>        <span class="nb">str</span><span class="p">(</span><span class="n">process</span><span class="o">.</span><span class="n">pid</span><span class="p">),</span>
+<span class="linenos">140</span>        <span class="n">process</span><span class="o">.</span><span class="n">status</span><span class="p">,</span>
+<span class="linenos">141</span>        <span class="s2">"-"</span> <span class="k">if</span> <span class="n">process</span><span class="o">.</span><span class="n">rss</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">process</span><span class="o">.</span><span class="n">rss</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mi">2</span><span class="o">**</span><span class="mi">20</span><span class="si">:</span><span class="s2">.1f</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+<span class="linenos">142</span>        <span class="s2">"-"</span> <span class="k">if</span> <span class="n">started</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">started</span><span class="o">.</span><span class="n">strftime</span><span class="p">(</span><span class="s2">"%H:%M:%S"</span> <span class="k">if</span> <span class="n">started</span><span class="o">.</span><span class="n">date</span><span class="p">()</span> <span class="o">==</span> <span class="n">today</span> <span class="k">else</span> <span class="s2">"%Y-%m-</span><span class="si">%d</span><span class="s2">"</span><span class="p">),</span>
+<span class="linenos">143</span>        <span class="n">process</span><span class="o">.</span><span class="n">command</span><span class="o">.</span><span class="n">translate</span><span class="p">(</span><span class="n">CONTROLS</span><span class="p">),</span>
+<span class="linenos">144</span>    <span class="p">]</span>
+<span class="linenos">145</span>
+<span class="linenos">146</span>
+<span class="linenos">147</span><span class="c1"># The sort key of each column, in the order of the columns; a value the system did not give sorts first.</span>
+<span class="linenos">148</span><span class="n">SORT_KEYS</span><span class="p">:</span> <span class="n">typing</span><span class="o">.</span><span class="n">Final</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="n">Callable</span><span class="p">[[</span><span class="n">Process</span><span class="p">],</span> <span class="n">SupportsRichComparison</span><span class="p">],</span> <span class="o">...</span><span class="p">]]</span> <span class="o">=</span> <span class="p">(</span>
+<span class="linenos">149</span>    <span class="k">lambda</span> <span class="n">process</span><span class="p">:</span> <span class="n">process</span><span class="o">.</span><span class="n">pid</span><span class="p">,</span>
+<span class="linenos">150</span>    <span class="k">lambda</span> <span class="n">process</span><span class="p">:</span> <span class="n">process</span><span class="o">.</span><span class="n">status</span><span class="p">,</span>
+<span class="linenos">151</span>    <span class="k">lambda</span> <span class="n">process</span><span class="p">:</span> <span class="p">(</span><span class="n">process</span><span class="o">.</span><span class="n">rss</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">,</span> <span class="n">process</span><span class="o">.</span><span class="n">rss</span> <span class="ow">or</span> <span class="mi">0</span><span class="p">),</span>
+<span class="linenos">152</span>    <span class="k">lambda</span> <span class="n">process</span><span class="p">:</span> <span class="p">(</span><span class="n">process</span><span class="o">.</span><span class="n">started</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">,</span> <span class="mi">0</span> <span class="k">if</span> <span class="n">process</span><span class="o">.</span><span class="n">started</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">process</span><span class="o">.</span><span class="n">started</span><span class="o">.</span><span class="n">timestamp</span><span class="p">()),</span>
+<span class="linenos">153</span>    <span class="k">lambda</span> <span class="n">process</span><span class="p">:</span> <span class="n">process</span><span class="o">.</span><span class="n">command</span><span class="o">.</span><span class="n">casefold</span><span class="p">(),</span>
+<span class="linenos">154</span><span class="p">)</span>
+<span class="linenos">155</span>
+<span class="linenos">156</span>
+<span class="linenos">157</span><span class="k">class</span><span class="w"> </span><span class="nc">ProcessTable</span><span class="p">:</span>
+<span class="linenos">158</span><span class="w">    </span><span class="sd">"""The screen: the processes in a table under a sortable header and a status line, with the key that quits."""</span>
+<span class="linenos">159</span>
+<span class="linenos">160</span>    <span class="vm">__slots__</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"__weakref__"</span><span class="p">,</span> <span class="s2">"frame"</span><span class="p">,</span> <span class="s2">"table"</span><span class="p">,</span> <span class="s2">"walker"</span><span class="p">)</span>
+<span class="linenos">161</span>
+<span class="linenos">162</span>    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">processes</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">Process</span><span class="p">],</span> <span class="n">user</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">today</span><span class="p">:</span> <span class="n">dt</span><span class="o">.</span><span class="n">date</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="linenos">163</span><span class="w">        </span><span class="sd">"""Show *processes*, which *user* runs.</span>
+<span class="linenos">164</span>
+<span class="linenos">165</span><span class="sd">        A process that started on *today* shows its start as a time of day.</span>
+<span class="linenos">166</span><span class="sd">        """</span>
+<span class="linenos">167</span>        <span class="n">records</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">processes</span><span class="p">)</span>
+<span class="linenos">168</span>        <span class="n">layout</span> <span class="o">=</span> <span class="n">TableLayout</span><span class="p">(</span>
+<span class="linenos">169</span>            <span class="p">[</span>
+<span class="linenos">170</span>                <span class="n">urwid</span><span class="o">.</span><span class="n">TableColumn</span><span class="p">(</span><span class="s2">"PID"</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="s2">"pid"</span><span class="p">,</span> <span class="n">align</span><span class="o">=</span><span class="n">urwid</span><span class="o">.</span><span class="n">RIGHT</span><span class="p">),</span>
+<span class="linenos">171</span>                <span class="n">urwid</span><span class="o">.</span><span class="n">TableColumn</span><span class="p">(</span><span class="s2">"Status"</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="s2">"status"</span><span class="p">),</span>
+<span class="linenos">172</span>                <span class="n">urwid</span><span class="o">.</span><span class="n">TableColumn</span><span class="p">(</span><span class="s2">"RSS MiB"</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="s2">"rss"</span><span class="p">,</span> <span class="n">align</span><span class="o">=</span><span class="n">urwid</span><span class="o">.</span><span class="n">RIGHT</span><span class="p">),</span>
+<span class="linenos">173</span>                <span class="n">urwid</span><span class="o">.</span><span class="n">TableColumn</span><span class="p">(</span><span class="s2">"Started"</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="s2">"started"</span><span class="p">),</span>
+<span class="linenos">174</span>                <span class="n">urwid</span><span class="o">.</span><span class="n">TableColumn</span><span class="p">(</span><span class="s2">"Command"</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="s2">"command"</span><span class="p">,</span> <span class="n">width</span><span class="o">=</span><span class="p">(</span><span class="n">urwid</span><span class="o">.</span><span class="n">WEIGHT</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span> <span class="n">wrap</span><span class="o">=</span><span class="n">urwid</span><span class="o">.</span><span class="n">ELLIPSIS</span><span class="p">),</span>
+<span class="linenos">175</span>            <span class="p">],</span>
+<span class="linenos">176</span>            <span class="n">dividechars</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
+<span class="linenos">177</span>            <span class="n">keep_widest</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+<span class="linenos">178</span>        <span class="p">)</span>
+<span class="linenos">179</span>        <span class="c1"># The short columns are as wide as their data and their label with a sort mark from the start,</span>
+<span class="linenos">180</span>        <span class="c1"># so they change neither while rows are built for the view nor when a sort marks their label.</span>
+<span class="linenos">181</span>        <span class="n">texts</span> <span class="o">=</span> <span class="p">[</span><span class="n">_cells</span><span class="p">(</span><span class="n">process</span><span class="p">,</span> <span class="n">today</span><span class="p">)</span> <span class="k">for</span> <span class="n">process</span> <span class="ow">in</span> <span class="n">records</span><span class="p">]</span>
+<span class="linenos">182</span>        <span class="n">widths</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="n">Hashable</span><span class="p">,</span> <span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+<span class="linenos">183</span>        <span class="k">for</span> <span class="n">index</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">4</span><span class="p">):</span>
+<span class="linenos">184</span>            <span class="n">marked</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">Text</span><span class="p">([</span><span class="n">layout</span><span class="o">.</span><span class="n">columns</span><span class="p">[</span><span class="n">index</span><span class="p">]</span><span class="o">.</span><span class="n">label</span><span class="p">,</span> <span class="s2">" ^"</span><span class="p">])</span><span class="o">.</span><span class="n">pack</span><span class="p">(())[</span><span class="mi">0</span><span class="p">]</span>
+<span class="linenos">185</span>            <span class="n">widths</span><span class="p">[</span><span class="n">index</span><span class="p">]</span> <span class="o">=</span> <span class="nb">max</span><span class="p">((</span><span class="n">marked</span><span class="p">,</span> <span class="o">*</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">cells</span><span class="p">[</span><span class="n">index</span><span class="p">])</span> <span class="k">for</span> <span class="n">cells</span> <span class="ow">in</span> <span class="n">texts</span><span class="p">)))</span>
+<span class="linenos">186</span>        <span class="n">layout</span><span class="o">.</span><span class="n">widen</span><span class="p">(</span><span class="n">widths</span><span class="p">)</span>
+<span class="linenos">187</span>        <span class="bp">self</span><span class="o">.</span><span class="n">walker</span><span class="p">:</span> <span class="n">urwid</span><span class="o">.</span><span class="n">RecordListWalker</span><span class="p">[</span><span class="n">Process</span><span class="p">,</span> <span class="n">urwid</span><span class="o">.</span><span class="n">TableRow</span><span class="p">]</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">RecordListWalker</span><span class="p">(</span>
+<span class="linenos">188</span>            <span class="n">records</span><span class="p">,</span>
+<span class="linenos">189</span>            <span class="k">lambda</span> <span class="n">process</span><span class="p">:</span> <span class="n">layout</span><span class="o">.</span><span class="n">row</span><span class="p">(</span><span class="n">_cells</span><span class="p">(</span><span class="n">process</span><span class="p">,</span> <span class="n">today</span><span class="p">),</span> <span class="n">data</span><span class="o">=</span><span class="n">process</span><span class="p">),</span>
+<span class="linenos">190</span>            <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">process</span><span class="p">:</span> <span class="n">process</span><span class="o">.</span><span class="n">pid</span><span class="p">,</span>
+<span class="linenos">191</span>        <span class="p">)</span>
+<span class="linenos">192</span>        <span class="bp">self</span><span class="o">.</span><span class="n">table</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">Table</span><span class="p">(</span>
+<span class="linenos">193</span>            <span class="n">layout</span><span class="p">,</span>
+<span class="linenos">194</span>            <span class="n">body</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">walker</span><span class="p">,</span>
+<span class="linenos">195</span>            <span class="n">header_attr</span><span class="o">=</span><span class="s2">"header"</span><span class="p">,</span>
+<span class="linenos">196</span>            <span class="n">focus_attr</span><span class="o">=</span><span class="s2">"focus"</span><span class="p">,</span>
+<span class="linenos">197</span>            <span class="n">scrollbar</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+<span class="linenos">198</span>            <span class="c1"># a click or a drag on the scroll bar moves the focus, which scrolls the list</span>
+<span class="linenos">199</span>            <span class="n">scrollbar_scroll_by_focus</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+<span class="linenos">200</span>            <span class="n">sortable</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+<span class="linenos">201</span>        <span class="p">)</span>
+<span class="linenos">202</span>        <span class="bp">self</span><span class="o">.</span><span class="n">table</span><span class="o">.</span><span class="n">mark_sorted</span><span class="p">(</span><span class="s2">"pid"</span><span class="p">)</span>
+<span class="linenos">203</span>        <span class="n">urwid</span><span class="o">.</span><span class="n">connect_signal</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">table</span><span class="p">,</span> <span class="s2">"header activated"</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">sort</span><span class="p">)</span>
+<span class="linenos">204</span>        <span class="n">status</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">Text</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">records</span><span class="p">)</span><span class="si">}</span><span class="s2"> processes of </span><span class="si">{</span><span class="n">user</span><span class="si">}</span><span class="s2">  q: quit"</span><span class="o">.</span><span class="n">translate</span><span class="p">(</span><span class="n">CONTROLS</span><span class="p">))</span>
+<span class="linenos">205</span>        <span class="bp">self</span><span class="o">.</span><span class="n">frame</span><span class="p">:</span> <span class="n">urwid</span><span class="o">.</span><span class="n">Frame</span><span class="p">[</span><span class="n">urwid</span><span class="o">.</span><span class="n">Table</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="n">urwid</span><span class="o">.</span><span class="n">AttrMap</span><span class="p">[</span><span class="n">urwid</span><span class="o">.</span><span class="n">Text</span><span class="p">]]</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">Frame</span><span class="p">(</span>
+<span class="linenos">206</span>            <span class="bp">self</span><span class="o">.</span><span class="n">table</span><span class="p">,</span>
+<span class="linenos">207</span>            <span class="n">footer</span><span class="o">=</span><span class="n">urwid</span><span class="o">.</span><span class="n">AttrMap</span><span class="p">(</span><span class="n">status</span><span class="p">,</span> <span class="s2">"status"</span><span class="p">),</span>
+<span class="linenos">208</span>        <span class="p">)</span>
+<span class="linenos">209</span>
+<span class="linenos">210</span>    <span class="k">def</span><span class="w"> </span><span class="nf">sort</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">_table</span><span class="p">:</span> <span class="n">urwid</span><span class="o">.</span><span class="n">Table</span><span class="p">,</span> <span class="n">column</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="linenos">211</span><span class="w">        </span><span class="sd">"""Sort the processes by *column*, or reverse the order when they are already sorted by it.</span>
+<span class="linenos">212</span>
+<span class="linenos">213</span><span class="sd">        The walker sorts the records, and the focus stays on its process.</span>
+<span class="linenos">214</span>
+<span class="linenos">215</span><span class="sd">        :returns: ``True``, so the key that sorted is not passed on.</span>
+<span class="linenos">216</span><span class="sd">        """</span>
+<span class="linenos">217</span>        <span class="n">reverse</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">table</span><span class="o">.</span><span class="n">sort_column</span> <span class="o">==</span> <span class="n">column</span> <span class="ow">and</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">table</span><span class="o">.</span><span class="n">sort_reverse</span>
+<span class="linenos">218</span>        <span class="bp">self</span><span class="o">.</span><span class="n">walker</span><span class="o">.</span><span class="n">sort</span><span class="p">(</span><span class="n">key</span><span class="o">=</span><span class="n">SORT_KEYS</span><span class="p">[</span><span class="n">column</span><span class="p">],</span> <span class="n">reverse</span><span class="o">=</span><span class="n">reverse</span><span class="p">)</span>
+<span class="linenos">219</span>        <span class="bp">self</span><span class="o">.</span><span class="n">table</span><span class="o">.</span><span class="n">mark_sorted</span><span class="p">(</span><span class="n">column</span><span class="p">,</span> <span class="n">reverse</span><span class="o">=</span><span class="n">reverse</span><span class="p">)</span>
+<span class="linenos">220</span>        <span class="k">return</span> <span class="kc">True</span>
+<span class="linenos">221</span>
+<span class="linenos">222</span>    <span class="nd">@staticmethod</span>
+<span class="linenos">223</span>    <span class="k">def</span><span class="w"> </span><span class="nf">unhandled_input</span><span class="p">(</span><span class="n">key</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="linenos">224</span><span class="w">        </span><span class="sd">"""Quit on :kbd:`q`, :kbd:`Q` or :kbd:`esc`, and leave any other input unhandled.</span>
+<span class="linenos">225</span>
+<span class="linenos">226</span><span class="sd">        :raises urwid.ExitMainLoop: on those keys.</span>
+<span class="linenos">227</span><span class="sd">        """</span>
+<span class="linenos">228</span>        <span class="k">if</span> <span class="n">key</span> <span class="ow">in</span> <span class="p">{</span><span class="s2">"q"</span><span class="p">,</span> <span class="s2">"Q"</span><span class="p">,</span> <span class="s2">"esc"</span><span class="p">}:</span>
+<span class="linenos">229</span>            <span class="k">raise</span> <span class="n">urwid</span><span class="o">.</span><span class="n">ExitMainLoop</span>
+<span class="linenos">230</span>
+<span class="linenos">231</span>
+<span class="linenos">232</span><span class="k">def</span><span class="w"> </span><span class="nf">follow_color_scheme</span><span class="p">(</span>
+<span class="linenos">233</span>    <span class="n">screen</span><span class="p">:</span> <span class="n">urwid</span><span class="o">.</span><span class="n">BaseScreen</span><span class="p">,</span>
+<span class="linenos">234</span>    <span class="n">keys</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span> <span class="o">|</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">typing</span><span class="o">.</span><span class="n">Any</span><span class="p">,</span> <span class="o">...</span><span class="p">]],</span>
+<span class="linenos">235</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span> <span class="o">|</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">typing</span><span class="o">.</span><span class="n">Any</span><span class="p">,</span> <span class="o">...</span><span class="p">]]:</span>
+<span class="linenos">236</span><span class="w">    </span><span class="sd">"""Draw *screen* in the palette of each color scheme report among *keys*, and return the other keys."""</span>
+<span class="linenos">237</span>    <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">keys</span><span class="p">:</span>
+<span class="linenos">238</span>        <span class="k">match</span> <span class="n">key</span><span class="p">:</span>
+<span class="linenos">239</span>            <span class="k">case</span> <span class="p">(</span><span class="s2">"color scheme"</span><span class="p">,</span> <span class="n">scheme</span><span class="p">):</span>
+<span class="linenos">240</span>                <span class="n">screen</span><span class="o">.</span><span class="n">register_palette</span><span class="p">(</span><span class="n">PALETTES</span><span class="p">[</span><span class="n">scheme</span><span class="p">],</span> <span class="n">replace</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="linenos">241</span>    <span class="k">return</span> <span class="p">[</span><span class="n">key</span> <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">keys</span> <span class="k">if</span> <span class="n">key</span><span class="p">[:</span><span class="mi">1</span><span class="p">]</span> <span class="o">!=</span> <span class="p">(</span><span class="s2">"color scheme"</span><span class="p">,)]</span>
+<span class="linenos">242</span>
+<span class="linenos">243</span>
+<span class="linenos">244</span><span class="k">def</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+<span class="linenos">245</span><span class="w">    </span><span class="sd">"""Read the processes of the current user, show them until the user quits, and return the exit status."""</span>
+<span class="linenos">246</span>    <span class="n">user</span> <span class="o">=</span> <span class="n">psutil</span><span class="o">.</span><span class="n">Process</span><span class="p">()</span><span class="o">.</span><span class="n">username</span><span class="p">()</span>
+<span class="linenos">247</span>    <span class="n">table</span> <span class="o">=</span> <span class="n">ProcessTable</span><span class="p">(</span><span class="n">read_processes</span><span class="p">(</span><span class="n">user</span><span class="p">),</span> <span class="n">user</span><span class="p">,</span> <span class="n">today</span><span class="o">=</span><span class="n">dt</span><span class="o">.</span><span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">()</span><span class="o">.</span><span class="n">astimezone</span><span class="p">()</span><span class="o">.</span><span class="n">date</span><span class="p">())</span>
+<span class="linenos">248</span>    <span class="c1"># None: the screen turns the reports on where the terminal says it has them</span>
+<span class="linenos">249</span>    <span class="n">screen</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">display</span><span class="o">.</span><span class="n">raw</span><span class="o">.</span><span class="n">Screen</span><span class="p">(</span><span class="n">color_scheme_reporting</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span>
+<span class="linenos">250</span>    <span class="n">urwid</span><span class="o">.</span><span class="n">MainLoop</span><span class="p">(</span>
+<span class="linenos">251</span>        <span class="n">urwid</span><span class="o">.</span><span class="n">AttrMap</span><span class="p">(</span><span class="n">table</span><span class="o">.</span><span class="n">frame</span><span class="p">,</span> <span class="s2">"body"</span><span class="p">),</span>
+<span class="linenos">252</span>        <span class="n">PALETTES</span><span class="p">[</span><span class="s2">"dark"</span><span class="p">],</span>
+<span class="linenos">253</span>        <span class="n">screen</span><span class="p">,</span>
+<span class="linenos">254</span>        <span class="n">unhandled_input</span><span class="o">=</span><span class="n">table</span><span class="o">.</span><span class="n">unhandled_input</span><span class="p">,</span>
+<span class="linenos">255</span>        <span class="n">input_filter</span><span class="o">=</span><span class="k">lambda</span> <span class="n">keys</span><span class="p">,</span> <span class="n">_raw</span><span class="p">:</span> <span class="n">follow_color_scheme</span><span class="p">(</span><span class="n">screen</span><span class="p">,</span> <span class="n">keys</span><span class="p">),</span>
+<span class="linenos">256</span>    <span class="p">)</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
+<span class="linenos">257</span>    <span class="k">return</span> <span class="mi">0</span>
+<span class="linenos">258</span>
+<span class="linenos">259</span>
+<span class="linenos">260</span><span class="k">if</span> <span class="vm">__name__</span> <span class="o">==</span> <span class="s2">"__main__"</span><span class="p">:</span>
+<span class="linenos">261</span>    <span class="n">sys</span><span class="o">.</span><span class="n">exit</span><span class="p">(</span><span class="n">main</span><span class="p">())</span>
+</pre></div>
+</div>
+</section>
+
+
+            <div class="clearer"></div>
+          </div>
+        </div>
+      </div>
+      <div class="sphinxsidebar" role="navigation" aria-label="Main">
+        <div class="sphinxsidebarwrapper">
+            <p class="logo"><a href="../../index.html">
+              <img class="logo" src="../../_static/urwid-logo.png" alt="Logo of Urwid"/>
+            </a></p>
+  <div>
+    <h4>Previous topic</h4>
+    <p class="topless"><a href="less.html"
+                          title="previous chapter">less.py</a></p>
+  </div>
+  <div>
+    <h4>Next topic</h4>
+    <p class="topless"><a href="browse.html"
+                          title="next chapter">browse.py</a></p>
+  </div>
+  <div role="note" aria-label="source link">
+    <h3>This Page</h3>
+    <ul class="this-page-menu">
+      <li><a href="../../_sources/examples/code/ps.rst.txt"
+            rel="nofollow">Show Source</a></li>
+    </ul>
+   </div>
+<search id="searchbox" style="display: none" role="search">
+  <h3 id="searchlabel">Quick search</h3>
+    <div class="searchformwrapper">
+    <form class="search" action="../../search.html" method="get">
+      <input type="text" name="q" aria-labelledby="searchlabel" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"/>
+      <input type="submit" value="Go" />
+    </form>
+    </div>
+</search>
+<script>document.getElementById('searchbox').style.display = "block"</script>
+        </div>
+      </div>
+      <div class="clearer"></div>
+    </div>
+    <div class="related" role="navigation" aria-label="Related">
+      <h3>Navigation</h3>
+      <ul>
+        <li class="right" style="margin-right: 10px">
+          <a href="../../genindex.html" title="General Index"
+             >index</a></li>
+        <li class="right" >
+          <a href="browse.html" title="browse.py"
+             >next</a> |</li>
+        <li class="right" >
+          <a href="less.html" title="less.py"
+             >previous</a> |</li>
+        <li class="nav-item nav-item-0"><a href="../../index.html">Urwid 5.3.0</a> &#187;</li>
+          <li class="nav-item nav-item-1"><a href="../index.html" >Example Programs</a> &#187;</li>
+        <li class="nav-item nav-item-this"><a href="">ps.py</a></li> 
+      </ul>
+    </div>
+    <div class="footer" role="contentinfo">
+    &#169; Copyright 2014, Ian Ward et al.
+      Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0.
+    </div>
+  </body>
+</html>

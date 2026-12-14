@@ -5,12 +5,12 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>User Input &#8212; Urwid 5.2.1</title>
+    <title>User Input &#8212; Urwid 5.3.0</title>
     <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=03e43079" />
     <link rel="stylesheet" type="text/css" href="../_static/classic.css?v=65f223dd" />
     <link rel="stylesheet" type="text/css" href="../_static/urwid_theme.css?v=de5f08c4" />
     
-    <script src="../_static/documentation_options.js?v=89a6d609"></script>
+    <script src="../_static/documentation_options.js?v=5c0b1849"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     
@@ -18,7 +18,7 @@
     <link rel="index" title="Index" href="../genindex.html" />
     <link rel="search" title="Search" href="../search.html" />
     <link rel="next" title="Text Layout" href="textlayout.html" />
-    <link rel="prev" title="Widgets" href="widgets.html" /> 
+    <link rel="prev" title="Custom Widgets" href="customwidgets.html" /> 
   </head><body>
     <div class="related" role="navigation" aria-label="Related">
       <h3>Navigation</h3>
@@ -30,9 +30,9 @@
           <a href="textlayout.html" title="Text Layout"
              accesskey="N">next</a> |</li>
         <li class="right" >
-          <a href="widgets.html" title="Widgets"
+          <a href="customwidgets.html" title="Custom Widgets"
              accesskey="P">previous</a> |</li>
-        <li class="nav-item nav-item-0"><a href="../index.html">Urwid 5.2.1</a> &#187;</li>
+        <li class="nav-item nav-item-0"><a href="../index.html">Urwid 5.3.0</a> &#187;</li>
           <li class="nav-item nav-item-1"><a href="index.html" accesskey="U">Urwid Manual</a> &#187;</li>
         <li class="nav-item nav-item-this"><a href="">User Input</a></li> 
       </ul>
@@ -45,30 +45,52 @@
             
   <section id="user-input">
 <span id="id1"></span><h1>User Input<a class="headerlink" href="#user-input" title="Link to this heading">¶</a></h1>
-<p>All input from the user is parsed by a display module, and returned as a list,
-either from the <code class="xref py py-meth docutils literal notranslate"><span class="pre">get_input()</span></code> method or to the callback registered with
-<a class="reference internal" href="../reference/display_modules.html#urwid.display.raw.Screen.hook_event_loop" title="urwid.display.raw.Screen.hook_event_loop"><code class="xref py py-meth docutils literal notranslate"><span class="pre">hook_event_loop()</span></code></a>, which <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop" title="urwid.MainLoop"><code class="xref py py-class docutils literal notranslate"><span class="pre">MainLoop</span></code></a> uses.
+<p>All input from the user is parsed by a display module and returned as a list.
+The raw screen returns this list from <code class="docutils literal notranslate"><span class="pre">get_input()</span></code> or passes it to the callback
+registered with <a class="reference internal" href="../reference/display_modules.html#urwid.display.raw.Screen.hook_event_loop" title="urwid.display.raw.Screen.hook_event_loop"><code class="xref py py-meth docutils literal notranslate"><span class="pre">hook_event_loop()</span></code></a>, which <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop" title="urwid.MainLoop"><code class="xref py py-class docutils literal notranslate"><span class="pre">MainLoop</span></code></a> uses.
 Window resize events are also included in the user input.</p>
-<p>The <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop" title="urwid.MainLoop"><code class="xref py py-class docutils literal notranslate"><span class="pre">MainLoop</span></code></a> class will take this input and pass each
-item to the widget methods <a class="reference internal" href="../reference/widget.html#urwid.Widget.keypress" title="urwid.Widget.keypress"><code class="xref py py-meth docutils literal notranslate"><span class="pre">keypress()</span></code></a> or
-<a class="reference internal" href="../reference/widget.html#urwid.Widget.mouse_event" title="urwid.Widget.mouse_event"><code class="xref py py-meth docutils literal notranslate"><span class="pre">mouse_event()</span></code></a>. You may
-filter input (possibly removing or altering it) before it is passed to the
-widgets, or can catch unhandled input by passing functions into the
-<a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop" title="urwid.MainLoop"><code class="xref py py-class docutils literal notranslate"><span class="pre">MainLoop</span></code></a> constructor. If the window was resized
-<a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop" title="urwid.MainLoop"><code class="xref py py-class docutils literal notranslate"><span class="pre">MainLoop</span></code></a> will query the new display size and update
-the screen.</p>
+<p>The <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop" title="urwid.MainLoop"><code class="xref py py-class docutils literal notranslate"><span class="pre">MainLoop</span></code></a> class takes this input and passes each item to the widget methods
+<a class="reference internal" href="../reference/widget.html#urwid.Widget.keypress" title="urwid.Widget.keypress"><code class="xref py py-meth docutils literal notranslate"><span class="pre">keypress()</span></code></a> or <a class="reference internal" href="../reference/widget.html#urwid.Widget.mouse_event" title="urwid.Widget.mouse_event"><code class="xref py py-meth docutils literal notranslate"><span class="pre">mouse_event()</span></code></a>.
+Functions passed to the <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop" title="urwid.MainLoop"><code class="xref py py-class docutils literal notranslate"><span class="pre">MainLoop</span></code></a> constructor can filter the input, removing or altering it, before it is
+passed to the widgets, and can catch input that no widget handled.
+If the window was resized, <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop" title="urwid.MainLoop"><code class="xref py py-class docutils literal notranslate"><span class="pre">MainLoop</span></code></a> queries the new display size and updates the screen.</p>
 <p>There may be more than one keystroke or mouse event processed at a time, and
 each is sent as a separate item in the list.</p>
 <p>A terminal’s reply to a cursor position query (<code class="docutils literal notranslate"><span class="pre">CSI</span> <span class="pre">6</span> <span class="pre">n</span></code>) is returned as a
 <code class="docutils literal notranslate"><span class="pre">(&quot;cursor</span> <span class="pre">position&quot;,</span> <span class="pre">x,</span> <span class="pre">y)</span></code> item, where <code class="docutils literal notranslate"><span class="pre">(0,</span> <span class="pre">0)</span></code> is the top left of the
-screen. Urwid does not send this query itself.
-An application that sends it takes the reply in its input filter:
+screen.
+The raw screen sends this query itself in the terminal’s normal buffer, to put mouse events on the frame’s rows
+(see <a class="reference internal" href="displaymodules.html#raw-screen-buffer"><span class="std std-ref">The Alternate Screen and the Normal Buffer</span></a>), and takes its own replies: those from the column, 17 or a later one,
+that one of its queries was sent from.
+Every other reply is returned, except one from the first 16 columns of the first row:
+it has the form of F3 with modifiers, <code class="docutils literal notranslate"><span class="pre">CSI</span> <span class="pre">1</span> <span class="pre">;</span> <span class="pre">m</span> <span class="pre">R</span></code>, and is returned as that key.
+An application that sends it takes the reply in its input filter.
 <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop" title="urwid.MainLoop"><code class="xref py py-class docutils literal notranslate"><span class="pre">MainLoop</span></code></a> passes the item to no widget and skips it.</p>
+<section id="how-input-reaches-the-widgets">
+<span id="input-dispatch"></span><h2>How Input Reaches the Widgets<a class="headerlink" href="#how-input-reaches-the-widgets" title="Link to this heading">¶</a></h2>
+<p><a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.process_input" title="urwid.MainLoop.process_input"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.process_input()</span></code></a> handles each item of the input in turn:</p>
+<ul class="simple">
+<li><p>A key goes to the <a class="reference internal" href="../reference/widget.html#urwid.Widget.keypress" title="urwid.Widget.keypress"><code class="xref py py-meth docutils literal notranslate"><span class="pre">keypress()</span></code></a> method of the topmost widget only when the topmost
+widget’s <a class="reference internal" href="../reference/widget.html#urwid.Widget.selectable" title="urwid.Widget.selectable"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Widget.selectable()</span></code></a> returns <code class="docutils literal notranslate"><span class="pre">True</span></code>.
+Otherwise every key goes straight to <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.unhandled_input" title="urwid.MainLoop.unhandled_input"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.unhandled_input()</span></code></a>.</p></li>
+<li><p>The topmost widget passes the key down its focus chain, as <a class="reference internal" href="architecture.html#architecture"><span class="std std-ref">Architecture</span></a> describes,
+and returns it when no widget used it.</p></li>
+<li><p>A returned key that the shared <code class="docutils literal notranslate"><span class="pre">urwid.command_map</span></code> maps to <code class="docutils literal notranslate"><span class="pre">'redraw</span> <span class="pre">screen'</span></code>, <kbd class="kbd docutils literal notranslate">Ctrl</kbd>+<kbd class="kbd docutils literal notranslate">L</kbd> by default,
+makes the screen repaint all of itself on the next draw.
+Any other returned key goes to <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.unhandled_input" title="urwid.MainLoop.unhandled_input"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.unhandled_input()</span></code></a>.</p></li>
+<li><p>A mouse event goes to the topmost widget whether or not it is selectable, as <a class="reference internal" href="#mouse-routing"><span class="std std-ref">Where Mouse Events Go</span></a> describes.
+An event that no widget handled goes to <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.unhandled_input" title="urwid.MainLoop.unhandled_input"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.unhandled_input()</span></code></a> as its tuple.</p></li>
+<li><p>A <code class="docutils literal notranslate"><span class="pre">'window</span> <span class="pre">resize'</span></code> goes to no widget and not to <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.unhandled_input" title="urwid.MainLoop.unhandled_input"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.unhandled_input()</span></code></a>.</p></li>
+</ul>
+<p>An <code class="docutils literal notranslate"><span class="pre">unhandled_input</span></code> function therefore receives the mouse event tuples and the special keys that no widget used,
+such as <code class="docutils literal notranslate"><span class="pre">'focus</span> <span class="pre">in'</span></code> and <code class="docutils literal notranslate"><span class="pre">'begin</span> <span class="pre">paste'</span></code> (see <a class="reference internal" href="#paste-and-focus"><span class="std std-ref">Bracketed Paste and Focus Reports</span></a>), along with the keys the user typed.
+It returns <code class="docutils literal notranslate"><span class="pre">True</span></code> for the input it handled, and ignores the rest.</p>
+</section>
 <section id="keyboard-input">
 <span id="id2"></span><h2>Keyboard Input<a class="headerlink" href="#keyboard-input" title="Link to this heading">¶</a></h2>
-<p>Not all keystrokes are sent by a user’s terminal to the program, and which keys
-are sent varies from terminal to terminal, but Urwid will report any keys that
-are sent.</p>
+<p>A user’s terminal does not send every keystroke to the program, and which keys it sends varies from terminal to
+terminal.
+Urwid reports every key that is sent.</p>
 <table class="docutils align-default">
 <thead>
 <tr class="row-odd"><th class="head"><p>Key pressed</p></th>
@@ -108,16 +130,17 @@ are sent.</p>
 </tr>
 </tbody>
 </table>
-<p>A control sequence that Urwid does not recognise is returned as a single key
-holding the characters after <code class="docutils literal notranslate"><span class="pre">ESC</span> <span class="pre">[</span></code>, so that its characters are not received
-as typed text: <code class="docutils literal notranslate"><span class="pre">ESC</span> <span class="pre">[</span> <span class="pre">1;2X</span></code> returns <code class="docutils literal notranslate"><span class="pre">'&lt;csi</span> <span class="pre">1;2X&gt;'</span></code>.</p>
-<p>Non-ASCII characters are returned as strings, whatever the
-<a class="reference internal" href="encodings.html#text-encodings"><span class="std std-ref">text encoding</span></a>: input in a non-UTF-8 encoding is
-decoded with that encoding. A byte that is not a character of a non-UTF-8
-encoding is returned as the Latin-1 character with the same value. A byte that
-is not valid UTF-8 is returned as its value in angle brackets, such as
-<code class="docutils literal notranslate"><span class="pre">'&lt;255&gt;'</span></code>, and so is a C1 control character, U+0080 to U+009F, in any
-encoding, such as <code class="docutils literal notranslate"><span class="pre">'&lt;155&gt;'</span></code>, so that it is not received as typed text.</p>
+<p>A control sequence that Urwid does not recognize is returned as a single key holding the characters after
+<code class="docutils literal notranslate"><span class="pre">ESC</span> <span class="pre">[</span></code>, so that its characters are not received as typed text.
+For example, <code class="docutils literal notranslate"><span class="pre">ESC</span> <span class="pre">[</span> <span class="pre">1;2X</span></code> returns <code class="docutils literal notranslate"><span class="pre">'&lt;csi</span> <span class="pre">1;2X&gt;'</span></code>.</p>
+<p>Non-ASCII characters are returned as strings, whatever the <a class="reference internal" href="encodings.html#text-encodings"><span class="std std-ref">text encoding</span></a>.
+Input in a non-UTF-8 encoding is decoded with that encoding.
+A byte that is not a character of a non-UTF-8 encoding is returned as the Latin-1 character with the same value.
+These are returned as their value in angle brackets, so that they are not received as typed text:</p>
+<ul class="simple">
+<li><p>A byte that is not valid UTF-8, such as <code class="docutils literal notranslate"><span class="pre">'&lt;255&gt;'</span></code>.</p></li>
+<li><p>A C1 control character, U+0080 to U+009F, in any encoding, such as <code class="docutils literal notranslate"><span class="pre">'&lt;155&gt;'</span></code>.</p></li>
+</ul>
 <table class="docutils align-default">
 <thead>
 <tr class="row-odd"><th class="head"><p>Key pressed</p></th>
@@ -136,6 +159,32 @@ encoding, such as <code class="docutils literal notranslate"><span class="pre">'
 </tr>
 </tbody>
 </table>
+<section id="modifier-keys">
+<span id="modifier-key-names"></span><h3>Modifier Keys<a class="headerlink" href="#modifier-keys" title="Link to this heading">¶</a></h3>
+<p>A key pressed with modifiers is named by the key’s name after one word per modifier, separated by spaces.
+The modifier words always come in this order, whatever order the user pressed the modifiers in:</p>
+<ol class="arabic simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">shift</span></code></p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">meta</span></code></p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">ctrl</span></code></p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">super</span></code></p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">hyper</span></code></p></li>
+</ol>
+<p><code class="docutils literal notranslate"><span class="pre">meta</span></code> stands for both the Alt key and the Meta key.
+In the legacy encodings a terminal sends Alt with a key as <code class="docutils literal notranslate"><span class="pre">ESC</span></code> followed by the key.
+The kitty keyboard protocol reports Alt and Meta as separate modifiers, but Urwid names both <code class="docutils literal notranslate"><span class="pre">meta</span></code> there too,
+so an application cannot tell them apart.
+<code class="docutils literal notranslate"><span class="pre">super</span></code> and <code class="docutils literal notranslate"><span class="pre">hyper</span></code> arrive only with the kitty keyboard protocol, as <a class="reference internal" href="#extended-keys"><span class="std std-ref">Extended Keys</span></a> describes.</p>
+<p>Examples of composed names:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">'meta</span> <span class="pre">x'</span></code> for <kbd class="kbd docutils literal notranslate">Alt</kbd>+<kbd class="kbd docutils literal notranslate">X</kbd>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">'meta</span> <span class="pre">ctrl</span> <span class="pre">a'</span></code> for <kbd class="kbd docutils literal notranslate">Ctrl</kbd>+<kbd class="kbd docutils literal notranslate">Alt</kbd>+<kbd class="kbd docutils literal notranslate">A</kbd>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">'shift</span> <span class="pre">meta</span> <span class="pre">home'</span></code> for <kbd class="kbd docutils literal notranslate">Shift</kbd>+<kbd class="kbd docutils literal notranslate">Alt</kbd>+<kbd class="kbd docutils literal notranslate">Home</kbd>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">'shift</span> <span class="pre">meta</span> <span class="pre">ctrl</span> <span class="pre">up'</span></code> for <kbd class="kbd docutils literal notranslate">Ctrl</kbd>+<kbd class="kbd docutils literal notranslate">Alt</kbd>+<kbd class="kbd docutils literal notranslate">Shift</kbd>+<kbd class="kbd docutils literal notranslate">Up</kbd>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">'ctrl</span> <span class="pre">super</span> <span class="pre">a'</span></code> for <kbd class="kbd docutils literal notranslate">Super</kbd>+<kbd class="kbd docutils literal notranslate">Ctrl</kbd>+<kbd class="kbd docutils literal notranslate">A</kbd> with the kitty keyboard protocol.</p></li>
+</ul>
+<p>An application that compares keys writes the modifier words in this order, since <code class="docutils literal notranslate"><span class="pre">'ctrl</span> <span class="pre">meta</span> <span class="pre">a'</span></code> never arrives.</p>
+</section>
 <section id="extended-keys">
 <span id="id3"></span><h3>Extended Keys<a class="headerlink" href="#extended-keys" title="Link to this heading">¶</a></h3>
 <p>In the legacy encodings several keys send the same bytes: CTRL+I is TAB,
@@ -147,10 +196,11 @@ this on when it is created with <code class="docutils literal notranslate"><span
 </pre></div>
 </div>
 <p>The screen then asks the terminal for both protocols and turns on the one the
-terminal answers for, preferring the kitty keyboard protocol. It does not wait
-for the answer: keys typed before it arrives are reported as before. The state
-the terminal had is restored when the screen stops. Which protocols the terminal
-supports is kept in <code class="docutils literal notranslate"><span class="pre">screen.modes.kitty_keyboard</span></code> and
+terminal answers for, preferring the kitty keyboard protocol.
+It does not wait for the answer.
+Keys typed before the answer arrives are reported as they are without either protocol.
+The state the terminal had is restored when the screen stops.
+Which protocols the terminal supports is kept in <code class="docutils literal notranslate"><span class="pre">screen.modes.kitty_keyboard</span></code> and
 <code class="docutils literal notranslate"><span class="pre">screen.modes.modify_other_keys</span></code>.</p>
 <table class="docutils align-default">
 <thead>
@@ -200,35 +250,19 @@ encodings name it. The kitty keyboard protocol also reports the <em>super</em> a
 arrives without the short wait an escape sequence needs.</p>
 <div class="admonition note">
 <p class="admonition-title">Note</p>
-<p>With either protocol on, the terminal sends CTRL+C, CTRL+Z and CTRL+\ as
-<code class="docutils literal notranslate"><span class="pre">'ctrl</span> <span class="pre">c'</span></code>, <code class="docutils literal notranslate"><span class="pre">'ctrl</span> <span class="pre">z'</span></code> and <code class="docutils literal notranslate"><span class="pre">'ctrl</span> <span class="pre">\'</span></code> keys, so they no longer raise
-<code class="docutils literal notranslate"><span class="pre">SIGINT</span></code>, suspend the program or raise <code class="docutils literal notranslate"><span class="pre">SIGQUIT</span></code>. An application that
-turns on extended keys handles these keys itself.</p>
+<p>With either protocol on, the terminal sends CTRL+C, CTRL+Z and CTRL+\ as <code class="docutils literal notranslate"><span class="pre">'ctrl</span> <span class="pre">c'</span></code>, <code class="docutils literal notranslate"><span class="pre">'ctrl</span> <span class="pre">z'</span></code> and
+<code class="docutils literal notranslate"><span class="pre">'ctrl</span> <span class="pre">\'</span></code> keys, so they do not raise <code class="docutils literal notranslate"><span class="pre">SIGINT</span></code>, suspend the program or raise <code class="docutils literal notranslate"><span class="pre">SIGQUIT</span></code>.
+An application that turns on extended keys handles these keys itself.
+For <code class="docutils literal notranslate"><span class="pre">'ctrl</span> <span class="pre">z'</span></code> it calls the raw screen’s <code class="docutils literal notranslate"><span class="pre">request_suspend()</span></code>, as <a class="reference internal" href="displaymodules.html#suspend-off-main-thread"><span class="std std-ref">Suspend Off the Main Thread</span></a> describes.</p>
 </div>
-<p>A <a class="reference internal" href="../reference/widget.html#urwid.Terminal" title="urwid.Terminal"><code class="xref py py-class docutils literal notranslate"><span class="pre">Terminal</span></code></a> widget implements the kitty keyboard protocol for its child.
-The child can query, push, pop and set the protocol’s flags, and the main and
-the alternate screen each keep their own stack of them. While the child has
-<em>disambiguate escape codes</em> or <em>report all keys as escape codes</em> set, the
-Terminal sends keys as the protocol reports them, so <code class="docutils literal notranslate"><span class="pre">'ctrl</span> <span class="pre">enter'</span></code> and
-<code class="docutils literal notranslate"><span class="pre">'super</span> <span class="pre">a'</span></code> reach the child as they were pressed. With <em>report alternate keys</em>
-an upper case letter carries its shifted key, and with <em>report associated text</em>
-a key that types text carries that text. urwid reports key presses only, so the
-child gets no repeat or release events even with <em>report event types</em> set. The
-keypad keys are sent as the main keys, which urwid names them as, and pasted
-text is sent as text.</p>
-<p>Without these flags, the Terminal passes ENTER, TAB, BACKSPACE and ESC with
-modifiers, and CTRL with SPACE, /, ? or ~, to its child as a legacy terminal
-sends them under the <code class="docutils literal notranslate"><span class="pre">linux</span></code> terminal type, also for <code class="docutils literal notranslate"><span class="pre">xterm-256color</span></code>
-except for Shift+TAB, which is sent as <code class="docutils literal notranslate"><span class="pre">CSI</span> <span class="pre">Z</span></code>, so <code class="docutils literal notranslate"><span class="pre">'ctrl</span> <span class="pre">enter'</span></code> arrives as
-ENTER. It returns the other new keys, such as <code class="docutils literal notranslate"><span class="pre">'super</span> <span class="pre">a'</span></code>.</p>
+<p>The keys a <a class="reference internal" href="../reference/widget.html#urwid.Terminal" title="urwid.Terminal"><code class="xref py py-class docutils literal notranslate"><span class="pre">Terminal</span></code></a> widget sends to its child are described in <a class="reference internal" href="terminal.html#terminal-keys"><span class="std std-ref">Keys Sent to the Child</span></a>.</p>
 </section>
 <section id="flow-control-keys">
 <span id="id4"></span><h3>Flow Control Keys<a class="headerlink" href="#flow-control-keys" title="Link to this heading">¶</a></h3>
-<p>By default the tty treats CTRL+S and CTRL+Q as XOFF and XON: CTRL+S stops the
-terminal output until CTRL+Q resumes it, and the application never receives
-either key. To receive them as <code class="docutils literal notranslate"><span class="pre">'ctrl</span> <span class="pre">s'</span></code> and <code class="docutils literal notranslate"><span class="pre">'ctrl</span> <span class="pre">q'</span></code>, unmap them from
-flow control with the screen’s <code class="docutils literal notranslate"><span class="pre">tty_signal_keys()</span></code> method before the
-main loop starts, and put the old settings back once it ends:</p>
+<p>By default the tty treats CTRL+S and CTRL+Q as XOFF and XON.
+CTRL+S stops the terminal output until CTRL+Q resumes it, and the application never receives either key.
+To receive them as <code class="docutils literal notranslate"><span class="pre">'ctrl</span> <span class="pre">s'</span></code> and <code class="docutils literal notranslate"><span class="pre">'ctrl</span> <span class="pre">q'</span></code>, unmap them from flow control with the screen’s
+<code class="docutils literal notranslate"><span class="pre">tty_signal_keys()</span></code> method before the main loop starts, and put the old settings back once it ends:</p>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">screen</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">display</span><span class="o">.</span><span class="n">raw</span><span class="o">.</span><span class="n">Screen</span><span class="p">()</span>
 <span class="n">loop</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">MainLoop</span><span class="p">(</span><span class="n">widget</span><span class="p">,</span> <span class="n">screen</span><span class="o">=</span><span class="n">screen</span><span class="p">)</span>
 <span class="n">old_keys</span> <span class="o">=</span> <span class="n">screen</span><span class="o">.</span><span class="n">tty_signal_keys</span><span class="p">(</span><span class="n">start</span><span class="o">=</span><span class="s2">"undefined"</span><span class="p">,</span> <span class="n">stop</span><span class="o">=</span><span class="s2">"undefined"</span><span class="p">)</span>
@@ -239,16 +273,222 @@ main loop starts, and put the old settings back once it ends:</p>
         <span class="n">screen</span><span class="o">.</span><span class="n">tty_signal_keys</span><span class="p">(</span><span class="o">*</span><span class="n">old_keys</span><span class="p">)</span>
 </pre></div>
 </div>
-<p>CTRL+V, CTRL+O and CTRL+Y need no such call: the raw and curses displays
-turn the <code class="docutils literal notranslate"><span class="pre">IEXTEN</span></code> line discipline extensions off themselves, as the
+<p>CTRL+V, CTRL+O and CTRL+Y need no such call.
+The raw and curses displays turn the <code class="docutils literal notranslate"><span class="pre">IEXTEN</span></code> line discipline extensions off themselves, as the
 <a class="reference internal" href="../reference/display_modules.html#urwid.display.raw.Screen" title="urwid.display.raw.Screen"><code class="xref py py-class docutils literal notranslate"><span class="pre">Screen</span></code></a> documentation describes.</p>
 <p>The screen does not undo the change when it stops, which is what the
 <code class="docutils literal notranslate"><span class="pre">finally</span></code> block is for. A shell such as bash puts its own tty settings back
 when CTRL+Z suspends the program, so after a resume CTRL+S and CTRL+Q are flow
-control again.
+control again, unless the keys were set with <code class="docutils literal notranslate"><span class="pre">keep=True</span></code>: the screen then sets
+them again each time it starts, the restart after a resume included, until a call
+with <code class="docutils literal notranslate"><span class="pre">keep=False</span></code> sets the keys it names and stops keeping them.
+A change made while the screen runs is undone by its stop, since each start saves
+the keys the terminal has then.
 <code class="docutils literal notranslate"><span class="pre">tty_signal_keys()</span></code> returns <code class="docutils literal notranslate"><span class="pre">None</span></code> when the input is not a tty. Passing
 <code class="docutils literal notranslate"><span class="pre">intr</span></code>, <code class="docutils literal notranslate"><span class="pre">quit</span></code> and <code class="docutils literal notranslate"><span class="pre">susp</span></code> as <code class="docutils literal notranslate"><span class="pre">&quot;undefined&quot;</span></code> too stops CTRL+C, CTRL+\
 and CTRL+Z from raising signals, as <code class="docutils literal notranslate"><span class="pre">examples/input_test.py</span></code> does.</p>
+</section>
+<section id="bracketed-paste-and-focus-reports">
+<span id="paste-and-focus"></span><h3>Bracketed Paste and Focus Reports<a class="headerlink" href="#bracketed-paste-and-focus-reports" title="Link to this heading">¶</a></h3>
+<p>The raw display turns on two terminal modes by default:</p>
+<ul class="simple">
+<li><p>Bracketed paste (DEC private mode 2004).
+The terminal sends a <code class="docutils literal notranslate"><span class="pre">'begin</span> <span class="pre">paste'</span></code> key before text the user pastes and an <code class="docutils literal notranslate"><span class="pre">'end</span> <span class="pre">paste'</span></code> key after it.
+The pasted text itself arrives as ordinary keys between them, with a line break as <code class="docutils literal notranslate"><span class="pre">'enter'</span></code>.</p></li>
+<li><p>Focus reporting (DEC private mode 1004).
+The terminal sends a <code class="docutils literal notranslate"><span class="pre">'focus</span> <span class="pre">in'</span></code> key when its window gets the keyboard focus and a <code class="docutils literal notranslate"><span class="pre">'focus</span> <span class="pre">out'</span></code> key when
+the window loses it.</p></li>
+</ul>
+<p>With the default <code class="docutils literal notranslate"><span class="pre">bracketed_paste_mode=None</span></code> and <code class="docutils literal notranslate"><span class="pre">focus_reporting=None</span></code>, the screen asks the terminal with a
+DECRQM query whether it supports each mode, and turns the mode on when the terminal answers that it does.
+It does not wait for the answer.
+A terminal that does not answer never sends these keys.
+The screen turns both modes off when it stops.
+The curses display does not turn on either mode.
+The WebSocket display reports focus changes of the browser window with <code class="docutils literal notranslate"><span class="pre">focus_reporting=True</span></code>,
+see <a class="reference internal" href="displaymodules.html#websocket-display"><span class="std std-ref">WebSocket Display Module display.websocket</span></a>.</p>
+<p>These keys reach the widgets in the focus chain like any other key.
+Of the widgets that come with Urwid, only <a class="reference internal" href="../reference/widget.html#urwid.Terminal" title="urwid.Terminal"><code class="xref py py-class docutils literal notranslate"><span class="pre">Terminal</span></code></a> handles them:</p>
+<ul class="simple">
+<li><p>It sends <code class="docutils literal notranslate"><span class="pre">'focus</span> <span class="pre">in'</span></code> and <code class="docutils literal notranslate"><span class="pre">'focus</span> <span class="pre">out'</span></code> to its child program when the child turned focus reporting on,
+and returns them otherwise.</p></li>
+<li><p>It takes <code class="docutils literal notranslate"><span class="pre">'begin</span> <span class="pre">paste'</span></code> and <code class="docutils literal notranslate"><span class="pre">'end</span> <span class="pre">paste'</span></code> itself, and sends them to the child when the child turned
+bracketed paste on.</p></li>
+</ul>
+<p>Every other widget returns them, so they reach <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.unhandled_input" title="urwid.MainLoop.unhandled_input"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.unhandled_input()</span></code></a>.
+An <code class="docutils literal notranslate"><span class="pre">unhandled_input</span></code> function that acts on single characters, such as <code class="docutils literal notranslate"><span class="pre">'q'</span></code> to quit, either ignores the keys
+between <code class="docutils literal notranslate"><span class="pre">'begin</span> <span class="pre">paste'</span></code> and <code class="docutils literal notranslate"><span class="pre">'end</span> <span class="pre">paste'</span></code> or turns bracketed paste off,
+so that pasted text that no widget takes does not run its commands:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="k">class</span><span class="w"> </span><span class="nc">App</span><span class="p">:</span>
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">pasting</span> <span class="o">=</span> <span class="kc">False</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">unhandled_input</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">key</span><span class="p">):</span>
+        <span class="k">if</span> <span class="n">key</span> <span class="ow">in</span> <span class="p">{</span><span class="s2">"begin paste"</span><span class="p">,</span> <span class="s2">"end paste"</span><span class="p">}:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">pasting</span> <span class="o">=</span> <span class="n">key</span> <span class="o">==</span> <span class="s2">"begin paste"</span>
+            <span class="k">return</span> <span class="kc">True</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">pasting</span> <span class="ow">or</span> <span class="n">key</span> <span class="ow">in</span> <span class="p">{</span><span class="s2">"focus in"</span><span class="p">,</span> <span class="s2">"focus out"</span><span class="p">}:</span>
+            <span class="k">return</span> <span class="kc">True</span>
+        <span class="k">if</span> <span class="n">key</span> <span class="o">==</span> <span class="s2">"q"</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="n">urwid</span><span class="o">.</span><span class="n">ExitMainLoop</span><span class="p">()</span>
+        <span class="k">return</span> <span class="kc">False</span>
+</pre></div>
+</div>
+<p>An application can also use the keys:
+<code class="docutils literal notranslate"><span class="pre">'focus</span> <span class="pre">out'</span></code> to pause an animation, or <code class="docutils literal notranslate"><span class="pre">'begin</span> <span class="pre">paste'</span></code> and <code class="docutils literal notranslate"><span class="pre">'end</span> <span class="pre">paste'</span></code> to insert a paste as one change.</p>
+<p>To turn either mode off, or to turn it on without asking the terminal, pass <code class="docutils literal notranslate"><span class="pre">False</span></code> or <code class="docutils literal notranslate"><span class="pre">True</span></code>:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">screen</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">display</span><span class="o">.</span><span class="n">raw</span><span class="o">.</span><span class="n">Screen</span><span class="p">(</span><span class="n">bracketed_paste_mode</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">focus_reporting</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>With bracketed paste off, a paste arrives as typed keys with nothing to mark it.</p>
+</section>
+<section id="key-bindings">
+<span id="id5"></span><h3>Key Bindings<a class="headerlink" href="#key-bindings" title="Link to this heading">¶</a></h3>
+<p>The widgets that come with Urwid compare most keys through a <a class="reference internal" href="../reference/command_map.html#urwid.CommandMap" title="urwid.CommandMap"><code class="xref py py-class docutils literal notranslate"><span class="pre">CommandMap</span></code></a> rather than by name.
+A command is a string, such as <code class="docutils literal notranslate"><span class="pre">'cursor</span> <span class="pre">up'</span></code> or <code class="docutils literal notranslate"><span class="pre">'activate'</span></code>, that names what the widget does.
+A widget looks the key up in its command map and acts on the command the key maps to.
+For example, <a class="reference internal" href="../reference/widget.html#urwid.Button" title="urwid.Button"><code class="xref py py-class docutils literal notranslate"><span class="pre">Button</span></code></a> emits <code class="docutils literal notranslate"><span class="pre">'click'</span></code> for any key that maps to <code class="docutils literal notranslate"><span class="pre">'activate'</span></code>,
+which are <kbd class="kbd docutils literal notranslate">Space</kbd> and <kbd class="kbd docutils literal notranslate">Enter</kbd> by default.</p>
+<p><code class="docutils literal notranslate"><span class="pre">urwid.command_map</span></code> is one <a class="reference internal" href="../reference/command_map.html#urwid.CommandMap" title="urwid.CommandMap"><code class="xref py py-class docutils literal notranslate"><span class="pre">CommandMap</span></code></a> that every widget shares.
+<a class="reference internal" href="../reference/widget.html#urwid.Widget" title="urwid.Widget"><code class="xref py py-class docutils literal notranslate"><span class="pre">Widget</span></code></a> sets it as the class attribute <code class="docutils literal notranslate"><span class="pre">_command_map</span></code>, which the widgets look keys up in.
+The default bindings are listed in the <a class="reference internal" href="../reference/command_map.html#urwid.CommandMap" title="urwid.CommandMap"><code class="xref py py-class docutils literal notranslate"><span class="pre">CommandMap</span></code></a> reference.</p>
+<p>To change a key for the whole application, change the shared map before the main loop starts.
+Item assignment binds a key, replacing the command it had, and assigning <code class="docutils literal notranslate"><span class="pre">None</span></code> removes the key’s binding:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">urwid.command_map</span><span class="w"> </span><span class="kn">import</span> <span class="n">Command</span>
+
+<span class="n">urwid</span><span class="o">.</span><span class="n">command_map</span><span class="p">[</span><span class="s2">"ctrl f"</span><span class="p">]</span> <span class="o">=</span> <span class="n">Command</span><span class="o">.</span><span class="n">PAGE_DOWN</span>
+<span class="n">urwid</span><span class="o">.</span><span class="n">command_map</span><span class="p">[</span><span class="s2">"ctrl b"</span><span class="p">]</span> <span class="o">=</span> <span class="n">Command</span><span class="o">.</span><span class="n">PAGE_UP</span>
+<span class="n">urwid</span><span class="o">.</span><span class="n">command_map</span><span class="p">[</span><span class="s2">"esc"</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
+</pre></div>
+</div>
+<p><a class="reference internal" href="../reference/command_map.html#urwid.CommandMap.bind" title="urwid.CommandMap.bind"><code class="xref py py-meth docutils literal notranslate"><span class="pre">CommandMap.bind()</span></code></a> binds keys to a command too, but raises <code class="xref py py-exc docutils literal notranslate"><span class="pre">ValueError</span></code> for a key that is already bound
+to another command, so it does not take a key away from another command by mistake.</p>
+<p>To change a key for one widget class only, give the class its own copy of the map:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="k">class</span><span class="w"> </span><span class="nc">VimListBox</span><span class="p">(</span><span class="n">urwid</span><span class="o">.</span><span class="n">ListBox</span><span class="p">):</span>
+    <span class="n">_command_map</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">command_map</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
+    <span class="n">_command_map</span><span class="p">[</span><span class="s2">"k"</span><span class="p">]</span> <span class="o">=</span> <span class="n">Command</span><span class="o">.</span><span class="n">UP</span>
+    <span class="n">_command_map</span><span class="p">[</span><span class="s2">"j"</span><span class="p">]</span> <span class="o">=</span> <span class="n">Command</span><span class="o">.</span><span class="n">DOWN</span>
+</pre></div>
+</div>
+<p>The copy is taken when the class is defined, so later changes to the shared map do not reach it.
+The class’s own map applies to the keys that the class itself handles.
+The widgets inside a <a class="reference internal" href="../reference/widget.html#urwid.ListBox" title="urwid.ListBox"><code class="xref py py-class docutils literal notranslate"><span class="pre">ListBox</span></code></a> look keys up in their own maps, and the <a class="reference internal" href="../reference/widget.html#urwid.ListBox" title="urwid.ListBox"><code class="xref py py-class docutils literal notranslate"><span class="pre">ListBox</span></code></a> gets only the keys
+they return.</p>
+<p><a class="reference internal" href="../reference/widget.html#urwid.Edit" title="urwid.Edit"><code class="xref py py-class docutils literal notranslate"><span class="pre">Edit</span></code></a> inserts a printable character before it looks the key up,
+so a printable key such as <code class="docutils literal notranslate"><span class="pre">'j'</span></code> bound to a command still types the character while an <a class="reference internal" href="../reference/widget.html#urwid.Edit" title="urwid.Edit"><code class="xref py py-class docutils literal notranslate"><span class="pre">Edit</span></code></a> has the
+focus.
+Bind such commands to keys with <code class="docutils literal notranslate"><span class="pre">ctrl</span></code> or <code class="docutils literal notranslate"><span class="pre">meta</span></code>, or to keys that no widget in the focus chain types.</p>
+<p>An application can bind keys to its own commands and look them up in its <code class="docutils literal notranslate"><span class="pre">unhandled_input</span></code>.
+<a class="reference internal" href="../reference/command_map.html#urwid.CommandMap.keys_for" title="urwid.CommandMap.keys_for"><code class="xref py py-meth docutils literal notranslate"><span class="pre">CommandMap.keys_for()</span></code></a> returns the keys bound to a command, which a help screen or a footer can show:</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">urwid</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">cm</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">CommandMap</span><span class="p">()</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">cm</span><span class="o">.</span><span class="n">bind</span><span class="p">(</span><span class="s2">"quit"</span><span class="p">,</span> <span class="s2">"q"</span><span class="p">,</span> <span class="s2">"ctrl q"</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">cm</span><span class="p">[</span><span class="s2">"ctrl q"</span><span class="p">]</span>
+<span class="go">'quit'</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">cm</span><span class="o">.</span><span class="n">keys_for</span><span class="p">(</span><span class="s2">"quit"</span><span class="p">)</span>
+<span class="go">('q', 'ctrl q')</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">cm</span><span class="o">.</span><span class="n">keys_for</span><span class="p">(</span><span class="s2">"activate"</span><span class="p">)</span>
+<span class="go">(' ', 'enter')</span>
+</pre></div>
+</div>
+<p>The standard commands are the members of the <code class="docutils literal notranslate"><span class="pre">urwid.command_map.Command</span></code> enumeration.
+It is a string enumeration, so a member compares equal to its string.</p>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Commands</p></th>
+<th class="head"><p>Handled by</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">'cursor</span> <span class="pre">up'</span></code>, <code class="docutils literal notranslate"><span class="pre">'cursor</span> <span class="pre">down'</span></code>, <code class="docutils literal notranslate"><span class="pre">'cursor</span> <span class="pre">left'</span></code>, <code class="docutils literal notranslate"><span class="pre">'cursor</span> <span class="pre">right'</span></code>,
+<code class="docutils literal notranslate"><span class="pre">'cursor</span> <span class="pre">page</span> <span class="pre">up'</span></code>, <code class="docutils literal notranslate"><span class="pre">'cursor</span> <span class="pre">page</span> <span class="pre">down'</span></code>, <code class="docutils literal notranslate"><span class="pre">'cursor</span> <span class="pre">max</span> <span class="pre">left'</span></code>, <code class="docutils literal notranslate"><span class="pre">'cursor</span> <span class="pre">max</span> <span class="pre">right'</span></code></p></td>
+<td><p>Containers, <a class="reference internal" href="../reference/widget.html#urwid.ListBox" title="urwid.ListBox"><code class="xref py py-class docutils literal notranslate"><span class="pre">ListBox</span></code></a> and <a class="reference internal" href="../reference/widget.html#urwid.Edit" title="urwid.Edit"><code class="xref py py-class docutils literal notranslate"><span class="pre">Edit</span></code></a>.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">'activate'</span></code></p></td>
+<td><p><a class="reference internal" href="../reference/widget.html#urwid.Button" title="urwid.Button"><code class="xref py py-class docutils literal notranslate"><span class="pre">Button</span></code></a>, <a class="reference internal" href="../reference/widget.html#urwid.CheckBox" title="urwid.CheckBox"><code class="xref py py-class docutils literal notranslate"><span class="pre">CheckBox</span></code></a>, <a class="reference internal" href="../reference/widget.html#urwid.RadioButton" title="urwid.RadioButton"><code class="xref py py-class docutils literal notranslate"><span class="pre">RadioButton</span></code></a> and other controls.
+<kbd class="kbd docutils literal notranslate">Enter</kbd> in an <a class="reference internal" href="../reference/widget.html#urwid.Edit" title="urwid.Edit"><code class="xref py py-class docutils literal notranslate"><span class="pre">Edit</span></code></a> emits <code class="docutils literal notranslate"><span class="pre">'submit'</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">'menu'</span></code></p></td>
+<td><p><a class="reference internal" href="../reference/widget.html#urwid.Edit" title="urwid.Edit"><code class="xref py py-class docutils literal notranslate"><span class="pre">Edit</span></code></a>, which emits <code class="docutils literal notranslate"><span class="pre">'cancel'</span></code>.
+<a class="reference internal" href="../reference/widget.html#urwid.Overlay" title="urwid.Overlay"><code class="xref py py-class docutils literal notranslate"><span class="pre">Overlay</span></code></a>, which emits <code class="docutils literal notranslate"><span class="pre">'menu'</span></code>.
+A <a class="reference internal" href="../reference/widget.html#urwid.PopUpLauncher" title="urwid.PopUpLauncher"><code class="xref py py-class docutils literal notranslate"><span class="pre">PopUpLauncher</span></code></a> created with <code class="docutils literal notranslate"><span class="pre">close_on_menu=True</span></code>, which closes its pop-up.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">'next</span> <span class="pre">selectable'</span></code>, <code class="docutils literal notranslate"><span class="pre">'prev</span> <span class="pre">selectable'</span></code></p></td>
+<td><p>Containers created with <code class="docutils literal notranslate"><span class="pre">select_navigation=True</span></code>, see <a class="reference internal" href="containers.html#select-navigation"><span class="std std-ref">Moving the Focus with Tab</span></a>.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">'redraw</span> <span class="pre">screen'</span></code></p></td>
+<td><p><a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop" title="urwid.MainLoop"><code class="xref py py-class docutils literal notranslate"><span class="pre">MainLoop</span></code></a>.</p></td>
+</tr>
+<tr class="row-odd"><td><p>The readline editing commands, <code class="docutils literal notranslate"><span class="pre">'undo'</span></code>, <code class="docutils literal notranslate"><span class="pre">'redo'</span></code>, <code class="docutils literal notranslate"><span class="pre">'yank'</span></code>, <code class="docutils literal notranslate"><span class="pre">'complete</span> <span class="pre">next'</span></code>,
+<code class="docutils literal notranslate"><span class="pre">'complete</span> <span class="pre">previous'</span></code>, <code class="docutils literal notranslate"><span class="pre">'toggle</span> <span class="pre">overwrite'</span></code></p></td>
+<td><p><a class="reference internal" href="../reference/widget.html#urwid.Edit" title="urwid.Edit"><code class="xref py py-class docutils literal notranslate"><span class="pre">Edit</span></code></a>, see <a class="reference internal" href="../reference/command_map.html#urwid.CommandMap" title="urwid.CommandMap"><code class="xref py py-class docutils literal notranslate"><span class="pre">CommandMap</span></code></a>.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">'next</span> <span class="pre">tab'</span></code>, <code class="docutils literal notranslate"><span class="pre">'previous</span> <span class="pre">tab'</span></code></p></td>
+<td><p><a class="reference internal" href="../reference/widget.html#urwid.Tabs" title="urwid.Tabs"><code class="xref py py-class docutils literal notranslate"><span class="pre">Tabs</span></code></a>.</p></td>
+</tr>
+</tbody>
+</table>
+<p>No key is bound to the editing commands or the tab commands by default.
+An application that wants <kbd class="kbd docutils literal notranslate">insert</kbd> to switch an <a class="reference internal" href="../reference/widget.html#urwid.Edit" title="urwid.Edit"><code class="xref py py-class docutils literal notranslate"><span class="pre">Edit</span></code></a> between inserting and overwriting
+binds it with <code class="docutils literal notranslate"><span class="pre">command_map.bind(Command.TOGGLE_OVERWRITE,</span> <span class="pre">&quot;insert&quot;)</span></code>; it is left unbound
+because many applications use <kbd class="kbd docutils literal notranslate">insert</kbd> for an action of their own.
+<a class="reference internal" href="../reference/command_map.html#urwid.CommandMap.bind_readline" title="urwid.CommandMap.bind_readline"><code class="xref py py-meth docutils literal notranslate"><span class="pre">CommandMap.bind_readline()</span></code></a> binds the usual readline keys to the editing commands.</p>
+<section id="help-text-and-key-labels">
+<span id="command-descriptions"></span><h4>Help Text and Key Labels<a class="headerlink" href="#help-text-and-key-labels" title="Link to this heading">¶</a></h4>
+<p>A command can carry a description, the text a help view shows for it.
+<a class="reference internal" href="../reference/command_map.html#urwid.CommandMap.bind" title="urwid.CommandMap.bind"><code class="xref py py-meth docutils literal notranslate"><span class="pre">CommandMap.bind()</span></code></a> takes it as <code class="docutils literal notranslate"><span class="pre">description</span></code>,
+and <a class="reference internal" href="../reference/command_map.html#urwid.CommandMap.describe" title="urwid.CommandMap.describe"><code class="xref py py-meth docutils literal notranslate"><span class="pre">CommandMap.describe()</span></code></a> gives it to a command whose keys are bound elsewhere, such as a default command.
+<a class="reference internal" href="../reference/command_map.html#urwid.CommandMap.help_rows" title="urwid.CommandMap.help_rows"><code class="xref py py-meth docutils literal notranslate"><span class="pre">CommandMap.help_rows()</span></code></a> returns <code class="docutils literal notranslate"><span class="pre">(command,</span> <span class="pre">keys,</span> <span class="pre">description)</span></code> for each described command that has a key,
+in the order the descriptions were first given.
+<a class="reference internal" href="../reference/command_map.html#urwid.key_label" title="urwid.key_label"><code class="xref py py-func docutils literal notranslate"><span class="pre">key_label()</span></code></a> turns a key name into the label people write:</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">urwid.command_map</span><span class="w"> </span><span class="kn">import</span> <span class="n">Command</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">cm</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">CommandMap</span><span class="p">()</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">cm</span><span class="o">.</span><span class="n">bind</span><span class="p">(</span><span class="s2">"quit"</span><span class="p">,</span> <span class="s2">"q"</span><span class="p">,</span> <span class="s2">"ctrl q"</span><span class="p">,</span> <span class="n">description</span><span class="o">=</span><span class="s2">"Leave the program"</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">cm</span><span class="o">.</span><span class="n">describe</span><span class="p">(</span><span class="n">Command</span><span class="o">.</span><span class="n">ACTIVATE</span><span class="p">,</span> <span class="s2">"Press the button in focus"</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="k">for</span> <span class="n">command</span><span class="p">,</span> <span class="n">keys</span><span class="p">,</span> <span class="n">description</span> <span class="ow">in</span> <span class="n">cm</span><span class="o">.</span><span class="n">help_rows</span><span class="p">():</span>
+<span class="gp">... </span>    <span class="nb">print</span><span class="p">(</span><span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">urwid</span><span class="o">.</span><span class="n">key_label</span><span class="p">(</span><span class="n">key</span><span class="p">)</span> <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">keys</span><span class="p">),</span> <span class="s2">"-"</span><span class="p">,</span> <span class="n">description</span><span class="p">)</span>
+<span class="go">q, Ctrl+Q - Leave the program</span>
+<span class="go">Space, Enter - Press the button in focus</span>
+</pre></div>
+</div>
+<p>A help view built this way lists the keys bound when it is drawn, so a key the application rebinds shows correctly,
+and a command with no key is left out.
+The command is in each row so that the application can leave out rows that do not apply on the current screen.</p>
+<p>Urwid stores a description as it was given.
+It never translates, joins, compares, sorts or measures it, and it adds no text of its own to a row,
+so the application translates the help when it draws it.
+With gettext, a description is marked for the extraction tool when it is bound and translated when the help is
+drawn, as the gettext documentation describes for deferred translations:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="k">def</span><span class="w"> </span><span class="nf">N_</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Mark text for the extraction tool; it is translated when the help is drawn."""</span>
+    <span class="k">return</span> <span class="n">text</span>
+
+<span class="n">keys</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">command_map</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
+<span class="n">keys</span><span class="o">.</span><span class="n">bind</span><span class="p">(</span><span class="s2">"quit"</span><span class="p">,</span> <span class="s2">"q"</span><span class="p">,</span> <span class="s2">"ctrl q"</span><span class="p">,</span> <span class="n">description</span><span class="o">=</span><span class="n">N_</span><span class="p">(</span><span class="s2">"Leave the program"</span><span class="p">))</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">help_lines</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]:</span>
+    <span class="k">return</span> <span class="p">[</span>
+        <span class="p">(</span><span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">urwid</span><span class="o">.</span><span class="n">key_label</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="n">translate</span><span class="o">=</span><span class="n">_</span><span class="p">)</span> <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">bound</span><span class="p">),</span> <span class="n">_</span><span class="p">(</span><span class="n">description</span><span class="p">))</span>
+        <span class="k">for</span> <span class="n">_command</span><span class="p">,</span> <span class="n">bound</span><span class="p">,</span> <span class="n">description</span> <span class="ow">in</span> <span class="n">keys</span><span class="o">.</span><span class="n">help_rows</span><span class="p">()</span>
+    <span class="p">]</span>
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">xgettext</span> <span class="pre">-kN_</span></code> and <code class="docutils literal notranslate"><span class="pre">pybabel</span> <span class="pre">extract</span> <span class="pre">-k</span> <span class="pre">N_</span></code> find the descriptions marked this way.
+Another mechanism works the same way: a description can be a message key, such as <code class="docutils literal notranslate"><span class="pre">&quot;help-quit&quot;</span></code>,
+that the application looks up when it draws the row.</p>
+<p>The language can change while the program runs, for example when its first screen asks for one.
+The command map holds the untranslated text and <code class="docutils literal notranslate"><span class="pre">help_lines()</span></code> translates it each time it is called,
+so after the application installs the new catalogue the next help is drawn in the new language.
+Nothing in Urwid has to be rebuilt.</p>
+<p><a class="reference internal" href="../reference/command_map.html#urwid.key_label" title="urwid.key_label"><code class="xref py py-func docutils literal notranslate"><span class="pre">key_label()</span></code></a> passes each English label it takes from <a class="reference internal" href="../reference/command_map.html#urwid.KEY_LABELS" title="urwid.KEY_LABELS"><code class="xref py py-data docutils literal notranslate"><span class="pre">KEY_LABELS</span></code></a> (<code class="docutils literal notranslate"><span class="pre">Ctrl</span></code>, <code class="docutils literal notranslate"><span class="pre">Alt</span></code>, <code class="docutils literal notranslate"><span class="pre">Page</span> <span class="pre">Up</span></code>)
+to <code class="docutils literal notranslate"><span class="pre">translate</span></code>; letters, digits and function keys are not passed to it.
+The extraction tool does not read Urwid’s source,
+so an application that translates the key labels adds the values of <a class="reference internal" href="../reference/command_map.html#urwid.KEY_LABELS" title="urwid.KEY_LABELS"><code class="xref py py-data docutils literal notranslate"><span class="pre">KEY_LABELS</span></code></a> to its own catalogue.
+<code class="docutils literal notranslate"><span class="pre">translate</span></code> is also the place to show <kbd class="kbd docutils literal notranslate">meta</kbd> as <code class="docutils literal notranslate"><span class="pre">Meta</span></code> instead of <code class="docutils literal notranslate"><span class="pre">Alt</span></code>,
+and <code class="docutils literal notranslate"><span class="pre">joiner</span></code> sets the text between the parts, <code class="docutils literal notranslate"><span class="pre">+</span></code> by default.</p>
+<p>Lay the rows out by their width on the screen, which <code class="docutils literal notranslate"><span class="pre">urwid.calc_width()</span></code> measures, not by <code class="docutils literal notranslate"><span class="pre">len()</span></code>:
+a translation can hold wide characters.</p>
+</section>
 </section>
 </section>
 <section id="window-resize">
@@ -263,7 +503,14 @@ terminal sends the new size in the input stream itself, so the resize keeps its
 exact place among the keys. The notifications also arrive over a connection that
 carries no <code class="docutils literal notranslate"><span class="pre">SIGWINCH</span></code> and no size of the terminal device: a serial console,
 telnet, or a raw socket. On Windows the console reports every resize in its
-place among the keys without the mode.</p>
+place among the keys without the mode. A resize made while the screen was
+stopped, as while an external program used the terminal, is reported when the
+screen starts again. On a terminal, except on Windows, the start that finds
+such a resize asks for a status report (<code class="docutils literal notranslate"><span class="pre">CSI</span> <span class="pre">5</span> <span class="pre">n</span></code>), and the resize is reported
+where the reply is among the keys. Input the terminal sent before the start,
+such as a click still on its way over a slow connection, then comes before the
+resize. The reply is not passed on. Without a reply within two seconds the
+resize is reported before the next input.</p>
 <p>The screen asks the terminal whether it supports the mode, and turns the mode on
 when the terminal answers that it does. It does not wait for the answer. The raw
 display keeps the answer in <code class="docutils literal notranslate"><span class="pre">screen.modes.in_band_resize</span></code>. To skip the
@@ -277,10 +524,10 @@ again. After a notification, <code class="docutils literal notranslate"><span cl
 until the next <code class="docutils literal notranslate"><span class="pre">SIGWINCH</span></code>, which makes the size of the terminal device current
 again. The mode is turned off when the screen stops.</p>
 <p>The curses display turns the mode on only when it is created with
-<code class="docutils literal notranslate"><span class="pre">in_band_resize=True</span></code>, without asking the terminal. Use it only with a
-terminal that supports the mode: the mode stays on while ncurses suspends the
-program with CTRL+Z, so a terminal resized then sends the notifications to the
-shell.</p>
+<code class="docutils literal notranslate"><span class="pre">in_band_resize=True</span></code>, without asking the terminal.
+Use it only with a terminal that supports the mode.
+The mode stays on while ncurses suspends the program with CTRL+Z, so a terminal resized during the suspension
+sends the notifications to the shell.</p>
 <div class="admonition note">
 <p class="admonition-title">Note</p>
 <p>A program that writes its own sequence to reset the terminal after a crash
@@ -289,20 +536,44 @@ notifications to the shell.</p>
 </div>
 </section>
 <section id="mouse-input">
-<span id="id5"></span><h2>Mouse Input<a class="headerlink" href="#mouse-input" title="Link to this heading">¶</a></h2>
-<p>Mouse input is sent as a (<em>event</em>, <em>button</em>, <em>x</em>, <em>y</em>) tuple. <em>event</em> is a string
-describing the event. If the <em>SHIFT</em>, <em>ALT</em> or <em>CTRL</em> keys are held when a mouse
-event is sent then <em>event</em> may be prefixed by <code class="docutils literal notranslate"><span class="pre">'shift</span> <span class="pre">'</span></code>, <code class="docutils literal notranslate"><span class="pre">'meta</span> <span class="pre">'</span></code> or
-<code class="docutils literal notranslate"><span class="pre">'ctrl</span> <span class="pre">'</span></code>. <em>button</em> is a number, named by <a class="reference internal" href="../reference/constants.html#urwid.MouseButton" title="urwid.MouseButton"><code class="xref py py-class docutils literal notranslate"><span class="pre">MouseButton</span></code></a>. <em>x</em> and <em>y</em>
-are character coordinates starting from <code class="docutils literal notranslate"><span class="pre">(0,</span> <span class="pre">0)</span></code> at the top-left of the
-screen.</p>
-<p>Support for the right-mouse button and use of modifier keys is poor in many
-terminals and some users don’t have a middle mouse button, so these shouldn’t
-be relied on.</p>
-<p>The side buttons (8 and 9) reach the application only in some terminals:
-VTE-based terminals such as GNOME Terminal report them, Konsole does not, and
-the terminal of an IDE such as PyCharm uses them for its own navigation and
-does not pass them on. Offer another way to do what they do.</p>
+<span id="id6"></span><h2>Mouse Input<a class="headerlink" href="#mouse-input" title="Link to this heading">¶</a></h2>
+<p>Mouse input is sent as a (<em>event</em>, <em>button</em>, <em>x</em>, <em>y</em>) tuple.
+<em>event</em> is a string describing the event.
+If the <em>SHIFT</em>, <em>ALT</em> or <em>CTRL</em> keys are held when a mouse event is sent, <em>event</em> may be prefixed by
+<code class="docutils literal notranslate"><span class="pre">'shift</span> <span class="pre">'</span></code>, <code class="docutils literal notranslate"><span class="pre">'meta</span> <span class="pre">'</span></code> or <code class="docutils literal notranslate"><span class="pre">'ctrl</span> <span class="pre">'</span></code>.
+<em>button</em> is a number, named by <a class="reference internal" href="../reference/constants.html#urwid.MouseButton" title="urwid.MouseButton"><code class="xref py py-class docutils literal notranslate"><span class="pre">MouseButton</span></code></a>.
+<em>x</em> and <em>y</em> are character coordinates starting from <code class="docutils literal notranslate"><span class="pre">(0,</span> <span class="pre">0)</span></code> at the top-left of the screen.</p>
+<p>Many terminals support the right mouse button and modifier keys poorly, and some users do not have a middle mouse
+button, so an application should not rely on them.</p>
+<p>The side buttons (8 and 9) reach the application only in some terminals:</p>
+<ul class="simple">
+<li><p>VTE-based terminals such as GNOME Terminal report them.</p></li>
+<li><p>Konsole does not.</p></li>
+<li><p>The terminal of an IDE such as PyCharm uses them for its own navigation and does not pass them on.</p></li>
+</ul>
+<p>Offer another way to do what they do.</p>
+<section id="where-mouse-events-go">
+<span id="mouse-routing"></span><h3>Where Mouse Events Go<a class="headerlink" href="#where-mouse-events-go" title="Link to this heading">¶</a></h3>
+<p>A mouse event goes by its position, not by the focus:</p>
+<ul class="simple">
+<li><p><a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop" title="urwid.MainLoop"><code class="xref py py-class docutils literal notranslate"><span class="pre">MainLoop</span></code></a> passes it to the <a class="reference internal" href="../reference/widget.html#urwid.Widget.mouse_event" title="urwid.Widget.mouse_event"><code class="xref py py-meth docutils literal notranslate"><span class="pre">mouse_event()</span></code></a> method of the topmost widget,
+with <code class="docutils literal notranslate"><span class="pre">focus=True</span></code>.</p></li>
+<li><p>Each container passes it to the child under the pointer, with <em>col</em> and <em>row</em> relative to the child’s top-left
+corner.
+The child gets <code class="docutils literal notranslate"><span class="pre">focus=True</span></code> only when it is the container’s focus and the container itself got
+<code class="docutils literal notranslate"><span class="pre">focus=True</span></code>.</p></li>
+<li><p>An <a class="reference internal" href="../reference/widget.html#urwid.Overlay" title="urwid.Overlay"><code class="xref py py-class docutils literal notranslate"><span class="pre">Overlay</span></code></a> passes it only to its top widget.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">mouse_event()</span></code> returns <code class="docutils literal notranslate"><span class="pre">True</span></code> when the widget handled the event, and a container returns what its child
+returned.
+An event that the topmost widget does not handle goes to <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.unhandled_input" title="urwid.MainLoop.unhandled_input"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.unhandled_input()</span></code></a>.</p></li>
+</ul>
+<p>Handling a press does not give a widget the focus, and a widget that does not handle a press can still get it.
+The container decides the focus.
+<a class="reference internal" href="../reference/widget.html#urwid.Pile" title="urwid.Pile"><code class="xref py py-class docutils literal notranslate"><span class="pre">Pile</span></code></a>, <a class="reference internal" href="../reference/widget.html#urwid.Columns" title="urwid.Columns"><code class="xref py py-class docutils literal notranslate"><span class="pre">Columns</span></code></a>, <a class="reference internal" href="../reference/widget.html#urwid.ListBox" title="urwid.ListBox"><code class="xref py py-class docutils literal notranslate"><span class="pre">ListBox</span></code></a> and <a class="reference internal" href="../reference/widget.html#urwid.Frame" title="urwid.Frame"><code class="xref py py-class docutils literal notranslate"><span class="pre">Frame</span></code></a> move their focus to a selectable child under
+the pointer on a press of mouse button 1, before they pass the event to the child.
+A press of another button moves no focus, unless the widget asks for it, as <a class="reference internal" href="containers.html#focus-request"><span class="std std-ref">Asking for the Focus from a Mouse Event</span></a> describes.
+A widget that is not selectable never gets the focus from a click.</p>
+</section>
 <section id="mouse-press-events">
 <h3><code class="docutils literal notranslate"><span class="pre">'mouse</span> <span class="pre">press'</span></code> Events<a class="headerlink" href="#mouse-press-events" title="Link to this heading">¶</a></h3>
 <p>A mouse button was pressed.</p>
@@ -328,27 +599,27 @@ does not pass them on. Offer another way to do what they do.</p>
 </tr>
 <tr class="row-odd"><td><p>4</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">WHEEL_UP</span></code></p></td>
-<td><p>Scroll wheel up <a class="footnote-reference brackets" href="#wheel" id="id6" role="doc-noteref"><span class="fn-bracket">[</span>1<span class="fn-bracket">]</span></a></p></td>
+<td><p>Scroll wheel up <a class="footnote-reference brackets" href="#wheel" id="id7" role="doc-noteref"><span class="fn-bracket">[</span>1<span class="fn-bracket">]</span></a></p></td>
 </tr>
 <tr class="row-even"><td><p>5</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">WHEEL_DOWN</span></code></p></td>
-<td><p>Scroll wheel down <a class="footnote-reference brackets" href="#wheel" id="id7" role="doc-noteref"><span class="fn-bracket">[</span>1<span class="fn-bracket">]</span></a></p></td>
+<td><p>Scroll wheel down <a class="footnote-reference brackets" href="#wheel" id="id8" role="doc-noteref"><span class="fn-bracket">[</span>1<span class="fn-bracket">]</span></a></p></td>
 </tr>
 <tr class="row-odd"><td><p>6</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">WHEEL_LEFT</span></code></p></td>
-<td><p>Scroll wheel left <a class="footnote-reference brackets" href="#wheel" id="id8" role="doc-noteref"><span class="fn-bracket">[</span>1<span class="fn-bracket">]</span></a></p></td>
+<td><p>Scroll wheel left <a class="footnote-reference brackets" href="#wheel" id="id9" role="doc-noteref"><span class="fn-bracket">[</span>1<span class="fn-bracket">]</span></a></p></td>
 </tr>
 <tr class="row-even"><td><p>7</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">WHEEL_RIGHT</span></code></p></td>
-<td><p>Scroll wheel right <a class="footnote-reference brackets" href="#wheel" id="id9" role="doc-noteref"><span class="fn-bracket">[</span>1<span class="fn-bracket">]</span></a></p></td>
+<td><p>Scroll wheel right <a class="footnote-reference brackets" href="#wheel" id="id10" role="doc-noteref"><span class="fn-bracket">[</span>1<span class="fn-bracket">]</span></a></p></td>
 </tr>
 <tr class="row-odd"><td><p>8</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">BACK</span></code></p></td>
-<td><p>Back, the first side button <a class="footnote-reference brackets" href="#side" id="id10" role="doc-noteref"><span class="fn-bracket">[</span>2<span class="fn-bracket">]</span></a></p></td>
+<td><p>Back, the first side button <a class="footnote-reference brackets" href="#side" id="id11" role="doc-noteref"><span class="fn-bracket">[</span>2<span class="fn-bracket">]</span></a></p></td>
 </tr>
 <tr class="row-even"><td><p>9</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">FORWARD</span></code></p></td>
-<td><p>Forward, the second side button <a class="footnote-reference brackets" href="#side" id="id11" role="doc-noteref"><span class="fn-bracket">[</span>2<span class="fn-bracket">]</span></a></p></td>
+<td><p>Forward, the second side button <a class="footnote-reference brackets" href="#side" id="id12" role="doc-noteref"><span class="fn-bracket">[</span>2<span class="fn-bracket">]</span></a></p></td>
 </tr>
 </tbody>
 </table>
@@ -358,7 +629,7 @@ does not pass them on. Offer another way to do what they do.</p>
 <ul class="simple">
 <li><p>the raw screen (<a class="reference internal" href="../reference/display_modules.html#module-urwid.display.raw" title="urwid.display.raw"><code class="xref py py-mod docutils literal notranslate"><span class="pre">urwid.display.raw</span></code></a>) decodes 1 to 11 from the
 terminal’s mouse reports;</p></li>
-<li><p>the curses screen delivers 1 to 5, the buttons Python’s <code class="xref py py-mod docutils literal notranslate"><span class="pre">curses</span></code>
+<li><p>the curses screen delivers 1 to 5, the buttons Python’s <code class="docutils literal notranslate"><span class="pre">curses</span></code>
 defines;</p></li>
 <li><p>GPM, the Linux console mouse, delivers 1 to 3 to the raw screen when the
 screen reads from a Linux virtual console and <code class="docutils literal notranslate"><span class="pre">TERM</span></code> names it:</p>
@@ -406,23 +677,25 @@ section of <a class="reference external" href="https://invisible-island.net/xter
 alternate scroll mode (DEC private mode 1007) sends the wheel on the
 alternate screen as <code class="docutils literal notranslate"><span class="pre">'up'</span></code> and <code class="docutils literal notranslate"><span class="pre">'down'</span></code> keys, so a list box still scrolls
 with it. Many terminals turn the mode on themselves, and the raw screen leaves
-it as it is. To choose it, pass <code class="docutils literal notranslate"><span class="pre">alternate_scroll</span></code>; the screen sets the mode
-when it starts and sets back the state the terminal reported when it stops, or
-leaves it as set when the terminal reported none:</p>
+it as it is.
+To choose the mode, pass <code class="docutils literal notranslate"><span class="pre">alternate_scroll</span></code>.
+The screen sets the mode when it starts.
+When it stops, it sets back the state the terminal reported, or leaves the mode as set when the terminal reported
+none:</p>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">screen</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">display</span><span class="o">.</span><span class="n">raw</span><span class="o">.</span><span class="n">Screen</span><span class="p">(</span><span class="n">alternate_scroll</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 </pre></div>
 </div>
 <aside class="footnote-list brackets">
 <aside class="footnote brackets" id="wheel" role="doc-footnote">
 <span class="label"><span class="fn-bracket">[</span>1<span class="fn-bracket">]</span></span>
-<span class="backrefs">(<a role="doc-backlink" href="#id6">1</a>,<a role="doc-backlink" href="#id7">2</a>,<a role="doc-backlink" href="#id8">3</a>,<a role="doc-backlink" href="#id9">4</a>)</span>
+<span class="backrefs">(<a role="doc-backlink" href="#id7">1</a>,<a role="doc-backlink" href="#id8">2</a>,<a role="doc-backlink" href="#id9">3</a>,<a role="doc-backlink" href="#id10">4</a>)</span>
 <p>A terminal sends no release event for the wheel. The curses screen
 may send a release of 4 or 5, and the FreeBSD console sends releases of
 button 0.</p>
 </aside>
 <aside class="footnote brackets" id="side" role="doc-footnote">
 <span class="label"><span class="fn-bracket">[</span>2<span class="fn-bracket">]</span></span>
-<span class="backrefs">(<a role="doc-backlink" href="#id10">1</a>,<a role="doc-backlink" href="#id11">2</a>)</span>
+<span class="backrefs">(<a role="doc-backlink" href="#id11">1</a>,<a role="doc-backlink" href="#id12">2</a>)</span>
 <p>The conventional meaning of buttons 8 and 9 under X11 and libinput,
 which a user’s device mapping can change.</p>
 </aside>
@@ -438,10 +711,58 @@ button was released, and <em>button</em> is then 0, <a class="reference internal
 </section>
 <section id="mouse-drag-events">
 <h3><code class="docutils literal notranslate"><span class="pre">'mouse</span> <span class="pre">drag'</span></code> Events<a class="headerlink" href="#mouse-drag-events" title="Link to this heading">¶</a></h3>
-<p>In the rare event that your user is using a terminal that can send these events
-you can use them to track their mouse dragging from one character cell to the
-next across the screen. Be aware that you might see <em>x</em> and/or <em>y</em> coordinates
-one position off the screen if the user drags their mouse to the edge.</p>
+<p>Few terminals send these events.
+Where the user’s terminal does, they track the mouse being dragged from one character cell to the next across the
+screen.
+The <em>x</em> or <em>y</em> coordinate, or both, can be one position off the screen when the user drags the mouse to the edge.</p>
+<p>A drag and its release go to the widget under the pointer, not to the one the
+press went to, so a widget that follows a drag does not see a release over
+another widget. A widget that has to know when its drag ends calls
+<a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.subscribe_mouse_release" title="urwid.MainLoop.subscribe_mouse_release"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.subscribe_mouse_release()</span></code></a> from its <code class="docutils literal notranslate"><span class="pre">mouse_event</span></code> for the
+press. The callback is called once: after the release is dispatched, before the
+next press when the terminal did not report the release, or with <code class="docutils literal notranslate"><span class="pre">None</span></code> when
+the loop stops or is paused. The widget tells a release over itself from one
+elsewhere by whether its own <code class="docutils literal notranslate"><span class="pre">mouse_event</span></code> received it.
+Only a press or a release of the button that started the drag ends it, so a click of another button or a wheel
+step does not.
+A release of button 0 ends every drag, since it does not say which button was released.
+In X10 mouse reports, such a release includes the release of a second button.
+On the FreeBSD console, it includes the release sent after a wheel step.</p>
+<p>An <a class="reference internal" href="../reference/widget.html#urwid.Edit" title="urwid.Edit"><code class="xref py py-class docutils literal notranslate"><span class="pre">Edit</span></code></a> ignores a drag or a release that comes without a press of
+button 1 on it, so a press made over another widget does not move its cursor.
+The curses screen receives no drag reports from a terminal, only the press and
+the release. <a class="reference internal" href="../reference/widget.html#urwid.Edit" title="urwid.Edit"><code class="xref py py-class docutils literal notranslate"><span class="pre">Edit</span></code></a> with <code class="docutils literal notranslate"><span class="pre">allow_select=True</span></code> selects from the press
+and the release alone in that case.</p>
+</section>
+<section id="mouse-position-in-pixels">
+<span id="mouse-pixels"></span><h3>Mouse Position in Pixels<a class="headerlink" href="#mouse-position-in-pixels" title="Link to this heading">¶</a></h3>
+<p>Some terminals can report the mouse position in pixels instead of character cells (DEC private mode 1016).
+xterm and kitty do; VTE-based terminals, Konsole, Alacritty and urxvt do not.
+The raw display uses the mode when it is created with <code class="docutils literal notranslate"><span class="pre">mouse_pixels=True</span></code>:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">screen</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">display</span><span class="o">.</span><span class="n">raw</span><span class="o">.</span><span class="n">Screen</span><span class="p">(</span><span class="n">mouse_pixels</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>The screen asks the terminal whether it supports the mode, and turns it on with mouse tracking where it does.
+It needs the size of a character cell in pixels to turn the positions back into cells,
+so it keeps the mode off while <a class="reference internal" href="../reference/display_modules.html#urwid.display.raw.Screen.cell_size" title="urwid.display.raw.Screen.cell_size"><code class="xref py py-attr docutils literal notranslate"><span class="pre">cell_size</span></code></a> is <code class="docutils literal notranslate"><span class="pre">None</span></code>.
+Widgets still get cells.
+Each mouse event the terminal reports in pixels arrives as a <a class="reference internal" href="../reference/display_modules.html#urwid.display.PixelMouseEvent" title="urwid.display.PixelMouseEvent"><code class="xref py py-class docutils literal notranslate"><span class="pre">PixelMouseEvent</span></code></a>:
+the same (<em>event</em>, <em>button</em>, <em>x</em>, <em>y</em>) tuple, with a <code class="docutils literal notranslate"><span class="pre">pixel_offset</span></code> attribute that gives the position of the
+pointer inside the cell, <code class="docutils literal notranslate"><span class="pre">(0,</span> <span class="pre">0)</span></code> at its top-left corner.
+<a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.input_filter" title="urwid.MainLoop.input_filter"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.input_filter()</span></code></a> and <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.unhandled_input" title="urwid.MainLoop.unhandled_input"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.unhandled_input()</span></code></a> see it; <code class="docutils literal notranslate"><span class="pre">mouse_event()</span></code> gets the cell only.
+A mouse report the terminal sent before it turned the mode on carries a cell, and stays a plain tuple.</p>
+<p>With the mode on, xterm and kitty report a drag at each pixel, where they otherwise report it at each cell.
+xterm counts its pixels from 1, as it counts its cells, and kitty 0.45 from 0.
+The screen follows xterm, so in kitty the offset is one pixel left of and above the pointer.
+<code class="docutils literal notranslate"><span class="pre">examples/input_test.py</span> <span class="pre">--mouse-pixels</span></code> shows the offset of each such event, and its position on the screen.</p>
+<p>The WebSocket display takes the same <code class="docutils literal notranslate"><span class="pre">mouse_pixels=True</span></code>.
+The page measures the pointer itself, so every mouse event carries its offset, and the cell size is the page’s,
+see <a class="reference internal" href="displaymodules.html#websocket-display"><span class="std std-ref">WebSocket Display Module display.websocket</span></a>.</p>
+<p>The cell size comes from the size of the terminal device where it has pixels, as in xterm, kitty, Konsole,
+Alacritty and urxvt.
+Where it has none, as in VTE-based terminals and on Windows, the screen asks the terminal for the size of its text
+area in pixels (<code class="docutils literal notranslate"><span class="pre">CSI</span> <span class="pre">14</span> <span class="pre">t</span></code>) after it starts and after each resize, and divides it by the columns and rows.
+Not every terminal answers: xterm does only when its <code class="docutils literal notranslate"><span class="pre">allowWindowOps</span></code> resource allows it, and screen never does.</p>
 </section>
 </section>
 </section>
@@ -458,16 +779,25 @@ one position off the screen if the user drags their mouse to the edge.</p>
             </a></p><h3>Table of contents</h3>
     <ul><li><a href="index.html">Manual</a></li><ul>
 <li><a class="reference internal" href="#">User Input</a><ul>
+<li><a class="reference internal" href="#how-input-reaches-the-widgets">How Input Reaches the Widgets</a></li>
 <li><a class="reference internal" href="#keyboard-input">Keyboard Input</a><ul>
+<li><a class="reference internal" href="#modifier-keys">Modifier Keys</a></li>
 <li><a class="reference internal" href="#extended-keys">Extended Keys</a></li>
 <li><a class="reference internal" href="#flow-control-keys">Flow Control Keys</a></li>
+<li><a class="reference internal" href="#bracketed-paste-and-focus-reports">Bracketed Paste and Focus Reports</a></li>
+<li><a class="reference internal" href="#key-bindings">Key Bindings</a><ul>
+<li><a class="reference internal" href="#help-text-and-key-labels">Help Text and Key Labels</a></li>
+</ul>
+</li>
 </ul>
 </li>
 <li><a class="reference internal" href="#window-resize">Window Resize</a></li>
 <li><a class="reference internal" href="#mouse-input">Mouse Input</a><ul>
+<li><a class="reference internal" href="#where-mouse-events-go">Where Mouse Events Go</a></li>
 <li><a class="reference internal" href="#mouse-press-events"><code class="docutils literal notranslate"><span class="pre">'mouse</span> <span class="pre">press'</span></code> Events</a></li>
 <li><a class="reference internal" href="#mouse-release-events"><code class="docutils literal notranslate"><span class="pre">'mouse</span> <span class="pre">release'</span></code> Events</a></li>
 <li><a class="reference internal" href="#mouse-drag-events"><code class="docutils literal notranslate"><span class="pre">'mouse</span> <span class="pre">drag'</span></code> Events</a></li>
+<li><a class="reference internal" href="#mouse-position-in-pixels">Mouse Position in Pixels</a></li>
 </ul>
 </li>
 </ul>
@@ -477,8 +807,8 @@ one position off the screen if the user drags their mouse to the edge.</p>
     </ul>
   <div>
     <h4>Previous topic</h4>
-    <p class="topless"><a href="widgets.html"
-                          title="previous chapter">Widgets</a></p>
+    <p class="topless"><a href="customwidgets.html"
+                          title="previous chapter">Custom Widgets</a></p>
   </div>
   <div>
     <h4>Next topic</h4>
@@ -516,9 +846,9 @@ one position off the screen if the user drags their mouse to the edge.</p>
           <a href="textlayout.html" title="Text Layout"
              >next</a> |</li>
         <li class="right" >
-          <a href="widgets.html" title="Widgets"
+          <a href="customwidgets.html" title="Custom Widgets"
              >previous</a> |</li>
-        <li class="nav-item nav-item-0"><a href="../index.html">Urwid 5.2.1</a> &#187;</li>
+        <li class="nav-item nav-item-0"><a href="../index.html">Urwid 5.3.0</a> &#187;</li>
           <li class="nav-item nav-item-1"><a href="index.html" >Urwid Manual</a> &#187;</li>
         <li class="nav-item nav-item-this"><a href="">User Input</a></li> 
       </ul>

@@ -254,9 +254,10 @@ Signal Names
    subscribes to it itself, so that its next :meth:`~BaseScreen.draw_screen`
    redraws every row.
 
-   An entry that :meth:`BaseScreen.register_palette` removes with ``replace=True``
-   is sent with the specifications it is drawn with from then on: the terminal's
-   default colors.
+   An entry that :meth:`BaseScreen.remove_palette_entry` removes,
+   also through :meth:`BaseScreen.register_palette` with
+   ``replace=True``, is sent with the specifications it is drawn
+   with from then on: the terminal's default colors.
 
 .. data:: display.common.INPUT_DESCRIPTORS_CHANGED
    :annotation: = 'input descriptors changed'

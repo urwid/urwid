@@ -27,6 +27,18 @@ Filtering List Walkers
 
 .. autoclass:: FilteredListWalker
 
+Record List Walkers
+-------------------
+
+.. autoclass:: RecordListWalker
+
+Grouping List Walkers
+---------------------
+
+.. autoclass:: GroupedListWalker
+
+.. autoclass:: RowGroup
+
 TreeWalker and Nodes
 --------------------
 

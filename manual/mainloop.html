@@ -5,12 +5,12 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Main Loop &#8212; Urwid 5.2.1</title>
+    <title>Main Loop &#8212; Urwid 5.3.0</title>
     <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=03e43079" />
     <link rel="stylesheet" type="text/css" href="../_static/classic.css?v=65f223dd" />
     <link rel="stylesheet" type="text/css" href="../_static/urwid_theme.css?v=de5f08c4" />
     
-    <script src="../_static/documentation_options.js?v=89a6d609"></script>
+    <script src="../_static/documentation_options.js?v=5c0b1849"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     
@@ -18,7 +18,7 @@
     <link rel="index" title="Index" href="../genindex.html" />
     <link rel="search" title="Search" href="../search.html" />
     <link rel="next" title="Display Modules" href="displaymodules.html" />
-    <link rel="prev" title="Library Overview" href="overview.html" /> 
+    <link rel="prev" title="Architecture" href="architecture.html" /> 
   </head><body>
     <div class="related" role="navigation" aria-label="Related">
       <h3>Navigation</h3>
@@ -30,9 +30,9 @@
           <a href="displaymodules.html" title="Display Modules"
              accesskey="N">next</a> |</li>
         <li class="right" >
-          <a href="overview.html" title="Library Overview"
+          <a href="architecture.html" title="Architecture"
              accesskey="P">previous</a> |</li>
-        <li class="nav-item nav-item-0"><a href="../index.html">Urwid 5.2.1</a> &#187;</li>
+        <li class="nav-item nav-item-0"><a href="../index.html">Urwid 5.3.0</a> &#187;</li>
           <li class="nav-item nav-item-1"><a href="index.html" accesskey="U">Urwid Manual</a> &#187;</li>
         <li class="nav-item nav-item-this"><a href="">Main Loop</a></li> 
       </ul>
@@ -46,41 +46,130 @@
   <section id="main-loop">
 <span id="id1"></span><h1>Main Loop<a class="headerlink" href="#main-loop" title="Link to this heading">¶</a></h1>
 <p>The <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop" title="urwid.MainLoop"><code class="xref py py-class docutils literal notranslate"><span class="pre">MainLoop</span></code></a> class ties together a <a class="reference internal" href="displaymodules.html#display-modules"><span class="std std-ref">display
-module</span></a>, a set of widgets and an <a class="reference internal" href="#event-loops"><span class="std std-ref">event loop</span></a>. It handles passing input from the display module to the
-widgets, rendering the widgets and passing the rendered canvas to the display
-module to be drawn.</p>
-<p>You may filter the user’s input before it is passed to the widgets with your
-own code by using <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.input_filter" title="urwid.MainLoop.input_filter"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.input_filter()</span></code></a>, or have
-special code to handle input not handled by the widgets by using
-<a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.unhandled_input" title="urwid.MainLoop.unhandled_input"><code class="xref py py-func docutils literal notranslate"><span class="pre">MainLoop.unhandled_input()</span></code></a>.</p>
-<p>You may set alarms to create timed events using
-<a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.set_alarm_at" title="urwid.MainLoop.set_alarm_at"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.set_alarm_at()</span></code></a> or
-<a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.set_alarm_in" title="urwid.MainLoop.set_alarm_in"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.set_alarm_in()</span></code></a>. These methods automatically add
-a call to <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.draw_screen" title="urwid.MainLoop.draw_screen"><code class="xref py py-func docutils literal notranslate"><span class="pre">MainLoop.draw_screen()</span></code></a> after calling your
-callback. <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.remove_alarm" title="urwid.MainLoop.remove_alarm"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.remove_alarm()</span></code></a> may be used to remove
-alarms.</p>
-<p>When the main loop is running, any code that raises an
-<a class="reference internal" href="../reference/exceptions.html#urwid.ExitMainLoop" title="urwid.ExitMainLoop"><code class="xref py py-exc docutils literal notranslate"><span class="pre">ExitMainLoop</span></code></a> exception will cause the loop to
-exit cleanly. If any other exception reaches the main loop code, it will shut
-down the screen to avoid leaving the terminal in an unusual state then re-raise
-the exception for normal handling.</p>
-<p>Using <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop" title="urwid.MainLoop"><code class="xref py py-class docutils literal notranslate"><span class="pre">MainLoop</span></code></a> is highly recommended, but if it does
-not fit the needs of your application you may choose to use your own code
-instead. There are no dependencies on <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop" title="urwid.MainLoop"><code class="xref py py-class docutils literal notranslate"><span class="pre">MainLoop</span></code></a> in
-other parts of Urwid.</p>
+module</span></a>, a set of widgets and an <a class="reference internal" href="#event-loops"><span class="std std-ref">event loop</span></a>.
+It passes input from the display module to the widgets, renders the widgets,
+and passes the rendered canvas to the display module to be drawn.</p>
+<p>Your own code can filter the user’s input before it reaches the widgets with <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.input_filter" title="urwid.MainLoop.input_filter"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.input_filter()</span></code></a>,
+and handle the input that the widgets did not handle with <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.unhandled_input" title="urwid.MainLoop.unhandled_input"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.unhandled_input()</span></code></a>.</p>
+<p>Alarms set with <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.set_alarm_at" title="urwid.MainLoop.set_alarm_at"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.set_alarm_at()</span></code></a> or <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.set_alarm_in" title="urwid.MainLoop.set_alarm_in"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.set_alarm_in()</span></code></a> create timed events,
+and <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.remove_alarm" title="urwid.MainLoop.remove_alarm"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.remove_alarm()</span></code></a> removes them.
+The screen is drawn by <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.entering_idle" title="urwid.MainLoop.entering_idle"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.entering_idle()</span></code></a> when the event loop goes idle,
+after input, an alarm or a watched file has been handled,
+so changes made in those callbacks are shown without a call to <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.draw_screen" title="urwid.MainLoop.draw_screen"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.draw_screen()</span></code></a>.</p>
+<p>While the main loop is running, an <a class="reference internal" href="../reference/exceptions.html#urwid.ExitMainLoop" title="urwid.ExitMainLoop"><code class="xref py py-exc docutils literal notranslate"><span class="pre">ExitMainLoop</span></code></a> exception raised by any code makes the loop exit cleanly.
+An exception raised by an alarm callback, by a <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.call_from_thread" title="urwid.MainLoop.call_from_thread"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.call_from_thread()</span></code></a> call
+or by the screen resize callback is logged, and the loop goes on.
+Any other exception that reaches the main loop code, such as one raised while handling input,
+shuts down the screen to avoid leaving the terminal in an unusual state, and is then re-raised
+for normal handling.</p>
+<p>Using <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop" title="urwid.MainLoop"><code class="xref py py-class docutils literal notranslate"><span class="pre">MainLoop</span></code></a> is recommended.
+If it does not fit the needs of your application, you can use your own code instead.
+No other part of Urwid depends on <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop" title="urwid.MainLoop"><code class="xref py py-class docutils literal notranslate"><span class="pre">MainLoop</span></code></a>.</p>
 <section id="widgets-displayed">
 <h2>Widgets Displayed<a class="headerlink" href="#widgets-displayed" title="Link to this heading">¶</a></h2>
-<p>The topmost widget displayed by <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop" title="urwid.MainLoop"><code class="xref py py-class docutils literal notranslate"><span class="pre">MainLoop</span></code></a> must be
-passed as the first parameter to the constructor. If you want to change the
-topmost widget while running, you can assign a new widget to the
-<a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop" title="urwid.MainLoop"><code class="xref py py-class docutils literal notranslate"><span class="pre">MainLoop</span></code></a> object’s
-<a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.widget" title="urwid.MainLoop.widget"><code class="xref py py-attr docutils literal notranslate"><span class="pre">MainLoop.widget</span></code></a> attribute. This is useful for
-applications that have a number of different modes or views.</p>
-<p>The displayed widgets will be handling user input, so it is better to extend
-the widgets that are displayed with your application-specific input handling so
-that the application’s behaviour changes when the widgets change. If all your
-custom input handling is done from <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.unhandled_input" title="urwid.MainLoop.unhandled_input"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.unhandled_input()</span></code></a>,
-it will be difficult to extend as your application gets more complicated.</p>
+<p>The topmost widget displayed by <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop" title="urwid.MainLoop"><code class="xref py py-class docutils literal notranslate"><span class="pre">MainLoop</span></code></a> must be passed as the first parameter to the constructor.
+To change the topmost widget while the loop runs, assign a new widget to the <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.widget" title="urwid.MainLoop.widget"><code class="xref py py-attr docutils literal notranslate"><span class="pre">MainLoop.widget</span></code></a> attribute.
+This is useful for applications that have several modes or views.</p>
+<p>The displayed widgets handle user input, so put your application-specific input handling into those widgets.
+The application’s behavior then changes when the widgets change.
+If all your custom input handling is done in <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.unhandled_input" title="urwid.MainLoop.unhandled_input"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.unhandled_input()</span></code></a>,
+it becomes difficult to extend as your application grows.</p>
+</section>
+<section id="drawing-the-screen">
+<span id="id2"></span><h2>Drawing the Screen<a class="headerlink" href="#drawing-the-screen" title="Link to this heading">¶</a></h2>
+<p><a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.draw_screen" title="urwid.MainLoop.draw_screen"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.draw_screen()</span></code></a> renders the topmost widget at the screen size, in focus,
+and passes the canvas to the screen to be shown.
+It renders and paints on every call, whether or not a widget has changed.</p>
+<p><a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.entering_idle" title="urwid.MainLoop.entering_idle"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.entering_idle()</span></code></a> is the callback <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.start" title="urwid.MainLoop.start"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.start()</span></code></a> registers with the event loop.
+The event loop calls it after it has run one or more callbacks and before it waits again.
+Those callbacks are input, alarms, watched files and pipes, and <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.call_from_thread" title="urwid.MainLoop.call_from_thread"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.call_from_thread()</span></code></a> calls.
+<a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.entering_idle" title="urwid.MainLoop.entering_idle"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.entering_idle()</span></code></a> calls <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.draw_screen" title="urwid.MainLoop.draw_screen"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.draw_screen()</span></code></a> when the screen is started, and does nothing
+otherwise.
+<a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.start" title="urwid.MainLoop.start"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.start()</span></code></a> also sets an alarm for it with no delay, which draws the first screen.</p>
+<p>An application does not call <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.entering_idle" title="urwid.MainLoop.entering_idle"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.entering_idle()</span></code></a> itself.
+It calls <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.draw_screen" title="urwid.MainLoop.draw_screen"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.draw_screen()</span></code></a> in these cases:</p>
+<ul class="simple">
+<li><p>It changed widgets from code that the loop does not run as one of its callbacks, and the change has to be shown
+before that code goes on.
+When the change only has to be shown soon, <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.request_redraw" title="urwid.MainLoop.request_redraw"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.request_redraw()</span></code></a> is the better choice,
+because the requests made close together share one draw.</p></li>
+<li><p>It fed input with <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.process_input" title="urwid.MainLoop.process_input"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.process_input()</span></code></a> without running the loop, such as in a test,
+and needs the frame that input produces.</p></li>
+</ul>
+<p>Call <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.draw_screen" title="urwid.MainLoop.draw_screen"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.draw_screen()</span></code></a> only from the thread that runs the event loop.</p>
+</section>
+<section id="simulating-input">
+<span id="id3"></span><h2>Simulating Input<a class="headerlink" href="#simulating-input" title="Link to this heading">¶</a></h2>
+<p><a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.process_input" title="urwid.MainLoop.process_input"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.process_input()</span></code></a> passes a list of keys and mouse event tuples to the topmost widget,
+as if the user had typed them.
+A key that no widget handles goes to <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.unhandled_input" title="urwid.MainLoop.unhandled_input"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.unhandled_input()</span></code></a>.
+It returns <code class="docutils literal notranslate"><span class="pre">True</span></code> when a widget or <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.unhandled_input" title="urwid.MainLoop.unhandled_input"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.unhandled_input()</span></code></a> handled at least one of them, and <code class="docutils literal notranslate"><span class="pre">False</span></code>
+otherwise.
+The list does not pass through <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.input_filter" title="urwid.MainLoop.input_filter"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.input_filter()</span></code></a>, and the screen is not drawn.
+The loop does not have to be started, so a test can drive a <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop" title="urwid.MainLoop"><code class="xref py py-class docutils literal notranslate"><span class="pre">MainLoop</span></code></a> on a screen that records the frames,
+such as <a class="reference internal" href="../reference/testing.html#urwid.testing.ScriptedScreen" title="urwid.testing.ScriptedScreen"><code class="xref py py-class docutils literal notranslate"><span class="pre">ScriptedScreen</span></code></a>:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">urwid</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">urwid.testing</span><span class="w"> </span><span class="kn">import</span> <span class="n">ScriptedScreen</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">edit</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">Edit</span><span class="p">(</span><span class="s2">"&gt; "</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">loop</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">MainLoop</span><span class="p">(</span><span class="n">urwid</span><span class="o">.</span><span class="n">Filler</span><span class="p">(</span><span class="n">edit</span><span class="p">),</span> <span class="n">screen</span><span class="o">=</span><span class="n">ScriptedScreen</span><span class="p">(</span><span class="n">size</span><span class="o">=</span><span class="p">(</span><span class="mi">10</span><span class="p">,</span> <span class="mi">1</span><span class="p">)))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">loop</span><span class="o">.</span><span class="n">process_input</span><span class="p">([</span><span class="s2">"h"</span><span class="p">,</span> <span class="s2">"i"</span><span class="p">])</span>
+<span class="go">True</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">edit</span><span class="o">.</span><span class="n">edit_text</span>
+<span class="go">'hi'</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">loop</span><span class="o">.</span><span class="n">process_input</span><span class="p">([</span><span class="s2">"f1"</span><span class="p">])</span>
+<span class="go">False</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">loop</span><span class="o">.</span><span class="n">draw_screen</span><span class="p">()</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">loop</span><span class="o">.</span><span class="n">screen</span><span class="o">.</span><span class="n">last_text</span>
+<span class="go">['&gt; hi      ']</span>
+</pre></div>
+</div>
+<p>A <code class="docutils literal notranslate"><span class="pre">&quot;window</span> <span class="pre">resize&quot;</span></code> item in the list makes the keys after it be handled at the size the screen reports then.
+<a class="reference internal" href="testing.html#testing"><span class="std std-ref">Testing Widgets</span></a> describes the testing helpers.</p>
+</section>
+<section id="watching-files-and-pipes">
+<span id="watching-files"></span><h2>Watching Files and Pipes<a class="headerlink" href="#watching-files-and-pipes" title="Link to this heading">¶</a></h2>
+<p><a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.watch_file" title="urwid.MainLoop.watch_file"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.watch_file()</span></code></a> calls a function each time a file descriptor has data to read:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">handle</span> <span class="o">=</span> <span class="n">loop</span><span class="o">.</span><span class="n">watch_file</span><span class="p">(</span><span class="n">sock</span><span class="o">.</span><span class="n">fileno</span><span class="p">(),</span> <span class="n">on_data</span><span class="p">)</span>
+<span class="o">...</span>
+<span class="n">loop</span><span class="o">.</span><span class="n">remove_watch_file</span><span class="p">(</span><span class="n">handle</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>The function takes no arguments and runs on the thread that runs the event loop.
+It reads the data, because the event loop calls it again on its next pass while the descriptor stays readable.
+The screen is drawn after it returns.
+<a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.remove_watch_file" title="urwid.MainLoop.remove_watch_file"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.remove_watch_file()</span></code></a> returns <code class="docutils literal notranslate"><span class="pre">True</span></code> when the watch existed, and <code class="docutils literal notranslate"><span class="pre">False</span></code> otherwise.
+An exception the function raises is not caught by <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop" title="urwid.MainLoop"><code class="xref py py-class docutils literal notranslate"><span class="pre">MainLoop</span></code></a>, unlike one an alarm callback raises.</p>
+<p>On POSIX systems, <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.watch_pipe" title="urwid.MainLoop.watch_pipe"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.watch_pipe()</span></code></a> creates a pipe, watches its read end and returns its write end.
+A subprocess that writes to that descriptor makes the loop call the function with the bytes it read:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="k">def</span><span class="w"> </span><span class="nf">show_output</span><span class="p">(</span><span class="n">data</span><span class="p">:</span> <span class="nb">bytes</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="n">output</span><span class="o">.</span><span class="n">set_text</span><span class="p">(</span><span class="n">output</span><span class="o">.</span><span class="n">text</span> <span class="o">+</span> <span class="n">data</span><span class="o">.</span><span class="n">decode</span><span class="p">(</span><span class="n">errors</span><span class="o">=</span><span class="s2">"replace"</span><span class="p">))</span>
+
+<span class="n">write_fd</span> <span class="o">=</span> <span class="n">loop</span><span class="o">.</span><span class="n">watch_pipe</span><span class="p">(</span><span class="n">show_output</span><span class="p">)</span>
+<span class="n">process</span> <span class="o">=</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">Popen</span><span class="p">([</span><span class="s2">"make"</span><span class="p">],</span> <span class="n">stdout</span><span class="o">=</span><span class="n">write_fd</span><span class="p">,</span> <span class="n">close_fds</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="n">os</span><span class="o">.</span><span class="n">close</span><span class="p">(</span><span class="n">write_fd</span><span class="p">)</span>  <span class="c1"># the subprocess has its own copy</span>
+</pre></div>
+</div>
+<p>The function runs on the loop’s thread, and the screen is drawn after it returns.
+Each call gets at most 4096 bytes, so a long write arrives in several calls, and short writes can arrive in one.
+What the function returns or raises decides whether the watch stays:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">False</span></code> removes the watch and closes the read end.</p></li>
+<li><p>Any other value, <code class="docutils literal notranslate"><span class="pre">None</span></code> included, keeps the watch.</p></li>
+<li><p>When every write end has been closed, the function gets <code class="docutils literal notranslate"><span class="pre">b&quot;&quot;</span></code> once, and the watch is removed whatever it
+returns.</p></li>
+<li><p>An exception the function raises is not caught by <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop" title="urwid.MainLoop"><code class="xref py py-class docutils literal notranslate"><span class="pre">MainLoop</span></code></a>.
+The watch stays when the function raised on data, and is removed, with the read end closed, when it raised on
+the final <code class="docutils literal notranslate"><span class="pre">b&quot;&quot;</span></code>.</p></li>
+</ul>
+<p>The application closes the write end itself with <code class="docutils literal notranslate"><span class="pre">os.close</span></code>.
+<a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.remove_watch_pipe" title="urwid.MainLoop.remove_watch_pipe"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.remove_watch_pipe()</span></code></a> takes the write end, removes the watch and closes the read end, but not the
+write end.
+It returns <code class="docutils literal notranslate"><span class="pre">False</span></code> when there is no such watch.
+A thread hands work to the loop with <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.call_from_thread" title="urwid.MainLoop.call_from_thread"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.call_from_thread()</span></code></a> rather than with a pipe.
+On Windows, <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop" title="urwid.MainLoop"><code class="xref py py-class docutils literal notranslate"><span class="pre">MainLoop</span></code></a> has neither <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.watch_pipe" title="urwid.MainLoop.watch_pipe"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.watch_pipe()</span></code></a> nor <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.remove_watch_pipe" title="urwid.MainLoop.remove_watch_pipe"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.remove_watch_pipe()</span></code></a>.</p>
+<p>With the curses screen, watched files and pipes are checked only at certain times,
+as <a class="reference internal" href="#screens-without-event-loop-support"><span class="std std-ref">Screens Without Event Loop Support</span></a> describes.
+Some event loops also accept an <code class="docutils literal notranslate"><span class="pre">async</span> <span class="pre">def</span></code> function for a watch, as <a class="reference internal" href="#async-callbacks"><span class="std std-ref">async def Callbacks</span></a> describes.</p>
 </section>
 <section id="reacting-to-a-resize">
 <h2>Reacting to a Resize<a class="headerlink" href="#reacting-to-a-resize" title="Link to this heading">¶</a></h2>
@@ -96,15 +185,14 @@ columns to show by the width, passes <code class="docutils literal notranslate">
 <span class="n">choose_columns</span><span class="p">(</span><span class="n">loop</span><span class="o">.</span><span class="n">screen</span><span class="o">.</span><span class="n">get_cols_rows</span><span class="p">())</span>  <span class="c1"># the size it starts at</span>
 </pre></div>
 </div>
-<p>Dragging the edge of a terminal window resizes it many times a second, so the
-function is called once the size stopped changing for <code class="docutils literal notranslate"><span class="pre">resize_delay</span></code> seconds,
-0.1 by default, with the size reached then.
-A size that changed while <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.paused" title="urwid.MainLoop.paused"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.paused()</span></code></a> handed the terminal to another
-program is reported the same way, once the screen has been drawn before the pause.
-It runs on the loop’s thread like an alarm callback, and the loop handles no input
-while it runs: work that takes longer, such as asking another program for its
-size, goes to a thread that hands its result back with
-<a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.call_from_thread" title="urwid.MainLoop.call_from_thread"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.call_from_thread()</span></code></a>, described below.
+<p>Dragging the edge of a terminal window resizes it many times a second,
+so the function is called once the size has stopped changing for <code class="docutils literal notranslate"><span class="pre">resize_delay</span></code> seconds, 0.1 by default,
+with the size reached then.
+A size that changed while <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.paused" title="urwid.MainLoop.paused"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.paused()</span></code></a> or <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.pause" title="urwid.MainLoop.pause"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.pause()</span></code></a> handed
+the terminal to another program is reported the same way, once the screen has been drawn before the pause.
+The function runs on the loop’s thread like an alarm callback, and the loop handles no input while it runs.
+Work that takes longer, such as asking another program for its size,
+goes to a thread that hands its result back with <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.call_from_thread" title="urwid.MainLoop.call_from_thread"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.call_from_thread()</span></code></a>, described below.
 A subclass of <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop" title="urwid.MainLoop"><code class="xref py py-class docutils literal notranslate"><span class="pre">MainLoop</span></code></a> may override <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.resized" title="urwid.MainLoop.resized"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.resized()</span></code></a> instead.</p>
 </section>
 <section id="running-another-program-in-the-terminal">
@@ -121,161 +209,34 @@ editor on a temporary file, a pager or a shell, with the
 tracking restored and the whole screen redrawn at the terminal’s current size.
 The block holds the event loop until it ends, so no input, alarm or watched file
 is handled while the other program owns the terminal.</p>
-</section>
-<section id="reaching-the-running-loop">
-<h2>Reaching the Running Loop<a class="headerlink" href="#reaching-the-running-loop" title="Link to this heading">¶</a></h2>
-<p>A widget or a callback finds the loop it runs under with
-<a class="reference internal" href="../reference/main_loop.html#urwid.get_running_loop" title="urwid.get_running_loop"><code class="xref py py-func docutils literal notranslate"><span class="pre">get_running_loop()</span></code></a>, instead of being handed the loop by the application:</p>
-<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="k">class</span><span class="w"> </span><span class="nc">Clock</span><span class="p">(</span><span class="n">urwid</span><span class="o">.</span><span class="n">Text</span><span class="p">):</span>
-    <span class="k">def</span><span class="w"> </span><span class="nf">start</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="n">urwid</span><span class="o">.</span><span class="n">get_running_loop</span><span class="p">()</span><span class="o">.</span><span class="n">set_alarm_in</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_tick</span><span class="p">)</span>
-
-    <span class="k">def</span><span class="w"> </span><span class="nf">_tick</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">loop</span><span class="p">:</span> <span class="n">urwid</span><span class="o">.</span><span class="n">MainLoop</span><span class="p">,</span> <span class="n">_data</span><span class="p">:</span> <span class="nb">object</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">set_text</span><span class="p">(</span><span class="n">time</span><span class="o">.</span><span class="n">strftime</span><span class="p">(</span><span class="s2">"%H:%M:%S"</span><span class="p">))</span>
-        <span class="n">loop</span><span class="o">.</span><span class="n">set_alarm_in</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_tick</span><span class="p">)</span>
+<p><a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.pause" title="urwid.MainLoop.pause"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.pause()</span></code></a> does the same in two calls, without holding the event loop:
+it stops the screen and returns the function that takes the terminal back.
+Alarms, watched files and <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.call_from_thread" title="urwid.MainLoop.call_from_thread"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.call_from_thread()</span></code></a> calls are served in
+between, so the terminal can go to another thread, such as a debugger, while the
+loop keeps serving its other channels. A screen that runs its own input loop, such
+as the curses display, is refused: only <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.paused" title="urwid.MainLoop.paused"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.paused()</span></code></a> can hold that loop:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">resume</span> <span class="o">=</span> <span class="n">loop</span><span class="o">.</span><span class="n">pause</span><span class="p">()</span>
+<span class="o">...</span>  <span class="c1"># another thread owns the terminal; the loop's thread goes on</span>
+<span class="n">resume</span><span class="p">()</span>  <span class="c1"># on the loop's thread, once the other thread is done</span>
 </pre></div>
 </div>
-<p><a class="reference internal" href="../reference/main_loop.html#urwid.get_running_loop" title="urwid.get_running_loop"><code class="xref py py-func docutils literal notranslate"><span class="pre">get_running_loop()</span></code></a> raises <code class="xref py py-exc docutils literal notranslate"><span class="pre">RuntimeError</span></code> when no loop is running;
-<a class="reference internal" href="../reference/main_loop.html#urwid.get_running_loop_or_none" title="urwid.get_running_loop_or_none"><code class="xref py py-func docutils literal notranslate"><span class="pre">get_running_loop_or_none()</span></code></a> returns <code class="docutils literal notranslate"><span class="pre">None</span></code> instead.</p>
-<p>A loop is the running loop:</p>
-<ul class="simple">
-<li><p>in the thread and the asyncio or Trio task that called <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.run" title="urwid.MainLoop.run"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.run()</span></code></a> or
-<a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.start" title="urwid.MainLoop.start"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.start()</span></code></a>, until <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.stop" title="urwid.MainLoop.stop"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.stop()</span></code></a>;</p></li>
-<li><p>inside every alarm, watched file, watched pipe, input and render call the loop
-makes, whichever task or context the event loop runs it in;</p></li>
-<li><p>inside <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.draw_screen" title="urwid.MainLoop.draw_screen"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.draw_screen()</span></code></a> and <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.process_input" title="urwid.MainLoop.process_input"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.process_input()</span></code></a> called
-by hand, also before the loop is started;</p></li>
-<li><p>in everything that copies one of those contexts: a task made with
-<code class="xref py py-func docutils literal notranslate"><span class="pre">asyncio.create_task()</span></code>, <code class="xref py py-func docutils literal notranslate"><span class="pre">asyncio.to_thread()</span></code>,
-<code class="xref py py-meth docutils literal notranslate"><span class="pre">contextvars.Context.run()</span></code> on a copy from <code class="xref py py-func docutils literal notranslate"><span class="pre">contextvars.copy_context()</span></code>.</p></li>
-</ul>
-<p>A thread that does not copy the context sees the loop only if its context came
-from the loop’s thread: a plain <code class="xref py py-class docutils literal notranslate"><span class="pre">threading.Thread</span></code> and a function submitted
-to an executor run in the worker thread’s own context, which is empty unless the
-interpreter gives each new thread a copy of its creator’s context.
-Capture the loop on the loop’s thread and pass it in, or submit
-<code class="docutils literal notranslate"><span class="pre">contextvars.copy_context().run(function)</span></code>.</p>
-<p>Once <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.stop" title="urwid.MainLoop.stop"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.stop()</span></code></a> ran, no context sees the loop any more, including the
-ones copied while it was running, and no context keeps it alive.
-Callbacks the loop registered on an event loop it does not own, such as its watched
-files on an asyncio loop that goes on running, still refer to it until they are removed.
-A callback the stopped loop left on an event loop it does not own sees no running
-loop either.</p>
-<p>Being able to find the loop from another thread does not make it safe to use from
-there: change widgets and the screen only from the thread running the event loop,
-and hand the work over with <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.call_from_thread" title="urwid.MainLoop.call_from_thread"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.call_from_thread()</span></code></a>, described below.
-Explicit arguments remain the way to give a loop to code that runs outside it.</p>
-</section>
-<section id="work-from-another-thread">
-<h2>Work From Another Thread<a class="headerlink" href="#work-from-another-thread" title="Link to this heading">¶</a></h2>
-<p>Widgets and the screen belong to the thread running the event loop.
-A worker thread hands its results to that thread with
-<a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.call_from_thread" title="urwid.MainLoop.call_from_thread"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.call_from_thread()</span></code></a>, which queues a call and wakes the loop:</p>
-<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="k">def</span><span class="w"> </span><span class="nf">work</span><span class="p">(</span><span class="n">loop</span><span class="p">:</span> <span class="n">urwid</span><span class="o">.</span><span class="n">MainLoop</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-    <span class="n">result</span> <span class="o">=</span> <span class="n">slow_computation</span><span class="p">()</span>
-    <span class="n">loop</span><span class="o">.</span><span class="n">call_from_thread</span><span class="p">(</span><span class="n">status</span><span class="o">.</span><span class="n">set_text</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"Result: </span><span class="si">{</span><span class="n">result</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-
-<span class="k">def</span><span class="w"> </span><span class="nf">start</span><span class="p">(</span><span class="n">_button</span><span class="p">:</span> <span class="n">urwid</span><span class="o">.</span><span class="n">Button</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-    <span class="n">threading</span><span class="o">.</span><span class="n">Thread</span><span class="p">(</span><span class="n">target</span><span class="o">=</span><span class="n">work</span><span class="p">,</span> <span class="n">args</span><span class="o">=</span><span class="p">(</span><span class="n">urwid</span><span class="o">.</span><span class="n">get_running_loop</span><span class="p">(),),</span> <span class="n">daemon</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span><span class="o">.</span><span class="n">start</span><span class="p">()</span>
-</pre></div>
-</div>
-<p>The loop is captured on the loop’s thread, in the button handler, and passed to
-the worker, because a plain thread does not see the running loop.
-The call runs on the loop’s thread like an alarm callback: the screen is redrawn
-afterwards, <a class="reference internal" href="../reference/exceptions.html#urwid.ExitMainLoop" title="urwid.ExitMainLoop"><code class="xref py py-exc docutils literal notranslate"><span class="pre">ExitMainLoop</span></code></a> raised by it stops the loop, and any other
-exception is logged.
-Calls run in the order they were made, and a call made after the loop stopped
-raises <code class="xref py py-exc docutils literal notranslate"><span class="pre">RuntimeError</span></code>.
-With a screen that has no event loop support, such as the curses screen, a call
-waits for the next input or alarm unless the loop polls: see
-<a class="reference internal" href="displaymodules.html#screens-without-event-loop-support"><span class="std std-ref">Screens Without Event Loop Support</span></a>.
-It is safe to call from a signal handler as well.</p>
-<p>A worker that produces a stream of small updates, such as the lines of a log,
-does not make one call per line: each call costs a pass of the event loop.
-It collects the lines and asks for one drain while none is pending:</p>
-<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">lines</span><span class="p">:</span> <span class="n">collections</span><span class="o">.</span><span class="n">deque</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">collections</span><span class="o">.</span><span class="n">deque</span><span class="p">(</span><span class="n">maxlen</span><span class="o">=</span><span class="mi">1000</span><span class="p">)</span>
-<span class="n">drain_pending</span> <span class="o">=</span> <span class="n">threading</span><span class="o">.</span><span class="n">Event</span><span class="p">()</span>
-
-<span class="k">def</span><span class="w"> </span><span class="nf">drain</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-    <span class="n">drain_pending</span><span class="o">.</span><span class="n">clear</span><span class="p">()</span>
-    <span class="k">while</span> <span class="n">lines</span><span class="p">:</span>
-        <span class="n">log</span><span class="o">.</span><span class="n">body</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">urwid</span><span class="o">.</span><span class="n">Text</span><span class="p">(</span><span class="n">lines</span><span class="o">.</span><span class="n">popleft</span><span class="p">()))</span>
-
-<span class="k">def</span><span class="w"> </span><span class="nf">on_line</span><span class="p">(</span><span class="n">line</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>  <span class="c1"># on the worker thread</span>
-    <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">line</span><span class="p">)</span>
-    <span class="k">if</span> <span class="ow">not</span> <span class="n">drain_pending</span><span class="o">.</span><span class="n">is_set</span><span class="p">():</span>
-        <span class="n">drain_pending</span><span class="o">.</span><span class="n">set</span><span class="p">()</span>
-        <span class="n">loop</span><span class="o">.</span><span class="n">call_from_thread</span><span class="p">(</span><span class="n">drain</span><span class="p">)</span>
-</pre></div>
-</div>
-<p><code class="docutils literal notranslate"><span class="pre">examples/thread_worker.py</span></code> shows a worker reporting its progress and its result.</p>
-<section id="log-records-from-any-thread">
-<h3>Log Records From Any Thread<a class="headerlink" href="#log-records-from-any-thread" title="Link to this heading">¶</a></h3>
-<p><a class="reference internal" href="../reference/log_handler.html#module-urwid.log_handler" title="urwid.log_handler"><code class="xref py py-mod docutils literal notranslate"><span class="pre">urwid.log_handler</span></code></a> has two <code class="xref py py-class docutils literal notranslate"><span class="pre">logging.Handler</span></code> classes that show log
-records in widgets and make that hand-over themselves.
-<a class="reference internal" href="../reference/log_handler.html#urwid.log_handler.ListWalkerHandler" title="urwid.log_handler.ListWalkerHandler"><code class="xref py py-class docutils literal notranslate"><span class="pre">ListWalkerHandler</span></code></a> appends each record as a row to a
-list walker, and <a class="reference internal" href="../reference/log_handler.html#urwid.log_handler.NotificationsHandler" title="urwid.log_handler.NotificationsHandler"><code class="xref py py-class docutils literal notranslate"><span class="pre">NotificationsHandler</span></code></a> posts it to
-<a class="reference internal" href="../reference/widget.html#urwid.Notifications" title="urwid.Notifications"><code class="xref py py-class docutils literal notranslate"><span class="pre">Notifications</span></code></a> with the record’s <a class="reference internal" href="../reference/constants.html#urwid.Severity" title="urwid.Severity"><code class="xref py py-class docutils literal notranslate"><span class="pre">Severity</span></code></a>.
-A record is formatted on the thread that logs it and shown on the loop’s thread:</p>
-<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">walker</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">SimpleFocusDequeWalker</span><span class="p">([],</span> <span class="n">maxlen</span><span class="o">=</span><span class="mi">1000</span><span class="p">,</span> <span class="n">follow_end</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-<span class="n">loop</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">MainLoop</span><span class="p">(</span><span class="n">urwid</span><span class="o">.</span><span class="n">ListBox</span><span class="p">(</span><span class="n">walker</span><span class="p">))</span>
-<span class="n">handler</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">log_handler</span><span class="o">.</span><span class="n">ListWalkerHandler</span><span class="p">(</span><span class="n">walker</span><span class="p">,</span> <span class="n">loop</span><span class="o">=</span><span class="n">loop</span><span class="p">)</span>
-<span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">()</span><span class="o">.</span><span class="n">addHandler</span><span class="p">(</span><span class="n">handler</span><span class="p">)</span>
-
-<span class="k">with</span> <span class="n">loop</span><span class="o">.</span><span class="n">start</span><span class="p">():</span>
-    <span class="n">handler</span><span class="o">.</span><span class="n">resume</span><span class="p">()</span>
-    <span class="n">loop</span><span class="o">.</span><span class="n">event_loop</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
-</pre></div>
-</div>
-<p>Records logged while the loop does not run are held, up to <code class="docutils literal notranslate"><span class="pre">max_pending</span></code>, the
-oldest dropped first.
-They are shown after <a class="reference internal" href="../reference/log_handler.html#urwid.log_handler.ListWalkerHandler.resume" title="urwid.log_handler.ListWalkerHandler.resume"><code class="xref py py-meth docutils literal notranslate"><span class="pre">resume()</span></code></a>, which
-the application calls once at the start of each run: <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.stop" title="urwid.MainLoop.stop"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.stop()</span></code></a>
-drops the call that would have shown them.
-<code class="docutils literal notranslate"><span class="pre">loop.set_alarm_in(0,</span> <span class="pre">lambda</span> <span class="pre">_loop,</span> <span class="pre">_data:</span> <span class="pre">handler.resume())</span></code> before
-<a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.run" title="urwid.MainLoop.run"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.run()</span></code></a> does the same, but an error it raises is only logged.</p>
-<p>Both handlers need <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.call_from_thread" title="urwid.MainLoop.call_from_thread"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.call_from_thread()</span></code></a>, so an event loop that can
-watch files.
-On one that cannot, such as <a class="reference internal" href="../reference/main_loop.html#urwid.AsyncioEventLoop" title="urwid.AsyncioEventLoop"><code class="xref py py-class docutils literal notranslate"><span class="pre">AsyncioEventLoop</span></code></a> on asyncio’s
-<code class="docutils literal notranslate"><span class="pre">ProactorEventLoop</span></code>, the default on Windows, <code class="docutils literal notranslate"><span class="pre">resume()</span></code> raises
-<code class="xref py py-exc docutils literal notranslate"><span class="pre">RuntimeError</span></code> and the held records are never shown.</p>
-<p>A widget callback that stops the loop, or reads the widget, calls
-<a class="reference internal" href="../reference/log_handler.html#urwid.log_handler.ListWalkerHandler.flush" title="urwid.log_handler.ListWalkerHandler.flush"><code class="xref py py-meth docutils literal notranslate"><span class="pre">flush()</span></code></a> first, so the widget shows
-every record logged before the call.
-On any other thread <code class="docutils literal notranslate"><span class="pre">flush()</span></code> does nothing.</p>
-<p><code class="docutils literal notranslate"><span class="pre">close()</span></code>, which <code class="xref py py-func docutils literal notranslate"><span class="pre">logging.shutdown()</span></code> also calls, drops the held records
-without touching the widget.</p>
-<p>Each handler rejects the records of the <code class="docutils literal notranslate"><span class="pre">urwid</span></code> logger and its children with
-its <code class="docutils literal notranslate"><span class="pre">urwid_filter</span></code>.
-urwid logs at <code class="docutils literal notranslate"><span class="pre">DEBUG</span></code> on each redraw and each alarm it sets, so a handler that
-showed those records would log again on every record it shows, without end.
-To show urwid’s own warnings, raise the handler’s level and then remove the
-filter:</p>
-<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">handler</span><span class="o">.</span><span class="n">setLevel</span><span class="p">(</span><span class="n">logging</span><span class="o">.</span><span class="n">INFO</span><span class="p">)</span>
-<span class="n">handler</span><span class="o">.</span><span class="n">removeFilter</span><span class="p">(</span><span class="n">handler</span><span class="o">.</span><span class="n">urwid_filter</span><span class="p">)</span>
-</pre></div>
-</div>
-</section>
 </section>
 <section id="event-loops">
-<span id="id2"></span><h2>Event Loops<a class="headerlink" href="#event-loops" title="Link to this heading">¶</a></h2>
-<p>Urwid’s event loop classes handle waiting for things for the
-<a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop" title="urwid.MainLoop"><code class="xref py py-class docutils literal notranslate"><span class="pre">MainLoop</span></code></a>. The different event loops allow you to
-integrate with <a class="reference external" href="https://docs.python.org/3/library/asyncio.html">Asyncio</a>, <a class="reference external" href="https://trio.readthedocs.io/">Trio</a>, <a class="reference external" href="http://twistedmatrix.com/trac/">Twisted</a>, <a class="reference external" href="http://developer.gnome.org/glib/stable/">Glib</a>, <a class="reference external" href="http://www.tornadoweb.org/">Tornado</a>, <a class="reference external" href="https://pyzmq.readthedocs.io/en/latest/">ZMQ</a> libraries,
-or use a simple <code class="docutils literal notranslate"><span class="pre">selectors</span></code>-based loop.
-Event loop classes abstract the particulars of waiting for input and
-calling functions as a result of timeouts.</p>
+<span id="id4"></span><h2>Event Loops<a class="headerlink" href="#event-loops" title="Link to this heading">¶</a></h2>
+<p>Urwid’s event loop classes do the waiting for <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop" title="urwid.MainLoop"><code class="xref py py-class docutils literal notranslate"><span class="pre">MainLoop</span></code></a>.
+With the different event loops, an application can integrate with the <a class="reference external" href="https://docs.python.org/3/library/asyncio.html">Asyncio</a>, <a class="reference external" href="https://trio.readthedocs.io/">Trio</a>, <a class="reference external" href="https://twisted.org/">Twisted</a>, <a class="reference external" href="https://docs.gtk.org/glib/">Glib</a>, <a class="reference external" href="https://www.tornadoweb.org/">Tornado</a>
+and <a class="reference external" href="https://pyzmq.readthedocs.io/en/latest/">ZMQ</a> libraries, or use a simple <code class="docutils literal notranslate"><span class="pre">selectors</span></code>-based loop.
+The event loop classes hide the details of waiting for input and of calling functions when a timeout expires.</p>
 <p>You will typically only have a single event loop in your application, even if
 you have more than one <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop" title="urwid.MainLoop"><code class="xref py py-class docutils literal notranslate"><span class="pre">MainLoop</span></code></a> running.</p>
-<p>You can add your own files to watch to your event loop, with the
-<a class="reference internal" href="../reference/main_loop.html#urwid.SelectEventLoop.watch_file" title="urwid.SelectEventLoop.watch_file"><code class="xref py py-meth docutils literal notranslate"><span class="pre">watch_file()</span></code></a> method.
-Using this interface gives you the special handling
-of <a class="reference internal" href="../reference/exceptions.html#urwid.ExitMainLoop" title="urwid.ExitMainLoop"><code class="xref py py-exc docutils literal notranslate"><span class="pre">ExitMainLoop</span></code></a> and other exceptions when using <a class="reference external" href="http://developer.gnome.org/glib/stable/">Glib</a>, <a class="reference external" href="http://twistedmatrix.com/trac/">Twisted</a> or
-<a class="reference external" href="http://www.tornadoweb.org/">Tornado</a> callbacks.</p>
+<p>You can add your own files for the event loop to watch with the <a class="reference internal" href="../reference/main_loop.html#urwid.SelectEventLoop.watch_file" title="urwid.SelectEventLoop.watch_file"><code class="xref py py-meth docutils literal notranslate"><span class="pre">watch_file()</span></code></a>
+method.
+Through this interface, <a class="reference internal" href="../reference/exceptions.html#urwid.ExitMainLoop" title="urwid.ExitMainLoop"><code class="xref py py-exc docutils literal notranslate"><span class="pre">ExitMainLoop</span></code></a> and other exceptions get the same special handling with every event loop
+below.</p>
 <section id="selecteventloop">
 <h3><code class="docutils literal notranslate"><span class="pre">SelectEventLoop</span></code><a class="headerlink" href="#selecteventloop" title="Link to this heading">¶</a></h3>
-<p>This event loop is based on the <code class="docutils literal notranslate"><span class="pre">selectors</span></code> module. This is the default
-event loop created if none is passed to <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop" title="urwid.MainLoop"><code class="xref py py-class docutils literal notranslate"><span class="pre">MainLoop</span></code></a>.</p>
+<p>This event loop is based on the <code class="docutils literal notranslate"><span class="pre">selectors</span></code> module.
+It is the default event loop, created when none is passed to <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop" title="urwid.MainLoop"><code class="xref py py-class docutils literal notranslate"><span class="pre">MainLoop</span></code></a>.</p>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="c1"># same as urwid.MainLoop(widget, event_loop=urwid.SelectEventLoop())</span>
 <span class="n">loop</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">MainLoop</span><span class="p">(</span><span class="n">widget</span><span class="p">)</span>
 </pre></div>
@@ -287,26 +248,41 @@ event loop created if none is passed to <a class="reference internal" href="../r
 </section>
 <section id="asyncioeventloop">
 <h3><code class="docutils literal notranslate"><span class="pre">AsyncioEventLoop</span></code><a class="headerlink" href="#asyncioeventloop" title="Link to this heading">¶</a></h3>
-<p>This event loop integrates with the asyncio module in Python.</p>
+<p>This event loop integrates with Python’s asyncio module.</p>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">evl</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">AsyncioEventLoop</span><span class="p">()</span>  <span class="c1"># the running asyncio loop, or a new SelectorEventLoop of its own</span>
 <span class="n">loop</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">MainLoop</span><span class="p">(</span><span class="n">widget</span><span class="p">,</span> <span class="n">event_loop</span><span class="o">=</span><span class="n">evl</span><span class="p">)</span>
 </pre></div>
 </div>
 <div class="admonition note">
 <p class="admonition-title">Note</p>
-<p>In case of multithreading or multiprocessing usage required, do not use executor directly!
-Use instead method <code class="xref py py-meth docutils literal notranslate"><span class="pre">run_in_executor()</span></code> of <a class="reference internal" href="../reference/main_loop.html#urwid.AsyncioEventLoop" title="urwid.AsyncioEventLoop"><code class="xref py py-class docutils literal notranslate"><span class="pre">AsyncioEventLoop</span></code></a>,
-which forward API of the same method from asyncio Event Loop <a class="reference external" href="https://docs.python.org/3/library/asyncio-eventloop.html#asyncio.loop.run_in_executor">run_in_executor</a>.
+<p>Run blocking work in a thread or a process with <a class="reference internal" href="../reference/main_loop.html#urwid.AsyncioEventLoop.run_in_executor" title="urwid.AsyncioEventLoop.run_in_executor"><code class="xref py py-meth docutils literal notranslate"><span class="pre">AsyncioEventLoop.run_in_executor()</span></code></a>,
+which forwards to asyncio’s <a class="reference external" href="https://docs.python.org/3/library/asyncio-eventloop.html#asyncio.loop.run_in_executor">run_in_executor</a> on the loop urwid uses.
 A worker running there hands its results to the widgets with <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.call_from_thread" title="urwid.MainLoop.call_from_thread"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.call_from_thread()</span></code></a>.</p>
 </div>
+<p>The screen is drawn when asyncio goes back to idle after a callback that urwid registered: an alarm,
+a watched file, input, or a <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.call_from_thread" title="urwid.MainLoop.call_from_thread"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.call_from_thread()</span></code></a> call.
+A widget changed anywhere else is not drawn until one of those runs.
+That covers a callback given to asyncio directly, such as one from <code class="docutils literal notranslate"><span class="pre">call_soon_threadsafe()</span></code>,
+and a coroutine that changes widgets after an <code class="docutils literal notranslate"><span class="pre">await</span></code>.
+Such code calls <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.request_redraw" title="urwid.MainLoop.request_redraw"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.request_redraw()</span></code></a> after its changes:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">show_status</span><span class="p">(</span><span class="n">loop</span><span class="p">:</span> <span class="n">urwid</span><span class="o">.</span><span class="n">MainLoop</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="n">reply</span> <span class="o">=</span> <span class="k">await</span> <span class="n">fetch_status</span><span class="p">()</span>
+    <span class="n">status</span><span class="o">.</span><span class="n">set_text</span><span class="p">(</span><span class="n">reply</span><span class="p">)</span>
+    <span class="n">loop</span><span class="o">.</span><span class="n">request_redraw</span><span class="p">()</span>
+</pre></div>
+</div>
+<p>The requests made before the loop takes the first of them usually share one draw, so calling it
+after every change costs about as much as calling it once.</p>
 <div class="admonition warning">
 <p class="admonition-title">Warning</p>
-<p>For input handling, selectors based logic is used.
-Under Windows OS only <a class="reference external" href="https://docs.python.org/3/library/asyncio-eventloop.html?highlight=selectoreventloop#asyncio.SelectorEventLoop">SelectorEventLoop</a> is supported.</p>
+<p>Input handling uses <code class="docutils literal notranslate"><span class="pre">selectors</span></code>-based logic.
+On Windows, only <a class="reference external" href="https://docs.python.org/3/library/asyncio-eventloop.html#asyncio.SelectorEventLoop">SelectorEventLoop</a> is supported.
+<code class="docutils literal notranslate"><span class="pre">asyncio.run()</span></code> starts a <code class="docutils literal notranslate"><span class="pre">ProactorEventLoop</span></code> there by default,
+so pass <code class="docutils literal notranslate"><span class="pre">loop_factory=asyncio.SelectorEventLoop</span></code> to it.</p>
 </div>
 <div class="admonition note">
 <p class="admonition-title">Note</p>
-<p><cite>uvloop</cite> event loop is not supported officially.</p>
+<p>The <cite>uvloop</cite> event loop is not officially supported.</p>
 </div>
 <div class="admonition seealso">
 <p class="admonition-title">See also</p>
@@ -331,6 +307,8 @@ accept an <code class="docutils literal notranslate"><span class="pre">async</sp
     <span class="n">nursery</span><span class="o">.</span><span class="n">cancel_scope</span><span class="o">.</span><span class="n">cancel</span><span class="p">()</span>
 </pre></div>
 </div>
+<p>A task that changes widgets after an <code class="docutils literal notranslate"><span class="pre">await</span></code> calls <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.request_redraw" title="urwid.MainLoop.request_redraw"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.request_redraw()</span></code></a>, as described
+for <code class="docutils literal notranslate"><span class="pre">AsyncioEventLoop</span></code> above.</p>
 <div class="admonition note">
 <p class="admonition-title">Note</p>
 <p><a class="reference internal" href="../reference/main_loop.html#urwid.TrioEventLoop.run_in_executor" title="urwid.TrioEventLoop.run_in_executor"><code class="xref py py-meth docutils literal notranslate"><span class="pre">run_in_executor()</span></code></a> is not supported.
@@ -344,17 +322,17 @@ A worker thread hands its results to the widgets with <a class="reference intern
 </section>
 <section id="twistedeventloop">
 <h3><code class="docutils literal notranslate"><span class="pre">TwistedEventLoop</span></code><a class="headerlink" href="#twistedeventloop" title="Link to this heading">¶</a></h3>
-<p>This event loop uses Twisted’s reactor. It has been set up to emulate
-<a class="reference internal" href="../reference/main_loop.html#urwid.SelectEventLoop" title="urwid.SelectEventLoop"><code class="xref py py-class docutils literal notranslate"><span class="pre">SelectEventLoop</span></code></a>’s behaviour and will start the
-reactor and stop it on an error. This is not the standard way of using
-Twisted’s reactor, so you may need to modify this behaviour for your
-application.</p>
+<p>This event loop uses Twisted’s reactor.
+It emulates the behavior of <a class="reference internal" href="../reference/main_loop.html#urwid.SelectEventLoop" title="urwid.SelectEventLoop"><code class="xref py py-class docutils literal notranslate"><span class="pre">SelectEventLoop</span></code></a>, so it starts the reactor and stops it on an error.
+This is not the standard way of using Twisted’s reactor.
+An application that runs the reactor itself passes <code class="docutils literal notranslate"><span class="pre">manage_reactor=False</span></code> and starts and stops the reactor on its
+own.</p>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">loop</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">MainLoop</span><span class="p">(</span><span class="n">widget</span><span class="p">,</span> <span class="n">event_loop</span><span class="o">=</span><span class="n">urwid</span><span class="o">.</span><span class="n">TwistedEventLoop</span><span class="p">())</span>
 </pre></div>
 </div>
 <div class="admonition note">
 <p class="admonition-title">Note</p>
-<p>In case of threading usage required, please use twisted <a class="reference external" href="https://docs.twisted.org/en/stable/core/howto/threading.html#getting-results">deferToThread</a> method. It supports callbacks if needed.
+<p>To run work in a thread, use Twisted’s <a class="reference external" href="https://docs.twisted.org/en/stable/core/howto/threading.html#getting-results">deferToThread</a> method, which supports callbacks.
 Executors from <cite>concurrent.futures</cite> are not supported.</p>
 </div>
 <div class="admonition seealso">
@@ -367,9 +345,8 @@ Executors from <cite>concurrent.futures</cite> are not supported.</p>
 <div class="deprecated">
 <p><span class="versionmodified deprecated">Deprecated since version 4.1.7: </span>This API will be removed in version 6.0.</p>
 </div>
-<p>This event loop uses GLib’s event loop. This is useful if you are building an
-application that depends on DBus events, but don’t want to base your
-application on Twisted.</p>
+<p>This event loop uses GLib’s event loop.
+It is useful for an application that depends on DBus events.</p>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">loop</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">MainLoop</span><span class="p">(</span><span class="n">widget</span><span class="p">,</span> <span class="n">event_loop</span><span class="o">=</span><span class="n">urwid</span><span class="o">.</span><span class="n">GLibEventLoop</span><span class="p">())</span>
 </pre></div>
 </div>
@@ -381,16 +358,14 @@ application on Twisted.</p>
 <section id="tornadoeventloop">
 <h3><code class="docutils literal notranslate"><span class="pre">TornadoEventLoop</span></code><a class="headerlink" href="#tornadoeventloop" title="Link to this heading">¶</a></h3>
 <p>This event loop integrates with Tornado.</p>
-<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">tornado.ioloop</span><span class="w"> </span><span class="kn">import</span> <span class="n">IOLoop</span>
-<span class="n">evl</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">TornadoEventLoop</span><span class="p">(</span><span class="n">IOLoop</span><span class="p">())</span>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">evl</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">TornadoEventLoop</span><span class="p">()</span>  <span class="c1"># uses Tornado's current IOLoop, or the one passed in</span>
 <span class="n">loop</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">MainLoop</span><span class="p">(</span><span class="n">widget</span><span class="p">,</span> <span class="n">event_loop</span><span class="o">=</span><span class="n">evl</span><span class="p">)</span>
 </pre></div>
 </div>
 <div class="admonition note">
 <p class="admonition-title">Note</p>
-<p>In case of multithreading or multiprocessing usage required, do not use executor directly!
-Use instead method <code class="xref py py-meth docutils literal notranslate"><span class="pre">run_in_executor()</span></code> of <a class="reference internal" href="../reference/main_loop.html#urwid.TornadoEventLoop" title="urwid.TornadoEventLoop"><code class="xref py py-class docutils literal notranslate"><span class="pre">TornadoEventLoop</span></code></a>,
-which forward API of the same method from <cite>tornado.ioloop.IOLoop</cite> (and internally use asyncio <a class="reference external" href="https://docs.python.org/3/library/asyncio-eventloop.html#asyncio.loop.run_in_executor">run_in_executor</a>).
+<p>Run blocking work in a thread or a process with <a class="reference internal" href="../reference/main_loop.html#urwid.TornadoEventLoop.run_in_executor" title="urwid.TornadoEventLoop.run_in_executor"><code class="xref py py-meth docutils literal notranslate"><span class="pre">TornadoEventLoop.run_in_executor()</span></code></a>,
+which forwards to the same method of <cite>tornado.ioloop.IOLoop</cite> (asyncio’s <a class="reference external" href="https://docs.python.org/3/library/asyncio-eventloop.html#asyncio.loop.run_in_executor">run_in_executor</a> underneath).
 A worker running there hands its results to the widgets with <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.call_from_thread" title="urwid.MainLoop.call_from_thread"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.call_from_thread()</span></code></a>.</p>
 </div>
 <div class="admonition seealso">
@@ -405,9 +380,344 @@ A worker running there hands its results to the widgets with <a class="reference
 <span class="n">loop</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">MainLoop</span><span class="p">(</span><span class="n">widget</span><span class="p">,</span> <span class="n">event_loop</span><span class="o">=</span><span class="n">evl</span><span class="p">)</span>
 </pre></div>
 </div>
+<p><a class="reference internal" href="../reference/main_loop.html#urwid.ZMQEventLoop.watch_queue" title="urwid.ZMQEventLoop.watch_queue"><code class="xref py py-meth docutils literal notranslate"><span class="pre">ZMQEventLoop.watch_queue()</span></code></a> calls a function when a 0MQ socket is ready.
+<a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop" title="urwid.MainLoop"><code class="xref py py-class docutils literal notranslate"><span class="pre">MainLoop</span></code></a> has no method for it, so the application calls it on the event loop:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">sock</span> <span class="o">=</span> <span class="n">zmq</span><span class="o">.</span><span class="n">Context</span><span class="o">.</span><span class="n">instance</span><span class="p">()</span><span class="o">.</span><span class="n">socket</span><span class="p">(</span><span class="n">zmq</span><span class="o">.</span><span class="n">PULL</span><span class="p">)</span>
+<span class="n">sock</span><span class="o">.</span><span class="n">bind</span><span class="p">(</span><span class="s2">"inproc://status"</span><span class="p">)</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">on_message</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="k">while</span> <span class="n">sock</span><span class="o">.</span><span class="n">poll</span><span class="p">(</span><span class="mi">0</span><span class="p">):</span>  <span class="c1"># every message that is queued</span>
+        <span class="n">status</span><span class="o">.</span><span class="n">set_text</span><span class="p">(</span><span class="n">sock</span><span class="o">.</span><span class="n">recv_string</span><span class="p">())</span>
+
+<span class="n">handle</span> <span class="o">=</span> <span class="n">evl</span><span class="o">.</span><span class="n">watch_queue</span><span class="p">(</span><span class="n">sock</span><span class="p">,</span> <span class="n">on_message</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>The function takes no arguments, and the screen is drawn after it returns.
+The <code class="docutils literal notranslate"><span class="pre">flags</span></code> argument selects the condition:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">zmq.POLLIN</span></code>, the default, waits for a message to read.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">zmq.POLLOUT</span></code> waits until the socket can send.</p></li>
+</ul>
+<p><a class="reference internal" href="../reference/main_loop.html#urwid.ZMQEventLoop.watch_queue" title="urwid.ZMQEventLoop.watch_queue"><code class="xref py py-meth docutils literal notranslate"><span class="pre">watch_queue()</span></code></a> returns the socket as the handle for <a class="reference internal" href="../reference/main_loop.html#urwid.ZMQEventLoop.remove_watch_queue" title="urwid.ZMQEventLoop.remove_watch_queue"><code class="xref py py-meth docutils literal notranslate"><span class="pre">remove_watch_queue()</span></code></a>,
+and raises <code class="xref py py-exc docutils literal notranslate"><span class="pre">ValueError</span></code> for a socket that is already watched.
+<a class="reference internal" href="../reference/main_loop.html#urwid.ZMQEventLoop.watch_file" title="urwid.ZMQEventLoop.watch_file"><code class="xref py py-meth docutils literal notranslate"><span class="pre">watch_file()</span></code></a> given a 0MQ socket sets the same watch, but replaces the function of a watched
+socket instead of raising.</p>
 <div class="admonition seealso">
 <p class="admonition-title">See also</p>
 <p><a class="reference internal" href="../reference/main_loop.html#urwid.ZMQEventLoop" title="urwid.ZMQEventLoop"><code class="xref py py-class docutils literal notranslate"><span class="pre">ZMQEventLoop</span> <span class="pre">reference</span></code></a></p>
+</div>
+</section>
+<section id="async-def-callbacks">
+<span id="async-callbacks"></span><h3><code class="docutils literal notranslate"><span class="pre">async</span> <span class="pre">def</span></code> Callbacks<a class="headerlink" href="#async-def-callbacks" title="Link to this heading">¶</a></h3>
+<p><a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.set_alarm_in" title="urwid.MainLoop.set_alarm_in"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.set_alarm_in()</span></code></a>, <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.set_alarm_at" title="urwid.MainLoop.set_alarm_at"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.set_alarm_at()</span></code></a>, <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.watch_file" title="urwid.MainLoop.watch_file"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.watch_file()</span></code></a> and
+<a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.watch_pipe" title="urwid.MainLoop.watch_pipe"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.watch_pipe()</span></code></a> accept an <code class="docutils literal notranslate"><span class="pre">async</span> <span class="pre">def</span></code> function when the event loop supports one.
+<a class="reference internal" href="../reference/main_loop.html#urwid.AsyncioEventLoop" title="urwid.AsyncioEventLoop"><code class="xref py py-class docutils literal notranslate"><span class="pre">AsyncioEventLoop</span></code></a>, <a class="reference internal" href="../reference/main_loop.html#urwid.TornadoEventLoop" title="urwid.TornadoEventLoop"><code class="xref py py-class docutils literal notranslate"><span class="pre">TornadoEventLoop</span></code></a> and <a class="reference internal" href="../reference/main_loop.html#urwid.ZMQEventLoop" title="urwid.ZMQEventLoop"><code class="xref py py-class docutils literal notranslate"><span class="pre">ZMQEventLoop</span></code></a> start it as an asyncio task,
+and <a class="reference internal" href="../reference/main_loop.html#urwid.TrioEventLoop" title="urwid.TrioEventLoop"><code class="xref py py-class docutils literal notranslate"><span class="pre">TrioEventLoop</span></code></a> starts it as a task in its nursery.
+<a class="reference internal" href="../reference/main_loop.html#urwid.SelectEventLoop" title="urwid.SelectEventLoop"><code class="xref py py-class docutils literal notranslate"><span class="pre">SelectEventLoop</span></code></a>, <a class="reference internal" href="../reference/main_loop.html#urwid.TwistedEventLoop" title="urwid.TwistedEventLoop"><code class="xref py py-class docutils literal notranslate"><span class="pre">TwistedEventLoop</span></code></a> and <code class="xref py py-class docutils literal notranslate"><span class="pre">GLibEventLoop</span></code> call it as a plain function,
+which only creates a coroutine that never runs.
+The curses screen does the same, because <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop" title="urwid.MainLoop"><code class="xref py py-class docutils literal notranslate"><span class="pre">MainLoop</span></code></a> calls its callbacks itself.</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">refresh</span><span class="p">(</span><span class="n">loop</span><span class="p">:</span> <span class="n">urwid</span><span class="o">.</span><span class="n">MainLoop</span><span class="p">,</span> <span class="n">_data</span><span class="p">:</span> <span class="nb">object</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="n">status</span><span class="o">.</span><span class="n">set_text</span><span class="p">(</span><span class="k">await</span> <span class="n">fetch_status</span><span class="p">())</span>
+    <span class="n">loop</span><span class="o">.</span><span class="n">request_redraw</span><span class="p">()</span>
+    <span class="n">loop</span><span class="o">.</span><span class="n">set_alarm_in</span><span class="p">(</span><span class="mi">10</span><span class="p">,</span> <span class="n">refresh</span><span class="p">)</span>
+
+<span class="n">loop</span><span class="o">.</span><span class="n">set_alarm_in</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">refresh</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>The rules of plain callbacks hold, with these differences:</p>
+<ul class="simple">
+<li><p>The screen is drawn after the task has started, not after it has finished.
+A task that changes widgets after an <code class="docutils literal notranslate"><span class="pre">await</span></code> calls <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.request_redraw" title="urwid.MainLoop.request_redraw"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.request_redraw()</span></code></a>.</p></li>
+<li><p>An exception in an alarm task is logged, and <a class="reference internal" href="../reference/exceptions.html#urwid.ExitMainLoop" title="urwid.ExitMainLoop"><code class="xref py py-exc docutils literal notranslate"><span class="pre">ExitMainLoop</span></code></a> stops a loop run by <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.run" title="urwid.MainLoop.run"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.run()</span></code></a>,
+the same as for a plain alarm callback.</p></li>
+<li><p>The event loop can start a second watch task for the same data before the first one has read it.
+A task for <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.watch_file" title="urwid.MainLoop.watch_file"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.watch_file()</span></code></a> therefore reads from a non-blocking descriptor
+and returns when the read raises <code class="xref py py-exc docutils literal notranslate"><span class="pre">BlockingIOError</span></code>.
+<a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.watch_pipe" title="urwid.MainLoop.watch_pipe"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.watch_pipe()</span></code></a> does this by itself.</p></li>
+<li><p>A <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.watch_pipe" title="urwid.MainLoop.watch_pipe"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.watch_pipe()</span></code></a> task’s result is awaited, and <code class="docutils literal notranslate"><span class="pre">False</span></code> removes the watch as before.
+When the pipe is closed, the watch is removed before the task gets <code class="docutils literal notranslate"><span class="pre">b&quot;&quot;</span></code>.</p></li>
+</ul>
+</section>
+<section id="running-inside-an-event-loop-the-application-runs">
+<span id="external-event-loop"></span><h3>Running Inside an Event Loop the Application Runs<a class="headerlink" href="#running-inside-an-event-loop-the-application-runs" title="Link to this heading">¶</a></h3>
+<p><a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.run" title="urwid.MainLoop.run"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.run()</span></code></a> calls <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.start" title="urwid.MainLoop.start"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.start()</span></code></a>, runs the event loop until <a class="reference internal" href="../reference/exceptions.html#urwid.ExitMainLoop" title="urwid.ExitMainLoop"><code class="xref py py-exc docutils literal notranslate"><span class="pre">ExitMainLoop</span></code></a>, and calls
+<a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.stop" title="urwid.MainLoop.stop"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.stop()</span></code></a>.
+An application that runs the event loop itself, such as an asyncio program, calls the two methods instead.</p>
+<p><a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.start" title="urwid.MainLoop.start"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.start()</span></code></a> does the following:</p>
+<ul class="simple">
+<li><p>It starts the screen, and turns on mouse tracking when <code class="docutils literal notranslate"><span class="pre">handle_mouse</span></code> is set.</p></li>
+<li><p>It registers the screen’s input, the <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.call_from_thread" title="urwid.MainLoop.call_from_thread"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.call_from_thread()</span></code></a> channel and
+<a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.entering_idle" title="urwid.MainLoop.entering_idle"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.entering_idle()</span></code></a> with the event loop, and sets an alarm that draws the first screen.</p></li>
+<li><p>It makes the loop the running loop, as <a class="reference internal" href="../reference/main_loop.html#urwid.get_running_loop" title="urwid.get_running_loop"><code class="xref py py-func docutils literal notranslate"><span class="pre">get_running_loop()</span></code></a> returns it.</p></li>
+</ul>
+<p>It returns a context manager that calls <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.stop" title="urwid.MainLoop.stop"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.stop()</span></code></a> at the end of its block.
+It raises <code class="docutils literal notranslate"><span class="pre">urwid.event_loop.main_loop.CantUseExternalLoop</span></code> for a screen that cannot hand its input to an event loop,
+such as the curses screen, which needs <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.run" title="urwid.MainLoop.run"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.run()</span></code></a>.</p>
+<p><a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.stop" title="urwid.MainLoop.stop"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.stop()</span></code></a> ends an unfinished mouse drag, removes what <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.start" title="urwid.MainLoop.start"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.start()</span></code></a> registered,
+stops the screen, and stops being the running loop.
+Alarms and watches that the application set through the loop stay on the event loop.
+<a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.subscribe_stop" title="urwid.MainLoop.subscribe_stop"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.subscribe_stop()</span></code></a> registers a function that the next stop calls, after all of that,
+and is the place to remove them.
+It returns a handle for <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.unsubscribe_stop" title="urwid.MainLoop.unsubscribe_stop"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.unsubscribe_stop()</span></code></a>.
+The functions are called in the order they were subscribed, also when one of them raises.
+A bound method is held through a weak reference, so a subscription does not keep its object alive.</p>
+<p>When the application runs the event loop, the special handling of <a class="reference internal" href="../reference/exceptions.html#urwid.ExitMainLoop" title="urwid.ExitMainLoop"><code class="xref py py-exc docutils literal notranslate"><span class="pre">ExitMainLoop</span></code></a> that <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.run" title="urwid.MainLoop.run"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.run()</span></code></a>
+gives is missing.
+On asyncio, an exception raised by a callback goes to asyncio’s exception handler, which logs it, and the loop goes
+on.
+The application ends the user interface with its own signal, such as an <code class="docutils literal notranslate"><span class="pre">asyncio.Event</span></code>:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="n">done</span> <span class="o">=</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">Event</span><span class="p">()</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">on_key</span><span class="p">(</span><span class="n">key</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">key</span> <span class="ow">in</span> <span class="p">{</span><span class="s2">"q"</span><span class="p">,</span> <span class="s2">"Q"</span><span class="p">}:</span>
+            <span class="n">done</span><span class="o">.</span><span class="n">set</span><span class="p">()</span>
+
+    <span class="n">loop</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">MainLoop</span><span class="p">(</span><span class="n">widget</span><span class="p">,</span> <span class="n">unhandled_input</span><span class="o">=</span><span class="n">on_key</span><span class="p">,</span> <span class="n">event_loop</span><span class="o">=</span><span class="n">urwid</span><span class="o">.</span><span class="n">AsyncioEventLoop</span><span class="p">())</span>
+    <span class="k">with</span> <span class="n">loop</span><span class="o">.</span><span class="n">start</span><span class="p">():</span>
+        <span class="k">await</span> <span class="n">done</span><span class="o">.</span><span class="n">wait</span><span class="p">()</span>
+
+<span class="n">asyncio</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="n">main</span><span class="p">())</span>
+</pre></div>
+</div>
+<p><a class="reference internal" href="../reference/main_loop.html#urwid.AsyncioEventLoop" title="urwid.AsyncioEventLoop"><code class="xref py py-class docutils literal notranslate"><span class="pre">AsyncioEventLoop</span></code></a> created inside a coroutine uses the asyncio loop that runs it.
+The Trio example under <code class="docutils literal notranslate"><span class="pre">TrioEventLoop</span></code> above follows the same pattern.</p>
+</section>
+<section id="guardedeventloop">
+<h3><code class="docutils literal notranslate"><span class="pre">GuardedEventLoop</span></code><a class="headerlink" href="#guardedeventloop" title="Link to this heading">¶</a></h3>
+<p><a class="reference internal" href="../reference/main_loop.html#urwid.GuardedEventLoop" title="urwid.GuardedEventLoop"><code class="xref py py-class docutils literal notranslate"><span class="pre">GuardedEventLoop</span></code></a> wraps another event loop and passes the exceptions of its callbacks to a handler,
+instead of letting them stop the event loop.
+It is for several <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop" title="urwid.MainLoop"><code class="xref py py-class docutils literal notranslate"><span class="pre">MainLoop</span></code></a> objects that share one event loop, such as one per connection of a server,
+so an error in one of them does not end the others:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="k">def</span><span class="w"> </span><span class="nf">on_error</span><span class="p">(</span><span class="n">exc</span><span class="p">:</span> <span class="ne">Exception</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="n">session</span><span class="o">.</span><span class="n">close</span><span class="p">()</span>  <span class="c1"># this session ends, the server goes on</span>
+
+<span class="n">loop</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">MainLoop</span><span class="p">(</span><span class="n">widget</span><span class="p">,</span> <span class="n">screen</span><span class="o">=</span><span class="n">screen</span><span class="p">,</span> <span class="n">event_loop</span><span class="o">=</span><span class="n">urwid</span><span class="o">.</span><span class="n">GuardedEventLoop</span><span class="p">(</span><span class="n">shared_loop</span><span class="p">,</span> <span class="n">on_error</span><span class="p">))</span>
+</pre></div>
+</div>
+<p>Every callback registered through the wrapper is guarded, such as input handling, redraws and watched files.
+<a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop" title="urwid.MainLoop"><code class="xref py py-class docutils literal notranslate"><span class="pre">MainLoop</span></code></a> logs the exceptions of alarm callbacks itself, so from an alarm only <a class="reference internal" href="../reference/exceptions.html#urwid.ExitMainLoop" title="urwid.ExitMainLoop"><code class="xref py py-exc docutils literal notranslate"><span class="pre">ExitMainLoop</span></code></a> reaches
+the handler.
+The handler receives every <code class="xref py py-exc docutils literal notranslate"><span class="pre">Exception</span></code>, <a class="reference internal" href="../reference/exceptions.html#urwid.ExitMainLoop" title="urwid.ExitMainLoop"><code class="xref py py-exc docutils literal notranslate"><span class="pre">ExitMainLoop</span></code></a> included, and decides what ends.
+<code class="xref py py-exc docutils literal notranslate"><span class="pre">KeyboardInterrupt</span></code> and other exceptions that are not an <code class="xref py py-exc docutils literal notranslate"><span class="pre">Exception</span></code> are not caught.
+An exception the handler raises goes to the wrapped event loop.
+An <code class="docutils literal notranslate"><span class="pre">async</span> <span class="pre">def</span></code> callback stays one, so the wrapped loop still starts it as a task.
+<a class="reference internal" href="../reference/main_loop.html#urwid.GuardedEventLoop.loop" title="urwid.GuardedEventLoop.loop"><code class="xref py py-attr docutils literal notranslate"><span class="pre">GuardedEventLoop.loop</span></code></a> is the wrapped event loop.
+The WebSocket display in <a class="reference internal" href="displaymodules.html"><span class="doc">Display Modules</span></a> uses one wrapper per session.</p>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<p><a class="reference internal" href="../reference/main_loop.html#urwid.GuardedEventLoop" title="urwid.GuardedEventLoop"><code class="xref py py-class docutils literal notranslate"><span class="pre">GuardedEventLoop</span> <span class="pre">reference</span></code></a></p>
+</div>
+</section>
+<section id="writing-an-event-loop">
+<h3>Writing an Event Loop<a class="headerlink" href="#writing-an-event-loop" title="Link to this heading">¶</a></h3>
+<p>An event loop for another library subclasses <code class="docutils literal notranslate"><span class="pre">urwid.EventLoop</span></code> and implements these methods:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">alarm(seconds,</span> <span class="pre">callback)</span></code> calls <code class="docutils literal notranslate"><span class="pre">callback()</span></code> after <em>seconds</em> and returns a handle.
+<code class="docutils literal notranslate"><span class="pre">remove_alarm(handle)</span></code> cancels it and returns whether it was pending.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">watch_file(fd,</span> <span class="pre">callback)</span></code> calls <code class="docutils literal notranslate"><span class="pre">callback()</span></code> each time <em>fd</em> is readable and returns a handle.
+<code class="docutils literal notranslate"><span class="pre">remove_watch_file(handle)</span></code> removes the watch and returns whether it existed.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">enter_idle(callback)</span></code> registers a function that is called each time the loop has run callbacks and is about
+to wait again, and returns a handle.
+<code class="docutils literal notranslate"><span class="pre">remove_enter_idle(handle)</span></code> removes it and returns whether it existed.
+<a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop" title="urwid.MainLoop"><code class="xref py py-class docutils literal notranslate"><span class="pre">MainLoop</span></code></a> draws the screen from this function, so a loop that never calls it never draws.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">run()</span></code> runs the loop until a callback raises.
+It returns when the exception is <a class="reference internal" href="../reference/exceptions.html#urwid.ExitMainLoop" title="urwid.ExitMainLoop"><code class="xref py py-exc docutils literal notranslate"><span class="pre">ExitMainLoop</span></code></a>, and raises any other.</p></li>
+</ul>
+<p>The callbacks take no arguments.
+Two methods have a default:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">run_in_executor(executor,</span> <span class="pre">func,</span> <span class="pre">*args)</span></code> raises <code class="xref py py-exc docutils literal notranslate"><span class="pre">NotImplementedError</span></code>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">set_signal_handler(signum,</span> <span class="pre">handler)</span></code> calls <code class="docutils literal notranslate"><span class="pre">signal.signal</span></code>.
+The raw screen sets its signal handlers through it,
+so a loop that has to install them its own way overrides it.</p></li>
+</ul>
+<p>The loops in <code class="docutils literal notranslate"><span class="pre">urwid/event_loop/</span></code> are the examples to follow.
+<a class="reference internal" href="../reference/main_loop.html#urwid.SelectEventLoop" title="urwid.SelectEventLoop"><code class="xref py py-class docutils literal notranslate"><span class="pre">SelectEventLoop</span></code></a> is the shortest.</p>
+</section>
+</section>
+<section id="reaching-the-running-loop">
+<h2>Reaching the Running Loop<a class="headerlink" href="#reaching-the-running-loop" title="Link to this heading">¶</a></h2>
+<p>A widget or a callback finds the loop it runs under with
+<a class="reference internal" href="../reference/main_loop.html#urwid.get_running_loop" title="urwid.get_running_loop"><code class="xref py py-func docutils literal notranslate"><span class="pre">get_running_loop()</span></code></a>, instead of being handed the loop by the application:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="k">class</span><span class="w"> </span><span class="nc">Clock</span><span class="p">(</span><span class="n">urwid</span><span class="o">.</span><span class="n">Text</span><span class="p">):</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">start</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">urwid</span><span class="o">.</span><span class="n">get_running_loop</span><span class="p">()</span><span class="o">.</span><span class="n">set_alarm_in</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_tick</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_tick</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">loop</span><span class="p">:</span> <span class="n">urwid</span><span class="o">.</span><span class="n">MainLoop</span><span class="p">,</span> <span class="n">_data</span><span class="p">:</span> <span class="nb">object</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">set_text</span><span class="p">(</span><span class="n">time</span><span class="o">.</span><span class="n">strftime</span><span class="p">(</span><span class="s2">"%H:%M:%S"</span><span class="p">))</span>
+        <span class="n">loop</span><span class="o">.</span><span class="n">set_alarm_in</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_tick</span><span class="p">)</span>
+</pre></div>
+</div>
+<p><a class="reference internal" href="../reference/main_loop.html#urwid.get_running_loop" title="urwid.get_running_loop"><code class="xref py py-func docutils literal notranslate"><span class="pre">get_running_loop()</span></code></a> raises <code class="xref py py-exc docutils literal notranslate"><span class="pre">RuntimeError</span></code> when no loop is running.
+<a class="reference internal" href="../reference/main_loop.html#urwid.get_running_loop_or_none" title="urwid.get_running_loop_or_none"><code class="xref py py-func docutils literal notranslate"><span class="pre">get_running_loop_or_none()</span></code></a> returns <code class="docutils literal notranslate"><span class="pre">None</span></code> instead.</p>
+<p>A loop is the running loop:</p>
+<ul class="simple">
+<li><p>in the thread and the asyncio or Trio task that called <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.run" title="urwid.MainLoop.run"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.run()</span></code></a> or
+<a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.start" title="urwid.MainLoop.start"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.start()</span></code></a>, until <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.stop" title="urwid.MainLoop.stop"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.stop()</span></code></a>;</p></li>
+<li><p>inside every alarm, watched file, watched pipe, input and render call the loop
+makes, whichever task or context the event loop runs it in;</p></li>
+<li><p>inside <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.draw_screen" title="urwid.MainLoop.draw_screen"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.draw_screen()</span></code></a> and <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.process_input" title="urwid.MainLoop.process_input"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.process_input()</span></code></a> called
+by hand, also before the loop is started;</p></li>
+<li><p>in everything that copies one of those contexts: a task made with
+<code class="docutils literal notranslate"><span class="pre">asyncio.create_task</span></code>, <code class="docutils literal notranslate"><span class="pre">asyncio.to_thread</span></code>,
+<code class="docutils literal notranslate"><span class="pre">contextvars.Context.run</span></code> on a copy from <code class="docutils literal notranslate"><span class="pre">contextvars.copy_context</span></code>.</p></li>
+</ul>
+<p>A thread that does not copy the context sees the loop only if its context came from the loop’s thread.
+A plain <code class="docutils literal notranslate"><span class="pre">threading.Thread</span></code> and a function submitted to an executor run in the worker thread’s own context,
+which is empty unless the interpreter gives each new thread a copy of its creator’s context.
+Capture the loop on the loop’s thread and pass it in, or submit
+<code class="docutils literal notranslate"><span class="pre">contextvars.copy_context().run(function)</span></code>.</p>
+<p>After <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.stop" title="urwid.MainLoop.stop"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.stop()</span></code></a> has run, no context sees the loop any more, including the ones copied while it was
+running, and no context keeps it alive.
+Callbacks the loop registered on an event loop it does not own, such as its watched
+files on an asyncio loop that goes on running, still refer to it until they are removed.
+<a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.stop" title="urwid.MainLoop.stop"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.stop()</span></code></a> removes only its own hooks.
+Alarms and watches that the application set through the loop stay.
+Code that sets them can remove them in a <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.subscribe_stop" title="urwid.MainLoop.subscribe_stop"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.subscribe_stop()</span></code></a> callback, as the
+<a class="reference internal" href="../reference/widget.html#urwid.Terminal" title="urwid.Terminal"><code class="xref py py-class docutils literal notranslate"><span class="pre">Terminal</span></code></a> widget does with its watch.
+A callback the stopped loop left on an event loop it does not own sees no running
+loop either.</p>
+<p>Being able to find the loop from another thread does not make it safe to use from there.
+Change widgets and the screen only from the thread running the event loop,
+and hand the work over with <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.call_from_thread" title="urwid.MainLoop.call_from_thread"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.call_from_thread()</span></code></a>, described below.
+Explicit arguments remain the way to give a loop to code that runs outside it.</p>
+</section>
+<section id="work-from-another-thread">
+<h2>Work From Another Thread<a class="headerlink" href="#work-from-another-thread" title="Link to this heading">¶</a></h2>
+<p>Widgets and the screen belong to the thread running the event loop.
+A worker thread hands its results to that thread with
+<a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.call_from_thread" title="urwid.MainLoop.call_from_thread"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.call_from_thread()</span></code></a>, which queues a call and wakes the loop:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="k">def</span><span class="w"> </span><span class="nf">work</span><span class="p">(</span><span class="n">loop</span><span class="p">:</span> <span class="n">urwid</span><span class="o">.</span><span class="n">MainLoop</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="n">result</span> <span class="o">=</span> <span class="n">slow_computation</span><span class="p">()</span>
+    <span class="n">loop</span><span class="o">.</span><span class="n">call_from_thread</span><span class="p">(</span><span class="n">status</span><span class="o">.</span><span class="n">set_text</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"Result: </span><span class="si">{</span><span class="n">result</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">start</span><span class="p">(</span><span class="n">_button</span><span class="p">:</span> <span class="n">urwid</span><span class="o">.</span><span class="n">Button</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="n">threading</span><span class="o">.</span><span class="n">Thread</span><span class="p">(</span><span class="n">target</span><span class="o">=</span><span class="n">work</span><span class="p">,</span> <span class="n">args</span><span class="o">=</span><span class="p">(</span><span class="n">urwid</span><span class="o">.</span><span class="n">get_running_loop</span><span class="p">(),),</span> <span class="n">daemon</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span><span class="o">.</span><span class="n">start</span><span class="p">()</span>
+</pre></div>
+</div>
+<p>The loop is captured on the loop’s thread, in the button handler, and passed to
+the worker, because a plain thread does not see the running loop.
+The call runs on the loop’s thread like an alarm callback:</p>
+<ul class="simple">
+<li><p>The screen is redrawn afterwards.</p></li>
+<li><p><a class="reference internal" href="../reference/exceptions.html#urwid.ExitMainLoop" title="urwid.ExitMainLoop"><code class="xref py py-exc docutils literal notranslate"><span class="pre">ExitMainLoop</span></code></a> raised by the call stops the loop.</p></li>
+<li><p>Any other exception is logged.</p></li>
+</ul>
+<p>Calls run in the order they were made, and a call made after the loop has stopped raises <code class="xref py py-exc docutils literal notranslate"><span class="pre">RuntimeError</span></code>.
+With a screen that has no event loop support, such as the curses screen,
+a call waits for the next input or alarm, like a <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.request_redraw" title="urwid.MainLoop.request_redraw"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.request_redraw()</span></code></a> draw, unless the loop polls
+(see <a class="reference internal" href="#screens-without-event-loop-support"><span class="std std-ref">Screens Without Event Loop Support</span></a>).
+<a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.call_from_thread" title="urwid.MainLoop.call_from_thread"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.call_from_thread()</span></code></a> is safe to call from a signal handler as well.</p>
+<p>A worker that needs what the call returns, or has to wait until the call has run,
+uses <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.submit_from_thread" title="urwid.MainLoop.submit_from_thread"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.submit_from_thread()</span></code></a> instead.
+It returns a <code class="docutils literal notranslate"><span class="pre">concurrent.futures.Future</span></code>:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="k">def</span><span class="w"> </span><span class="nf">work</span><span class="p">(</span><span class="n">loop</span><span class="p">:</span> <span class="n">urwid</span><span class="o">.</span><span class="n">MainLoop</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="n">name</span> <span class="o">=</span> <span class="n">loop</span><span class="o">.</span><span class="n">submit_from_thread</span><span class="p">(</span><span class="n">name_edit</span><span class="o">.</span><span class="n">get_edit_text</span><span class="p">)</span><span class="o">.</span><span class="n">result</span><span class="p">(</span><span class="n">timeout</span><span class="o">=</span><span class="mi">10</span><span class="p">)</span>
+    <span class="n">upload</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>The future resolves with the callback’s result, or with the exception it raised,
+which is then not logged.
+It is cancelled when the loop stops before the call has run, so a waiting worker
+gets <code class="docutils literal notranslate"><span class="pre">concurrent.futures.CancelledError</span></code> instead of waiting forever.
+Do not wait for the future on the loop’s thread.
+The call runs on that thread, so the wait would never end.</p>
+<p>A worker that produces a stream of small updates, such as the lines of a log, does not make one call per line,
+because each call costs a pass of the event loop.
+It collects the lines and requests a drain only when none is pending:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">lines</span><span class="p">:</span> <span class="n">collections</span><span class="o">.</span><span class="n">deque</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">collections</span><span class="o">.</span><span class="n">deque</span><span class="p">(</span><span class="n">maxlen</span><span class="o">=</span><span class="mi">1000</span><span class="p">)</span>
+<span class="n">drain_pending</span> <span class="o">=</span> <span class="n">threading</span><span class="o">.</span><span class="n">Event</span><span class="p">()</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">drain</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="n">drain_pending</span><span class="o">.</span><span class="n">clear</span><span class="p">()</span>
+    <span class="k">while</span> <span class="n">lines</span><span class="p">:</span>
+        <span class="n">log</span><span class="o">.</span><span class="n">body</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">urwid</span><span class="o">.</span><span class="n">Text</span><span class="p">(</span><span class="n">lines</span><span class="o">.</span><span class="n">popleft</span><span class="p">()))</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">on_line</span><span class="p">(</span><span class="n">line</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>  <span class="c1"># on the worker thread</span>
+    <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">line</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">drain_pending</span><span class="o">.</span><span class="n">is_set</span><span class="p">():</span>
+        <span class="n">drain_pending</span><span class="o">.</span><span class="n">set</span><span class="p">()</span>
+        <span class="n">loop</span><span class="o">.</span><span class="n">call_from_thread</span><span class="p">(</span><span class="n">drain</span><span class="p">)</span>
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">examples/thread_worker.py</span></code> shows a worker reporting its progress and its result.</p>
+<p>The loop itself can run in a thread other than the main thread.
+The raw screen then cannot install its signal handlers,
+and <a class="reference internal" href="displaymodules.html#loop-off-main-thread"><span class="std std-ref">A Loop Off the Main Thread</span></a> describes what the application does instead.</p>
+<section id="screens-without-event-loop-support">
+<span id="id5"></span><h3>Screens Without Event Loop Support<a class="headerlink" href="#screens-without-event-loop-support" title="Link to this heading">¶</a></h3>
+<p>The curses screen and the CGI screen <a class="reference internal" href="../reference/display_modules.html#module-urwid.display.web" title="urwid.display.web"><code class="xref py py-mod docutils literal notranslate"><span class="pre">urwid.display.web</span></code></a> read their input themselves and cannot hand their
+descriptors to an event loop, so <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop" title="urwid.MainLoop"><code class="xref py py-class docutils literal notranslate"><span class="pre">MainLoop</span></code></a> drives them with a loop of its
+own that waits in the screen’s <code class="docutils literal notranslate"><span class="pre">get_input()</span></code>.
+Files watched with <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.watch_file" title="urwid.MainLoop.watch_file"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.watch_file()</span></code></a>, and calls made with
+<a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.call_from_thread" title="urwid.MainLoop.call_from_thread"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.call_from_thread()</span></code></a>, are handled when that wait ends.</p>
+<p>The curses screen waits until a key arrives (a window resize counts as one) or the
+next alarm is due, so a worker’s update can wait until the user presses a key.
+Pass <code class="docutils literal notranslate"><span class="pre">poll_interval</span></code> to split the wait into polls,
+so that watched files and calls are handled within that many seconds:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">loop</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">MainLoop</span><span class="p">(</span><span class="n">widget</span><span class="p">,</span> <span class="n">screen</span><span class="o">=</span><span class="n">urwid</span><span class="o">.</span><span class="n">display</span><span class="o">.</span><span class="n">curses</span><span class="o">.</span><span class="n">Screen</span><span class="p">(),</span> <span class="n">poll_interval</span><span class="o">=</span><span class="mf">0.5</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>Each poll wakes the process, which costs CPU time and power while the application is
+idle, so set it only when something has to reach the screen without input, and
+choose the longest interval the application can accept. The shortest is 0.1 seconds,
+since the curses screen waits in tenths of a second.
+An application with an alarm that fires regularly, such as a clock, gets the same
+effect from that alarm.
+On Windows the curses screen cannot stop waiting before a key arrives, so
+<code class="docutils literal notranslate"><span class="pre">poll_interval</span></code> has no effect there.</p>
+<p>The web screen ends its wait every 0.5 seconds by itself, so it needs no
+<code class="docutils literal notranslate"><span class="pre">poll_interval</span></code>, and a shorter one does not make it check sooner.</p>
+<p>The raw display, the default, needs none of this.
+It waits on all its descriptors and the watched files at once.</p>
+</section>
+<section id="log-records-from-any-thread">
+<h3>Log Records From Any Thread<a class="headerlink" href="#log-records-from-any-thread" title="Link to this heading">¶</a></h3>
+<p><a class="reference internal" href="../reference/log_handler.html#module-urwid.log_handler" title="urwid.log_handler"><code class="xref py py-mod docutils literal notranslate"><span class="pre">urwid.log_handler</span></code></a> has two <code class="docutils literal notranslate"><span class="pre">logging.Handler</span></code> classes that show log
+records in widgets and make that hand-over themselves.
+<a class="reference internal" href="../reference/log_handler.html#urwid.log_handler.ListWalkerHandler" title="urwid.log_handler.ListWalkerHandler"><code class="xref py py-class docutils literal notranslate"><span class="pre">ListWalkerHandler</span></code></a> appends each record as a row to a
+list walker, and <a class="reference internal" href="../reference/log_handler.html#urwid.log_handler.NotificationsHandler" title="urwid.log_handler.NotificationsHandler"><code class="xref py py-class docutils literal notranslate"><span class="pre">NotificationsHandler</span></code></a> posts it to
+<a class="reference internal" href="../reference/widget.html#urwid.Notifications" title="urwid.Notifications"><code class="xref py py-class docutils literal notranslate"><span class="pre">Notifications</span></code></a> with the record’s <a class="reference internal" href="../reference/constants.html#urwid.Severity" title="urwid.Severity"><code class="xref py py-class docutils literal notranslate"><span class="pre">Severity</span></code></a>.
+A record is formatted on the thread that logs it and shown on the loop’s thread:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">urwid.log_handler</span>
+
+<span class="n">walker</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">SimpleFocusDequeWalker</span><span class="p">([],</span> <span class="n">maxlen</span><span class="o">=</span><span class="mi">1000</span><span class="p">,</span> <span class="n">follow_end</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="n">loop</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">MainLoop</span><span class="p">(</span><span class="n">urwid</span><span class="o">.</span><span class="n">ListBox</span><span class="p">(</span><span class="n">walker</span><span class="p">))</span>
+<span class="n">handler</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">log_handler</span><span class="o">.</span><span class="n">ListWalkerHandler</span><span class="p">(</span><span class="n">walker</span><span class="p">,</span> <span class="n">loop</span><span class="o">=</span><span class="n">loop</span><span class="p">)</span>
+<span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">()</span><span class="o">.</span><span class="n">addHandler</span><span class="p">(</span><span class="n">handler</span><span class="p">)</span>
+
+<span class="k">with</span> <span class="n">loop</span><span class="o">.</span><span class="n">start</span><span class="p">():</span>
+    <span class="n">handler</span><span class="o">.</span><span class="n">resume</span><span class="p">()</span>
+    <span class="n">loop</span><span class="o">.</span><span class="n">event_loop</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
+</pre></div>
+</div>
+<p>Records logged while the loop is not running are held, up to <code class="docutils literal notranslate"><span class="pre">max_pending</span></code> records,
+and the oldest are dropped first.
+They are shown after <a class="reference internal" href="../reference/log_handler.html#urwid.log_handler.ListWalkerHandler.resume" title="urwid.log_handler.ListWalkerHandler.resume"><code class="xref py py-meth docutils literal notranslate"><span class="pre">resume()</span></code></a>.
+The application calls it once at the start of each run, because <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.stop" title="urwid.MainLoop.stop"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.stop()</span></code></a> drops the call that would
+have shown them.
+<code class="docutils literal notranslate"><span class="pre">loop.set_alarm_in(0,</span> <span class="pre">lambda</span> <span class="pre">_loop,</span> <span class="pre">_data:</span> <span class="pre">handler.resume())</span></code> before
+<a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.run" title="urwid.MainLoop.run"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.run()</span></code></a> does the same, but an error it raises is only logged.</p>
+<p>Both handlers need <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.call_from_thread" title="urwid.MainLoop.call_from_thread"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.call_from_thread()</span></code></a>, and therefore an event loop that can watch files.
+On one that cannot, such as <a class="reference internal" href="../reference/main_loop.html#urwid.AsyncioEventLoop" title="urwid.AsyncioEventLoop"><code class="xref py py-class docutils literal notranslate"><span class="pre">AsyncioEventLoop</span></code></a> on asyncio’s
+<code class="docutils literal notranslate"><span class="pre">ProactorEventLoop</span></code>, the default on Windows, <code class="docutils literal notranslate"><span class="pre">resume()</span></code> raises
+<code class="xref py py-exc docutils literal notranslate"><span class="pre">RuntimeError</span></code> and the held records are never shown.</p>
+<p>A widget callback that stops the loop, or reads the widget, calls
+<a class="reference internal" href="../reference/log_handler.html#urwid.log_handler.ListWalkerHandler.flush" title="urwid.log_handler.ListWalkerHandler.flush"><code class="xref py py-meth docutils literal notranslate"><span class="pre">flush()</span></code></a> first, so the widget shows
+every record logged before the call.
+On any other thread <code class="docutils literal notranslate"><span class="pre">flush()</span></code> does nothing.</p>
+<p><code class="docutils literal notranslate"><span class="pre">close()</span></code>, which <code class="docutils literal notranslate"><span class="pre">logging.shutdown</span></code> also calls, drops the held records
+without touching the widget.</p>
+<p>Each handler rejects the records of the <code class="docutils literal notranslate"><span class="pre">urwid</span></code> logger and its children with
+its <code class="docutils literal notranslate"><span class="pre">urwid_filter</span></code>.
+Urwid logs at <code class="docutils literal notranslate"><span class="pre">DEBUG</span></code> on each redraw and each alarm it sets,
+so a handler that showed those records would log a new record for every record it shows, and never stop.
+To show urwid’s own warnings, raise the handler’s level and then remove the
+filter:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">handler</span><span class="o">.</span><span class="n">setLevel</span><span class="p">(</span><span class="n">logging</span><span class="o">.</span><span class="n">INFO</span><span class="p">)</span>
+<span class="n">handler</span><span class="o">.</span><span class="n">removeFilter</span><span class="p">(</span><span class="n">handler</span><span class="o">.</span><span class="n">urwid_filter</span><span class="p">)</span>
+</pre></div>
 </div>
 </section>
 </section>
@@ -426,13 +736,11 @@ A worker running there hands its results to the widgets with <a class="reference
     <ul><li><a href="index.html">Manual</a></li><ul>
 <li><a class="reference internal" href="#">Main Loop</a><ul>
 <li><a class="reference internal" href="#widgets-displayed">Widgets Displayed</a></li>
+<li><a class="reference internal" href="#drawing-the-screen">Drawing the Screen</a></li>
+<li><a class="reference internal" href="#simulating-input">Simulating Input</a></li>
+<li><a class="reference internal" href="#watching-files-and-pipes">Watching Files and Pipes</a></li>
 <li><a class="reference internal" href="#reacting-to-a-resize">Reacting to a Resize</a></li>
 <li><a class="reference internal" href="#running-another-program-in-the-terminal">Running Another Program in the Terminal</a></li>
-<li><a class="reference internal" href="#reaching-the-running-loop">Reaching the Running Loop</a></li>
-<li><a class="reference internal" href="#work-from-another-thread">Work From Another Thread</a><ul>
-<li><a class="reference internal" href="#log-records-from-any-thread">Log Records From Any Thread</a></li>
-</ul>
-</li>
 <li><a class="reference internal" href="#event-loops">Event Loops</a><ul>
 <li><a class="reference internal" href="#selecteventloop"><code class="docutils literal notranslate"><span class="pre">SelectEventLoop</span></code></a></li>
 <li><a class="reference internal" href="#asyncioeventloop"><code class="docutils literal notranslate"><span class="pre">AsyncioEventLoop</span></code></a></li>
@@ -441,6 +749,16 @@ A worker running there hands its results to the widgets with <a class="reference
 <li><a class="reference internal" href="#glibeventloop"><code class="docutils literal notranslate"><span class="pre">GLibEventLoop</span></code></a></li>
 <li><a class="reference internal" href="#tornadoeventloop"><code class="docutils literal notranslate"><span class="pre">TornadoEventLoop</span></code></a></li>
 <li><a class="reference internal" href="#zmqeventloop"><code class="docutils literal notranslate"><span class="pre">ZMQEventLoop</span></code></a></li>
+<li><a class="reference internal" href="#async-def-callbacks"><code class="docutils literal notranslate"><span class="pre">async</span> <span class="pre">def</span></code> Callbacks</a></li>
+<li><a class="reference internal" href="#running-inside-an-event-loop-the-application-runs">Running Inside an Event Loop the Application Runs</a></li>
+<li><a class="reference internal" href="#guardedeventloop"><code class="docutils literal notranslate"><span class="pre">GuardedEventLoop</span></code></a></li>
+<li><a class="reference internal" href="#writing-an-event-loop">Writing an Event Loop</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#reaching-the-running-loop">Reaching the Running Loop</a></li>
+<li><a class="reference internal" href="#work-from-another-thread">Work From Another Thread</a><ul>
+<li><a class="reference internal" href="#screens-without-event-loop-support">Screens Without Event Loop Support</a></li>
+<li><a class="reference internal" href="#log-records-from-any-thread">Log Records From Any Thread</a></li>
 </ul>
 </li>
 </ul>
@@ -450,8 +768,8 @@ A worker running there hands its results to the widgets with <a class="reference
     </ul>
   <div>
     <h4>Previous topic</h4>
-    <p class="topless"><a href="overview.html"
-                          title="previous chapter">Library Overview</a></p>
+    <p class="topless"><a href="architecture.html"
+                          title="previous chapter">Architecture</a></p>
   </div>
   <div>
     <h4>Next topic</h4>
@@ -489,9 +807,9 @@ A worker running there hands its results to the widgets with <a class="reference
           <a href="displaymodules.html" title="Display Modules"
              >next</a> |</li>
         <li class="right" >
-          <a href="overview.html" title="Library Overview"
+          <a href="architecture.html" title="Architecture"
              >previous</a> |</li>
-        <li class="nav-item nav-item-0"><a href="../index.html">Urwid 5.2.1</a> &#187;</li>
+        <li class="nav-item nav-item-0"><a href="../index.html">Urwid 5.3.0</a> &#187;</li>
           <li class="nav-item nav-item-1"><a href="index.html" >Urwid Manual</a> &#187;</li>
         <li class="nav-item nav-item-this"><a href="">Main Loop</a></li> 
       </ul>

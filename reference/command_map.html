@@ -5,12 +5,12 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Command Map &#8212; Urwid 5.2.1</title>
+    <title>Command Map &#8212; Urwid 5.3.0</title>
     <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=03e43079" />
     <link rel="stylesheet" type="text/css" href="../_static/classic.css?v=65f223dd" />
     <link rel="stylesheet" type="text/css" href="../_static/urwid_theme.css?v=de5f08c4" />
     
-    <script src="../_static/documentation_options.js?v=89a6d609"></script>
+    <script src="../_static/documentation_options.js?v=5c0b1849"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     
@@ -32,7 +32,7 @@
         <li class="right" >
           <a href="text_layout.html" title="Text Layout Classes"
              accesskey="P">previous</a> |</li>
-        <li class="nav-item nav-item-0"><a href="../index.html">Urwid 5.2.1</a> &#187;</li>
+        <li class="nav-item nav-item-0"><a href="../index.html">Urwid 5.3.0</a> &#187;</li>
           <li class="nav-item nav-item-1"><a href="index.html" accesskey="U">Urwid Reference</a> &#187;</li>
         <li class="nav-item nav-item-this"><a href="">Command Map</a></li> 
       </ul>
@@ -69,7 +69,7 @@
 </dd>
 </dl>
 <p>Only containers created with <code class="docutils literal notranslate"><span class="pre">select_navigation=True</span></code> handle <code class="docutils literal notranslate"><span class="pre">'next</span> <span class="pre">selectable'</span></code> and
-<code class="docutils literal notranslate"><span class="pre">'prev</span> <span class="pre">selectable'</span></code>, see <a class="reference internal" href="../manual/widgets.html#select-navigation"><span class="std std-ref">Moving the Focus with Tab</span></a>.</p>
+<code class="docutils literal notranslate"><span class="pre">'prev</span> <span class="pre">selectable'</span></code>, see <a class="reference internal" href="../manual/containers.html#select-navigation"><span class="std std-ref">Moving the Focus with Tab</span></a>.</p>
 <p><a class="reference internal" href="widget.html#urwid.Edit" title="urwid.Edit"><code class="xref py py-class docutils literal notranslate"><span class="pre">Edit</span></code></a> also handles these readline-style commands, which no key is mapped to by default:
 <code class="docutils literal notranslate"><span class="pre">'cursor</span> <span class="pre">word</span> <span class="pre">left'</span></code>, <code class="docutils literal notranslate"><span class="pre">'cursor</span> <span class="pre">word</span> <span class="pre">right'</span></code>, <code class="docutils literal notranslate"><span class="pre">'cursor</span> <span class="pre">line</span> <span class="pre">start'</span></code>, <code class="docutils literal notranslate"><span class="pre">'cursor</span> <span class="pre">line</span> <span class="pre">end'</span></code>,
 <code class="docutils literal notranslate"><span class="pre">'delete</span> <span class="pre">word</span> <span class="pre">left'</span></code>, <code class="docutils literal notranslate"><span class="pre">'delete</span> <span class="pre">word</span> <span class="pre">right'</span></code>, <code class="docutils literal notranslate"><span class="pre">'delete</span> <span class="pre">space</span> <span class="pre">word</span> <span class="pre">left'</span></code>, <code class="docutils literal notranslate"><span class="pre">'delete</span> <span class="pre">char</span> <span class="pre">right'</span></code>,
@@ -80,6 +80,8 @@ An <a class="reference internal" href="widget.html#urwid.Edit" title="urwid.Edit
 An <a class="reference internal" href="widget.html#urwid.Edit" title="urwid.Edit"><code class="xref py py-class docutils literal notranslate"><span class="pre">Edit</span></code></a> with a kill buffer handles <code class="docutils literal notranslate"><span class="pre">'yank'</span></code>, see <a class="reference internal" href="widget.html#urwid.Edit.kill_buffer" title="urwid.Edit.kill_buffer"><code class="xref py py-attr docutils literal notranslate"><span class="pre">Edit.kill_buffer</span></code></a>.
 An <a class="reference internal" href="widget.html#urwid.Edit" title="urwid.Edit"><code class="xref py py-class docutils literal notranslate"><span class="pre">Edit</span></code></a> with a text completer handles <code class="docutils literal notranslate"><span class="pre">'complete</span> <span class="pre">next'</span></code> and <code class="docutils literal notranslate"><span class="pre">'complete</span> <span class="pre">previous'</span></code>, which no key is
 mapped to by default either; see <a class="reference internal" href="widget.html#urwid.Edit.text_completer" title="urwid.Edit.text_completer"><code class="xref py py-attr docutils literal notranslate"><span class="pre">Edit.text_completer</span></code></a>.
+<a class="reference internal" href="widget.html#urwid.Edit" title="urwid.Edit"><code class="xref py py-class docutils literal notranslate"><span class="pre">Edit</span></code></a> handles <code class="docutils literal notranslate"><span class="pre">'toggle</span> <span class="pre">overwrite'</span></code>, which no key is mapped to by default, see <a class="reference internal" href="widget.html#urwid.Edit.overwrite" title="urwid.Edit.overwrite"><code class="xref py py-attr docutils literal notranslate"><span class="pre">Edit.overwrite</span></code></a>;
+an application binds <kbd class="kbd docutils literal notranslate">insert</kbd> to it.
 <a class="reference internal" href="widget.html#urwid.Tabs" title="urwid.Tabs"><code class="xref py py-class docutils literal notranslate"><span class="pre">Tabs</span></code></a> handles <code class="docutils literal notranslate"><span class="pre">'next</span> <span class="pre">tab'</span></code> and <code class="docutils literal notranslate"><span class="pre">'previous</span> <span class="pre">tab'</span></code>, and no key is mapped to them by default.</p>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">'delete</span> <span class="pre">word</span> <span class="pre">left'</span></code> stops at punctuation, as readline’s <code class="docutils literal notranslate"><span class="pre">backward-kill-word</span></code> (<kbd class="kbd docutils literal notranslate">meta</kbd> <kbd class="kbd docutils literal notranslate">backspace</kbd>) does,
@@ -102,10 +104,11 @@ so on a wrapped line they stop earlier.</p></li>
 <p>Initialize the command map with the class’s default key-to-command bindings.</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="urwid.CommandMap.bind">
-<span class="sig-name descname"><span class="pre">bind</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">command</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">Command</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">*</span></span><span class="n"><span class="pre">keys</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">None</span></span></span><a class="headerlink" href="#urwid.CommandMap.bind" title="Link to this definition">¶</a></dt>
+<span class="sig-name descname"><span class="pre">bind</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">command</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">Command</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">*</span></span><span class="n"><span class="pre">keys</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">description</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">None</span></span></span><a class="headerlink" href="#urwid.CommandMap.bind" title="Link to this definition">¶</a></dt>
 <dd><p>Bind <code class="docutils literal notranslate"><span class="pre">keys</span></code> to <code class="docutils literal notranslate"><span class="pre">command</span></code>, refusing a key that is already bound to a different command.</p>
 <p>A key already bound to <code class="docutils literal notranslate"><span class="pre">command</span></code> is accepted.
-Item assignment (<code class="docutils literal notranslate"><span class="pre">command_map[key]</span> <span class="pre">=</span> <span class="pre">command</span></code>) remains the way to rebind a key on purpose.</p>
+Item assignment (<code class="docutils literal notranslate"><span class="pre">command_map[key]</span> <span class="pre">=</span> <span class="pre">command</span></code>) remains the way to rebind a key on purpose.
+A <code class="docutils literal notranslate"><span class="pre">description</span></code> is stored as <a class="reference internal" href="#urwid.CommandMap.describe" title="urwid.CommandMap.describe"><code class="xref py py-meth docutils literal notranslate"><span class="pre">describe()</span></code></a> stores it; <code class="docutils literal notranslate"><span class="pre">None</span></code> leaves the current one.</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">cm</span> <span class="o">=</span> <span class="n">CommandMap</span><span class="p">()</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">cm</span><span class="o">.</span><span class="n">bind</span><span class="p">(</span><span class="s2">"quit"</span><span class="p">,</span> <span class="s2">"q"</span><span class="p">,</span> <span class="s2">"ctrl c"</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">cm</span><span class="o">.</span><span class="n">bind</span><span class="p">(</span><span class="s2">"quit"</span><span class="p">,</span> <span class="s2">"ctrl l"</span><span class="p">)</span>
@@ -119,11 +122,12 @@ Item assignment (<code class="docutils literal notranslate"><span class="pre">co
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>command</strong> – the command to bind.</p></li>
 <li><p><strong>keys</strong> – keystrokes to bind to <code class="docutils literal notranslate"><span class="pre">command</span></code>, added to those it already has.</p></li>
+<li><p><strong>description</strong> – the text a help view shows for <code class="docutils literal notranslate"><span class="pre">command</span></code>.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Raises<span class="colon">:</span></dt>
 <dd class="field-even"><p><strong>ValueError</strong> – a key in <code class="docutils literal notranslate"><span class="pre">keys</span></code> is already bound to a different command;
-the command map is left unchanged.</p>
+the command map is left unchanged, its descriptions included.</p>
 </dd>
 </dl>
 </dd></dl>
@@ -190,20 +194,158 @@ unchanged.</p>
 <dt class="sig sig-object py" id="urwid.CommandMap.clear_command">
 <span class="sig-name descname"><span class="pre">clear_command</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">command</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">Command</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">None</span></span></span><a class="headerlink" href="#urwid.CommandMap.clear_command" title="Link to this definition">¶</a></dt>
 <dd><p>Remove every keystroke currently mapped to <code class="docutils literal notranslate"><span class="pre">command</span></code>.</p>
+<p>Its description is kept, and <a class="reference internal" href="#urwid.CommandMap.help_rows" title="urwid.CommandMap.help_rows"><code class="xref py py-meth docutils literal notranslate"><span class="pre">help_rows()</span></code></a> leaves the command out until a key is bound to it again.</p>
 </dd></dl>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="urwid.CommandMap.copy">
 <span class="sig-name descname"><span class="pre">copy</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">Self</span></span></span><a class="headerlink" href="#urwid.CommandMap.copy" title="Link to this definition">¶</a></dt>
 <dd><p>Return a new copy of this CommandMap, likely so we can modify it separate from a shared one.</p>
+<p>The copy has its own bindings and descriptions.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="urwid.CommandMap.describe">
+<span class="sig-name descname"><span class="pre">describe</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">command</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">Command</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">description</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">None</span></span></span><a class="headerlink" href="#urwid.CommandMap.describe" title="Link to this definition">¶</a></dt>
+<dd><p>Set the text a help view shows for <code class="docutils literal notranslate"><span class="pre">command</span></code>, or remove it with <code class="docutils literal notranslate"><span class="pre">None</span></code>.</p>
+<p>The text is stored as given and returned unchanged by <a class="reference internal" href="#urwid.CommandMap.description" title="urwid.CommandMap.description"><code class="xref py py-meth docutils literal notranslate"><span class="pre">description()</span></code></a> and <a class="reference internal" href="#urwid.CommandMap.help_rows" title="urwid.CommandMap.help_rows"><code class="xref py py-meth docutils literal notranslate"><span class="pre">help_rows()</span></code></a>.
+urwid never translates, joins, compares or sorts it,
+so it can be a gettext message id that the application translates when the help is drawn,
+or a key into a translation table of the application’s own.
+See <a class="reference internal" href="../manual/userinput.html#command-descriptions"><span class="std std-ref">Help Text and Key Labels</span></a>.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">cm</span> <span class="o">=</span> <span class="n">CommandMap</span><span class="p">()</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">cm</span><span class="o">.</span><span class="n">describe</span><span class="p">(</span><span class="s2">"activate"</span><span class="p">,</span> <span class="s2">"Press the button in focus"</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">cm</span><span class="o">.</span><span class="n">description</span><span class="p">(</span><span class="s2">"activate"</span><span class="p">)</span>
+<span class="go">'Press the button in focus'</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">cm</span><span class="o">.</span><span class="n">describe</span><span class="p">(</span><span class="s2">"activate"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">cm</span><span class="o">.</span><span class="n">description</span><span class="p">(</span><span class="s2">"activate"</span><span class="p">)</span> <span class="ow">is</span> <span class="kc">None</span>
+<span class="go">True</span>
+</pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>command</strong> – the command to describe, as a string or as a <code class="xref py py-class docutils literal notranslate"><span class="pre">Command</span></code>.</p></li>
+<li><p><strong>description</strong> – the text, or <code class="docutils literal notranslate"><span class="pre">None</span></code> to remove the description.</p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="urwid.CommandMap.description">
+<span class="sig-name descname"><span class="pre">description</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">command</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">Command</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span></span><a class="headerlink" href="#urwid.CommandMap.description" title="Link to this definition">¶</a></dt>
+<dd><p>Return the text given for <code class="docutils literal notranslate"><span class="pre">command</span></code> by <a class="reference internal" href="#urwid.CommandMap.describe" title="urwid.CommandMap.describe"><code class="xref py py-meth docutils literal notranslate"><span class="pre">describe()</span></code></a> or <a class="reference internal" href="#urwid.CommandMap.bind" title="urwid.CommandMap.bind"><code class="xref py py-meth docutils literal notranslate"><span class="pre">bind()</span></code></a>, or <code class="docutils literal notranslate"><span class="pre">None</span></code>.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="urwid.CommandMap.help_rows">
+<span class="sig-name descname"><span class="pre">help_rows</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">list</span><span class="p"><span class="pre">[</span></span><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">Command</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="p"><span class="pre">...</span></span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">str</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span></span></span><a class="headerlink" href="#urwid.CommandMap.help_rows" title="Link to this definition">¶</a></dt>
+<dd><p>Return a row for each described command that has a key bound to it.</p>
+<p>Each row is <code class="docutils literal notranslate"><span class="pre">(command,</span> <span class="pre">keys,</span> <span class="pre">description)</span></code>:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">command</span></code> is the command as it was first described, so the application can leave out rows
+that do not apply where the help is shown.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">keys</span></code> is <a class="reference internal" href="#urwid.CommandMap.keys_for" title="urwid.CommandMap.keys_for"><code class="xref py py-meth docutils literal notranslate"><span class="pre">keys_for()</span></code></a> of the command, unchanged; <a class="reference internal" href="#urwid.key_label" title="urwid.key_label"><code class="xref py py-func docutils literal notranslate"><span class="pre">key_label()</span></code></a> turns a key into its label.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">description</span></code> is the text as it was given.</p></li>
+</ul>
+<p>The rows come in the order the descriptions were first given.
+A described command with no key bound is left out, so a help view built from the rows shows the keys bound now.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">cm</span> <span class="o">=</span> <span class="n">CommandMap</span><span class="p">()</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">cm</span><span class="o">.</span><span class="n">bind</span><span class="p">(</span><span class="s2">"quit"</span><span class="p">,</span> <span class="s2">"q"</span><span class="p">,</span> <span class="s2">"ctrl q"</span><span class="p">,</span> <span class="n">description</span><span class="o">=</span><span class="s2">"Leave the program"</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">cm</span><span class="o">.</span><span class="n">describe</span><span class="p">(</span><span class="s2">"undo"</span><span class="p">,</span> <span class="s2">"Undo the last change"</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">cm</span><span class="o">.</span><span class="n">help_rows</span><span class="p">()</span>
+<span class="go">[('quit', ('q', 'ctrl q'), 'Leave the program')]</span>
+</pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p>one <code class="docutils literal notranslate"><span class="pre">(command,</span> <span class="pre">keys,</span> <span class="pre">description)</span></code> row per described command with at least one key.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="urwid.CommandMap.keys_for">
+<span class="sig-name descname"><span class="pre">keys_for</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">command</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">Command</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="p"><span class="pre">...</span></span><span class="p"><span class="pre">]</span></span></span></span><a class="headerlink" href="#urwid.CommandMap.keys_for" title="Link to this definition">¶</a></dt>
+<dd><p>Return the keys bound to <code class="docutils literal notranslate"><span class="pre">command</span></code>.</p>
+<p>The keys come in the order the map iterates them, which is the order they were first bound.
+A key rebound with item assignment keeps its place.
+A key removed and bound again moves to the end.
+A help screen or a footer can show these keys instead of restating the bindings by hand.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">cm</span> <span class="o">=</span> <span class="n">CommandMap</span><span class="p">()</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">cm</span><span class="o">.</span><span class="n">keys_for</span><span class="p">(</span><span class="s2">"activate"</span><span class="p">)</span>
+<span class="go">(' ', 'enter')</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">cm</span><span class="o">.</span><span class="n">bind</span><span class="p">(</span><span class="s2">"quit"</span><span class="p">,</span> <span class="s2">"q"</span><span class="p">,</span> <span class="s2">"ctrl c"</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">cm</span><span class="o">.</span><span class="n">keys_for</span><span class="p">(</span><span class="s2">"quit"</span><span class="p">)</span>
+<span class="go">('q', 'ctrl c')</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">cm</span><span class="o">.</span><span class="n">keys_for</span><span class="p">(</span><span class="s2">"undo"</span><span class="p">)</span>
+<span class="go">()</span>
+</pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>command</strong> – the command to look up, as a string or as a <code class="xref py py-class docutils literal notranslate"><span class="pre">Command</span></code>.</p>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>the keys bound to <code class="docutils literal notranslate"><span class="pre">command</span></code>, or an empty tuple when no key is bound to it.</p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="urwid.CommandMap.restore_defaults">
 <span class="sig-name descname"><span class="pre">restore_defaults</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">None</span></span></span><a class="headerlink" href="#urwid.CommandMap.restore_defaults" title="Link to this definition">¶</a></dt>
 <dd><p>Reset the command map to the class’s default key-to-command bindings.</p>
+<p>The descriptions are kept.</p>
 </dd></dl>
 
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="urwid.key_label">
+<span class="sig-prename descclassname"><span class="pre">urwid.</span></span><span class="sig-name descname"><span class="pre">key_label</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">key</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">translate</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Callable</span><span class="p"><span class="pre">[</span></span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">str</span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">joiner</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">'+'</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">str</span></span></span><a class="headerlink" href="#urwid.key_label" title="Link to this definition">¶</a></dt>
+<dd><p>Return the label a person reads for urwid’s key name <code class="docutils literal notranslate"><span class="pre">key</span></code>.</p>
+<p>The modifiers come first, in the order urwid names them, then the key itself:</p>
+<ul class="simple">
+<li><p>a modifier or a named key takes its label from <a class="reference internal" href="#urwid.KEY_LABELS" title="urwid.KEY_LABELS"><code class="xref py py-data docutils literal notranslate"><span class="pre">KEY_LABELS</span></code></a>, passed through <code class="docutils literal notranslate"><span class="pre">translate</span></code>;</p></li>
+<li><p>a function key is shown in upper case;</p></li>
+<li><p>a lower-case letter after a modifier is shown in upper case, unless its upper case is more than one letter;</p></li>
+<li><p>an upper-case letter after a modifier other than Shift gets the Shift label;</p></li>
+<li><p>any other single character is shown as it is, so <code class="docutils literal notranslate"><span class="pre">n</span></code> and <code class="docutils literal notranslate"><span class="pre">N</span></code> stay two keys;</p></li>
+<li><p>a name urwid has no label for is shown as it is.</p></li>
+</ul>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">key_label</span><span class="p">(</span><span class="s2">"ctrl a"</span><span class="p">)</span>
+<span class="go">'Ctrl+A'</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">key_label</span><span class="p">(</span><span class="s2">"meta backspace"</span><span class="p">)</span>
+<span class="go">'Alt+Backspace'</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">key_label</span><span class="p">(</span><span class="s2">"shift page up"</span><span class="p">,</span> <span class="n">joiner</span><span class="o">=</span><span class="s2">"-"</span><span class="p">)</span>
+<span class="go">'Shift-Page Up'</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">key_label</span><span class="p">(</span><span class="s2">"N"</span><span class="p">)</span>
+<span class="go">'N'</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">key_label</span><span class="p">(</span><span class="s2">"ctrl a"</span><span class="p">,</span> <span class="n">translate</span><span class="o">=</span><span class="p">{</span><span class="s2">"Ctrl"</span><span class="p">:</span> <span class="s2">"Strg"</span><span class="p">}</span><span class="o">.</span><span class="n">get</span><span class="p">)</span>
+<span class="go">'Strg+A'</span>
+</pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>key</strong> – a key name as urwid reports it, such as <code class="docutils literal notranslate"><span class="pre">'ctrl</span> <span class="pre">a'</span></code> or an item of <a class="reference internal" href="#urwid.CommandMap.keys_for" title="urwid.CommandMap.keys_for"><code class="xref py py-meth docutils literal notranslate"><span class="pre">CommandMap.keys_for()</span></code></a>.</p></li>
+<li><p><strong>translate</strong> – called with each English label from <a class="reference internal" href="#urwid.KEY_LABELS" title="urwid.KEY_LABELS"><code class="xref py py-data docutils literal notranslate"><span class="pre">KEY_LABELS</span></code></a> and returns the text to show.
+It is called every time, so a translation function that follows the current language gives labels in it.</p></li>
+<li><p><strong>joiner</strong> – the text between a modifier and what follows it.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>the label, with <code class="docutils literal notranslate"><span class="pre">joiner</span></code> between its parts.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="urwid.KEY_LABELS">
+<span class="sig-prename descclassname"><span class="pre">urwid.</span></span><span class="sig-name descname"><span class="pre">KEY_LABELS</span></span><a class="headerlink" href="#urwid.KEY_LABELS" title="Link to this definition">¶</a></dt>
+<dd><p>the English label of each modifier and named key, by urwid’s key name; <code class="docutils literal notranslate"><span class="pre">meta</span></code> is labelled as the PC’s Alt key</p>
 </dd></dl>
 
 </section>
@@ -225,9 +367,15 @@ unchanged.</p>
 <li><a class="reference internal" href="#urwid.CommandMap.bind_readline"><code class="docutils literal notranslate"><span class="pre">CommandMap.bind_readline()</span></code></a></li>
 <li><a class="reference internal" href="#urwid.CommandMap.clear_command"><code class="docutils literal notranslate"><span class="pre">CommandMap.clear_command()</span></code></a></li>
 <li><a class="reference internal" href="#urwid.CommandMap.copy"><code class="docutils literal notranslate"><span class="pre">CommandMap.copy()</span></code></a></li>
+<li><a class="reference internal" href="#urwid.CommandMap.describe"><code class="docutils literal notranslate"><span class="pre">CommandMap.describe()</span></code></a></li>
+<li><a class="reference internal" href="#urwid.CommandMap.description"><code class="docutils literal notranslate"><span class="pre">CommandMap.description()</span></code></a></li>
+<li><a class="reference internal" href="#urwid.CommandMap.help_rows"><code class="docutils literal notranslate"><span class="pre">CommandMap.help_rows()</span></code></a></li>
+<li><a class="reference internal" href="#urwid.CommandMap.keys_for"><code class="docutils literal notranslate"><span class="pre">CommandMap.keys_for()</span></code></a></li>
 <li><a class="reference internal" href="#urwid.CommandMap.restore_defaults"><code class="docutils literal notranslate"><span class="pre">CommandMap.restore_defaults()</span></code></a></li>
 </ul>
 </li>
+<li><a class="reference internal" href="#urwid.key_label"><code class="docutils literal notranslate"><span class="pre">key_label()</span></code></a></li>
+<li><a class="reference internal" href="#urwid.KEY_LABELS"><code class="docutils literal notranslate"><span class="pre">KEY_LABELS</span></code></a></li>
 </ul>
 </li>
 </ul>
@@ -276,7 +424,7 @@ unchanged.</p>
         <li class="right" >
           <a href="text_layout.html" title="Text Layout Classes"
              >previous</a> |</li>
-        <li class="nav-item nav-item-0"><a href="../index.html">Urwid 5.2.1</a> &#187;</li>
+        <li class="nav-item nav-item-0"><a href="../index.html">Urwid 5.3.0</a> &#187;</li>
           <li class="nav-item nav-item-1"><a href="index.html" >Urwid Reference</a> &#187;</li>
         <li class="nav-item nav-item-this"><a href="">Command Map</a></li> 
       </ul>

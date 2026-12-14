@@ -53,6 +53,8 @@ Edit
 ~~~~
 
 .. autoclass:: Edit
+   :inherited-members:
+   :exclude-members: base_widget, enter_selectable, focus, focus_position, request_focus
 
 IntEdit
 ~~~~~~~
@@ -82,6 +84,40 @@ FloatEdit
 ~~~~~~~~~~~
 
 .. autoclass:: FloatEdit
+
+
+File Chooser Classes
+--------------------
+
+.. currentmodule:: urwid
+
+FileChooser
+~~~~~~~~~~~
+
+.. autoclass:: FileChooser
+   :exclude-members: base_widget, focus, pack, render, rows, selectable, sizing
+
+PathCompleter
+~~~~~~~~~~~~~
+
+.. autoclass:: PathCompleter
+   :special-members: __call__
+
+FileKind
+~~~~~~~~
+
+.. autoclass:: FileKind
+   :undoc-members:
+
+FileEntry
+~~~~~~~~~
+
+.. autoclass:: urwid.widget.FileEntry
+
+DirectoryReader
+~~~~~~~~~~~~~~~
+
+.. autoclass:: urwid.widget.DirectoryReader
 
 
 Control Widget Classes
@@ -222,6 +258,10 @@ ListBox
 ~~~~~~~
 
 .. autoclass:: ListBox
+   :inherited-members:
+   :exclude-members: base_widget, enter_selectable, focus_first_selectable, focus_last_selectable, get_focus_path,
+      get_focus_widgets, pack, request_focus, select_navigation, set_focus_path, unfocused_focus_attr,
+      unfocused_focus_attr_func
 
 TreeListBox
 ~~~~~~~~~~~
@@ -233,20 +273,28 @@ Columns
 
 .. autoclass:: Columns
 
+   .. autoproperty:: focus_position
+
 Pile
 ~~~~
 
 .. autoclass:: Pile
+
+   .. autoproperty:: focus_position
 
 GridFlow
 ~~~~~~~~
 
 .. autoclass:: GridFlow
 
+   .. autoproperty:: focus_position
+
 Table
 ~~~~~
 
 .. autoclass:: Table
+   :inherited-members:
+   :exclude-members: base_widget, get_focus_path, get_focus_widgets, request_focus, set_focus_path
 
 TableRow
 ~~~~~~~~
@@ -268,7 +316,16 @@ Tabs
 
 .. autoclass:: Tabs
 
-.. autoclass:: urwid.widget.tabs.TabsSymbols
+   .. autoproperty:: focus_position
+
+.. autoclass:: urwid.widget.constants.OverflowSymbols
+
+Collapsible
+~~~~~~~~~~~
+
+.. autoclass:: Collapsible
+
+.. autoclass:: CollapsibleTitle
 
 BoxAdapter
 ~~~~~~~~~~
@@ -321,8 +378,21 @@ Terminal
 ~~~~~~~~
 
 .. autoclass:: Terminal
+   :inherited-members: Widget
 
 .. autoclass:: TerminalOutput
+
+.. autoclass:: TerminalTransport
+
+.. autoclass:: ThreadedTransport
+
+.. autoclass:: ConPtyTransport
+
+.. autoexception:: urwid.vterm.TransportClosedError
+
+.. autoexception:: urwid.vterm.InputClosedError
+
+.. autoexception:: urwid.vterm.SessionClosedError
 
 
 Scroll Widget Classes
@@ -333,6 +403,8 @@ Scrollable
 
 .. autoclass:: Scrollable
 
+.. autoexception:: urwid.widget.scrollable.ScrollableError
+
 ScrollBar
 ~~~~~~~~~
 
@@ -340,5 +412,19 @@ ScrollBar
 
 .. autoclass:: urwid.widget.scrollable.ScrollbarSymbols
    :undoc-members:
+
+.. autoclass:: urwid.widget.scrollable.SupportsScroll
+
+.. autoclass:: urwid.widget.scrollable.SupportsRelativeScroll
+
+HorizontalScrollBar
+~~~~~~~~~~~~~~~~~~~
+
+.. autoclass:: HorizontalScrollBar
+
+.. autoclass:: urwid.widget.scrollable.HorizontalScrollbarSymbols
+   :undoc-members:
+
+.. autoclass:: urwid.widget.scrollable.SupportsHorizontalScroll
 
 .. currentmodule:: urwid

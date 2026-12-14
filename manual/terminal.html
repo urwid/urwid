@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+
+<html lang="en" data-content_root="../">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+    <title>Terminal Widgets &#8212; Urwid 5.3.0</title>
+    <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=03e43079" />
+    <link rel="stylesheet" type="text/css" href="../_static/classic.css?v=65f223dd" />
+    <link rel="stylesheet" type="text/css" href="../_static/urwid_theme.css?v=de5f08c4" />
+    
+    <script src="../_static/documentation_options.js?v=5c0b1849"></script>
+    <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    
+    <link rel="canonical" href="https://urwid.org/manual/terminal.html" />
+    <link rel="index" title="Index" href="../genindex.html" />
+    <link rel="search" title="Search" href="../search.html" />
+    <link rel="next" title="Custom Widgets" href="customwidgets.html" />
+    <link rel="prev" title="Lists and Scrolling" href="listbox.html" /> 
+  </head><body>
+    <div class="related" role="navigation" aria-label="Related">
+      <h3>Navigation</h3>
+      <ul>
+        <li class="right" style="margin-right: 10px">
+          <a href="../genindex.html" title="General Index"
+             accesskey="I">index</a></li>
+        <li class="right" >
+          <a href="customwidgets.html" title="Custom Widgets"
+             accesskey="N">next</a> |</li>
+        <li class="right" >
+          <a href="listbox.html" title="Lists and Scrolling"
+             accesskey="P">previous</a> |</li>
+        <li class="nav-item nav-item-0"><a href="../index.html">Urwid 5.3.0</a> &#187;</li>
+          <li class="nav-item nav-item-1"><a href="index.html" accesskey="U">Urwid Manual</a> &#187;</li>
+        <li class="nav-item nav-item-this"><a href="">Terminal Widgets</a></li> 
+      </ul>
+    </div>  
+
+    <div class="document">
+      <div class="documentwrapper">
+        <div class="bodywrapper">
+          <div class="body" role="main">
+            
+  <section id="terminal-widgets">
+<span id="id1"></span><h1>Terminal Widgets<a class="headerlink" href="#terminal-widgets" title="Link to this heading">¶</a></h1>
+<section id="terminal-and-terminaloutput">
+<h2>Terminal and TerminalOutput<a class="headerlink" href="#terminal-and-terminaloutput" title="Link to this heading">¶</a></h2>
+<p>The terminal widgets are box widgets that emulate a terminal.
+<a class="reference internal" href="../reference/widget.html#urwid.Terminal" title="urwid.Terminal"><code class="xref py py-class docutils literal notranslate"><span class="pre">Terminal</span></code></a> runs a child process and shows its output.
+Its default conformance level is VT420, with behavior modeled on xterm.
+It answers a device attributes query as a terminal with selective erase, horizontal scrolling, ANSI color and
+rectangular editing.
+DECSCL selects the VT100, VT200, VT300 or VT420 level. RIS and DECSTR keep the selected level.
+Left and right margins, the rectangular checksum report (DECRQCRA) and tertiary device attributes (DA3)
+are available only at the VT420 level.
+Rectangular editing commands DECFRA, DECERA, DECSERA, DECCRA, DECCARA, DECRARA and DECSACE,
+and column editing commands DECIC, DECDC, DECBI and DECFI, work at every level.</p>
+<p>The child’s output is read as UTF-8, or in urwid’s encoding while the child has not selected UTF-8.
+An encoding that switches character sets with escape sequences, such as ISO-2022-JP, cannot be read.
+The parser takes those sequences as its own, as a terminal does.
+Such output has to be converted before it reaches the widget.
+For <a class="reference internal" href="../reference/widget.html#urwid.Terminal" title="urwid.Terminal"><code class="xref py py-class docutils literal notranslate"><span class="pre">Terminal</span></code></a>, a program such as luit converts it.
+For <a class="reference internal" href="../reference/widget.html#urwid.TerminalOutput" title="urwid.TerminalOutput"><code class="xref py py-class docutils literal notranslate"><span class="pre">TerminalOutput</span></code></a>, the application decodes it and writes <code class="docutils literal notranslate"><span class="pre">str</span></code>.</p>
+<p>It differs from xterm, or adds to it, in these points:</p>
+<ul class="simple">
+<li><p>VT52 mode, 132 columns, the status line and printing are not implemented,
+and replies use 7-bit controls only.</p></li>
+<li><p>The child is given the terminal type of the <code class="docutils literal notranslate"><span class="pre">term</span></code> keyword as <code class="docutils literal notranslate"><span class="pre">TERM</span></code>,
+<code class="docutils literal notranslate"><span class="pre">linux</span></code> by default.</p></li>
+</ul>
+<section id="linux-console-behavior">
+<h3>Linux Console Behavior<a class="headerlink" href="#linux-console-behavior" title="Link to this heading">¶</a></h3>
+<p>With <code class="docutils literal notranslate"><span class="pre">term=&quot;linux&quot;</span></code>, the widget uses the following Linux console conventions:</p>
+<ul class="simple">
+<li><p>Shift+Tab is sent as <code class="docutils literal notranslate"><span class="pre">ESC</span> <span class="pre">Tab</span></code>.
+F1 to F5 are sent as <code class="docutils literal notranslate"><span class="pre">CSI</span> <span class="pre">[</span> <span class="pre">A</span></code> to <code class="docutils literal notranslate"><span class="pre">CSI</span> <span class="pre">[</span> <span class="pre">E</span></code> while cursor key mode (DECCKM) is reset.</p></li>
+<li><p>G1 starts as DEC Special Graphics.</p></li>
+<li><p>SGR 11 and 12 select the IBM PC character set (CP437) and display control mode.
+SGR 10 ends both, and <code class="docutils literal notranslate"><span class="pre">CSI</span> <span class="pre">3</span> <span class="pre">h</span></code> turns display control mode on.
+In that mode NUL, BS, LF, FF, CR, SO, SI and ESC are still executed, and the other C0 controls and DEL are
+drawn.
+Inside an escape sequence, a control acts as it does with the mode off.</p></li>
+<li><p>SO turns display control mode on and SI turns it off.
+SO, SI, DECRC and SCORC all end the IBM PC character set of SGR 11 and 12.</p></li>
+<li><p>The palette sequence <code class="docutils literal notranslate"><span class="pre">ESC</span> <span class="pre">]</span> <span class="pre">P</span> <span class="pre">nrrggbb</span></code> sets color <code class="docutils literal notranslate"><span class="pre">n</span></code>, 0 to 15, and <code class="docutils literal notranslate"><span class="pre">ESC</span> <span class="pre">]</span> <span class="pre">R</span></code> sets all of them back.
+RIS keeps them.
+The cells in those colors and the underline colors of SGR 58 are drawn with the new values, including the
+cells written before the change.
+The default foreground and background are drawn with colors 7 and 0.
+All of these are drawn as 24-bit colors that the display converts to the colors it draws.
+A control inside the sequence is executed, BEL included, and the sequence continues.</p></li>
+<li><p>The cursor style <code class="docutils literal notranslate"><span class="pre">CSI</span> <span class="pre">?</span> <span class="pre">Ps</span> <span class="pre">c</span></code> is read and not answered as a device
+attributes query.</p></li>
+</ul>
+<p>The widget differs from the Linux console in the following details:</p>
+<ul class="simple">
+<li><p>While cursor key mode is set, F1 to F5 are sent as xterm sends them,
+<code class="docutils literal notranslate"><span class="pre">ESC</span> <span class="pre">O</span> <span class="pre">P</span></code> to <code class="docutils literal notranslate"><span class="pre">ESC</span> <span class="pre">O</span> <span class="pre">S</span></code> and <code class="docutils literal notranslate"><span class="pre">CSI</span> <span class="pre">15</span> <span class="pre">~</span></code>.</p></li>
+<li><p>In display control mode the Linux console stops decoding UTF-8, runs an
+8-bit CSI (0x9B), and gives no cell to a control its font has no glyph for.</p></li>
+<li><p>SGR 12 does not flip the high bit of each character as it does on the
+Linux console.</p></li>
+<li><p>A bold color 0 to 7 given as <code class="docutils literal notranslate"><span class="pre">38;5;n</span></code> is drawn with palette color n,
+where the Linux console draws it with the bright color, 8 to 15, as the
+widget draws a bold color of SGR 30 to 37.</p></li>
+</ul>
+</section>
+<section id="xterm-behavior">
+<h3>xterm Behavior<a class="headerlink" href="#xterm-behavior" title="Link to this heading">¶</a></h3>
+<p>With <code class="docutils literal notranslate"><span class="pre">term=&quot;xterm-256color&quot;</span></code>, the widget uses the following xterm conventions:</p>
+<ul>
+<li><p>Keys are sent as xterm sends them:</p>
+<ul class="simple">
+<li><p>F1 to F4 as <code class="docutils literal notranslate"><span class="pre">ESC</span> <span class="pre">O</span> <span class="pre">P</span></code> to <code class="docutils literal notranslate"><span class="pre">ESC</span> <span class="pre">O</span> <span class="pre">S</span></code>.</p></li>
+<li><p>Home and End as <code class="docutils literal notranslate"><span class="pre">CSI</span> <span class="pre">H</span></code> and <code class="docutils literal notranslate"><span class="pre">CSI</span> <span class="pre">F</span></code>, or as <code class="docutils literal notranslate"><span class="pre">ESC</span> <span class="pre">O</span> <span class="pre">H</span></code> and <code class="docutils literal notranslate"><span class="pre">ESC</span> <span class="pre">O</span> <span class="pre">F</span></code> while cursor key mode is set.</p></li>
+<li><p>Shift+Tab as <code class="docutils literal notranslate"><span class="pre">CSI</span> <span class="pre">Z</span></code>.</p></li>
+<li><p>F13 to F24 as F1 to F12 with shift.</p></li>
+<li><p>A cursor, editing or function key with shift, meta or ctrl as <code class="docutils literal notranslate"><span class="pre">CSI</span> <span class="pre">1</span> <span class="pre">;</span> <span class="pre">m</span></code> and its letter, or as
+<code class="docutils literal notranslate"><span class="pre">CSI</span> <span class="pre">number</span> <span class="pre">;</span> <span class="pre">m</span> <span class="pre">~</span></code>, where m is 1 plus 1 for shift, 2 for meta and 4 for ctrl.</p></li>
+</ul>
+</li>
+<li><p>G1 starts as ASCII.</p></li>
+<li><p>SGR 10, 11 and 12 and <code class="docutils literal notranslate"><span class="pre">CSI</span> <span class="pre">3</span> <span class="pre">h</span></code> are ignored, and SO and SI only select G1 and G0.
+<code class="docutils literal notranslate"><span class="pre">ESC</span> <span class="pre">]</span> <span class="pre">P</span></code> and <code class="docutils literal notranslate"><span class="pre">ESC</span> <span class="pre">]</span> <span class="pre">R</span></code> are read as any other OSC string, up to BEL or ST, and ignored.</p></li>
+<li><p>OSC 4 sets palette colors 0 to 255, given in the <code class="docutils literal notranslate"><span class="pre">rgb:r/g/b</span></code>, <code class="docutils literal notranslate"><span class="pre">rgbi:r/g/b</span></code> or <code class="docutils literal notranslate"><span class="pre">#rgb</span></code> form.
+It answers a query (<code class="docutils literal notranslate"><span class="pre">?</span></code>) with the color in xterm’s reply, ended as the query was.
+OSC 104 sets the listed colors back, or all of them.
+The cells in those colors are drawn with the new values, as for the Linux palette sequence above, but the
+default foreground and background are not palette colors.
+RIS and DECSTR set the palette back.</p></li>
+<li><p>OSC 10 to 19 set xterm’s dynamic colors: the default foreground and background, the cursor color, and the
+pointer, Tektronix and highlight colors.
+Each further item in the sequence sets the next color.
+A query is answered with the color that was set.
+Before that, it is answered with the outer terminal’s default background for 11, 14, 16 and 19, and its
+default foreground for the others, when the screen reports them.
+OSC 110 to 119 set the colors back.
+The widget draws the default colors and the cursor color.
+It keeps the others only to answer them.</p></li>
+<li><p>The cells in the default colors are drawn with the colors set.
+So is the cursor that the widget draws after a DECSCUSR:</p>
+<ul class="simple">
+<li><p>An underline cursor is drawn in the cursor color.</p></li>
+<li><p>A block or a bar cursor is drawn as the cell in the cursor color, with its text in the color the cell’s
+background is shown in.</p></li>
+</ul>
+<p>Where the color would be the only difference from the cell, the cursor is drawn without a color, since a
+display may not draw the color.
+This is the case on a cell that is already underlined, and for a block in the color of the cell’s background.
+RIS and DECSTR keep these colors.</p>
+</li>
+<li><p>An <code class="docutils literal notranslate"><span class="pre">rgb:</span></code> or <code class="docutils literal notranslate"><span class="pre">rgbi:</span></code> color ignores anything after a <code class="docutils literal notranslate"><span class="pre">/</span></code> that follows
+its third component, so <code class="docutils literal notranslate"><span class="pre">rgb:1/2/3/4</span></code> is <code class="docutils literal notranslate"><span class="pre">rgb:1/2/3</span></code>.</p></li>
+</ul>
+<p>The widget differs from xterm in the following details:</p>
+<ul class="simple">
+<li><p>OSC 4 and OSC 10 to 19 do not read X11 color names, such as <code class="docutils literal notranslate"><span class="pre">orange</span></code>.
+Such a color ends an OSC 4 sequence, as an invalid color does in xterm, and is skipped in the others.</p></li>
+<li><p>An <code class="docutils literal notranslate"><span class="pre">rgbi:</span></code> intensity is encoded with the sRGB transfer function, where xterm uses the X display’s
+calibration.
+The colors therefore differ, most of all in dark colors.
+An intensity outside 0 to 1, an intensity written as a hexadecimal number, <code class="docutils literal notranslate"><span class="pre">inf</span></code> or <code class="docutils literal notranslate"><span class="pre">nan</span></code>, and an
+intensity followed by other text are not read.</p></li>
+<li><p>A query of a dynamic color that neither the child nor the screen gave is not answered.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">ESC</span> <span class="pre">(</span> <span class="pre">U</span></code> and <code class="docutils literal notranslate"><span class="pre">ESC</span> <span class="pre">(</span> <span class="pre">K</span></code> still select the IBM PC character set and the Linux console’s user map.
+xterm has no <code class="docutils literal notranslate"><span class="pre">U</span></code> set and reads <code class="docutils literal notranslate"><span class="pre">K</span></code> as the German national set.</p></li>
+</ul>
+</section>
+<section id="features-shared-by-both-modes">
+<h3>Features Shared by Both Modes<a class="headerlink" href="#features-shared-by-both-modes" title="Link to this heading">¶</a></h3>
+<ul>
+<li><p>SGR reads the colors and the underline style given with sub-parameters, such as <code class="docutils literal notranslate"><span class="pre">38:2::r:g:b</span></code> and <code class="docutils literal notranslate"><span class="pre">4:3</span></code>.
+It reads SGR 21 as a double underline, and reads the underline color of SGR 58 and 59.
+The display draws these as <a class="reference internal" href="displayattributes.html#underline-styles"><span class="std std-ref">Underline Styles and Color</span></a> describes.</p></li>
+<li><p>SGR 53 and 55 turn overline on and off, and a DECRQSS query of the rendition reports it.</p></li>
+<li><p>Cells in the default colors are drawn in the terminal’s own default colors, the outer terminal’s unless the child
+set them.
+An <a class="reference internal" href="../reference/widget.html#urwid.AttrMap" title="urwid.AttrMap"><code class="xref py py-class docutils literal notranslate"><span class="pre">AttrMap</span></code></a> around the widget and the application’s palette entry for <code class="docutils literal notranslate"><span class="pre">None</span></code> do not change their colors.
+So a query of the default colors answers the colors drawn.</p></li>
+<li><p>After the child sets a cursor style with DECSCUSR, the widget draws the cursor cell itself instead of using the
+display’s cursor.
+It draws a block or a bar in reverse video, and an underline cursor underlined.
+Under <code class="docutils literal notranslate"><span class="pre">xterm-256color</span></code>, a cursor color set with OSC 12 is drawn as described above.</p></li>
+<li><p>These queries are answered:</p>
+<ul class="simple">
+<li><p>XTVERSION, with urwid and its version.</p></li>
+<li><p>The XTWINOPS size reports in characters (18) and in pixels (14), the latter as unknown.</p></li>
+<li><p>XTGETTCAP, in xterm’s form, for the 256 colors of the palette and for RGB colors, which the widget accepts
+whatever the display draws.</p></li>
+</ul>
+<p>xterm answers the XTWINOPS reports only when its window operations are allowed, and XTGETTCAP only when its
+termcap operations are allowed.</p>
+</li>
+<li><p>Every color the child gives is kept as the child gave it, including a palette entry next to a 24-bit color.
+The display converts it to the colors it draws, as <a class="reference internal" href="displayattributes.html#color-conversion"><span class="std std-ref">Colors the Display Does Not Have</span></a> describes.</p></li>
+<li><p>DECRQM reports cursor blinking (12) and the urxvt mouse encoding (1015) as permanently reset, and Meta and Alt
+sending ESC (1036, 1039) as permanently set.</p></li>
+<li><p>A grapheme cluster, such as a character with combining accents, an emoji sequence or a flag, takes one cell.
+A wide cluster takes two cells, with an empty second half.
+The width is measured by urwid’s own width calculation, the one the display uses.
+A combining character joins the cell before the cursor even after the cursor was moved there, as a text editor
+joins a character to the text before it.
+The widget does not report grapheme cluster mode (2027), because it does not follow two rules of the mode’s
+<a class="reference external" href="https://github.com/contour-terminal/terminal-unicode-core">specification</a>:</p>
+<ul class="simple">
+<li><p>The mode joins only characters written one after another, not a character written after a cursor move.</p></li>
+<li><p>The mode keeps a text variation selector (VS15) after a wide emoji in the emoji’s cell without changing its
+width.
+urwid’s width calculation draws the pair one column wide, so the widget drops the selector to keep the cell’s
+width.</p></li>
+</ul>
+</li>
+</ul>
+</section>
+<section id="signals">
+<h3>Signals<a class="headerlink" href="#signals" title="Link to this heading">¶</a></h3>
+<p><a class="reference internal" href="../reference/widget.html#urwid.Terminal" title="urwid.Terminal"><code class="xref py py-class docutils literal notranslate"><span class="pre">Terminal</span></code></a> passes on what the child asks of the terminal it runs in as signals,
+which the application connects with <a class="reference internal" href="../reference/signals.html#urwid.connect_signal" title="urwid.connect_signal"><code class="xref py py-func docutils literal notranslate"><span class="pre">connect_signal()</span></code></a>.
+The widget does not change the terminal the screen draws on itself.</p>
+<ul>
+<li><p><code class="docutils literal notranslate"><span class="pre">&quot;beep&quot;</span></code>: the child wrote BEL.
+The display’s <code class="docutils literal notranslate"><span class="pre">bell()</span></code> rings the bell of the terminal the screen draws on:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">urwid</span><span class="o">.</span><span class="n">connect_signal</span><span class="p">(</span><span class="n">term</span><span class="p">,</span> <span class="s2">"beep"</span><span class="p">,</span> <span class="k">lambda</span> <span class="n">_widget</span><span class="p">:</span> <span class="n">screen</span><span class="o">.</span><span class="n">bell</span><span class="p">())</span>
+</pre></div>
+</div>
+</li>
+<li><p><code class="docutils literal notranslate"><span class="pre">&quot;progress&quot;</span></code> takes the progress of a task the child set with ConEmu’s OSC 9;4, as the arguments of
+<a class="reference internal" href="../reference/display_modules.html#urwid.display.raw.Screen.set_progress" title="urwid.display.raw.Screen.set_progress"><code class="xref py py-meth docutils literal notranslate"><span class="pre">display.raw.Screen.set_progress()</span></code></a>: the state, <code class="docutils literal notranslate"><span class="pre">None</span></code> when the child removed the progress, and the percent:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">urwid</span><span class="o">.</span><span class="n">connect_signal</span><span class="p">(</span><span class="n">term</span><span class="p">,</span> <span class="s2">"progress"</span><span class="p">,</span> <span class="k">lambda</span> <span class="n">_widget</span><span class="p">,</span> <span class="n">state</span><span class="p">,</span> <span class="n">percent</span><span class="p">:</span> <span class="n">screen</span><span class="o">.</span><span class="n">set_progress</span><span class="p">(</span><span class="n">state</span><span class="p">,</span> <span class="n">percent</span><span class="o">=</span><span class="n">percent</span><span class="p">))</span>
+</pre></div>
+</div>
+</li>
+<li><p><code class="docutils literal notranslate"><span class="pre">&quot;title&quot;</span></code> takes the window title the child set.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">&quot;leds&quot;</span></code> takes the keyboard LED state the child set with DECLL: <code class="docutils literal notranslate"><span class="pre">&quot;clear&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;scroll_lock&quot;</span></code>,
+<code class="docutils literal notranslate"><span class="pre">&quot;num_lock&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">&quot;caps_lock&quot;</span></code>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">&quot;resize&quot;</span></code> takes the new size, as <code class="docutils literal notranslate"><span class="pre">(columns,</span> <span class="pre">rows)</span></code>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">&quot;closed&quot;</span></code>: the child’s session ended.</p></li>
+</ul>
+</section>
+</section>
+<section id="showing-output-without-a-child-process">
+<h2>Showing Output Without a Child Process<a class="headerlink" href="#showing-output-without-a-child-process" title="Link to this heading">¶</a></h2>
+<p><a class="reference internal" href="../reference/widget.html#urwid.TerminalOutput" title="urwid.TerminalOutput"><code class="xref py py-class docutils literal notranslate"><span class="pre">TerminalOutput</span></code></a> shows output that the application writes to it, such as captured output, with no process
+behind it.
+It also works on Windows.
+It reads the output as <a class="reference internal" href="../reference/widget.html#urwid.Terminal" title="urwid.Terminal"><code class="xref py py-class docutils literal notranslate"><span class="pre">Terminal</span></code></a> does, and takes the same <code class="docutils literal notranslate"><span class="pre">term</span></code> keyword for the terminal type the
+output was written for.
+It draws the palette colors that the output redefines as 24-bit colors, which the screen it is drawn on converts
+to the colors it draws.</p>
+</section>
+<section id="connecting-a-transport">
+<h2>Connecting a Transport<a class="headerlink" href="#connecting-a-transport" title="Link to this heading">¶</a></h2>
+<p>A <a class="reference internal" href="../reference/widget.html#urwid.Terminal" title="urwid.Terminal"><code class="xref py py-class docutils literal notranslate"><span class="pre">Terminal</span></code></a> shows a program that it does not start itself, such as a remote shell or a serial console,
+through a <a class="reference internal" href="../reference/widget.html#urwid.TerminalTransport" title="urwid.TerminalTransport"><code class="xref py py-class docutils literal notranslate"><span class="pre">TerminalTransport</span></code></a> given as <code class="docutils literal notranslate"><span class="pre">transport</span></code>.</p>
+<ul class="simple">
+<li><p>A transport has a descriptor that the event loop watches, and it reads and writes without blocking.</p></li>
+<li><p>A <a class="reference internal" href="../reference/widget.html#urwid.Terminal" title="urwid.Terminal"><code class="xref py py-class docutils literal notranslate"><span class="pre">Terminal</span></code></a> built without a transport uses a child process on a pty as its transport.</p></li>
+<li><p>Windows has no pty.
+There the child runs on a pseudoconsole, through a <a class="reference internal" href="../reference/widget.html#urwid.ConPtyTransport" title="urwid.ConPtyTransport"><code class="xref py py-class docutils literal notranslate"><span class="pre">ConPtyTransport</span></code></a>, which writes the control sequences
+of xterm and gives the <code class="docutils literal notranslate"><span class="pre">&quot;conpty&quot;</span></code> terminal type.
+The descriptor of a transport on Windows has to be a socket, because that is the only kind the event loop
+watches there.</p></li>
+<li><p>A channel whose library only blocks, such as a websocket or a serial line library, is written on
+<a class="reference internal" href="../reference/widget.html#urwid.ThreadedTransport" title="urwid.ThreadedTransport"><code class="xref py py-class docutils literal notranslate"><span class="pre">ThreadedTransport</span></code></a>.
+A subclass implements <code class="docutils literal notranslate"><span class="pre">receive()</span></code> and <code class="docutils literal notranslate"><span class="pre">send()</span></code>, and also <code class="docutils literal notranslate"><span class="pre">send_size()</span></code> for a peer that takes the terminal
+size.
+Two threads keep the event loop from waiting on them.</p></li>
+</ul>
+<p>With a transport, <code class="docutils literal notranslate"><span class="pre">term</span></code> selects only the keys sent and the control functions read.
+What the peer takes the terminal to be is up to the transport.
+For output with no input to send back, <a class="reference internal" href="../reference/widget.html#urwid.TerminalOutput" title="urwid.TerminalOutput"><code class="xref py py-class docutils literal notranslate"><span class="pre">TerminalOutput</span></code></a> is the simpler choice.</p>
+</section>
+<section id="keys-sent-to-the-child">
+<span id="terminal-keys"></span><h2>Keys Sent to the Child<a class="headerlink" href="#keys-sent-to-the-child" title="Link to this heading">¶</a></h2>
+<p>A <a class="reference internal" href="../reference/widget.html#urwid.Terminal" title="urwid.Terminal"><code class="xref py py-class docutils literal notranslate"><span class="pre">Terminal</span></code></a> widget implements the kitty keyboard protocol for its child.
+The child can query, push, pop and set the protocol’s flags.
+The main screen and the alternate screen each keep their own stack of flags.
+While the child has <em>disambiguate escape codes</em> or <em>report all keys as escape codes</em> set, the Terminal sends keys
+as the protocol reports them, so <code class="docutils literal notranslate"><span class="pre">'ctrl</span> <span class="pre">enter'</span></code> and <code class="docutils literal notranslate"><span class="pre">'super</span> <span class="pre">a'</span></code> reach the child as they were pressed.
+With <em>report alternate keys</em>, an upper case letter carries its shifted key.
+With <em>report associated text</em>, a key that types text carries that text.
+urwid reports key presses only, so the child gets no repeat or release events even with <em>report event types</em> set.
+The keypad keys are sent as the main keys, because urwid gives them the names of the main keys.
+Pasted text is sent as text.</p>
+<p>Without these flags, the Terminal passes ENTER, TAB, BACKSPACE and ESC with modifiers, and CTRL with SPACE, /,
+? or ~, to its child as a legacy terminal sends them under the <code class="docutils literal notranslate"><span class="pre">linux</span></code> terminal type.
+It does the same for <code class="docutils literal notranslate"><span class="pre">xterm-256color</span></code>, except for Shift+TAB, which is sent as <code class="docutils literal notranslate"><span class="pre">CSI</span> <span class="pre">Z</span></code>.
+So <code class="docutils literal notranslate"><span class="pre">'ctrl</span> <span class="pre">enter'</span></code> arrives as ENTER.
+It returns the other keys that have no legacy encoding, such as <code class="docutils literal notranslate"><span class="pre">'super</span> <span class="pre">a'</span></code>.</p>
+<section id="win32-input-mode-on-windows">
+<span id="terminal-win32-input"></span><h3>win32-input-mode on Windows<a class="headerlink" href="#win32-input-mode-on-windows" title="Link to this heading">¶</a></h3>
+<p>A Windows pseudoconsole sets win32-input-mode (DEC private mode 9001) when it starts.
+Under the <code class="docutils literal notranslate"><span class="pre">&quot;conpty&quot;</span></code> terminal type the Terminal then sends keys as Windows console input records,
+<code class="docutils literal notranslate"><span class="pre">CSI</span> <span class="pre">Vk</span> <span class="pre">;</span> <span class="pre">Sc</span> <span class="pre">;</span> <span class="pre">Uc</span> <span class="pre">;</span> <span class="pre">Kd</span> <span class="pre">;</span> <span class="pre">Cs</span> <span class="pre">;</span> <span class="pre">Rc</span> <span class="pre">_</span></code>, so a console program reads them with the virtual key, the scan code and the
+modifiers a Windows keyboard gives:</p>
+<ul class="simple">
+<li><p>The named keys are sent as records with any modifiers: ENTER, TAB, BACKSPACE, ESC, the cursor and editing keys,
+F1 to F24, the lock keys, PRINT SCREEN, PAUSE, MENU, the media and volume keys, and the left and right SHIFT, CTRL
+and ALT keys.
+So <code class="docutils literal notranslate"><span class="pre">'shift</span> <span class="pre">enter'</span></code>, <code class="docutils literal notranslate"><span class="pre">'ctrl</span> <span class="pre">backspace'</span></code> and <code class="docutils literal notranslate"><span class="pre">'ctrl</span> <span class="pre">f3'</span></code> reach the program as they were pressed.</p></li>
+<li><p>A letter, a digit or SPACE is sent as records only with modifiers the legacy keys cannot carry, such as
+<code class="docutils literal notranslate"><span class="pre">'ctrl</span> <span class="pre">1'</span></code> or <code class="docutils literal notranslate"><span class="pre">'shift</span> <span class="pre">ctrl</span> <span class="pre">a'</span></code>.</p></li>
+<li><p>Text, CTRL or META with a letter, pasted text, and mouse, focus and query reports are sent as without the mode;
+the pseudoconsole turns text into key events with the keyboard layout of the host.</p></li>
+<li><p>Each key is sent as a key press record followed by a key release record, because urwid reports no key releases.
+The repeat count is always 1.</p></li>
+<li><p>The kitty keyboard protocol takes precedence while the child has set its flags, as in Windows Terminal.</p></li>
+<li><p>RIS ends the mode and DECSTR keeps it.
+The other terminal types do not recognise the mode, and DECRQM reports it as not recognised under them.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">term=&quot;xterm-256color&quot;</span></code> keeps xterm’s keys for a child on a pseudoconsole.</p></li>
+</ul>
+<p>Known gaps:</p>
+<ul class="simple">
+<li><p>CTRL with punctuation that has no control character, such as <code class="docutils literal notranslate"><span class="pre">'ctrl</span> <span class="pre">.'</span></code>, is not sent, because the virtual key of
+a punctuation key depends on the keyboard layout.
+CTRL with <code class="docutils literal notranslate"><span class="pre">&#64;</span></code>, <code class="docutils literal notranslate"><span class="pre">[</span></code>, <code class="docutils literal notranslate"><span class="pre">\</span></code>, <code class="docutils literal notranslate"><span class="pre">]</span></code>, <code class="docutils literal notranslate"><span class="pre">^</span></code> or <code class="docutils literal notranslate"><span class="pre">_</span></code> is sent as its control character.</p></li>
+<li><p>CTRL or SHIFT with a letter outside ASCII, such as CTRL with a Cyrillic letter, is not sent.
+META with such a letter is sent as ESC and the letter.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">super</span></code> and <code class="docutils literal notranslate"><span class="pre">hyper</span></code> have no bit in a record, so such keys are not sent, as without the mode.</p></li>
+<li><p>The keypad keys are sent as the main keys, because urwid gives them the names of the main keys, and Alt with
+keypad digits cannot be sent.</p></li>
+<li><p>The records follow Microsoft’s documentation of virtual keys and scan codes.
+The scan codes of the letters and digits are those of their place on the US layout.</p></li>
+</ul>
+</section>
+</section>
+</section>
+
+
+            <div class="clearer"></div>
+          </div>
+        </div>
+      </div>
+      <div class="sphinxsidebar" role="navigation" aria-label="Main">
+        <div class="sphinxsidebarwrapper">
+            <p class="logo"><a href="../index.html">
+              <img class="logo" src="../_static/urwid-logo.png" alt="Logo of Urwid"/>
+            </a></p><h3>Table of contents</h3>
+    <ul><li><a href="index.html">Manual</a></li><ul>
+<li><a class="reference internal" href="#">Terminal Widgets</a><ul>
+<li><a class="reference internal" href="#terminal-and-terminaloutput">Terminal and TerminalOutput</a><ul>
+<li><a class="reference internal" href="#linux-console-behavior">Linux Console Behavior</a></li>
+<li><a class="reference internal" href="#xterm-behavior">xterm Behavior</a></li>
+<li><a class="reference internal" href="#features-shared-by-both-modes">Features Shared by Both Modes</a></li>
+<li><a class="reference internal" href="#signals">Signals</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#showing-output-without-a-child-process">Showing Output Without a Child Process</a></li>
+<li><a class="reference internal" href="#connecting-a-transport">Connecting a Transport</a></li>
+<li><a class="reference internal" href="#keys-sent-to-the-child">Keys Sent to the Child</a><ul>
+<li><a class="reference internal" href="#win32-input-mode-on-windows">win32-input-mode on Windows</a></li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+
+    </ul>
+  <div>
+    <h4>Previous topic</h4>
+    <p class="topless"><a href="listbox.html"
+                          title="previous chapter">Lists and Scrolling</a></p>
+  </div>
+  <div>
+    <h4>Next topic</h4>
+    <p class="topless"><a href="customwidgets.html"
+                          title="next chapter">Custom Widgets</a></p>
+  </div>
+  <div role="note" aria-label="source link">
+    <h3>This Page</h3>
+    <ul class="this-page-menu">
+      <li><a href="../_sources/manual/terminal.rst.txt"
+            rel="nofollow">Show Source</a></li>
+    </ul>
+   </div>
+<search id="searchbox" style="display: none" role="search">
+  <h3 id="searchlabel">Quick search</h3>
+    <div class="searchformwrapper">
+    <form class="search" action="../search.html" method="get">
+      <input type="text" name="q" aria-labelledby="searchlabel" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"/>
+      <input type="submit" value="Go" />
+    </form>
+    </div>
+</search>
+<script>document.getElementById('searchbox').style.display = "block"</script>
+        </div>
+      </div>
+      <div class="clearer"></div>
+    </div>
+    <div class="related" role="navigation" aria-label="Related">
+      <h3>Navigation</h3>
+      <ul>
+        <li class="right" style="margin-right: 10px">
+          <a href="../genindex.html" title="General Index"
+             >index</a></li>
+        <li class="right" >
+          <a href="customwidgets.html" title="Custom Widgets"
+             >next</a> |</li>
+        <li class="right" >
+          <a href="listbox.html" title="Lists and Scrolling"
+             >previous</a> |</li>
+        <li class="nav-item nav-item-0"><a href="../index.html">Urwid 5.3.0</a> &#187;</li>
+          <li class="nav-item nav-item-1"><a href="index.html" >Urwid Manual</a> &#187;</li>
+        <li class="nav-item nav-item-this"><a href="">Terminal Widgets</a></li> 
+      </ul>
+    </div>
+    <div class="footer" role="contentinfo">
+    &#169; Copyright 2014, Ian Ward et al.
+      Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0.
+    </div>
+  </body>
+</html>

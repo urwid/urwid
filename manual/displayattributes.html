@@ -5,12 +5,12 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Display Attributes &#8212; Urwid 5.2.1</title>
+    <title>Display Attributes &#8212; Urwid 5.3.0</title>
     <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=03e43079" />
     <link rel="stylesheet" type="text/css" href="../_static/classic.css?v=65f223dd" />
     <link rel="stylesheet" type="text/css" href="../_static/urwid_theme.css?v=de5f08c4" />
     
-    <script src="../_static/documentation_options.js?v=89a6d609"></script>
+    <script src="../_static/documentation_options.js?v=5c0b1849"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     
@@ -32,7 +32,7 @@
         <li class="right" >
           <a href="encodings.html" title="Encodings Supported"
              accesskey="P">previous</a> |</li>
-        <li class="nav-item nav-item-0"><a href="../index.html">Urwid 5.2.1</a> &#187;</li>
+        <li class="nav-item nav-item-0"><a href="../index.html">Urwid 5.3.0</a> &#187;</li>
           <li class="nav-item nav-item-1"><a href="index.html" accesskey="U">Urwid Manual</a> &#187;</li>
         <li class="nav-item nav-item-this"><a href="">Display Attributes</a></li> 
       </ul>
@@ -47,59 +47,66 @@
 <span id="id1"></span><h1>Display Attributes<a class="headerlink" href="#display-attributes" title="Link to this heading">¶</a></h1>
 <p>Urwid supports a number of common display attributes in monochrome, 16-color,
 88-color, 256-color, and 24-bit (true color) modes.</p>
-<p>You are encouraged to provide support for as many of these modes as you like, while
-allowing your interface to degrade gracefully by  providing command line arguments
-or other interfaces to switch modes.</p>
-<p>When setting up a palette with <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop" title="urwid.MainLoop"><code class="xref py py-class docutils literal notranslate"><span class="pre">MainLoop</span></code></a> (or directly
-on your screen instance), you may specify attributes for 16-color, monochrome
-and high color modes. You can then switch between these modes with
-<code class="xref py py-meth docutils literal notranslate"><span class="pre">screen.set_terminal_properties()</span></code>,
+<p>An application can support as many of these modes as it likes.
+Command line arguments or other controls that switch modes let the interface stay usable on terminals with fewer
+colors.</p>
+<p>A palette set up with <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop" title="urwid.MainLoop"><code class="xref py py-class docutils literal notranslate"><span class="pre">MainLoop</span></code></a>, or directly on your screen instance, can specify attributes for
+16-color, monochrome and high color modes.
+You can then switch between these modes with
+<a class="reference internal" href="../reference/display_modules.html#urwid.display.raw.Screen.set_terminal_properties" title="urwid.display.raw.Screen.set_terminal_properties"><code class="xref py py-meth docutils literal notranslate"><span class="pre">screen.set_terminal_properties()</span></code></a>,
 where <code class="docutils literal notranslate"><span class="pre">screen</span></code> is your screen instance or <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.screen" title="urwid.MainLoop.screen"><code class="xref py py-attr docutils literal notranslate"><span class="pre">MainLoop.screen</span></code></a>.
 The same method turns on terminal hyperlinks with <code class="docutils literal notranslate"><span class="pre">hyperlinks=True</span></code> (see <a class="reference internal" href="#hyperlinks"><span class="std std-ref">Hyperlinks</span></a>).</p>
 <p>The raw display starts with the number of colors that <code class="docutils literal notranslate"><span class="pre">TERM</span></code>, its terminfo entry and the environment give.
 As it starts, it asks the terminal for its own capabilities (XTGETTCAP) and its version (XTVERSION).
 A reply can raise the number of colors and turn on the underline styles, and the screen is then drawn again.
-<code class="docutils literal notranslate"><span class="pre">RGB</span></code> counts when it has no value or one that names the bits per component, as <code class="docutils literal notranslate"><span class="pre">8</span></code>; xterm answers <code class="docutils literal notranslate"><span class="pre">-1</span></code> when it
-keeps colors in its palette.</p>
-<p>Once the terminal reported that it switched to the alternate screen and answered those queries, and a frame was drawn,
-the screen asks once how the terminal stores a 24-bit background: it sets one, asks for the rendition (DECRQSS),
-and writes the rendition of its last frame again.
-A terminal that keeps the 24-bit value draws 24-bit colors, and one that keeps a 256-color palette entry draws 256
-colors; any other answer is no evidence.
+<code class="docutils literal notranslate"><span class="pre">RGB</span></code> counts when it has no value, or a value that names the bits per component, such as <code class="docutils literal notranslate"><span class="pre">8</span></code>.
+xterm answers <code class="docutils literal notranslate"><span class="pre">-1</span></code> when it keeps colors in its palette.</p>
+<p>The screen then asks once how the terminal stores a 24-bit background.
+It does so after the terminal has reported that it switched to the alternate screen and has answered those queries,
+and after a frame was drawn.
+The screen sets a 24-bit background, asks for the rendition (DECRQSS), and writes the rendition of its last frame
+again.
+A terminal that keeps the 24-bit value draws 24-bit colors, and a terminal that keeps a 256-color palette entry draws
+256 colors.
+Any other answer is no evidence.
 The number of colors is decided by the first of these that gives one:</p>
 <ol class="arabic simple">
-<li><p>the application, with <code class="xref py py-meth docutils literal notranslate"><span class="pre">screen.set_terminal_properties()</span></code> or by
-assigning <code class="docutils literal notranslate"><span class="pre">screen.colors</span></code>;</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">NO_COLOR</span></code>, <code class="docutils literal notranslate"><span class="pre">CLICOLOR=0</span></code>, <code class="docutils literal notranslate"><span class="pre">FORCE_COLOR</span></code> or <code class="docutils literal notranslate"><span class="pre">CLICOLOR_FORCE</span></code> in the environment;</p></li>
-<li><p>the answer to the rendition question, which may also lower a number of colors the guesses below gave;</p></li>
-<li><p>the capability and version replies, which only raise it;
-the version replies of Konsole, tmux and xterm.js (the VS Code terminal) mean 24-bit colors,
-which tmux converts for the terminal around it;</p></li>
+<li><p>The application, with <a class="reference internal" href="../reference/display_modules.html#urwid.display.raw.Screen.set_terminal_properties" title="urwid.display.raw.Screen.set_terminal_properties"><code class="xref py py-meth docutils literal notranslate"><span class="pre">screen.set_terminal_properties()</span></code></a> or by
+assigning <code class="docutils literal notranslate"><span class="pre">screen.colors</span></code>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">NO_COLOR</span></code>, <code class="docutils literal notranslate"><span class="pre">CLICOLOR=0</span></code>, <code class="docutils literal notranslate"><span class="pre">FORCE_COLOR</span></code> or <code class="docutils literal notranslate"><span class="pre">CLICOLOR_FORCE</span></code> in the environment.</p></li>
+<li><p>The answer to the rendition question, which may also lower a number of colors that the guesses below gave.</p></li>
+<li><p>The capability and version replies, which only raise the number.
+The version replies of Konsole, tmux and xterm.js (the VS Code terminal) mean 24-bit colors, which tmux converts
+for the terminal around it.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">TERM</span></code> and its terminfo entry, and on Windows 10 the console’s version.</p></li>
 </ol>
-<p>Variables that name a terminal, such as <code class="docutils literal notranslate"><span class="pre">COLORTERM</span></code>, <code class="docutils literal notranslate"><span class="pre">WT_SESSION</span></code> or <code class="docutils literal notranslate"><span class="pre">TERM_PROGRAM</span></code>, are not read: a terminal or
-multiplexer started inside another one inherits them, and they then describe the wrong terminal.
-A terminal that draws 24-bit colors and answers none of the queries gets 256 colors; <code class="docutils literal notranslate"><span class="pre">FORCE_COLOR=3</span></code> gives it 24-bit
-colors.</p>
-<p>With those queries it also asks for the terminal’s default foreground and background colors (OSC 10 and OSC 11),
-which <code class="xref py py-attr docutils literal notranslate"><span class="pre">display.raw.Screen.terminal_default_colors</span></code> then holds, and with which the <a class="reference internal" href="../reference/widget.html#urwid.Terminal" title="urwid.Terminal"><code class="xref py py-class docutils literal notranslate"><span class="pre">Terminal</span></code></a> widget
-answers its child’s queries of the same colors. Like the other queries, they are not sent on the Linux console, nor
-when the application set both the number of colors and the underline styles.</p>
+<p>Variables that name a terminal, such as <code class="docutils literal notranslate"><span class="pre">COLORTERM</span></code>, <code class="docutils literal notranslate"><span class="pre">WT_SESSION</span></code> or <code class="docutils literal notranslate"><span class="pre">TERM_PROGRAM</span></code>, are not read.
+A terminal or multiplexer started inside another one inherits them, and they then describe the wrong terminal.
+A terminal that draws 24-bit colors and answers none of the queries gets 256 colors.
+<code class="docutils literal notranslate"><span class="pre">FORCE_COLOR=3</span></code> gives it 24-bit colors.</p>
+<p>With those queries, the screen also asks for the terminal’s default foreground and background colors (OSC 10 and
+OSC 11).
+<a class="reference internal" href="../reference/display_modules.html#urwid.display.raw.Screen.terminal_default_colors" title="urwid.display.raw.Screen.terminal_default_colors"><code class="xref py py-attr docutils literal notranslate"><span class="pre">display.raw.Screen.terminal_default_colors</span></code></a> then holds them, and the <a class="reference internal" href="../reference/widget.html#urwid.Terminal" title="urwid.Terminal"><code class="xref py py-class docutils literal notranslate"><span class="pre">Terminal</span></code></a> widget answers its
+child’s queries of the same colors with them.
+Like the other queries, they are not sent on the Linux console, nor when the application set both the number of
+colors and the underline styles.
+Each color scheme report (see <a class="reference internal" href="#color-scheme"><span class="std std-ref">Following the Terminal’s Color Scheme</span></a>) makes the screen ask for them, also in that case.</p>
 <div class="admonition seealso">
 <p class="admonition-title">See also</p>
-<p><a class="reference internal" href="../reference/display_modules.html#urwid.BaseScreen.register_palette" title="urwid.BaseScreen.register_palette"><code class="xref py py-meth docutils literal notranslate"><span class="pre">register_palette()</span> <span class="pre">reference</span></code></a>,</p>
+<p><a class="reference internal" href="../reference/display_modules.html#urwid.BaseScreen.register_palette" title="urwid.BaseScreen.register_palette"><code class="xref py py-meth docutils literal notranslate"><span class="pre">register_palette()</span> <span class="pre">reference</span></code></a></p>
 </div>
 <section id="using-display-attributes">
 <span id="id2"></span><h2>Using Display Attributes<a class="headerlink" href="#using-display-attributes" title="Link to this heading">¶</a></h2>
-<p>Once you have defined a palette you may use its display attribute names
-anywhere that expects a display attribute.  When no display attribute is defined
-<code class="docutils literal notranslate"><span class="pre">None</span></code> is used as a default display attribute.</p>
+<p>Once you have defined a palette, you can use its display attribute names anywhere that expects a display attribute.
+When no display attribute is defined, <code class="docutils literal notranslate"><span class="pre">None</span></code> is used as the default display attribute.</p>
 <p><code class="docutils literal notranslate"><span class="pre">None</span></code> will typically be rendered with the terminal’s default foreground and
 background colors.</p>
 <p>You can also specify an exact foreground and background using an
 <a class="reference internal" href="../reference/attrspec.html#urwid.AttrSpec" title="urwid.AttrSpec"><code class="xref py py-class docutils literal notranslate"><span class="pre">AttrSpec</span></code></a> instance instead of a display attribute name.
-Every display urwid provides draws any <a class="reference internal" href="../reference/attrspec.html#urwid.AttrSpec" title="urwid.AttrSpec"><code class="xref py py-class docutils literal notranslate"><span class="pre">AttrSpec</span></code></a>: a color it does not have is drawn as the nearest one it
-has, as <a class="reference internal" href="#color-conversion"><span class="std std-ref">Colors the Display Does Not Have</span></a> describes, so a 24-bit <a class="reference internal" href="../reference/attrspec.html#urwid.AttrSpec" title="urwid.AttrSpec"><code class="xref py py-class docutils literal notranslate"><span class="pre">AttrSpec</span></code></a> can be used on any of them.</p>
+Every display urwid provides draws any <a class="reference internal" href="../reference/attrspec.html#urwid.AttrSpec" title="urwid.AttrSpec"><code class="xref py py-class docutils literal notranslate"><span class="pre">AttrSpec</span></code></a>.
+A color the display does not have is drawn as the nearest one it has, as <a class="reference internal" href="#color-conversion"><span class="std std-ref">Colors the Display Does Not Have</span></a> describes, so a
+24-bit <a class="reference internal" href="../reference/attrspec.html#urwid.AttrSpec" title="urwid.AttrSpec"><code class="xref py py-class docutils literal notranslate"><span class="pre">AttrSpec</span></code></a> can be used on any of them.
+<a class="reference internal" href="#attribute-resolution"><span class="std std-ref">From Attribute to Screen Colors</span></a> describes how a name or an <a class="reference internal" href="../reference/attrspec.html#urwid.AttrSpec" title="urwid.AttrSpec"><code class="xref py py-class docutils literal notranslate"><span class="pre">AttrSpec</span></code></a> becomes the colors on the screen.</p>
 <section id="text-markup">
 <span id="id3"></span><h3>Text Markup<a class="headerlink" href="#text-markup" title="Link to this heading">¶</a></h3>
 <p>A <a class="reference internal" href="../reference/widget.html#urwid.Text" title="urwid.Text"><code class="xref py py-class docutils literal notranslate"><span class="pre">Text</span></code></a> widget can specify which display attributes each part of the
@@ -108,14 +115,13 @@ Some examples:</p>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">Text</span><span class="p">(</span><span class="s2">"a simple string with default attribute"</span><span class="p">)</span>
 </pre></div>
 </div>
-<p>The string and space around will use the <code class="docutils literal notranslate"><span class="pre">None</span></code> default display attribute
-which usually appears in the terminal’s default foreground and background.</p>
+<p>The string and the space around it use the <code class="docutils literal notranslate"><span class="pre">None</span></code> default display attribute, which usually appears in the
+terminal’s default foreground and background.</p>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">Text</span><span class="p">((</span><span class="s1">'attr1'</span><span class="p">,</span> <span class="s2">"a string in display attribute attr1"</span><span class="p">))</span>
 </pre></div>
 </div>
-<p>The string will appear with foreground and backgrounds specified in the display
-module’s palette for <code class="docutils literal notranslate"><span class="pre">'attr1'</span></code>, but the space around (before/after) the text
-will appear with the default display attribute.</p>
+<p>The string appears with the foreground and background specified in the display module’s palette for <code class="docutils literal notranslate"><span class="pre">'attr1'</span></code>.
+The space around the text, before and after it, appears with the default display attribute.</p>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">Text</span><span class="p">([</span><span class="s2">"a simple string "</span><span class="p">,</span> <span class="p">(</span><span class="s1">'attr1'</span><span class="p">,</span> <span class="s2">"ending with attr1"</span><span class="p">)])</span>
 </pre></div>
 </div>
@@ -129,7 +135,7 @@ display attribute <code class="docutils literal notranslate"><span class="pre">'
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">Text</span><span class="p">((</span><span class="s1">'attr1'</span><span class="p">,</span> <span class="p">[</span><span class="s2">"nesting example "</span><span class="p">,</span> <span class="p">(</span><span class="s1">'attr2'</span><span class="p">,</span> <span class="s2">"inside"</span><span class="p">),</span> <span class="s2">" outside"</span><span class="p">]))</span>
 </pre></div>
 </div>
-<p>When markup is nested the inner attribute is placed over the outer one. Here <code class="docutils literal notranslate"><span class="pre">&quot;inside&quot;</span></code>
+<p>When markup is nested, the inner attribute is placed over the outer one. Here <code class="docutils literal notranslate"><span class="pre">&quot;inside&quot;</span></code>
 has attribute <code class="docutils literal notranslate"><span class="pre">'attr2'</span></code> and all the rest of the text has attribute
 <code class="docutils literal notranslate"><span class="pre">'attr1'</span></code>. A color that <code class="docutils literal notranslate"><span class="pre">'attr2'</span></code> leaves to <code class="docutils literal notranslate"><span class="pre">'inherit'</span></code> is taken from <code class="docutils literal notranslate"><span class="pre">'attr1'</span></code>
 (see <a class="reference internal" href="#inherit-foreground-background"><span class="std std-ref">Inherited Foreground and Background</span></a>). <a class="reference internal" href="../reference/widget.html#urwid.Text.get_text" title="urwid.Text.get_text"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Text.get_text()</span></code></a> returns such a run as
@@ -137,28 +143,28 @@ has attribute <code class="docutils literal notranslate"><span class="pre">'attr
 </section>
 <section id="assigning-display-attributes-with-attrmap">
 <h3>Assigning Display Attributes with AttrMap<a class="headerlink" href="#assigning-display-attributes-with-attrmap" title="Link to this heading">¶</a></h3>
-<p>If you want a whole widget to be assigned a display attribute, or if you want to change
-one or more display attributes to other display attributes, you can wrap your widget
-in an <a class="reference internal" href="../reference/widget.html#urwid.AttrMap" title="urwid.AttrMap"><code class="xref py py-class docutils literal notranslate"><span class="pre">AttrMap</span></code></a> widget.  <a class="reference internal" href="../reference/widget.html#urwid.Text" title="urwid.Text"><code class="xref py py-class docutils literal notranslate"><span class="pre">Text</span></code></a> widgets have no way to specify
-a display attribute for the whitespace around the text caused by alignment and wrapping
-so <a class="reference internal" href="../reference/widget.html#urwid.AttrMap" title="urwid.AttrMap"><code class="xref py py-class docutils literal notranslate"><span class="pre">AttrMap</span></code></a> may be used. Some examples:</p>
+<p>To assign a display attribute to a whole widget, or to change one or more display attributes to other display
+attributes, wrap the widget in an <a class="reference internal" href="../reference/widget.html#urwid.AttrMap" title="urwid.AttrMap"><code class="xref py py-class docutils literal notranslate"><span class="pre">AttrMap</span></code></a> widget.
+<a class="reference internal" href="../reference/widget.html#urwid.Text" title="urwid.Text"><code class="xref py py-class docutils literal notranslate"><span class="pre">Text</span></code></a> widgets have no way to specify a display attribute for the whitespace that alignment and wrapping
+leave around the text, so <a class="reference internal" href="../reference/widget.html#urwid.AttrMap" title="urwid.AttrMap"><code class="xref py py-class docutils literal notranslate"><span class="pre">AttrMap</span></code></a> is used for it.
+Some examples:</p>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">AttrMap</span><span class="p">(</span><span class="n">Text</span><span class="p">(</span><span class="s2">"hello"</span><span class="p">),</span> <span class="s1">'attr1'</span><span class="p">)</span>
 </pre></div>
 </div>
-<p>The whole <a class="reference internal" href="../reference/widget.html#urwid.Text" title="urwid.Text"><code class="xref py py-class docutils literal notranslate"><span class="pre">Text</span></code></a> widget will have display attribute <code class="docutils literal notranslate"><span class="pre">'attr1'</span></code> including
-whitespace around the <code class="docutils literal notranslate"><span class="pre">&quot;hello&quot;</span></code> text.</p>
+<p>The whole <a class="reference internal" href="../reference/widget.html#urwid.Text" title="urwid.Text"><code class="xref py py-class docutils literal notranslate"><span class="pre">Text</span></code></a> widget has display attribute <code class="docutils literal notranslate"><span class="pre">'attr1'</span></code>, including the whitespace around the <code class="docutils literal notranslate"><span class="pre">&quot;hello&quot;</span></code>
+text.</p>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">AttrMap</span><span class="p">(</span><span class="n">Text</span><span class="p">((</span><span class="s1">'attr1'</span><span class="p">,</span> <span class="s2">"hello"</span><span class="p">)),</span> <span class="s1">'attr2'</span><span class="p">)</span>
 </pre></div>
 </div>
-<p>The <code class="docutils literal notranslate"><span class="pre">&quot;hello&quot;</span></code> text will appear with display attribute <code class="docutils literal notranslate"><span class="pre">'attr1'</span></code> and all surrounding
-whitespace will appear with display attribute <code class="docutils literal notranslate"><span class="pre">'attr2'</span></code>.</p>
+<p>The <code class="docutils literal notranslate"><span class="pre">&quot;hello&quot;</span></code> text appears with display attribute <code class="docutils literal notranslate"><span class="pre">'attr1'</span></code>, and all surrounding whitespace appears with
+display attribute <code class="docutils literal notranslate"><span class="pre">'attr2'</span></code>.</p>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">AttrMap</span><span class="p">(</span><span class="n">Text</span><span class="p">([(</span><span class="s1">'attr1'</span><span class="p">,</span> <span class="s2">"hello"</span><span class="p">),</span> <span class="s2">" world"</span><span class="p">]),</span> <span class="p">{</span><span class="s1">'attr1'</span><span class="p">:</span> <span class="s1">'attr2'</span><span class="p">})</span>
 </pre></div>
 </div>
-<p>The <a class="reference internal" href="../reference/widget.html#urwid.AttrMap" title="urwid.AttrMap"><code class="xref py py-class docutils literal notranslate"><span class="pre">AttrMap</span></code></a> widget will apply display attribute <code class="docutils literal notranslate"><span class="pre">'attr2'</span></code> to all parts of
-the <a class="reference internal" href="../reference/widget.html#urwid.Text" title="urwid.Text"><code class="xref py py-class docutils literal notranslate"><span class="pre">Text</span></code></a> widget that are using <code class="docutils literal notranslate"><span class="pre">'attr1'</span></code>.  The result is the <code class="docutils literal notranslate"><span class="pre">&quot;hello&quot;</span></code>
-text appearing with display attribute <code class="docutils literal notranslate"><span class="pre">'attr2'</span></code> and all other text and whitespace
-appearing in the default display attribute.</p>
+<p>The <a class="reference internal" href="../reference/widget.html#urwid.AttrMap" title="urwid.AttrMap"><code class="xref py py-class docutils literal notranslate"><span class="pre">AttrMap</span></code></a> widget applies display attribute <code class="docutils literal notranslate"><span class="pre">'attr2'</span></code> to all parts of the <a class="reference internal" href="../reference/widget.html#urwid.Text" title="urwid.Text"><code class="xref py py-class docutils literal notranslate"><span class="pre">Text</span></code></a> widget that
+use <code class="docutils literal notranslate"><span class="pre">'attr1'</span></code>.
+As a result, the <code class="docutils literal notranslate"><span class="pre">&quot;hello&quot;</span></code> text appears with display attribute <code class="docutils literal notranslate"><span class="pre">'attr2'</span></code>, and all other text and whitespace
+appears in the default display attribute.</p>
 <p>The attributes of the wrapped widget are placed over the attribute <a class="reference internal" href="../reference/widget.html#urwid.AttrMap" title="urwid.AttrMap"><code class="xref py py-class docutils literal notranslate"><span class="pre">AttrMap</span></code></a> gives to
 <code class="docutils literal notranslate"><span class="pre">None</span></code>, so a color they leave to <code class="docutils literal notranslate"><span class="pre">'inherit'</span></code> is taken from it:</p>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">AttrMap</span><span class="p">(</span><span class="n">Pile</span><span class="p">([</span><span class="n">Text</span><span class="p">((</span><span class="s1">'red_fg'</span><span class="p">,</span> <span class="s2">"error"</span><span class="p">)),</span> <span class="n">Text</span><span class="p">(</span><span class="s2">"plain"</span><span class="p">)]),</span> <span class="s1">'panel_bg'</span><span class="p">)</span>
@@ -168,9 +174,223 @@ appearing in the default display attribute.</p>
 palette, <code class="docutils literal notranslate"><span class="pre">&quot;error&quot;</span></code> is dark red and all other text and whitespace is in the default foreground,
 everything on dark blue.</p>
 <p><a class="reference internal" href="../reference/widget.html#urwid.AttrMap" title="urwid.AttrMap"><code class="xref py py-class docutils literal notranslate"><span class="pre">AttrMap</span></code></a> can also change display attributes differently when they are in focus.
-This can be used to “highlight” one or more widgets to make your interface more
-user friendly.  To use this feature set the <code class="docutils literal notranslate"><span class="pre">focus_map</span></code> parameter when creating the
-<a class="reference internal" href="../reference/widget.html#urwid.AttrMap" title="urwid.AttrMap"><code class="xref py py-class docutils literal notranslate"><span class="pre">AttrMap</span></code></a> widget.</p>
+This can be used to highlight the focused widget or widgets.
+To do this, set the <code class="docutils literal notranslate"><span class="pre">focus_map</span></code> parameter when creating the <a class="reference internal" href="../reference/widget.html#urwid.AttrMap" title="urwid.AttrMap"><code class="xref py py-class docutils literal notranslate"><span class="pre">AttrMap</span></code></a> widget.</p>
+</section>
+<section id="from-attribute-to-screen-colors">
+<span id="attribute-resolution"></span><h3>From Attribute to Screen Colors<a class="headerlink" href="#from-attribute-to-screen-colors" title="Link to this heading">¶</a></h3>
+<p>Each row of a canvas is a list of runs of text, and each run has a display attribute.
+The attribute is a palette name, an <a class="reference internal" href="../reference/attrspec.html#urwid.AttrSpec" title="urwid.AttrSpec"><code class="xref py py-class docutils literal notranslate"><span class="pre">AttrSpec</span></code></a>, <code class="docutils literal notranslate"><span class="pre">None</span></code>, or a <a class="reference internal" href="../reference/attrspec.html#urwid.LayeredAttr" title="urwid.LayeredAttr"><code class="xref py py-class docutils literal notranslate"><span class="pre">LayeredAttr</span></code></a> that lists the
+attributes of nested markup and of the <a class="reference internal" href="../reference/widget.html#urwid.AttrMap" title="urwid.AttrMap"><code class="xref py py-class docutils literal notranslate"><span class="pre">AttrMap</span></code></a> widgets around the text.
+A display draws a run in three steps:</p>
+<ol class="arabic simple">
+<li><p>It chooses one field of every palette entry for its number of colors.
+The raw display uses the 16-color field with 16 colors, the monochrome field with 1 color, and the high-color
+fields with 88, 256 and 24-bit colors (see <a class="reference internal" href="#setting-a-palette"><span class="std std-ref">Setting a Palette</span></a>).
+The curses display uses the 16-color field when the terminal has color, and the monochrome field when it has not.</p></li>
+<li><p>It starts from the <code class="docutils literal notranslate"><span class="pre">None</span></code> entry and places each attribute of the run over it, outermost first, as
+<a class="reference internal" href="#inherit-foreground-background"><span class="std std-ref">Inherited Foreground and Background</span></a> describes.
+A name contributes the chosen field of its palette entry.
+An <a class="reference internal" href="../reference/attrspec.html#urwid.AttrSpec" title="urwid.AttrSpec"><code class="xref py py-class docutils literal notranslate"><span class="pre">AttrSpec</span></code></a> in the markup contributes itself, whatever the number of colors.</p></li>
+<li><p>It converts the result to the colors it draws, as <a class="reference internal" href="#color-conversion"><span class="std std-ref">Colors the Display Does Not Have</span></a> describes.</p></li>
+</ol>
+<p>A name that is not in the palette is drawn in the terminal’s default colors, without settings.
+It also hides the attributes around it, the <code class="docutils literal notranslate"><span class="pre">None</span></code> entry included.
+The screen logs such a name at the <code class="docutils literal notranslate"><span class="pre">DEBUG</span></code> level.
+<a class="reference internal" href="../reference/display_modules.html#urwid.BaseScreen.resolve_attr" title="urwid.BaseScreen.resolve_attr"><code class="xref py py-meth docutils literal notranslate"><span class="pre">BaseScreen.resolve_attr()</span></code></a> performs the first two steps, for a custom display module.</p>
+<p>The same attributes can be written as ANSI text without a screen, for output printed outside the interface, such as
+a command-line mode of the same program:</p>
+<ul class="simple">
+<li><p><a class="reference internal" href="../reference/display_modules.html#urwid.display.attr_spec_to_sgr" title="urwid.display.attr_spec_to_sgr"><code class="xref py py-func docutils literal notranslate"><span class="pre">attr_spec_to_sgr()</span></code></a> writes the SGR sequence of one <a class="reference internal" href="../reference/attrspec.html#urwid.AttrSpec" title="urwid.AttrSpec"><code class="xref py py-class docutils literal notranslate"><span class="pre">AttrSpec</span></code></a>,
+converted to the colors of a terminal.</p></li>
+<li><p><a class="reference internal" href="../reference/display_modules.html#urwid.display.markup_to_ansi" title="urwid.display.markup_to_ansi"><code class="xref py py-func docutils literal notranslate"><span class="pre">markup_to_ansi()</span></code></a> writes text markup,
+with the palette given as a mapping of names to <a class="reference internal" href="../reference/attrspec.html#urwid.AttrSpec" title="urwid.AttrSpec"><code class="xref py py-class docutils literal notranslate"><span class="pre">AttrSpec</span></code></a>, or with the palette of a screen.</p></li>
+<li><p><a class="reference internal" href="../reference/display_modules.html#urwid.display.canvas_to_ansi" title="urwid.display.canvas_to_ansi"><code class="xref py py-func docutils literal notranslate"><span class="pre">canvas_to_ansi()</span></code></a> writes the rows of a rendered canvas as lines, with the palette of a screen.</p></li>
+</ul>
+<p>Each takes the terminal as a <a class="reference internal" href="../reference/display_modules.html#urwid.display.raw.TerminalProperties" title="urwid.display.raw.TerminalProperties"><code class="xref py py-class docutils literal notranslate"><span class="pre">TerminalProperties</span></code></a>, which
+<a class="reference internal" href="../reference/display_modules.html#urwid.display.raw.detect_terminal_properties" title="urwid.display.raw.detect_terminal_properties"><code class="xref py py-func docutils literal notranslate"><span class="pre">detect_terminal_properties()</span></code></a> reads from <code class="docutils literal notranslate"><span class="pre">TERM</span></code> and the environment by default:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">urwid</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">palette</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"error"</span><span class="p">:</span> <span class="n">urwid</span><span class="o">.</span><span class="n">AttrSpec</span><span class="p">(</span><span class="s2">"dark red,bold"</span><span class="p">,</span> <span class="s2">"default"</span><span class="p">)}</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">urwid</span><span class="o">.</span><span class="n">display</span><span class="o">.</span><span class="n">markup_to_ansi</span><span class="p">([</span><span class="s2">"status: "</span><span class="p">,</span> <span class="p">(</span><span class="s2">"error"</span><span class="p">,</span> <span class="s2">"failed"</span><span class="p">)],</span> <span class="n">palette</span><span class="o">=</span><span class="n">palette</span><span class="p">))</span>
+</pre></div>
+</div>
+<p><code class="xref py py-mod docutils literal notranslate"><span class="pre">urwid.ansi_parser</span></code> and <a class="reference internal" href="../reference/widget.html#urwid.ANSIText" title="urwid.ANSIText"><code class="xref py py-class docutils literal notranslate"><span class="pre">ANSIText</span></code></a> read such text back.</p>
+</section>
+</section>
+<section id="setting-a-palette">
+<span id="id4"></span><h2>Setting a Palette<a class="headerlink" href="#setting-a-palette" title="Link to this heading">¶</a></h2>
+<p>The <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop" title="urwid.MainLoop"><code class="xref py py-class docutils literal notranslate"><span class="pre">MainLoop</span></code></a> constructor takes a <em>palette</em> parameter that it passes
+to the <a class="reference internal" href="../reference/display_modules.html#urwid.BaseScreen.register_palette" title="urwid.BaseScreen.register_palette"><code class="xref py py-meth docutils literal notranslate"><span class="pre">register_palette()</span></code></a> method of your display module.</p>
+<p>A palette is a list of <a class="reference internal" href="#display-attributes"><span class="std std-ref">display attribute</span></a> names and foreground and background settings.
+Display modules can run in monochrome, normal or high color modes, and a palette can set different foregrounds and
+backgrounds for each mode.
+For example:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">loop</span> <span class="o">=</span> <span class="n">MainLoop</span><span class="p">(</span><span class="n">widget</span><span class="p">,</span> <span class="n">palette</span><span class="o">=</span><span class="p">[</span>
+    <span class="p">(</span><span class="s1">'headings'</span><span class="p">,</span> <span class="s1">'white,underline'</span><span class="p">,</span> <span class="s1">'black'</span><span class="p">,</span> <span class="s1">'bold,underline'</span><span class="p">),</span> <span class="c1"># bold text in monochrome mode</span>
+    <span class="p">(</span><span class="s1">'body_text'</span><span class="p">,</span> <span class="s1">'dark cyan'</span><span class="p">,</span> <span class="s1">'light gray'</span><span class="p">),</span>
+    <span class="p">(</span><span class="s1">'buttons'</span><span class="p">,</span> <span class="s1">'yellow'</span><span class="p">,</span> <span class="s1">'dark green'</span><span class="p">,</span> <span class="s1">'standout'</span><span class="p">),</span>
+    <span class="p">(</span><span class="s1">'section_text'</span><span class="p">,</span> <span class="s1">'body_text'</span><span class="p">),</span> <span class="c1"># alias to body_text</span>
+    <span class="p">])</span>
+</pre></div>
+</div>
+<p>The length of an entry decides what its fields mean:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">(name,</span> <span class="pre">other_name)</span></code> copies the entry <code class="docutils literal notranslate"><span class="pre">other_name</span></code>, which is registered before it, earlier in the list or by an
+earlier call.
+The copy is taken at registration, so a later change to <code class="docutils literal notranslate"><span class="pre">other_name</span></code> does not change <code class="docutils literal notranslate"><span class="pre">name</span></code>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">(name,</span> <span class="pre">foreground,</span> <span class="pre">background)</span></code> gives the 16-color colors.
+The other modes take their values from these fields, as the list below describes.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">(name,</span> <span class="pre">foreground,</span> <span class="pre">background,</span> <span class="pre">mono)</span></code> adds the monochrome settings.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">(name,</span> <span class="pre">foreground,</span> <span class="pre">background,</span> <span class="pre">mono,</span> <span class="pre">foreground_high,</span> <span class="pre">background_high)</span></code> adds the colors for 88, 256 and 24-bit
+colors.
+Either high-color field can be <code class="docutils literal notranslate"><span class="pre">None</span></code>.</p></li>
+</ul>
+<p>Any other length, a 5-tuple included, raises <code class="docutils literal notranslate"><span class="pre">urwid.ScreenError</span></code>, and the entries before it stay registered.
+The fields hold these values:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">name</span></code> is any hashable value.
+<code class="docutils literal notranslate"><span class="pre">None</span></code> names the default attribute, which every screen registers when it is created.
+Text without an attribute is drawn in it, and every other attribute is placed over it.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">foreground</span></code> is a color and settings separated by commas, such as <code class="docutils literal notranslate"><span class="pre">'yellow,bold'</span></code>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">background</span></code> is a color without settings.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">mono</span></code> is settings only, such as <code class="docutils literal notranslate"><span class="pre">'bold,underline'</span></code>, because monochrome mode draws the terminal’s default
+colors.
+A color in it raises <code class="docutils literal notranslate"><span class="pre">urwid.AttrSpecError</span></code>.
+Without it, or with <code class="docutils literal notranslate"><span class="pre">None</span></code>, the entry has no settings in monochrome mode.
+The settings in <code class="docutils literal notranslate"><span class="pre">foreground</span></code> are not copied to it.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">foreground_high</span></code> and <code class="docutils literal notranslate"><span class="pre">background_high</span></code> take any color form, the high colors included.
+Without them, or with <code class="docutils literal notranslate"><span class="pre">None</span></code>, <code class="docutils literal notranslate"><span class="pre">foreground</span></code> and <code class="docutils literal notranslate"><span class="pre">background</span></code> are used.
+When either of them names a palette entry above 15, such as <code class="docutils literal notranslate"><span class="pre">'h100'</span></code>, 88-color mode uses the 16-color fields,
+because the numbers above 15 name different colors in the 88-color palette.</p></li>
+</ul>
+<p>A value is a string, not an <a class="reference internal" href="../reference/attrspec.html#urwid.AttrSpec" title="urwid.AttrSpec"><code class="xref py py-class docutils literal notranslate"><span class="pre">AttrSpec</span></code></a>.
+An <a class="reference internal" href="../reference/attrspec.html#urwid.AttrSpec" title="urwid.AttrSpec"><code class="xref py py-class docutils literal notranslate"><span class="pre">AttrSpec</span></code></a> is placed in text markup directly instead (see <a class="reference internal" href="#attribute-resolution"><span class="std std-ref">From Attribute to Screen Colors</span></a>).</p>
+<p>The sections below describe the foreground and background settings.</p>
+<section id="themes">
+<span id="id5"></span><h3>Themes<a class="headerlink" href="#themes" title="Link to this heading">¶</a></h3>
+<p>A theme gives a color to each of a fixed set of roles, such as <code class="docutils literal notranslate"><span class="pre">&quot;background&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;panel&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">&quot;cyan&quot;</span></code>
+(see <a class="reference internal" href="../reference/display_modules.html#urwid.display.theming.COLOR_ROLES" title="urwid.display.theming.COLOR_ROLES"><code class="xref py py-data docutils literal notranslate"><span class="pre">COLOR_ROLES</span></code></a>).
+Each of the three surfaces has a text role of its own:
+<code class="docutils literal notranslate"><span class="pre">&quot;text&quot;</span></code> on <code class="docutils literal notranslate"><span class="pre">&quot;background&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;panel_text&quot;</span></code> on <code class="docutils literal notranslate"><span class="pre">&quot;panel&quot;</span></code> and <code class="docutils literal notranslate"><span class="pre">&quot;selection_text&quot;</span></code> on <code class="docutils literal notranslate"><span class="pre">&quot;selection&quot;</span></code>,
+so a theme can draw dark text on a light panel over a dark background.
+A palette entry can name roles in its high-color fields instead of colors, each written after an <code class="docutils literal notranslate"><span class="pre">&#64;</span></code>,
+such as <code class="docutils literal notranslate"><span class="pre">&quot;&#64;panel&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">&quot;&#64;cyan,bold&quot;</span></code>,
+and <a class="reference internal" href="../reference/display_modules.html#urwid.display.theming.Theme.palette" title="urwid.display.theming.Theme.palette"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Theme.palette()</span></code></a> replaces them with the colors of the theme.
+No color starts with <code class="docutils literal notranslate"><span class="pre">&#64;</span></code>, so a role is never read as a color, and a color such as <code class="docutils literal notranslate"><span class="pre">&quot;yellow&quot;</span></code> stays that color
+(see <a class="reference internal" href="../reference/display_modules.html#urwid.display.theming.ROLE_PREFIX" title="urwid.display.theming.ROLE_PREFIX"><code class="xref py py-data docutils literal notranslate"><span class="pre">ROLE_PREFIX</span></code></a>).
+The 16-color and monochrome fields are written out, as in any palette entry,
+so one list of entries draws the program in every theme:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">urwid.display.themes</span><span class="w"> </span><span class="kn">import</span> <span class="n">monokai_dark</span>
+
+<span class="n">palette</span> <span class="o">=</span> <span class="n">monokai_dark</span><span class="o">.</span><span class="n">THEME</span><span class="o">.</span><span class="n">palette</span><span class="p">([</span>
+    <span class="p">(</span><span class="s1">'body'</span><span class="p">,</span> <span class="s1">'light gray'</span><span class="p">,</span> <span class="s1">'black'</span><span class="p">,</span> <span class="s1">''</span><span class="p">,</span> <span class="s1">'@text'</span><span class="p">,</span> <span class="s1">'@background'</span><span class="p">),</span>
+    <span class="p">(</span><span class="s1">'status'</span><span class="p">,</span> <span class="s1">'black'</span><span class="p">,</span> <span class="s1">'dark green'</span><span class="p">,</span> <span class="s1">'standout'</span><span class="p">,</span> <span class="s1">'@background,bold'</span><span class="p">,</span> <span class="s1">'@green'</span><span class="p">),</span>
+<span class="p">])</span>
+</pre></div>
+</div>
+<p>A program that needs roles of its own, such as the request methods of an HTTP tool or the nicknames of a chat,
+adds them with <a class="reference internal" href="../reference/display_modules.html#urwid.display.theming.Theme.extend" title="urwid.display.theming.Theme.extend"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Theme.extend()</span></code></a>.
+Each extra role takes the colors of a built-in role, unless the program gives it a color of its own,
+so every theme draws the program:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">urwid.display</span><span class="w"> </span><span class="kn">import</span> <span class="n">theming</span>
+
+<span class="n">theme</span> <span class="o">=</span> <span class="n">theming</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="n">name</span><span class="p">)</span><span class="o">.</span><span class="n">extend</span><span class="p">({</span><span class="s1">'hint'</span><span class="p">:</span> <span class="s1">'comment'</span><span class="p">,</span> <span class="s1">'alert'</span><span class="p">:</span> <span class="s1">'red'</span><span class="p">},</span> <span class="n">colors</span><span class="o">=</span><span class="p">{</span><span class="s1">'alert'</span><span class="p">:</span> <span class="s1">'#ff5f5f'</span><span class="p">})</span>
+<span class="n">palette</span> <span class="o">=</span> <span class="n">theme</span><span class="o">.</span><span class="n">palette</span><span class="p">([</span>
+    <span class="p">(</span><span class="s1">'alert'</span><span class="p">,</span> <span class="s1">'light red'</span><span class="p">,</span> <span class="s1">'black'</span><span class="p">,</span> <span class="s1">'bold'</span><span class="p">,</span> <span class="s1">'@alert,bold'</span><span class="p">,</span> <span class="s1">'@background'</span><span class="p">),</span>
+<span class="p">])</span>
+</pre></div>
+</div>
+<p>Each theme is a module of its own in the namespace package <code class="docutils literal notranslate"><span class="pre">urwid.display.themes</span></code>,
+and <code class="docutils literal notranslate"><span class="pre">import</span> <span class="pre">urwid</span></code> loads none of them.
+A program imports the theme it uses, or loads one by its module name with
+<a class="reference internal" href="../reference/display_modules.html#urwid.display.theming.load" title="urwid.display.theming.load"><code class="xref py py-func docutils literal notranslate"><span class="pre">load()</span></code></a>, for example from a configuration file.
+<a class="reference internal" href="../reference/display_modules.html#urwid.display.theming.available" title="urwid.display.theming.available"><code class="xref py py-func docutils literal notranslate"><span class="pre">available()</span></code></a> lists the names without importing any theme.</p>
+<p>urwid ships these themes:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">catppuccin_mocha</span></code> and <code class="docutils literal notranslate"><span class="pre">catppuccin_latte</span></code>: the dark and the light flavor of the Catppuccin color scheme,
+with the code colors of its style guide.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">monokai_dark</span></code>: the colors of the Monokai color scheme by Wimer Hazenberg.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">monokai_light</span></code>: a light theme derived from it.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">linux</span></code>: the 16 basic colors only, such as the Linux console has.
+A theme without high colors puts the 16-color fields of each palette entry in its high-color fields,
+so the program draws with the terminal’s own 16 colors on every terminal.</p></li>
+</ul>
+<p>Another distribution adds a theme by installing a module, <code class="docutils literal notranslate"><span class="pre">urwid/display/themes/&lt;name&gt;.py</span></code>,
+with a <a class="reference internal" href="../reference/display_modules.html#urwid.display.theming.Theme" title="urwid.display.theming.Theme"><code class="xref py py-class docutils literal notranslate"><span class="pre">Theme</span></code></a> named <code class="docutils literal notranslate"><span class="pre">THEME</span></code>, and no <code class="docutils literal notranslate"><span class="pre">__init__.py</span></code> in that directory.
+<a class="reference internal" href="../reference/display_modules.html#urwid.display.theming.available" title="urwid.display.theming.available"><code class="xref py py-func docutils literal notranslate"><span class="pre">available()</span></code></a> then lists it and <a class="reference internal" href="../reference/display_modules.html#urwid.display.theming.load" title="urwid.display.theming.load"><code class="xref py py-func docutils literal notranslate"><span class="pre">load()</span></code></a> loads it.
+The distribution is installed where urwid is, such as the same virtual environment,
+because the package directory of urwid is where the theme modules are looked for.</p>
+<p>A theme also styles syntax tokens.
+<a class="reference internal" href="../reference/display_modules.html#urwid.display.theming.SYNTAX" title="urwid.display.theming.SYNTAX"><code class="xref py py-data docutils literal notranslate"><span class="pre">SYNTAX</span></code></a> maps the <code class="docutils literal notranslate"><span class="pre">pygments</span></code> token types to syntax roles,
+such as <code class="docutils literal notranslate"><span class="pre">&quot;keyword&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;string&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">&quot;function&quot;</span></code> (see <a class="reference internal" href="../reference/display_modules.html#urwid.display.theming.SYNTAX_ROLES" title="urwid.display.theming.SYNTAX_ROLES"><code class="xref py py-data docutils literal notranslate"><span class="pre">SYNTAX_ROLES</span></code></a>).
+A syntax role takes the colors of a color role, named in
+<a class="reference internal" href="../reference/display_modules.html#urwid.display.theming.Theme.syntax_roles" title="urwid.display.theming.Theme.syntax_roles"><code class="xref py py-attr docutils literal notranslate"><span class="pre">Theme.syntax_roles</span></code></a>, unless the theme gives it colors of its own.
+A syntax role that the theme gives neither colors nor a color role takes the color role of
+<a class="reference internal" href="../reference/display_modules.html#urwid.display.theming.DEFAULT_SYNTAX_ROLES" title="urwid.display.theming.DEFAULT_SYNTAX_ROLES"><code class="xref py py-data docutils literal notranslate"><span class="pre">DEFAULT_SYNTAX_ROLES</span></code></a>:
+keywords, tags and preprocessor lines blue, strings green, constants and escapes orange, and the rest text.
+So a theme of a program that shows no code gives the color roles only.
+The Monokai and Catppuccin themes name the color roles of their own code colors.
+A theme with its own code colors therefore changes the colors of those roles, not the token table.
+A syntax role that takes the color of <code class="docutils literal notranslate"><span class="pre">&quot;text&quot;</span></code>, such as <code class="docutils literal notranslate"><span class="pre">&quot;punctuation&quot;</span></code> in Monokai,
+follows the surface the code is on, as a token styled <code class="docutils literal notranslate"><span class="pre">&quot;&#64;text&quot;</span></code> does.
+<a class="reference internal" href="../reference/display_modules.html#urwid.display.theming.Theme.syntax_palette" title="urwid.display.theming.Theme.syntax_palette"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Theme.syntax_palette()</span></code></a> returns a palette entry
+for each token type it styles, named by the <code class="docutils literal notranslate"><span class="pre">pygments</span></code> token type tuple, such as <code class="docutils literal notranslate"><span class="pre">(&quot;Literal&quot;,</span> <span class="pre">&quot;String&quot;)</span></code>,
+and <a class="reference internal" href="../reference/display_modules.html#urwid.display.theming.Highlighter" title="urwid.display.theming.Highlighter"><code class="xref py py-class docutils literal notranslate"><span class="pre">Highlighter</span></code></a> colors the text of an <a class="reference internal" href="../reference/widget.html#urwid.Edit" title="urwid.Edit"><code class="xref py py-class docutils literal notranslate"><span class="pre">Edit</span></code></a> with a <code class="docutils literal notranslate"><span class="pre">pygments</span></code> lexer
+in those entries:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">pygments.lexers</span><span class="w"> </span><span class="kn">import</span> <span class="n">PythonLexer</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">urwid.display</span><span class="w"> </span><span class="kn">import</span> <span class="n">theming</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">urwid.display.themes</span><span class="w"> </span><span class="kn">import</span> <span class="n">monokai_dark</span>
+
+<span class="n">palette</span> <span class="o">=</span> <span class="p">[</span><span class="o">*</span><span class="n">monokai_dark</span><span class="o">.</span><span class="n">THEME</span><span class="o">.</span><span class="n">palette</span><span class="p">(</span><span class="n">entries</span><span class="p">),</span> <span class="o">*</span><span class="n">monokai_dark</span><span class="o">.</span><span class="n">THEME</span><span class="o">.</span><span class="n">syntax_palette</span><span class="p">()]</span>
+<span class="n">edit</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">Edit</span><span class="p">(</span><span class="n">multiline</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">highlighter</span><span class="o">=</span><span class="n">theming</span><span class="o">.</span><span class="n">Highlighter</span><span class="p">(</span><span class="n">PythonLexer</span><span class="p">(),</span> <span class="n">monokai_dark</span><span class="o">.</span><span class="n">THEME</span><span class="p">))</span>
+</pre></div>
+</div>
+<p>A token type that the theme does not style takes the style of its nearest parent,
+so every <code class="docutils literal notranslate"><span class="pre">pygments</span></code> token type is drawn in a style of the theme or as plain text.
+The themes do not import <code class="docutils literal notranslate"><span class="pre">pygments</span></code> themselves.</p>
+</section>
+<section id="following-the-terminal-s-color-scheme">
+<span id="color-scheme"></span><h3>Following the Terminal’s Color Scheme<a class="headerlink" href="#following-the-terminal-s-color-scheme" title="Link to this heading">¶</a></h3>
+<p>A terminal can tell whether its colors are dark or light, and report when they change, for example when the
+desktop switches between a dark and a light style (DEC private mode 2031).
+With <code class="docutils literal notranslate"><span class="pre">color_scheme_reporting</span></code>, the raw display turns the mode on and asks for the current scheme as it starts.
+Each report arrives in the input as <code class="docutils literal notranslate"><span class="pre">('color</span> <span class="pre">scheme',</span> <span class="pre">'dark')</span></code> or <code class="docutils literal notranslate"><span class="pre">('color</span> <span class="pre">scheme',</span> <span class="pre">'light')</span></code>.
+No widget handles it, so the application takes it in its <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.input_filter" title="urwid.MainLoop.input_filter"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.input_filter()</span></code></a>,
+for example to switch between a dark theme and a light one:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">urwid</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">urwid.display.themes</span><span class="w"> </span><span class="kn">import</span> <span class="n">monokai_dark</span><span class="p">,</span> <span class="n">monokai_light</span>
+
+<span class="n">ENTRIES</span> <span class="o">=</span> <span class="p">[</span>
+    <span class="p">(</span><span class="s1">'body'</span><span class="p">,</span> <span class="s1">'light gray'</span><span class="p">,</span> <span class="s1">'black'</span><span class="p">,</span> <span class="s1">''</span><span class="p">,</span> <span class="s1">'@text'</span><span class="p">,</span> <span class="s1">'@background'</span><span class="p">),</span>
+    <span class="p">(</span><span class="s1">'status'</span><span class="p">,</span> <span class="s1">'black'</span><span class="p">,</span> <span class="s1">'dark green'</span><span class="p">,</span> <span class="s1">'standout'</span><span class="p">,</span> <span class="s1">'@background,bold'</span><span class="p">,</span> <span class="s1">'@green'</span><span class="p">),</span>
+<span class="p">]</span>
+<span class="n">PALETTES</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="s1">'dark'</span><span class="p">:</span> <span class="n">monokai_dark</span><span class="o">.</span><span class="n">THEME</span><span class="o">.</span><span class="n">palette</span><span class="p">(</span><span class="n">ENTRIES</span><span class="p">),</span>
+    <span class="s1">'light'</span><span class="p">:</span> <span class="n">monokai_light</span><span class="o">.</span><span class="n">THEME</span><span class="o">.</span><span class="n">palette</span><span class="p">(</span><span class="n">ENTRIES</span><span class="p">),</span>
+<span class="p">}</span>
+<span class="n">screen</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">display</span><span class="o">.</span><span class="n">raw</span><span class="o">.</span><span class="n">Screen</span><span class="p">(</span><span class="n">color_scheme_reporting</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">follow_color_scheme</span><span class="p">(</span><span class="n">keys</span><span class="p">,</span> <span class="n">raw</span><span class="p">):</span>
+    <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">keys</span><span class="p">:</span>
+        <span class="k">match</span> <span class="n">key</span><span class="p">:</span>
+            <span class="k">case</span> <span class="p">(</span><span class="s1">'color scheme'</span><span class="p">,</span> <span class="n">scheme</span><span class="p">):</span>
+                <span class="n">screen</span><span class="o">.</span><span class="n">register_palette</span><span class="p">(</span><span class="n">PALETTES</span><span class="p">[</span><span class="n">scheme</span><span class="p">],</span> <span class="n">replace</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <span class="k">return</span> <span class="p">[</span><span class="n">key</span> <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">keys</span> <span class="k">if</span> <span class="n">key</span><span class="p">[:</span><span class="mi">1</span><span class="p">]</span> <span class="o">!=</span> <span class="p">(</span><span class="s1">'color scheme'</span><span class="p">,)]</span>
+
+<span class="n">body</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">AttrMap</span><span class="p">(</span><span class="n">urwid</span><span class="o">.</span><span class="n">Filler</span><span class="p">(</span><span class="n">urwid</span><span class="o">.</span><span class="n">Text</span><span class="p">(</span><span class="s1">'Hello'</span><span class="p">)),</span> <span class="s1">'body'</span><span class="p">)</span>
+<span class="n">loop</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">MainLoop</span><span class="p">(</span><span class="n">body</span><span class="p">,</span> <span class="n">PALETTES</span><span class="p">[</span><span class="s1">'dark'</span><span class="p">],</span> <span class="n">screen</span><span class="o">=</span><span class="n">screen</span><span class="p">,</span> <span class="n">input_filter</span><span class="o">=</span><span class="n">follow_color_scheme</span><span class="p">)</span>
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">None</span></code> turns the mode on only once the terminal reported that it supports it, and <code class="docutils literal notranslate"><span class="pre">True</span></code> turns it on without
+asking.
+The mode stays off by default, because a report is an input item that code written for key names and mouse events
+does not expect.
+Each report also makes the screen ask for the terminal’s default colors, see <a class="reference internal" href="#display-attributes"><span class="std std-ref">Display Attributes</span></a>.
+The ps.py example program follows the color scheme this way.
+The WebSocket display reports the browser’s color scheme the same way with <code class="docutils literal notranslate"><span class="pre">color_scheme_reporting=True</span></code>,
+when the page connects and when the scheme changes; see <a class="reference internal" href="displaymodules.html#websocket-display"><span class="std std-ref">WebSocket Display Module display.websocket</span></a>.
+Of the terminals checked, kitty, VTE (GNOME Terminal) and tmux, when the terminal around it reports, support the mode;
+xterm, Konsole, Alacritty and urxvt do not.</p>
 </section>
 </section>
 <section id="foreground-and-background-settings">
@@ -232,7 +452,7 @@ user friendly.  To use this feature set the <code class="docutils literal notran
 <td><p>YES</p></td>
 <td><p>NO</p></td>
 <td><p>NO</p></td>
-<td><p>some supported</p></td>
+<td><p>some support</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#bold-underline-standout"><span class="std std-ref">faint</span></a></p></td>
 <td><p>YES</p></td>
@@ -240,31 +460,37 @@ user friendly.  To use this feature set the <code class="docutils literal notran
 <td><p>NO</p></td>
 <td><p>some support</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#underline-styles"><span class="std std-ref">underline styles and color</span></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#bold-underline-standout"><span class="std std-ref">overline</span></a></p></td>
+<td><p>gnome-term only</p></td>
+<td><p>NO</p></td>
+<td><p>NO</p></td>
+<td><p>Konsole, xterm.js, tmux</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#underline-styles"><span class="std std-ref">underline styles and color</span></a></p></td>
 <td><p>gnome-term only</p></td>
 <td><p>NO</p></td>
 <td><p>NO</p></td>
 <td><p>kitty, Konsole, VTE</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#bright-background"><span class="std std-ref">“bright” background colors</span></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#bright-background"><span class="std std-ref">“bright” background colors</span></a></p></td>
 <td><p>YES</p></td>
 <td><p>urxvt</p></td>
 <td></td>
 <td><p>some support</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#id6"><span class="std std-ref">256-color foreground/background</span></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#id8"><span class="std std-ref">256-color foreground/background</span></a></p></td>
 <td><p>YES</p></td>
 <td></td>
 <td></td>
 <td><p>some support</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#id8"><span class="std std-ref">88-color foreground/background</span></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#id9"><span class="std std-ref">88-color foreground/background</span></a></p></td>
 <td><p>w/palette setting</p></td>
 <td><p>urxvt</p></td>
 <td></td>
 <td><p>limited support</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#rgb-palette-setting"><span class="std std-ref">RGB palette setting</span></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#rgb-palette-setting"><span class="std std-ref">RGB palette setting</span></a></p></td>
 <td><p>YES</p></td>
 <td></td>
 <td></td>
@@ -311,25 +537,25 @@ user friendly.  To use this feature set the <code class="docutils literal notran
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">'default'</span></code> (or simply <code class="docutils literal notranslate"><span class="pre">''</span></code>)</p></li>
 </ul>
-<p><code class="docutils literal notranslate"><span class="pre">'default'</span></code> may be specified as a foreground or background to use a
-terminal’s default color. For terminals with transparent backgrounds
-<code class="docutils literal notranslate"><span class="pre">'default'</span></code> is the only way to show the transparent background. There is no
-way to tell what the default colors are, so it is best to use default
-foregrounds and backgrounds together (not with other colors) to ensure good
-contrast.</p>
+<p><code class="docutils literal notranslate"><span class="pre">'default'</span></code> can be specified as a foreground or background to use a terminal’s default color.
+For terminals with transparent backgrounds, <code class="docutils literal notranslate"><span class="pre">'default'</span></code> is the only way to show the transparent background.
+There is no way to tell what the default colors are, so use the default foreground and background together, not
+with other colors, to keep good contrast.</p>
 </section>
 <section id="inherited-foreground-and-background">
 <span id="inherit-foreground-background"></span><h3>Inherited Foreground and Background<a class="headerlink" href="#inherited-foreground-and-background" title="Link to this heading">¶</a></h3>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">'inherit'</span></code></p></li>
 </ul>
-<p><code class="docutils literal notranslate"><span class="pre">'inherit'</span></code> may be specified as a foreground or background color (with settings:
-<code class="docutils literal notranslate"><span class="pre">'inherit,bold'</span></code>) to take that color from the enclosing display attribute: the
-attribute of the outer markup, or the attribute an <a class="reference internal" href="../reference/widget.html#urwid.AttrMap" title="urwid.AttrMap"><code class="xref py py-class docutils literal notranslate"><span class="pre">AttrMap</span></code></a> around the widget gives to
-<code class="docutils literal notranslate"><span class="pre">None</span></code>. With nothing enclosing it, the color comes from the <code class="docutils literal notranslate"><span class="pre">None</span></code> palette entry, so
-registering <code class="docutils literal notranslate"><span class="pre">(None,</span> <span class="pre">'default',</span> <span class="pre">'dark</span> <span class="pre">magenta')</span></code> gives every attribute with an <code class="docutils literal notranslate"><span class="pre">'inherit'</span></code>
-background a dark magenta background. A color is resolved separately for each run of text, so
-the text after a run with its own background shows the enclosing background again.</p>
+<p><code class="docutils literal notranslate"><span class="pre">'inherit'</span></code> can be specified as a foreground or background color, also with settings such as
+<code class="docutils literal notranslate"><span class="pre">'inherit,bold'</span></code>, to take that color from the enclosing display attribute.
+The enclosing attribute is the attribute of the outer markup, or the attribute that an <a class="reference internal" href="../reference/widget.html#urwid.AttrMap" title="urwid.AttrMap"><code class="xref py py-class docutils literal notranslate"><span class="pre">AttrMap</span></code></a> around the
+widget gives to <code class="docutils literal notranslate"><span class="pre">None</span></code>.
+With nothing enclosing it, the color comes from the <code class="docutils literal notranslate"><span class="pre">None</span></code> palette entry.
+So registering <code class="docutils literal notranslate"><span class="pre">(None,</span> <span class="pre">'default',</span> <span class="pre">'dark</span> <span class="pre">magenta')</span></code> gives every attribute with an <code class="docutils literal notranslate"><span class="pre">'inherit'</span></code> background a dark
+magenta background.
+A color is resolved separately for each run of text, so the text after a run with its own background shows the
+enclosing background again.</p>
 <p>This lets a few foreground-only and background-only palette entries replace an entry for every
 combination of them. To highlight the focused row of a list whose text uses many foreground
 colors, give those entries an <code class="docutils literal notranslate"><span class="pre">'inherit'</span></code> background and wrap each row:</p>
@@ -341,33 +567,38 @@ colors, give those entries an <code class="docutils literal notranslate"><span c
 <span class="n">row</span> <span class="o">=</span> <span class="n">AttrMap</span><span class="p">(</span><span class="n">Columns</span><span class="p">([</span><span class="n">Text</span><span class="p">((</span><span class="s1">'method'</span><span class="p">,</span> <span class="s2">"GET"</span><span class="p">)),</span> <span class="n">Text</span><span class="p">((</span><span class="s1">'size'</span><span class="p">,</span> <span class="s2">"1k"</span><span class="p">))]),</span> <span class="kc">None</span><span class="p">,</span> <span class="n">focus_map</span><span class="o">=</span><span class="s1">'focus_bg'</span><span class="p">)</span>
 </pre></div>
 </div>
-<p>When an attribute inherits a color, a setting (<code class="docutils literal notranslate"><span class="pre">'bold'</span></code>, <code class="docutils literal notranslate"><span class="pre">'underline'</span></code>, …) it does not
-mention is taken from the enclosing attribute, and <code class="docutils literal notranslate"><span class="pre">'no-'</span></code> turns one off: with
-<code class="docutils literal notranslate"><span class="pre">('plain',</span> <span class="pre">'inherit,no-bold',</span> <span class="pre">'inherit')</span></code> inside a bold attribute, the text is not bold. An
-attribute that sets both colors, including <code class="docutils literal notranslate"><span class="pre">'default'</span></code> and <code class="docutils literal notranslate"><span class="pre">''</span></code>, hides the enclosing
-attribute completely, settings included. Attributes are combined from the outermost inward, so
-each one keeps what all of the attributes around it set. <a class="reference internal" href="../reference/widget.html#urwid.ANSIText" title="urwid.ANSIText"><code class="xref py py-class docutils literal notranslate"><span class="pre">ANSIText</span></code></a> turns an SGR reset
-such as <code class="docutils literal notranslate"><span class="pre">ESC[24m</span></code> into <code class="docutils literal notranslate"><span class="pre">'no-underline'</span></code>, so the reset also applies to the enclosing attribute.
-It keeps bold apart from the color: <code class="docutils literal notranslate"><span class="pre">ESC[1;31m</span></code> is <code class="docutils literal notranslate"><span class="pre">'dark</span> <span class="pre">red,bold'</span></code>, which the raw display draws
-in light red where the terminal shows bold text in bright colors.</p>
-<p>A change to a palette entry shows on the next <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.draw_screen" title="urwid.MainLoop.draw_screen"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.draw_screen()</span></code></a>, and neither the
-widgets nor the screen have to be redrawn for it: the raw and web displays compare each drawn
-row by its resolved colors and write again only the rows whose colors changed, and curses
-writes every row on each draw.</p>
+<p>When an attribute inherits a color, a setting (<code class="docutils literal notranslate"><span class="pre">'bold'</span></code>, <code class="docutils literal notranslate"><span class="pre">'underline'</span></code>, …) that it does not mention is taken
+from the enclosing attribute.
+<code class="docutils literal notranslate"><span class="pre">'no-'</span></code> turns such a setting off.
+For example, with <code class="docutils literal notranslate"><span class="pre">('plain',</span> <span class="pre">'inherit,no-bold',</span> <span class="pre">'inherit')</span></code> inside a bold attribute, the text is not bold.
+An attribute that sets both colors, including <code class="docutils literal notranslate"><span class="pre">'default'</span></code> and <code class="docutils literal notranslate"><span class="pre">''</span></code>, hides the enclosing attribute completely,
+settings included.
+Attributes are combined from the outermost inward, so each one keeps what all of the attributes around it set.
+<a class="reference internal" href="../reference/widget.html#urwid.ANSIText" title="urwid.ANSIText"><code class="xref py py-class docutils literal notranslate"><span class="pre">ANSIText</span></code></a> turns an SGR reset such as <code class="docutils literal notranslate"><span class="pre">ESC[24m</span></code> into <code class="docutils literal notranslate"><span class="pre">'no-underline'</span></code>, so the reset also applies to the
+enclosing attribute.
+It keeps bold apart from the color.
+For example, <code class="docutils literal notranslate"><span class="pre">ESC[1;31m</span></code> is <code class="docutils literal notranslate"><span class="pre">'dark</span> <span class="pre">red,bold'</span></code>, which the raw display draws in light red where the terminal
+shows bold text in bright colors.</p>
+<p>A change to a palette entry shows on the next <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.draw_screen" title="urwid.MainLoop.draw_screen"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.draw_screen()</span></code></a>, and neither the widgets nor the screen
+have to be redrawn for it.
+The raw and web displays compare each drawn row by its resolved colors and write again only the rows whose colors
+changed.
+The curses display writes every row on each draw.</p>
 <p>To switch to another theme, <code class="docutils literal notranslate"><span class="pre">screen.register_palette(theme,</span> <span class="pre">replace=True)</span></code> registers the new
 entries and removes the ones the theme does not name, keeping the screen’s <code class="docutils literal notranslate"><span class="pre">None</span></code> entry unless
 the theme sets it. <a class="reference internal" href="../reference/display_modules.html#urwid.BaseScreen.palette" title="urwid.BaseScreen.palette"><code class="xref py py-attr docutils literal notranslate"><span class="pre">BaseScreen.palette</span></code></a> is a read-only view of the registered entries.</p>
-<p><a class="reference internal" href="../reference/attrspec.html#urwid.AttrSpec.layered_over" title="urwid.AttrSpec.layered_over"><code class="xref py py-meth docutils literal notranslate"><span class="pre">AttrSpec.layered_over()</span></code></a> combines two specifications. Canvases record the enclosing
-attributes as a <a class="reference internal" href="../reference/attrspec.html#urwid.LayeredAttr" title="urwid.LayeredAttr"><code class="xref py py-class docutils literal notranslate"><span class="pre">LayeredAttr</span></code></a>; a custom display module turns any canvas attribute into an
-<a class="reference internal" href="../reference/attrspec.html#urwid.AttrSpec" title="urwid.AttrSpec"><code class="xref py py-class docutils literal notranslate"><span class="pre">AttrSpec</span></code></a> with <a class="reference internal" href="../reference/display_modules.html#urwid.BaseScreen.resolve_attr" title="urwid.BaseScreen.resolve_attr"><code class="xref py py-meth docutils literal notranslate"><span class="pre">BaseScreen.resolve_attr()</span></code></a> instead of reading the palette itself.
+<p><a class="reference internal" href="../reference/attrspec.html#urwid.AttrSpec.layered_over" title="urwid.AttrSpec.layered_over"><code class="xref py py-meth docutils literal notranslate"><span class="pre">AttrSpec.layered_over()</span></code></a> combines two specifications.
+Canvases record the enclosing attributes as a <a class="reference internal" href="../reference/attrspec.html#urwid.LayeredAttr" title="urwid.LayeredAttr"><code class="xref py py-class docutils literal notranslate"><span class="pre">LayeredAttr</span></code></a>.
+A custom display module turns any canvas attribute into an <a class="reference internal" href="../reference/attrspec.html#urwid.AttrSpec" title="urwid.AttrSpec"><code class="xref py py-class docutils literal notranslate"><span class="pre">AttrSpec</span></code></a> with <a class="reference internal" href="../reference/display_modules.html#urwid.BaseScreen.resolve_attr" title="urwid.BaseScreen.resolve_attr"><code class="xref py py-meth docutils literal notranslate"><span class="pre">BaseScreen.resolve_attr()</span></code></a>
+instead of reading the palette itself.
 An <a class="reference internal" href="../reference/widget.html#urwid.AttrMap" title="urwid.AttrMap"><code class="xref py py-class docutils literal notranslate"><span class="pre">AttrMap</span></code></a> can replace a <a class="reference internal" href="../reference/attrspec.html#urwid.LayeredAttr" title="urwid.LayeredAttr"><code class="xref py py-class docutils literal notranslate"><span class="pre">LayeredAttr</span></code></a> as a whole by using it as a key.</p>
 <p>Code written for earlier releases sees these differences, also with palettes that never use
 <code class="docutils literal notranslate"><span class="pre">'inherit'</span></code>:</p>
 <ul class="simple">
 <li><p>Nested markup and attributes inside an <a class="reference internal" href="../reference/widget.html#urwid.AttrMap" title="urwid.AttrMap"><code class="xref py py-class docutils literal notranslate"><span class="pre">AttrMap</span></code></a> appear as <a class="reference internal" href="../reference/attrspec.html#urwid.LayeredAttr" title="urwid.LayeredAttr"><code class="xref py py-class docutils literal notranslate"><span class="pre">LayeredAttr</span></code></a> in
 <a class="reference internal" href="../reference/widget.html#urwid.Text.get_text" title="urwid.Text.get_text"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Text.get_text()</span></code></a> and in canvas content, where they used to be the innermost name.</p></li>
-<li><p>A display module that reads <code class="docutils literal notranslate"><span class="pre">self._palette</span></code> itself shows layered attributes in default
-colors; it calls <a class="reference internal" href="../reference/display_modules.html#urwid.BaseScreen.resolve_attr" title="urwid.BaseScreen.resolve_attr"><code class="xref py py-meth docutils literal notranslate"><span class="pre">BaseScreen.resolve_attr()</span></code></a> instead.</p></li>
+<li><p>A display module that reads <code class="docutils literal notranslate"><span class="pre">self._palette</span></code> itself shows layered attributes in default colors.
+It has to call <a class="reference internal" href="../reference/display_modules.html#urwid.BaseScreen.resolve_attr" title="urwid.BaseScreen.resolve_attr"><code class="xref py py-meth docutils literal notranslate"><span class="pre">BaseScreen.resolve_attr()</span></code></a> instead.</p></li>
 <li><p>An attribute an <a class="reference internal" href="../reference/widget.html#urwid.AttrMap" title="urwid.AttrMap"><code class="xref py py-class docutils literal notranslate"><span class="pre">AttrMap</span></code></a> maps to <code class="docutils literal notranslate"><span class="pre">None</span></code> shows the map’s <code class="docutils literal notranslate"><span class="pre">None</span></code> attribute.</p></li>
 <li><p><a class="reference internal" href="../reference/attrspec.html#urwid.AttrSpec.copy_modified" title="urwid.AttrSpec.copy_modified"><code class="xref py py-meth docutils literal notranslate"><span class="pre">AttrSpec.copy_modified()</span></code></a> without <code class="docutils literal notranslate"><span class="pre">colors</span></code> keeps the 88-color or true-color mode of the
 specification, and uses 256 colors otherwise, instead of the fewest colors it needs.
@@ -381,7 +612,7 @@ entry.</p></li>
 </ul>
 </section>
 <section id="bold-underline-standout">
-<span id="id4"></span><h3>Bold, Underline, Standout<a class="headerlink" href="#bold-underline-standout" title="Link to this heading">¶</a></h3>
+<span id="id6"></span><h3>Bold, Underline, Standout<a class="headerlink" href="#bold-underline-standout" title="Link to this heading">¶</a></h3>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">'bold'</span></code></p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">'underline'</span></code></p></li>
@@ -390,18 +621,20 @@ entry.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">'italics'</span></code></p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">'strikethrough'</span></code></p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">'faint'</span></code></p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">'overline'</span></code></p></li>
 </ul>
-<p>These settings may be tagged on to foreground colors using commas, eg: <code class="docutils literal notranslate"><span class="pre">'light</span>
-<span class="pre">gray,underline,bold,strikethrough'</span></code>. <code class="docutils literal notranslate"><span class="pre">'no-'</span></code> in front of one turns it off over an enclosing
-attribute (see <a class="reference internal" href="#inherit-foreground-background"><span class="std std-ref">Inherited Foreground and Background</span></a>).</p>
-<p>For monochrome mode combinations of these are the only values that may be used.</p>
-<p>Many terminals will turn foreground colors into their bright versions when you
-use bold, eg: <code class="docutils literal notranslate"><span class="pre">'dark</span> <span class="pre">blue,bold'</span></code> might look the same as <code class="docutils literal notranslate"><span class="pre">'light</span> <span class="pre">blue'</span></code>.
-Some terminals also will display bright colors in a bold font even if you don’t
-specify bold. To inhibit this you can try setting <code class="docutils literal notranslate"><span class="pre">bright_is_bold=False</span></code> with
-<code class="xref py py-meth docutils literal notranslate"><span class="pre">display.raw.Screen.set_terminal_properties()</span></code>, but it is not always
-supported.</p>
+<p>These settings can be added to foreground colors with commas, for example
+<code class="docutils literal notranslate"><span class="pre">'light</span> <span class="pre">gray,underline,bold,strikethrough'</span></code>.
+<code class="docutils literal notranslate"><span class="pre">'no-'</span></code> in front of one turns it off over an enclosing attribute (see <a class="reference internal" href="#inherit-foreground-background"><span class="std std-ref">Inherited Foreground and Background</span></a>).</p>
+<p>In monochrome mode, combinations of these are the only values that can be used.</p>
+<p>Many terminals turn foreground colors into their bright versions when bold is used.
+For example, <code class="docutils literal notranslate"><span class="pre">'dark</span> <span class="pre">blue,bold'</span></code> might look the same as <code class="docutils literal notranslate"><span class="pre">'light</span> <span class="pre">blue'</span></code>.
+Some terminals also display bright colors in a bold font even when bold is not specified.
+To prevent this, try setting <code class="docutils literal notranslate"><span class="pre">bright_is_bold=False</span></code> with <a class="reference internal" href="../reference/display_modules.html#urwid.display.raw.Screen.set_terminal_properties" title="urwid.display.raw.Screen.set_terminal_properties"><code class="xref py py-meth docutils literal notranslate"><span class="pre">display.raw.Screen.set_terminal_properties()</span></code></a>,
+but not every terminal supports it.</p>
 <p><code class="docutils literal notranslate"><span class="pre">'standout'</span></code> is usually displayed as the foreground and background colors reversed.</p>
+<p><code class="docutils literal notranslate"><span class="pre">'overline'</span></code> draws a line above the text (SGR 53).
+The curses display has no attribute for it and draws the text without the line.</p>
 </section>
 <section id="underline-styles-and-color">
 <span id="underline-styles"></span><h3>Underline Styles and Color<a class="headerlink" href="#underline-styles-and-color" title="Link to this heading">¶</a></h3>
@@ -411,44 +644,56 @@ supported.</p>
 <li><p><code class="docutils literal notranslate"><span class="pre">'dotted</span> <span class="pre">underline'</span></code></p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">'dashed</span> <span class="pre">underline'</span></code></p></li>
 </ul>
-<p>Each of these settings is an underline in that style, used in place of <code class="docutils literal notranslate"><span class="pre">'underline'</span></code>:
-<code class="docutils literal notranslate"><span class="pre">'yellow,curly</span> <span class="pre">underline'</span></code>. <code class="docutils literal notranslate"><span class="pre">'no-underline'</span></code> turns any of them off.</p>
-<p>The underline has a color of its own, given to <a class="reference internal" href="../reference/attrspec.html#urwid.AttrSpec" title="urwid.AttrSpec"><code class="xref py py-class docutils literal notranslate"><span class="pre">AttrSpec</span></code></a> as <code class="docutils literal notranslate"><span class="pre">underline_color</span></code> in any
-form a background color takes; <code class="docutils literal notranslate"><span class="pre">'default'</span></code> draws it in the text color, and without one the
-color of the enclosing attribute is taken:</p>
+<p>Each of these settings is an underline in that style, used in place of <code class="docutils literal notranslate"><span class="pre">'underline'</span></code>, for example
+<code class="docutils literal notranslate"><span class="pre">'yellow,curly</span> <span class="pre">underline'</span></code>.
+<code class="docutils literal notranslate"><span class="pre">'no-underline'</span></code> turns any of them off.</p>
+<p>The underline has a color of its own, given to <a class="reference internal" href="../reference/attrspec.html#urwid.AttrSpec" title="urwid.AttrSpec"><code class="xref py py-class docutils literal notranslate"><span class="pre">AttrSpec</span></code></a> as <code class="docutils literal notranslate"><span class="pre">underline_color</span></code> in any form that a
+background color takes.
+<code class="docutils literal notranslate"><span class="pre">'default'</span></code> draws it in the text color.
+Without an underline color, the color of the enclosing attribute is taken:</p>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">AttrSpec</span><span class="p">(</span><span class="s2">"default,curly underline"</span><span class="p">,</span> <span class="s2">"default"</span><span class="p">,</span> <span class="n">underline_color</span><span class="o">=</span><span class="s2">"light red"</span><span class="p">)</span>
 </pre></div>
 </div>
-<p>The raw display draws the styles and the color where the terminal does, and an underline in the
-text color and single elsewhere. It finds them in the terminal’s terminfo entry (<code class="docutils literal notranslate"><span class="pre">Smulx</span></code> or
-<code class="docutils literal notranslate"><span class="pre">Setulc</span></code>), or in the terminal’s replies to its capability and version queries; the version replies of VTE, Konsole,
-iTerm2, WezTerm, Ghostty, foot, mintty, Rio and xterm.js (the VS Code terminal) are known.
+<p>The raw display draws the styles and the color where the terminal supports them.
+Elsewhere it draws a single underline in the text color.
+It finds the support in the terminal’s terminfo entry (<code class="docutils literal notranslate"><span class="pre">Smulx</span></code> or <code class="docutils literal notranslate"><span class="pre">Setulc</span></code>), or in the terminal’s replies to its
+capability and version queries.
+The version replies of VTE, Konsole, iTerm2, WezTerm, Ghostty, foot, mintty, Rio and xterm.js (the VS Code
+terminal) are known.
 It does not read the variables that name these terminals, such as <code class="docutils literal notranslate"><span class="pre">VTE_VERSION</span></code>,
 because a terminal started from inside another one inherits them.
-<code class="docutils literal notranslate"><span class="pre">underline_styles</span></code> given to <a class="reference internal" href="../reference/display_modules.html#urwid.display.raw.Screen" title="urwid.display.raw.Screen"><code class="xref py py-class docutils literal notranslate"><span class="pre">display.raw.Screen</span></code></a> or
-<code class="xref py py-meth docutils literal notranslate"><span class="pre">display.raw.Screen.set_terminal_properties()</span></code> turns them on or off. The web displays draw
-them as the text decoration’s style and color; the curses display draws a single underline.</p>
+<code class="docutils literal notranslate"><span class="pre">underline_styles</span></code> given to <a class="reference internal" href="../reference/display_modules.html#urwid.display.raw.Screen" title="urwid.display.raw.Screen"><code class="xref py py-class docutils literal notranslate"><span class="pre">display.raw.Screen</span></code></a> or <a class="reference internal" href="../reference/display_modules.html#urwid.display.raw.Screen.set_terminal_properties" title="urwid.display.raw.Screen.set_terminal_properties"><code class="xref py py-meth docutils literal notranslate"><span class="pre">display.raw.Screen.set_terminal_properties()</span></code></a>
+turns them on or off.
+The web displays draw them as the text decoration’s style and color.
+The curses display draws a single underline.</p>
 </section>
 <section id="hyperlinks">
-<span id="id5"></span><h3>Hyperlinks<a class="headerlink" href="#hyperlinks" title="Link to this heading">¶</a></h3>
+<span id="id7"></span><h3>Hyperlinks<a class="headerlink" href="#hyperlinks" title="Link to this heading">¶</a></h3>
 <p>Text can be drawn as a terminal hyperlink (OSC 8), which the user opens by clicking it.
-A link is not part of a palette entry: it belongs to a run of text, so it is an <a class="reference internal" href="../reference/attrspec.html#urwid.AttrSpec" title="urwid.AttrSpec"><code class="xref py py-class docutils literal notranslate"><span class="pre">AttrSpec</span></code></a>
-with the <code class="docutils literal notranslate"><span class="pre">hyperlink</span></code> keyword.
+A link is not part of a palette entry.
+It belongs to a run of text, so it is an <a class="reference internal" href="../reference/attrspec.html#urwid.AttrSpec" title="urwid.AttrSpec"><code class="xref py py-class docutils literal notranslate"><span class="pre">AttrSpec</span></code></a> with the <code class="docutils literal notranslate"><span class="pre">hyperlink</span></code> keyword.
 Its colors default to <code class="docutils literal notranslate"><span class="pre">'inherit'</span></code>, so it can be placed inside any other display attribute:</p>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">Text</span><span class="p">([(</span><span class="s2">"bold"</span><span class="p">,</span> <span class="p">(</span><span class="n">AttrSpec</span><span class="p">(</span><span class="n">hyperlink</span><span class="o">=</span><span class="s2">"https://urwid.org"</span><span class="p">),</span> <span class="s2">"urwid"</span><span class="p">))])</span>
 </pre></div>
 </div>
 <p>The text keeps the colors and settings of <code class="docutils literal notranslate"><span class="pre">&quot;bold&quot;</span></code> and gains the link.
-An attribute without a link takes the link of the attribute around it, and
-<a class="reference internal" href="../reference/attrspec.html#urwid.NO_HYPERLINK" title="urwid.NO_HYPERLINK"><code class="xref py py-data docutils literal notranslate"><span class="pre">NO_HYPERLINK</span></code></a> turns it off: <code class="docutils literal notranslate"><span class="pre">AttrSpec(hyperlink=NO_HYPERLINK)</span></code> inside a link is drawn unlinked.
+An attribute without a link takes the link of the attribute around it, and <a class="reference internal" href="../reference/attrspec.html#urwid.NO_HYPERLINK" title="urwid.NO_HYPERLINK"><code class="xref py py-data docutils literal notranslate"><span class="pre">NO_HYPERLINK</span></code></a> turns it off.
+For example, <code class="docutils literal notranslate"><span class="pre">AttrSpec(hyperlink=NO_HYPERLINK)</span></code> inside a link is drawn unlinked.
 <a class="reference internal" href="../reference/attrspec.html#urwid.Hyperlink" title="urwid.Hyperlink"><code class="xref py py-class docutils literal notranslate"><span class="pre">Hyperlink</span></code></a> also takes an <code class="docutils literal notranslate"><span class="pre">id</span></code>, which makes the terminal highlight several separate runs as one link.
+A string given as <code class="docutils literal notranslate"><span class="pre">hyperlink</span></code> is the URI of a link without an id.
+Here both runs share one id, so the terminal highlights them together as one link:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">manual</span> <span class="o">=</span> <span class="n">Hyperlink</span><span class="p">(</span><span class="s2">"https://urwid.org/manual/"</span><span class="p">,</span> <span class="nb">id</span><span class="o">=</span><span class="s2">"manual"</span><span class="p">)</span>
+<span class="n">Text</span><span class="p">([(</span><span class="n">AttrSpec</span><span class="p">(</span><span class="n">hyperlink</span><span class="o">=</span><span class="n">manual</span><span class="p">),</span> <span class="s2">"the manual"</span><span class="p">),</span> <span class="s2">" and its "</span><span class="p">,</span> <span class="p">(</span><span class="n">AttrSpec</span><span class="p">(</span><span class="n">hyperlink</span><span class="o">=</span><span class="n">manual</span><span class="p">),</span> <span class="s2">"index"</span><span class="p">)])</span>
+</pre></div>
+</div>
+<p>The id holds no <code class="docutils literal notranslate"><span class="pre">:</span></code> or <code class="docutils literal notranslate"><span class="pre">;</span></code>, and a link with an empty URI takes no id.
 A URI or id outside printable ASCII is refused, so a link cannot write other escape sequences to the terminal.</p>
 <p><a class="reference internal" href="../reference/widget.html#urwid.ANSIText" title="urwid.ANSIText"><code class="xref py py-class docutils literal notranslate"><span class="pre">ANSIText</span></code></a>, <a class="reference internal" href="../reference/widget.html#urwid.Terminal" title="urwid.Terminal"><code class="xref py py-class docutils literal notranslate"><span class="pre">Terminal</span></code></a> and <a class="reference internal" href="../reference/widget.html#urwid.TerminalOutput" title="urwid.TerminalOutput"><code class="xref py py-class docutils literal notranslate"><span class="pre">TerminalOutput</span></code></a> turn the OSC 8 sequences in their input into such
 attributes.
 SGR sequences, <code class="docutils literal notranslate"><span class="pre">ESC[0m</span></code> included, leave the link in place, as they do in a terminal.
 An OSC 8 sequence urwid refuses ends the current link, so the text after it does not point at the previous target.</p>
 <p>The raw display draws links only after
-<code class="xref py py-meth docutils literal notranslate"><span class="pre">screen.set_terminal_properties(hyperlinks=True)</span></code>.
+<a class="reference internal" href="../reference/display_modules.html#urwid.display.raw.Screen.set_terminal_properties" title="urwid.display.raw.Screen.set_terminal_properties"><code class="xref py py-meth docutils literal notranslate"><span class="pre">screen.set_terminal_properties(hyperlinks=True)</span></code></a>.
 No terminal query for OSC 8 support exists, and a terminal without it may show the link sequences as text,
 so an application turns links on when it knows its terminal supports them.
 These terminals support OSC 8:</p>
@@ -472,7 +717,8 @@ The HTML screenshot and web displays turn a link into an <code class="docutils l
 <code class="docutils literal notranslate"><span class="pre">http</span></code>, <code class="docutils literal notranslate"><span class="pre">https</span></code>, <code class="docutils literal notranslate"><span class="pre">mailto</span></code>, <code class="docutils literal notranslate"><span class="pre">sftp</span></code> or <code class="docutils literal notranslate"><span class="pre">file</span></code>, and draw any other link as plain text,
 since a scheme such as <code class="docutils literal notranslate"><span class="pre">javascript</span></code> would run script in the page.</p>
 <p>An application can also write OSC 8 bytes itself, in a canvas run with the <code class="docutils literal notranslate"><span class="pre">&quot;U&quot;</span></code> character set.
-The raw display writes such a run unchanged: the link it opens belongs to the application, which also closes it.
+The raw display writes such a run unchanged.
+The link it opens belongs to the application, which also closes it.
 urwid’s own links wrap only the runs whose attribute has a link, and the next such run after a <code class="docutils literal notranslate"><span class="pre">&quot;U&quot;</span></code> run
 opens its link again.</p>
 </section>
@@ -480,9 +726,8 @@ opens its link again.</p>
 <span id="bright-background"></span><h3>“Bright” Background Colors<a class="headerlink" href="#bright-background-colors" title="Link to this heading">¶</a></h3>
 <div class="admonition warning">
 <p class="admonition-title">Warning</p>
-<p>Terminal support for bright background colors is spotty, and they generally
-should be avoided. If you are in a high-color mode you might have better luck
-using the high-color versions <code class="docutils literal notranslate"><span class="pre">'h8'</span></code>, <code class="docutils literal notranslate"><span class="pre">'h9'</span></code>, <code class="docutils literal notranslate"><span class="pre">'h10'</span></code>, …, <code class="docutils literal notranslate"><span class="pre">'h15'</span></code>.</p>
+<p>Terminal support for bright background colors is inconsistent, so avoid them where possible.
+In a high-color mode, try the high-color versions <code class="docutils literal notranslate"><span class="pre">'h8'</span></code>, <code class="docutils literal notranslate"><span class="pre">'h9'</span></code>, <code class="docutils literal notranslate"><span class="pre">'h10'</span></code>, …, <code class="docutils literal notranslate"><span class="pre">'h15'</span></code> instead.</p>
 </div>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">'dark</span> <span class="pre">gray'</span></code></p></li>
@@ -496,14 +741,13 @@ using the high-color versions <code class="docutils literal notranslate"><span c
 </ul>
 </section>
 <section id="bit-foreground-and-background-colors">
-<span id="bit-foreground-background"></span><span id="high-colors"></span><h3>24-Bit Foreground and Background Colors<a class="headerlink" href="#bit-foreground-and-background-colors" title="Link to this heading">¶</a></h3>
-<p>In 24-bit color mode, any hex color code of the form #rrggbb can be used to
-specify a precise RGB value for foreground and background colors.  Support for
-24-bit color mode varies widely among terminal programs.  Furthermore, terminal
-multiplexers such as tmux and screen can sometimes interfere with the operation
-of 24-bit color mode unless properly configured.</p>
-<p>In 24-bit mode, <code class="docutils literal notranslate"><span class="pre">'h0'</span></code> to <code class="docutils literal notranslate"><span class="pre">'h255'</span></code> are entries of the 256-color palette, kept as entries: the raw display
-writes <code class="docutils literal notranslate"><span class="pre">38;5;n</span></code> for them, so a terminal whose theme redefines an entry draws the redefined color.
+<span id="bit-foreground-background"></span><h3>24-Bit Foreground and Background Colors<a class="headerlink" href="#bit-foreground-and-background-colors" title="Link to this heading">¶</a></h3>
+<p>In 24-bit color mode, any hex color code of the form #rrggbb can be used to specify a precise RGB value for
+foreground and background colors.
+Support for 24-bit color mode varies widely among terminal programs.
+Terminal multiplexers such as tmux and screen can also break 24-bit color mode unless they are configured for it.</p>
+<p>In 24-bit mode, <code class="docutils literal notranslate"><span class="pre">'h0'</span></code> to <code class="docutils literal notranslate"><span class="pre">'h255'</span></code> are entries of the 256-color palette, kept as entries.
+The raw display writes <code class="docutils literal notranslate"><span class="pre">38;5;n</span></code> for them, so a terminal whose theme redefines an entry draws the redefined color.
 A cube or gray shortcut such as <code class="docutils literal notranslate"><span class="pre">'#f00'</span></code> or <code class="docutils literal notranslate"><span class="pre">'g50'</span></code> is a 24-bit color in this mode.</p>
 <div class="admonition seealso">
 <p class="admonition-title">See also</p>
@@ -521,7 +765,8 @@ An 88-color entry above 15 that is combined with a color of another mode becomes
 <ul class="simple">
 <li><p>A display without colors draws the default colors.</p></li>
 <li><p>The basic colors, and the palette entries 0 to 15, which the terminal theme defines, keep their number wherever the
-display has them; the curses display, which draws 8 colors, draws 8 to 15 as 0 to 7.</p></li>
+display has them.
+The curses display, which draws 8 colors, draws 8 to 15 as 0 to 7.</p></li>
 <li><p>A palette entry above 15 that the display has is kept.
 An 88-color entry on a display of 256 or 24-bit colors is drawn as its own color: the nearest 256-color entry, or
 its RGB value.</p></li>
@@ -533,33 +778,37 @@ palette of an 88- or 256-color display.</p></li>
 <p>The settings and the hyperlink are never changed.</p>
 </section>
 <section id="color-foreground-and-background-colors">
-<span id="id6"></span><h3>256-Color Foreground and Background Colors<a class="headerlink" href="#color-foreground-and-background-colors" title="Link to this heading">¶</a></h3>
+<span id="id8"></span><span id="high-colors"></span><h3>256-Color Foreground and Background Colors<a class="headerlink" href="#color-foreground-and-background-colors" title="Link to this heading">¶</a></h3>
 <p>In 256-color mode you have the 16 basic colors, a 6 * 6 * 6 color cube and a gray
 scale with 24 entries (white and black not included).</p>
 <p>The color cube is weighted towards the brighter colors, with RGB points at <code class="docutils literal notranslate"><span class="pre">0</span></code>,
 <code class="docutils literal notranslate"><span class="pre">0x5f</span></code>, <code class="docutils literal notranslate"><span class="pre">0x87</span></code>, <code class="docutils literal notranslate"><span class="pre">0xaf</span></code>, <code class="docutils literal notranslate"><span class="pre">0xd7</span></code> and <code class="docutils literal notranslate"><span class="pre">0xff</span></code>.
 The hex characters <code class="docutils literal notranslate"><span class="pre">'0'</span></code>, <code class="docutils literal notranslate"><span class="pre">'6'</span></code>, <code class="docutils literal notranslate"><span class="pre">'8'</span></code>, <code class="docutils literal notranslate"><span class="pre">'a'</span></code>, <code class="docutils literal notranslate"><span class="pre">'d'</span></code> and
-<code class="docutils literal notranslate"><span class="pre">'f'</span></code> are used as short-forms for these values.</p>
+<code class="docutils literal notranslate"><span class="pre">'f'</span></code> are used as short forms for these values.</p>
 <p>High colors may be specified by their index <code class="docutils literal notranslate"><span class="pre">'h0'</span></code>, …, <code class="docutils literal notranslate"><span class="pre">'h255'</span></code> or with the
 shortcuts for the color cube <code class="docutils literal notranslate"><span class="pre">'#000'</span></code>, <code class="docutils literal notranslate"><span class="pre">'#006'</span></code>, <code class="docutils literal notranslate"><span class="pre">'#008'</span></code>, …, <code class="docutils literal notranslate"><span class="pre">'#fff'</span></code> or
-gray scale entries <code class="docutils literal notranslate"><span class="pre">'g0'</span></code> (black from color cube) , <code class="docutils literal notranslate"><span class="pre">'g3'</span></code>, <code class="docutils literal notranslate"><span class="pre">'g7'</span></code>, …
-<code class="docutils literal notranslate"><span class="pre">'g100'</span></code> (white from color cube).</p>
+gray scale entries <code class="docutils literal notranslate"><span class="pre">'g0'</span></code> (black from color cube), <code class="docutils literal notranslate"><span class="pre">'g3'</span></code>, <code class="docutils literal notranslate"><span class="pre">'g7'</span></code>, …
+<code class="docutils literal notranslate"><span class="pre">'g100'</span></code> (white from color cube).
+A 24-bit color <code class="docutils literal notranslate"><span class="pre">'#rrggbb'</span></code> is the entry above 15 nearest to it, by the distance of its red, green and blue
+values.</p>
 <div class="admonition seealso">
 <p class="admonition-title">See also</p>
 <p>The <a class="reference external" href="https://github.com/urwid/urwid/blob/master/examples/palette_test.py">palette_test.py</a> example program</p>
 </div>
 </section>
-<section id="id8">
-<span id="id9"></span><h3>88-Color Foreground and Background Colors<a class="headerlink" href="#id8" title="Link to this heading">¶</a></h3>
+<section id="id9">
+<span id="id10"></span><h3>88-Color Foreground and Background Colors<a class="headerlink" href="#id9" title="Link to this heading">¶</a></h3>
 <p>In 88-color mode you have the 16 basic colors, a 4 * 4 * 4 color cube and a gray
 scale with 8 entries (white and black not included).</p>
 <p>The color cube is weighted towards the brighter colors, with RGB points at <code class="docutils literal notranslate"><span class="pre">0</span></code>,
 <code class="docutils literal notranslate"><span class="pre">0x8b</span></code>, <code class="docutils literal notranslate"><span class="pre">0xcd</span></code>, and <code class="docutils literal notranslate"><span class="pre">0xff</span></code>. The hex characters <code class="docutils literal notranslate"><span class="pre">'0'</span></code>, <code class="docutils literal notranslate"><span class="pre">'8'</span></code>, <code class="docutils literal notranslate"><span class="pre">'c'</span></code>
-and <code class="docutils literal notranslate"><span class="pre">'f'</span></code> are used as short-forms for these values.</p>
+and <code class="docutils literal notranslate"><span class="pre">'f'</span></code> are used as short forms for these values.</p>
 <p>High colors may be specified by their index <code class="docutils literal notranslate"><span class="pre">'h0'</span></code>, …, <code class="docutils literal notranslate"><span class="pre">'h87'</span></code> or with the
 shortcuts for the color cube <code class="docutils literal notranslate"><span class="pre">'#000'</span></code>, <code class="docutils literal notranslate"><span class="pre">'#008'</span></code>, <code class="docutils literal notranslate"><span class="pre">'#00c'</span></code>, …, <code class="docutils literal notranslate"><span class="pre">'#fff'</span></code> or
-gray scale entries <code class="docutils literal notranslate"><span class="pre">'g0'</span></code> (black from color cube), <code class="docutils literal notranslate"><span class="pre">'g19'</span></code>, <code class="docutils literal notranslate"><span class="pre">'g35'</span></code>, …
-<code class="docutils literal notranslate"><span class="pre">'g100'</span></code> (white from color cube).</p>
+gray scale entries <code class="docutils literal notranslate"><span class="pre">'g0'</span></code> (black from color cube), <code class="docutils literal notranslate"><span class="pre">'g18'</span></code>, <code class="docutils literal notranslate"><span class="pre">'g36'</span></code>, …
+<code class="docutils literal notranslate"><span class="pre">'g100'</span></code> (white from color cube).
+A 24-bit color <code class="docutils literal notranslate"><span class="pre">'#rrggbb'</span></code> is the entry above 15 nearest to it, by the distance of its red, green and blue
+values.</p>
 <div class="admonition seealso">
 <p class="admonition-title">See also</p>
 <p>The <a class="reference external" href="https://github.com/urwid/urwid/blob/master/examples/palette_test.py">palette_test.py</a> example program</p>
@@ -567,17 +816,17 @@ gray scale entries <code class="docutils literal notranslate"><span class="pre">
 </section>
 <section id="rgb-palette-setting">
 <span id="id11"></span><h3>RGB Palette Setting<a class="headerlink" href="#rgb-palette-setting" title="Link to this heading">¶</a></h3>
-<p>A few terminals have the ability to customize the terminal palette’s RGB
-values with <code class="xref py py-meth docutils literal notranslate"><span class="pre">display.raw.Screen.modify_terminal_palette()</span></code>.
-There is no automatic way to tell if this is supported by a user’s
-terminal, so this feature shouldn’t be relied on.</p>
-<p>Most terminals take the xterm OSC 4 sequence.
-On the Linux console (<code class="docutils literal notranslate"><span class="pre">TERM=linux</span></code> and its variants) the console’s own sequence is used instead,
-which covers only the 16 basic colors: entries 16-255 are skipped there.
+<p>A few terminals can customize the terminal palette’s RGB values with
+<a class="reference internal" href="../reference/display_modules.html#urwid.display.raw.Screen.modify_terminal_palette" title="urwid.display.raw.Screen.modify_terminal_palette"><code class="xref py py-meth docutils literal notranslate"><span class="pre">display.raw.Screen.modify_terminal_palette()</span></code></a>.
+There is no automatic way to tell whether a user’s terminal supports this, so an application should not rely on it.</p>
+<p>Most terminals take the xterm OSC 4 sequence, which is sent once per 16 entries, since some terminals drop a long
+sequence whole.
+On the Linux console (<code class="docutils literal notranslate"><span class="pre">TERM=linux</span></code> and its variants), the console’s own sequence is used instead.
+It covers only the 16 basic colors, so entries 16-255 are skipped there.
 Check which terminal is in use (<code class="docutils literal notranslate"><span class="pre">Screen.term</span></code>) before relying on a modified palette.
-The modified entries are reset to the terminal’s default when the screen stops;
-the Linux console resets all 16 entries, and fbterm, which has no reset sequence, keeps them.</p>
-<p><code class="xref py py-meth docutils literal notranslate"><span class="pre">display.raw.Screen.reset_default_terminal_palette()</span></code> is used to
+The modified entries are reset to the terminal’s default when the screen stops.
+The Linux console resets all 16 entries, and fbterm, which has no reset sequence, keeps them.</p>
+<p><a class="reference internal" href="../reference/display_modules.html#urwid.display.raw.Screen.reset_default_terminal_palette" title="urwid.display.raw.Screen.reset_default_terminal_palette"><code class="xref py py-meth docutils literal notranslate"><span class="pre">display.raw.Screen.reset_default_terminal_palette()</span></code></a> is used to
 reset the palette in the <code class="docutils literal notranslate"><span class="pre">palette_test.py</span></code> example program when switching modes.</p>
 </section>
 </section>
@@ -585,18 +834,16 @@ reset the palette in the <code class="docutils literal notranslate"><span class=
 <h2>Recommended Combinations<a class="headerlink" href="#recommended-combinations" title="Link to this heading">¶</a></h2>
 <section id="neutral-backgrounds">
 <h3>Neutral Backgrounds<a class="headerlink" href="#neutral-backgrounds" title="Link to this heading">¶</a></h3>
-<a class="reference internal image-reference" href="../_images/safe_combinations1.png"><img alt="../_images/safe_combinations1.png" height="432" src="../_images/safe_combinations1.png" width="560" />
+<a class="reference internal image-reference" href="../_images/safe_combinations1.png"><img alt="Screenshot of safe_combinations.py. Each recommended foreground color is written as its own name on the neutral backgrounds black, light gray, dark blue and dark cyan. The BG_FGS list in safe_combinations.py names every combination shown." height="432" src="../_images/safe_combinations1.png" width="560" />
 </a>
-<p>Choose colors that are fairly neutral with medium contrast for most of
-your application. It is good to use one background as a default for text,
-another for edit boxes and a third for selected edit boxes.</p>
-<p>Foreground colors shown here in bold text will appear as bold text on
-many terminals. Bold fonts are often more difficult to read so those
-foreground colours should be used sparingly.</p>
+<p>Choose fairly neutral colors with medium contrast for most of your application.
+Use one background as the default for text, another for edit boxes and a third for selected edit boxes.</p>
+<p>Foreground colors shown here in bold text appear as bold text on many terminals.
+Bold fonts are often more difficult to read, so use those foreground colors sparingly.</p>
 </section>
 <section id="bright-backgrounds">
 <h3>Bright Backgrounds<a class="headerlink" href="#bright-backgrounds" title="Link to this heading">¶</a></h3>
-<a class="reference internal image-reference" href="../_images/bright_combinations1.png"><img alt="../_images/bright_combinations1.png" height="416" src="../_images/bright_combinations1.png" width="560" />
+<a class="reference internal image-reference" href="../_images/bright_combinations1.png"><img alt="Screenshot of bright_combinations.py. Each recommended foreground color is written as its own name on the backgrounds dark red, dark green, brown and dark magenta. The BG_FGS list in bright_combinations.py names every combination shown." height="416" src="../_images/bright_combinations1.png" width="560" />
 </a>
 <p>Use bright colors to draw attention to small areas with important
 information. They are good for buttons and selected widgets (other than
@@ -620,6 +867,12 @@ edit boxes).</p>
 <li><a class="reference internal" href="#using-display-attributes">Using Display Attributes</a><ul>
 <li><a class="reference internal" href="#text-markup">Text Markup</a></li>
 <li><a class="reference internal" href="#assigning-display-attributes-with-attrmap">Assigning Display Attributes with AttrMap</a></li>
+<li><a class="reference internal" href="#from-attribute-to-screen-colors">From Attribute to Screen Colors</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#setting-a-palette">Setting a Palette</a><ul>
+<li><a class="reference internal" href="#themes">Themes</a></li>
+<li><a class="reference internal" href="#following-the-terminal-s-color-scheme">Following the Terminal’s Color Scheme</a></li>
 </ul>
 </li>
 <li><a class="reference internal" href="#foreground-and-background-settings">Foreground and Background Settings</a><ul>
@@ -634,7 +887,7 @@ edit boxes).</p>
 <li><a class="reference internal" href="#bit-foreground-and-background-colors">24-Bit Foreground and Background Colors</a></li>
 <li><a class="reference internal" href="#colors-the-display-does-not-have">Colors the Display Does Not Have</a></li>
 <li><a class="reference internal" href="#color-foreground-and-background-colors">256-Color Foreground and Background Colors</a></li>
-<li><a class="reference internal" href="#id8">88-Color Foreground and Background Colors</a></li>
+<li><a class="reference internal" href="#id9">88-Color Foreground and Background Colors</a></li>
 <li><a class="reference internal" href="#rgb-palette-setting">RGB Palette Setting</a></li>
 </ul>
 </li>
@@ -691,7 +944,7 @@ edit boxes).</p>
         <li class="right" >
           <a href="encodings.html" title="Encodings Supported"
              >previous</a> |</li>
-        <li class="nav-item nav-item-0"><a href="../index.html">Urwid 5.2.1</a> &#187;</li>
+        <li class="nav-item nav-item-0"><a href="../index.html">Urwid 5.3.0</a> &#187;</li>
           <li class="nav-item nav-item-1"><a href="index.html" >Urwid Manual</a> &#187;</li>
         <li class="nav-item nav-item-this"><a href="">Display Attributes</a></li> 
       </ul>

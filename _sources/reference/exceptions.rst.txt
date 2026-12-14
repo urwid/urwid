@@ -22,6 +22,8 @@ Exceptions
 
 .. autoexception:: TabsError
 
+.. autoexception:: CollapsibleError
+
 .. autoexception:: BoxAdapterError
 
 .. autoexception:: OverlayError

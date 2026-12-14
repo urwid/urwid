@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+
+<html lang="en" data-content_root="../../">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+    <title>terminal_tcp.py &#8212; Urwid 5.3.0</title>
+    <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=03e43079" />
+    <link rel="stylesheet" type="text/css" href="../../_static/classic.css?v=65f223dd" />
+    <link rel="stylesheet" type="text/css" href="../../_static/urwid_theme.css?v=de5f08c4" />
+    
+    <script src="../../_static/documentation_options.js?v=5c0b1849"></script>
+    <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    
+    <link rel="canonical" href="https://urwid.org/examples/code/terminal_tcp.html" />
+    <link rel="index" title="Index" href="../../genindex.html" />
+    <link rel="search" title="Search" href="../../search.html" />
+    <link rel="next" title="terminal_ssh.py" href="terminal_ssh.html" />
+    <link rel="prev" title="terminal_output.py" href="terminal_output.html" /> 
+  </head><body>
+    <div class="related" role="navigation" aria-label="Related">
+      <h3>Navigation</h3>
+      <ul>
+        <li class="right" style="margin-right: 10px">
+          <a href="../../genindex.html" title="General Index"
+             accesskey="I">index</a></li>
+        <li class="right" >
+          <a href="terminal_ssh.html" title="terminal_ssh.py"
+             accesskey="N">next</a> |</li>
+        <li class="right" >
+          <a href="terminal_output.html" title="terminal_output.py"
+             accesskey="P">previous</a> |</li>
+        <li class="nav-item nav-item-0"><a href="../../index.html">Urwid 5.3.0</a> &#187;</li>
+          <li class="nav-item nav-item-1"><a href="../index.html" accesskey="U">Example Programs</a> &#187;</li>
+        <li class="nav-item nav-item-this"><a href="">terminal_tcp.py</a></li> 
+      </ul>
+    </div>  
+
+    <div class="document">
+      <div class="documentwrapper">
+        <div class="bodywrapper">
+          <div class="body" role="main">
+            
+  <section id="terminal-tcp-py">
+<h1>terminal_tcp.py<a class="headerlink" href="#terminal-tcp-py" title="Link to this heading">¶</a></h1>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="linenos">  1</span><span class="ch">#!/usr/bin/env python3</span>
+<span class="linenos">  2</span><span class="c1">#</span>
+<span class="linenos">  3</span><span class="c1"># Urwid example: a Terminal widget connected to a TCP server instead of a pseudo-terminal</span>
+<span class="linenos">  4</span><span class="c1">#</span>
+<span class="linenos">  5</span><span class="c1">#    This library is free software; you can redistribute it and/or</span>
+<span class="linenos">  6</span><span class="c1">#    modify it under the terms of the GNU Lesser General Public</span>
+<span class="linenos">  7</span><span class="c1">#    License as published by the Free Software Foundation; either</span>
+<span class="linenos">  8</span><span class="c1">#    version 2.1 of the License, or (at your option) any later version.</span>
+<span class="linenos">  9</span><span class="c1">#</span>
+<span class="linenos"> 10</span><span class="c1">#    This library is distributed in the hope that it will be useful,</span>
+<span class="linenos"> 11</span><span class="c1">#    but WITHOUT ANY WARRANTY; without even the implied warranty of</span>
+<span class="linenos"> 12</span><span class="c1">#    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU</span>
+<span class="linenos"> 13</span><span class="c1">#    Lesser General Public License for more details.</span>
+<span class="linenos"> 14</span><span class="c1">#</span>
+<span class="linenos"> 15</span><span class="c1">#    You should have received a copy of the GNU Lesser General Public</span>
+<span class="linenos"> 16</span><span class="c1">#    License along with this library; if not, write to the Free Software</span>
+<span class="linenos"> 17</span><span class="c1">#    Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA</span>
+<span class="linenos"> 18</span><span class="c1">#</span>
+<span class="linenos"> 19</span><span class="c1"># Urwid web site: https://urwid.org/</span>
+<span class="linenos"> 20</span><span class="c1">#</span>
+<span class="linenos"> 21</span><span class="c1"># /// script</span>
+<span class="linenos"> 22</span><span class="c1"># requires-python = "&gt;=3.11"</span>
+<span class="linenos"> 23</span><span class="c1"># dependencies = [</span>
+<span class="linenos"> 24</span><span class="c1">#     "urwid&gt;=5.3.0",</span>
+<span class="linenos"> 25</span><span class="c1"># ]</span>
+<span class="linenos"> 26</span><span class="c1"># ///</span>
+<span class="linenos"> 27</span><span class="sd">"""Show a Terminal widget whose peer is a TCP connection rather than a program on a pseudo-terminal.</span>
+<span class="linenos"> 28</span>
+<span class="linenos"> 29</span><span class="sd">The script starts a small echo server on ``127.0.0.1``, on a port the system picks,</span>
+<span class="linenos"> 30</span><span class="sd">and connects a :class:`urwid.Terminal` to it through a :class:`urwid.ThreadedTransport`.</span>
+<span class="linenos"> 31</span><span class="sd">The server sends a greeting and echoes what is typed, so the terminal shows the keys the widget sends.</span>
+<span class="linenos"> 32</span><span class="sd">:kbd:`Ctrl+D` in the terminal asks the server to close the connection, which ends the application.</span>
+<span class="linenos"> 33</span><span class="sd">The server is never told the terminal size, as with an SSH session that requests no pseudo-terminal,</span>
+<span class="linenos"> 34</span><span class="sd">so a resize changes only how the widget lays out what it receives.</span>
+<span class="linenos"> 35</span>
+<span class="linenos"> 36</span><span class="sd">The server accepts one connection, from this process, and listens only while the application runs.</span>
+<span class="linenos"> 37</span><span class="sd">The script writes no files and exits with status 0.</span>
+<span class="linenos"> 38</span><span class="sd">"""</span>
+<span class="linenos"> 39</span>
+<span class="linenos"> 40</span><span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
+<span class="linenos"> 41</span>
+<span class="linenos"> 42</span><span class="kn">import</span><span class="w"> </span><span class="nn">contextlib</span>
+<span class="linenos"> 43</span><span class="kn">import</span><span class="w"> </span><span class="nn">socket</span>
+<span class="linenos"> 44</span><span class="kn">import</span><span class="w"> </span><span class="nn">sys</span>
+<span class="linenos"> 45</span><span class="kn">import</span><span class="w"> </span><span class="nn">threading</span>
+<span class="linenos"> 46</span><span class="kn">import</span><span class="w"> </span><span class="nn">typing</span>
+<span class="linenos"> 47</span>
+<span class="linenos"> 48</span><span class="kn">import</span><span class="w"> </span><span class="nn">urwid</span>
+<span class="linenos"> 49</span><span class="kn">import</span><span class="w"> </span><span class="nn">urwid.vterm</span>
+<span class="linenos"> 50</span>
+<span class="linenos"> 51</span><span class="n">TITLE</span><span class="p">:</span> <span class="n">typing</span><span class="o">.</span><span class="n">Final</span> <span class="o">=</span> <span class="s2">"Terminal over TCP"</span>
+<span class="linenos"> 52</span><span class="c1"># the echo server listens here; only this host can reach it</span>
+<span class="linenos"> 53</span><span class="n">ADDRESS</span><span class="p">:</span> <span class="n">typing</span><span class="o">.</span><span class="n">Final</span> <span class="o">=</span> <span class="s2">"127.0.0.1"</span>
+<span class="linenos"> 54</span><span class="c1"># how long connect() may block the event loop, and how long the exit waits for the server thread</span>
+<span class="linenos"> 55</span><span class="n">CONNECT_TIMEOUT</span><span class="p">:</span> <span class="n">typing</span><span class="o">.</span><span class="n">Final</span> <span class="o">=</span> <span class="mf">5.0</span>
+<span class="linenos"> 56</span><span class="c1"># the most bytes taken from the socket at once</span>
+<span class="linenos"> 57</span><span class="n">CHUNK</span><span class="p">:</span> <span class="n">typing</span><span class="o">.</span><span class="n">Final</span> <span class="o">=</span> <span class="mi">4096</span>
+<span class="linenos"> 58</span><span class="c1"># the key that ends the session: Ctrl+D, the end-of-transmission character</span>
+<span class="linenos"> 59</span><span class="n">END_OF_TRANSMISSION</span><span class="p">:</span> <span class="n">typing</span><span class="o">.</span><span class="n">Final</span> <span class="o">=</span> <span class="sa">b</span><span class="s2">"</span><span class="se">\x04</span><span class="s2">"</span>
+<span class="linenos"> 60</span><span class="c1"># Enter sends a carriage return; the server answers with a new line</span>
+<span class="linenos"> 61</span><span class="n">ENTER</span><span class="p">:</span> <span class="n">typing</span><span class="o">.</span><span class="n">Final</span> <span class="o">=</span> <span class="sa">b</span><span class="s2">"</span><span class="se">\r</span><span class="s2">"</span>
+<span class="linenos"> 62</span><span class="c1"># Backspace sends DEL; the server answers by erasing the character before the cursor</span>
+<span class="linenos"> 63</span><span class="n">BACKSPACE</span><span class="p">:</span> <span class="n">typing</span><span class="o">.</span><span class="n">Final</span> <span class="o">=</span> <span class="sa">b</span><span class="s2">"</span><span class="se">\x7f</span><span class="s2">"</span>
+<span class="linenos"> 64</span><span class="n">GREETING</span><span class="p">:</span> <span class="n">typing</span><span class="o">.</span><span class="n">Final</span> <span class="o">=</span> <span class="p">(</span>
+<span class="linenos"> 65</span>    <span class="sa">b</span><span class="s2">"</span><span class="se">\x1b</span><span class="s2">[1mConnected to the echo server.</span><span class="se">\x1b</span><span class="s2">[0m</span><span class="se">\r\n</span><span class="s2">"</span>
+<span class="linenos"> 66</span>    <span class="sa">b</span><span class="s2">"What you type is sent over TCP and echoed back.</span><span class="se">\r\n</span><span class="s2">"</span>
+<span class="linenos"> 67</span>    <span class="sa">b</span><span class="s2">"Ctrl+D closes the connection.</span><span class="se">\r\n\r\n</span><span class="s2">"</span>
+<span class="linenos"> 68</span><span class="p">)</span>
+<span class="linenos"> 69</span>
+<span class="linenos"> 70</span>
+<span class="linenos"> 71</span><span class="k">def</span><span class="w"> </span><span class="nf">echo</span><span class="p">(</span><span class="n">connection</span><span class="p">:</span> <span class="n">socket</span><span class="o">.</span><span class="n">socket</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="linenos"> 72</span><span class="w">    </span><span class="sd">"""Greet the peer on *connection* and echo what it sends, until it sends :kbd:`Ctrl+D` or closes."""</span>
+<span class="linenos"> 73</span>    <span class="k">with</span> <span class="n">connection</span><span class="p">:</span>
+<span class="linenos"> 74</span>        <span class="n">connection</span><span class="o">.</span><span class="n">sendall</span><span class="p">(</span><span class="n">GREETING</span><span class="p">)</span>
+<span class="linenos"> 75</span>        <span class="k">while</span> <span class="n">data</span> <span class="o">:=</span> <span class="n">connection</span><span class="o">.</span><span class="n">recv</span><span class="p">(</span><span class="n">CHUNK</span><span class="p">):</span>
+<span class="linenos"> 76</span>            <span class="n">data</span><span class="p">,</span> <span class="n">end</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">partition</span><span class="p">(</span><span class="n">END_OF_TRANSMISSION</span><span class="p">)</span>
+<span class="linenos"> 77</span>            <span class="n">connection</span><span class="o">.</span><span class="n">sendall</span><span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="n">ENTER</span><span class="p">,</span> <span class="sa">b</span><span class="s2">"</span><span class="se">\r\n</span><span class="s2">"</span><span class="p">)</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="n">BACKSPACE</span><span class="p">,</span> <span class="sa">b</span><span class="s2">"</span><span class="se">\b</span><span class="s2"> </span><span class="se">\b</span><span class="s2">"</span><span class="p">))</span>
+<span class="linenos"> 78</span>            <span class="k">if</span> <span class="n">end</span><span class="p">:</span>
+<span class="linenos"> 79</span>                <span class="k">return</span>
+<span class="linenos"> 80</span>
+<span class="linenos"> 81</span>
+<span class="linenos"> 82</span><span class="k">def</span><span class="w"> </span><span class="nf">serve_once</span><span class="p">(</span><span class="n">listener</span><span class="p">:</span> <span class="n">socket</span><span class="o">.</span><span class="n">socket</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="linenos"> 83</span><span class="w">    </span><span class="sd">"""Accept one connection on *listener* and echo on it.</span>
+<span class="linenos"> 84</span>
+<span class="linenos"> 85</span><span class="sd">    A listener shut down by the application ends the wait.</span>
+<span class="linenos"> 86</span><span class="sd">    """</span>
+<span class="linenos"> 87</span>    <span class="k">with</span> <span class="n">listener</span><span class="p">:</span>
+<span class="linenos"> 88</span>        <span class="k">try</span><span class="p">:</span>
+<span class="linenos"> 89</span>            <span class="n">connection</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">listener</span><span class="o">.</span><span class="n">accept</span><span class="p">()</span>
+<span class="linenos"> 90</span>        <span class="k">except</span> <span class="ne">OSError</span><span class="p">:</span>
+<span class="linenos"> 91</span>            <span class="c1"># the application ended before it connected, and closed the listener</span>
+<span class="linenos"> 92</span>            <span class="k">return</span>
+<span class="linenos"> 93</span>    <span class="k">with</span> <span class="n">contextlib</span><span class="o">.</span><span class="n">suppress</span><span class="p">(</span><span class="ne">OSError</span><span class="p">):</span>
+<span class="linenos"> 94</span>        <span class="n">echo</span><span class="p">(</span><span class="n">connection</span><span class="p">)</span>
+<span class="linenos"> 95</span>
+<span class="linenos"> 96</span>
+<span class="linenos"> 97</span><span class="k">class</span><span class="w"> </span><span class="nc">TcpTransport</span><span class="p">(</span><span class="n">urwid</span><span class="o">.</span><span class="n">ThreadedTransport</span><span class="p">):</span>
+<span class="linenos"> 98</span><span class="w">    </span><span class="sd">"""Connect a terminal to a TCP server."""</span>
+<span class="linenos"> 99</span>
+<span class="linenos">100</span>    <span class="vm">__slots__</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"address"</span><span class="p">,</span> <span class="s2">"sock"</span><span class="p">)</span>
+<span class="linenos">101</span>
+<span class="linenos">102</span>    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">address</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">int</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="linenos">103</span><span class="w">        </span><span class="sd">"""Connect to *address*, a host and a port, when the terminal starts."""</span>
+<span class="linenos">104</span>        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">()</span>
+<span class="linenos">105</span>        <span class="bp">self</span><span class="o">.</span><span class="n">address</span> <span class="o">=</span> <span class="n">address</span>
+<span class="linenos">106</span>        <span class="bp">self</span><span class="o">.</span><span class="n">sock</span><span class="p">:</span> <span class="n">socket</span><span class="o">.</span><span class="n">socket</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+<span class="linenos">107</span>
+<span class="linenos">108</span>    <span class="k">def</span><span class="w"> </span><span class="nf">connect</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">width</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">height</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="linenos">109</span><span class="w">        </span><span class="sd">"""Open the connection.</span>
+<span class="linenos">110</span>
+<span class="linenos">111</span><span class="sd">        TCP has no terminal size, so *width* and *height* are not sent.</span>
+<span class="linenos">112</span><span class="sd">        """</span>
+<span class="linenos">113</span>        <span class="bp">self</span><span class="o">.</span><span class="n">sock</span> <span class="o">=</span> <span class="n">socket</span><span class="o">.</span><span class="n">create_connection</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">address</span><span class="p">,</span> <span class="n">timeout</span><span class="o">=</span><span class="n">CONNECT_TIMEOUT</span><span class="p">)</span>
+<span class="linenos">114</span>        <span class="c1"># the reader and the writer thread block until data comes or disconnect() shuts the socket down</span>
+<span class="linenos">115</span>        <span class="bp">self</span><span class="o">.</span><span class="n">sock</span><span class="o">.</span><span class="n">settimeout</span><span class="p">(</span><span class="kc">None</span><span class="p">)</span>
+<span class="linenos">116</span>
+<span class="linenos">117</span>    <span class="k">def</span><span class="w"> </span><span class="nf">receive</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bytes</span><span class="p">:</span>
+<span class="linenos">118</span><span class="w">        </span><span class="sd">"""Return the next output of the server, or ``b""`` when it closed the connection.</span>
+<span class="linenos">119</span>
+<span class="linenos">120</span><span class="sd">        :raises RuntimeError: called before :meth:`connect`, which :meth:`start` never does.</span>
+<span class="linenos">121</span><span class="sd">        """</span>
+<span class="linenos">122</span>        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">sock</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+<span class="linenos">123</span>            <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="s2">"receive() before connect()"</span><span class="p">)</span>
+<span class="linenos">124</span>        <span class="k">try</span><span class="p">:</span>
+<span class="linenos">125</span>            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">sock</span><span class="o">.</span><span class="n">recv</span><span class="p">(</span><span class="n">CHUNK</span><span class="p">)</span>
+<span class="linenos">126</span>        <span class="k">except</span> <span class="ne">ConnectionResetError</span><span class="p">:</span>
+<span class="linenos">127</span>            <span class="c1"># the server went away without closing the connection: the session has ended all the same</span>
+<span class="linenos">128</span>            <span class="k">return</span> <span class="sa">b</span><span class="s2">""</span>
+<span class="linenos">129</span>
+<span class="linenos">130</span>    <span class="k">def</span><span class="w"> </span><span class="nf">send</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">data</span><span class="p">:</span> <span class="nb">bytes</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="linenos">131</span><span class="w">        </span><span class="sd">"""Send all of *data* to the server.</span>
+<span class="linenos">132</span>
+<span class="linenos">133</span><span class="sd">        :raises SessionClosedError: the server closed the connection.</span>
+<span class="linenos">134</span><span class="sd">        :raises RuntimeError: called before :meth:`connect`, which :meth:`start` never does.</span>
+<span class="linenos">135</span><span class="sd">        """</span>
+<span class="linenos">136</span>        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">sock</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+<span class="linenos">137</span>            <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="s2">"send() before connect()"</span><span class="p">)</span>
+<span class="linenos">138</span>        <span class="k">try</span><span class="p">:</span>
+<span class="linenos">139</span>            <span class="bp">self</span><span class="o">.</span><span class="n">sock</span><span class="o">.</span><span class="n">sendall</span><span class="p">(</span><span class="n">data</span><span class="p">)</span>
+<span class="linenos">140</span>        <span class="k">except</span> <span class="p">(</span><span class="ne">BrokenPipeError</span><span class="p">,</span> <span class="ne">ConnectionResetError</span><span class="p">)</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+<span class="linenos">141</span>            <span class="k">raise</span> <span class="n">urwid</span><span class="o">.</span><span class="n">vterm</span><span class="o">.</span><span class="n">SessionClosedError</span> <span class="kn">from</span><span class="w"> </span><span class="nn">exc</span>
+<span class="linenos">142</span>
+<span class="linenos">143</span>    <span class="k">def</span><span class="w"> </span><span class="nf">disconnect</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="linenos">144</span><span class="w">        </span><span class="sd">"""Shut the socket down, which wakes both threads, and close it."""</span>
+<span class="linenos">145</span>        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">sock</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+<span class="linenos">146</span>            <span class="k">return</span>
+<span class="linenos">147</span>        <span class="k">with</span> <span class="n">contextlib</span><span class="o">.</span><span class="n">suppress</span><span class="p">(</span><span class="ne">OSError</span><span class="p">):</span>
+<span class="linenos">148</span>            <span class="bp">self</span><span class="o">.</span><span class="n">sock</span><span class="o">.</span><span class="n">shutdown</span><span class="p">(</span><span class="n">socket</span><span class="o">.</span><span class="n">SHUT_RDWR</span><span class="p">)</span>
+<span class="linenos">149</span>        <span class="bp">self</span><span class="o">.</span><span class="n">sock</span><span class="o">.</span><span class="n">close</span><span class="p">()</span>
+<span class="linenos">150</span>
+<span class="linenos">151</span>
+<span class="linenos">152</span><span class="k">def</span><span class="w"> </span><span class="nf">build_loop</span><span class="p">(</span><span class="n">address</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">int</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">urwid</span><span class="o">.</span><span class="n">MainLoop</span><span class="p">,</span> <span class="n">urwid</span><span class="o">.</span><span class="n">Terminal</span><span class="p">]:</span>
+<span class="linenos">153</span><span class="w">    </span><span class="sd">"""Return the main loop and the terminal connected to *address*."""</span>
+<span class="linenos">154</span>    <span class="n">term</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">Terminal</span><span class="p">(</span><span class="n">transport</span><span class="o">=</span><span class="n">TcpTransport</span><span class="p">(</span><span class="n">address</span><span class="p">),</span> <span class="n">term</span><span class="o">=</span><span class="s2">"xterm-256color"</span><span class="p">)</span>
+<span class="linenos">155</span>    <span class="n">status</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">Text</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Connected to </span><span class="si">{</span><span class="n">address</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="si">}</span><span class="s2">:</span><span class="si">{</span><span class="n">address</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+<span class="linenos">156</span>    <span class="n">frame</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">LineBox</span><span class="p">(</span>
+<span class="linenos">157</span>        <span class="n">urwid</span><span class="o">.</span><span class="n">Pile</span><span class="p">(</span>
+<span class="linenos">158</span>            <span class="p">[</span>
+<span class="linenos">159</span>                <span class="n">term</span><span class="p">,</span>
+<span class="linenos">160</span>                <span class="p">(</span><span class="n">urwid</span><span class="o">.</span><span class="n">PACK</span><span class="p">,</span> <span class="n">status</span><span class="p">),</span>
+<span class="linenos">161</span>            <span class="p">]</span>
+<span class="linenos">162</span>        <span class="p">),</span>
+<span class="linenos">163</span>        <span class="n">title</span><span class="o">=</span><span class="n">TITLE</span><span class="p">,</span>
+<span class="linenos">164</span>    <span class="p">)</span>
+<span class="linenos">165</span>
+<span class="linenos">166</span>    <span class="k">def</span><span class="w"> </span><span class="nf">end</span><span class="p">(</span><span class="o">*</span><span class="n">_args</span><span class="p">:</span> <span class="n">typing</span><span class="o">.</span><span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">typing</span><span class="o">.</span><span class="n">NoReturn</span><span class="p">:</span>
+<span class="linenos">167</span><span class="w">        </span><span class="sd">"""End the application."""</span>
+<span class="linenos">168</span>        <span class="k">raise</span> <span class="n">urwid</span><span class="o">.</span><span class="n">ExitMainLoop</span>
+<span class="linenos">169</span>
+<span class="linenos">170</span>    <span class="n">urwid</span><span class="o">.</span><span class="n">connect_signal</span><span class="p">(</span><span class="n">term</span><span class="p">,</span> <span class="s2">"closed"</span><span class="p">,</span> <span class="n">end</span><span class="p">)</span>
+<span class="linenos">171</span>    <span class="k">return</span> <span class="n">urwid</span><span class="o">.</span><span class="n">MainLoop</span><span class="p">(</span><span class="n">frame</span><span class="p">),</span> <span class="n">term</span>
+<span class="linenos">172</span>
+<span class="linenos">173</span>
+<span class="linenos">174</span><span class="k">def</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+<span class="linenos">175</span><span class="w">    </span><span class="sd">"""Run the echo server and the application, and return the process exit status."""</span>
+<span class="linenos">176</span>    <span class="n">listener</span> <span class="o">=</span> <span class="n">socket</span><span class="o">.</span><span class="n">create_server</span><span class="p">((</span><span class="n">ADDRESS</span><span class="p">,</span> <span class="mi">0</span><span class="p">))</span>
+<span class="linenos">177</span>    <span class="n">server</span> <span class="o">=</span> <span class="n">threading</span><span class="o">.</span><span class="n">Thread</span><span class="p">(</span><span class="n">target</span><span class="o">=</span><span class="n">serve_once</span><span class="p">,</span> <span class="n">args</span><span class="o">=</span><span class="p">(</span><span class="n">listener</span><span class="p">,),</span> <span class="n">name</span><span class="o">=</span><span class="s2">"echo server"</span><span class="p">,</span> <span class="n">daemon</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="linenos">178</span>    <span class="n">server</span><span class="o">.</span><span class="n">start</span><span class="p">()</span>
+<span class="linenos">179</span>    <span class="n">loop</span><span class="p">,</span> <span class="n">term</span> <span class="o">=</span> <span class="n">build_loop</span><span class="p">(</span><span class="n">listener</span><span class="o">.</span><span class="n">getsockname</span><span class="p">()[:</span><span class="mi">2</span><span class="p">])</span>
+<span class="linenos">180</span>    <span class="k">try</span><span class="p">:</span>
+<span class="linenos">181</span>        <span class="n">loop</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
+<span class="linenos">182</span>    <span class="k">finally</span><span class="p">:</span>
+<span class="linenos">183</span>        <span class="n">term</span><span class="o">.</span><span class="n">terminate</span><span class="p">()</span>
+<span class="linenos">184</span>        <span class="c1"># wakes accept() when the terminal never connected; closing alone does not on Linux</span>
+<span class="linenos">185</span>        <span class="k">with</span> <span class="n">contextlib</span><span class="o">.</span><span class="n">suppress</span><span class="p">(</span><span class="ne">OSError</span><span class="p">):</span>
+<span class="linenos">186</span>            <span class="n">listener</span><span class="o">.</span><span class="n">shutdown</span><span class="p">(</span><span class="n">socket</span><span class="o">.</span><span class="n">SHUT_RDWR</span><span class="p">)</span>
+<span class="linenos">187</span>        <span class="n">server</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">CONNECT_TIMEOUT</span><span class="p">)</span>
+<span class="linenos">188</span>    <span class="k">return</span> <span class="mi">0</span>
+<span class="linenos">189</span>
+<span class="linenos">190</span>
+<span class="linenos">191</span><span class="k">if</span> <span class="vm">__name__</span> <span class="o">==</span> <span class="s2">"__main__"</span><span class="p">:</span>
+<span class="linenos">192</span>    <span class="n">sys</span><span class="o">.</span><span class="n">exit</span><span class="p">(</span><span class="n">main</span><span class="p">())</span>
+</pre></div>
+</div>
+</section>
+
+
+            <div class="clearer"></div>
+          </div>
+        </div>
+      </div>
+      <div class="sphinxsidebar" role="navigation" aria-label="Main">
+        <div class="sphinxsidebarwrapper">
+            <p class="logo"><a href="../../index.html">
+              <img class="logo" src="../../_static/urwid-logo.png" alt="Logo of Urwid"/>
+            </a></p>
+  <div>
+    <h4>Previous topic</h4>
+    <p class="topless"><a href="terminal_output.html"
+                          title="previous chapter">terminal_output.py</a></p>
+  </div>
+  <div>
+    <h4>Next topic</h4>
+    <p class="topless"><a href="terminal_ssh.html"
+                          title="next chapter">terminal_ssh.py</a></p>
+  </div>
+  <div role="note" aria-label="source link">
+    <h3>This Page</h3>
+    <ul class="this-page-menu">
+      <li><a href="../../_sources/examples/code/terminal_tcp.rst.txt"
+            rel="nofollow">Show Source</a></li>
+    </ul>
+   </div>
+<search id="searchbox" style="display: none" role="search">
+  <h3 id="searchlabel">Quick search</h3>
+    <div class="searchformwrapper">
+    <form class="search" action="../../search.html" method="get">
+      <input type="text" name="q" aria-labelledby="searchlabel" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"/>
+      <input type="submit" value="Go" />
+    </form>
+    </div>
+</search>
+<script>document.getElementById('searchbox').style.display = "block"</script>
+        </div>
+      </div>
+      <div class="clearer"></div>
+    </div>
+    <div class="related" role="navigation" aria-label="Related">
+      <h3>Navigation</h3>
+      <ul>
+        <li class="right" style="margin-right: 10px">
+          <a href="../../genindex.html" title="General Index"
+             >index</a></li>
+        <li class="right" >
+          <a href="terminal_ssh.html" title="terminal_ssh.py"
+             >next</a> |</li>
+        <li class="right" >
+          <a href="terminal_output.html" title="terminal_output.py"
+             >previous</a> |</li>
+        <li class="nav-item nav-item-0"><a href="../../index.html">Urwid 5.3.0</a> &#187;</li>
+          <li class="nav-item nav-item-1"><a href="../index.html" >Example Programs</a> &#187;</li>
+        <li class="nav-item nav-item-this"><a href="">terminal_tcp.py</a></li> 
+      </ul>
+    </div>
+    <div class="footer" role="contentinfo">
+    &#169; Copyright 2014, Ian Ward et al.
+      Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0.
+    </div>
+  </body>
+</html>

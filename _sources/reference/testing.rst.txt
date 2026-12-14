@@ -45,3 +45,6 @@ Virtual clock
 
 .. autoclass:: VirtualClockEventLoop
    :members: now, advance, run_until_idle, run
+
+.. autoclass:: VirtualClockAsyncioLoop
+   :members: time, run_forever

@@ -1,0 +1,1254 @@
+<!DOCTYPE html>
+
+<html lang="en" data-content_root="../">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+    <title>Container Widgets &#8212; Urwid 5.3.0</title>
+    <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=03e43079" />
+    <link rel="stylesheet" type="text/css" href="../_static/classic.css?v=65f223dd" />
+    <link rel="stylesheet" type="text/css" href="../_static/urwid_theme.css?v=de5f08c4" />
+    
+    <script src="../_static/documentation_options.js?v=5c0b1849"></script>
+    <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    
+    <link rel="canonical" href="https://urwid.org/manual/containers.html" />
+    <link rel="index" title="Index" href="../genindex.html" />
+    <link rel="search" title="Search" href="../search.html" />
+    <link rel="next" title="Lists and Scrolling" href="listbox.html" />
+    <link rel="prev" title="Widgets" href="widgets.html" /> 
+  </head><body>
+    <div class="related" role="navigation" aria-label="Related">
+      <h3>Navigation</h3>
+      <ul>
+        <li class="right" style="margin-right: 10px">
+          <a href="../genindex.html" title="General Index"
+             accesskey="I">index</a></li>
+        <li class="right" >
+          <a href="listbox.html" title="Lists and Scrolling"
+             accesskey="N">next</a> |</li>
+        <li class="right" >
+          <a href="widgets.html" title="Widgets"
+             accesskey="P">previous</a> |</li>
+        <li class="nav-item nav-item-0"><a href="../index.html">Urwid 5.3.0</a> &#187;</li>
+          <li class="nav-item nav-item-1"><a href="index.html" accesskey="U">Urwid Manual</a> &#187;</li>
+        <li class="nav-item nav-item-this"><a href="">Container Widgets</a></li> 
+      </ul>
+    </div>  
+
+    <div class="document">
+      <div class="documentwrapper">
+        <div class="bodywrapper">
+          <div class="body" role="main">
+            
+  <section id="container-widgets">
+<span id="id1"></span><h1>Container Widgets<a class="headerlink" href="#container-widgets" title="Link to this heading">¶</a></h1>
+<p>Container widgets divide their available space between their child widgets.
+This is how widget layouts are defined.
+Container widgets that hold selectable widgets also keep track of which child widget is in focus.
+Container widgets may be nested, so the widget in focus may be many levels below the topmost widget.</p>
+<p>Urwid’s container widgets share a common API, whatever the container type.</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">container</span><span class="o">.</span><span class="n">focus</span>
+</pre></div>
+</div>
+<p>is a property that returns the widget in focus for this container.
+Empty containers and non-container widgets (that inherit from Widget)
+return <code class="docutils literal notranslate"><span class="pre">None</span></code>.
+The focus is changed through <code class="docutils literal notranslate"><span class="pre">container.focus_position</span></code>.
+<a class="reference internal" href="../reference/widget.html#urwid.Pile" title="urwid.Pile"><code class="xref py py-class docutils literal notranslate"><span class="pre">Pile</span></code></a>, <a class="reference internal" href="../reference/widget.html#urwid.Columns" title="urwid.Columns"><code class="xref py py-class docutils literal notranslate"><span class="pre">Columns</span></code></a> and <a class="reference internal" href="../reference/widget.html#urwid.GridFlow" title="urwid.GridFlow"><code class="xref py py-class docutils literal notranslate"><span class="pre">GridFlow</span></code></a> also take a child widget, or its position,
+written to <code class="docutils literal notranslate"><span class="pre">container.focus</span></code>,
+so an application focuses a child by the widget it keeps instead of counting its position:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">urwid</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">tabs</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">Text</span><span class="p">(</span><span class="s2">"tabs"</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">columns</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">Columns</span><span class="p">([</span><span class="n">urwid</span><span class="o">.</span><span class="n">Edit</span><span class="p">(),</span> <span class="n">urwid</span><span class="o">.</span><span class="n">Edit</span><span class="p">(),</span> <span class="n">tabs</span><span class="p">])</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">columns</span><span class="o">.</span><span class="n">focus</span> <span class="o">=</span> <span class="n">tabs</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">columns</span><span class="o">.</span><span class="n">focus_position</span>
+<span class="go">2</span>
+</pre></div>
+</div>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">container</span><span class="o">.</span><span class="n">focus_position</span>
+</pre></div>
+</div>
+<p>is a read/write property that holds the position of the container’s widget in focus.
+The position is often an integer, but it may be any object.
+<a class="reference internal" href="../reference/widget.html#urwid.Columns" title="urwid.Columns"><code class="xref py py-class docutils literal notranslate"><span class="pre">Columns</span></code></a>, <a class="reference internal" href="../reference/widget.html#urwid.Pile" title="urwid.Pile"><code class="xref py py-class docutils literal notranslate"><span class="pre">Pile</span></code></a>, <a class="reference internal" href="../reference/widget.html#urwid.GridFlow" title="urwid.GridFlow"><code class="xref py py-class docutils literal notranslate"><span class="pre">GridFlow</span></code></a>, <a class="reference internal" href="../reference/widget.html#urwid.Overlay" title="urwid.Overlay"><code class="xref py py-class docutils literal notranslate"><span class="pre">Overlay</span></code></a> and
+<a class="reference internal" href="../reference/widget.html#urwid.ListBox" title="urwid.ListBox"><code class="xref py py-class docutils literal notranslate"><span class="pre">ListBox</span></code></a> with a <a class="reference internal" href="../reference/list_walkers.html#urwid.SimpleListWalker" title="urwid.SimpleListWalker"><code class="xref py py-class docutils literal notranslate"><span class="pre">SimpleListWalker</span></code></a> or <a class="reference internal" href="../reference/list_walkers.html#urwid.SimpleFocusListWalker" title="urwid.SimpleFocusListWalker"><code class="xref py py-class docutils literal notranslate"><span class="pre">SimpleFocusListWalker</span></code></a> as its body use integer positions.
+<a class="reference internal" href="../reference/widget.html#urwid.Frame" title="urwid.Frame"><code class="xref py py-class docutils literal notranslate"><span class="pre">Frame</span></code></a> uses <code class="docutils literal notranslate"><span class="pre">'body'</span></code>, <code class="docutils literal notranslate"><span class="pre">'header'</span></code> and <code class="docutils literal notranslate"><span class="pre">'footer'</span></code>.
+A <a class="reference internal" href="../reference/widget.html#urwid.ListBox" title="urwid.ListBox"><code class="xref py py-class docutils literal notranslate"><span class="pre">ListBox</span></code></a> with a custom list walker uses the positions the list walker returns.
+A <a class="reference internal" href="../reference/widget.html#urwid.Table" title="urwid.Table"><code class="xref py py-class docutils literal notranslate"><span class="pre">Table</span></code></a> uses the index of a row, and a <a class="reference internal" href="../reference/widget.html#urwid.TableRow" title="urwid.TableRow"><code class="xref py py-class docutils literal notranslate"><span class="pre">TableRow</span></code></a> the index of a cell.</p>
+<p>Reading this value on an empty container or on a non-container widget (that inherits from Widget) raises an IndexError.
+Writing an invalid position to this property also raises an IndexError.
+Writing a new value marks the widget to be redrawn, and <code class="docutils literal notranslate"><span class="pre">container.focus</span></code> reflects the change.</p>
+<p>The positions that each container accepts are the following:</p>
+<ul class="simple">
+<li><p><a class="reference internal" href="../reference/widget.html#urwid.Pile" title="urwid.Pile"><code class="xref py py-class docutils literal notranslate"><span class="pre">Pile</span></code></a>, <a class="reference internal" href="../reference/widget.html#urwid.Columns" title="urwid.Columns"><code class="xref py py-class docutils literal notranslate"><span class="pre">Columns</span></code></a> and <a class="reference internal" href="../reference/widget.html#urwid.GridFlow" title="urwid.GridFlow"><code class="xref py py-class docutils literal notranslate"><span class="pre">GridFlow</span></code></a> take an index from 0 to <code class="docutils literal notranslate"><span class="pre">len(container.contents)</span> <span class="pre">-</span> <span class="pre">1</span></code>.
+A negative index raises <code class="xref py py-exc docutils literal notranslate"><span class="pre">IndexError</span></code> instead of counting from the end.</p></li>
+<li><p><a class="reference internal" href="../reference/widget.html#urwid.Overlay" title="urwid.Overlay"><code class="xref py py-class docutils literal notranslate"><span class="pre">Overlay</span></code></a> holds the bottom widget at position 0 and the top widget at position 1.
+Its focus is always the top widget, so it reads as 1, and writing any other value raises <code class="xref py py-exc docutils literal notranslate"><span class="pre">IndexError</span></code>.</p></li>
+<li><p><a class="reference internal" href="../reference/widget.html#urwid.Frame" title="urwid.Frame"><code class="xref py py-class docutils literal notranslate"><span class="pre">Frame</span></code></a> takes <code class="docutils literal notranslate"><span class="pre">'header'</span></code>, <code class="docutils literal notranslate"><span class="pre">'body'</span></code> or <code class="docutils literal notranslate"><span class="pre">'footer'</span></code>.
+Writing <code class="docutils literal notranslate"><span class="pre">'header'</span></code> or <code class="docutils literal notranslate"><span class="pre">'footer'</span></code> to a frame without that part raises <code class="xref py py-exc docutils literal notranslate"><span class="pre">IndexError</span></code>,
+and so does any other value (see <a class="reference internal" href="#frame-widgets"><span class="std std-ref">Frame Widgets</span></a>).</p></li>
+</ul>
+<p>The error names the position that was refused:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">urwid</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">pile</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">Pile</span><span class="p">([</span><span class="n">urwid</span><span class="o">.</span><span class="n">Edit</span><span class="p">(),</span> <span class="n">urwid</span><span class="o">.</span><span class="n">Edit</span><span class="p">()])</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">pile</span><span class="o">.</span><span class="n">focus_position</span> <span class="o">=</span> <span class="mi">1</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">pile</span><span class="o">.</span><span class="n">focus_position</span> <span class="o">=</span> <span class="mi">2</span>
+<span class="gt">Traceback (most recent call last):</span>
+<span class="c">...</span>
+<span class="gr">IndexError</span>: <span class="n">No Pile child widget at position 2</span>
+</pre></div>
+</div>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">container</span><span class="o">.</span><span class="n">contents</span>
+</pre></div>
+</div>
+<p>is a read-only property (read/write in some cases) that gives access to a mapping- or list-like object.
+The object holds the child widgets and the options used to display them in this container.
+It always allows reading from positions with the usual <code class="docutils literal notranslate"><span class="pre">__getitem__()</span></code> method,
+and it may support assignment and deletion with the <code class="docutils literal notranslate"><span class="pre">__setitem__()</span></code> and <code class="docutils literal notranslate"><span class="pre">__delitem__()</span></code> methods.
+The values are <code class="docutils literal notranslate"><span class="pre">(child</span> <span class="pre">widget,</span> <span class="pre">option)</span></code> tuples.
+When this object or its contents are modified, the widget is flagged to be redrawn automatically.</p>
+<p><a class="reference internal" href="../reference/widget.html#urwid.Columns" title="urwid.Columns"><code class="xref py py-class docutils literal notranslate"><span class="pre">Columns</span></code></a>, <a class="reference internal" href="../reference/widget.html#urwid.Pile" title="urwid.Pile"><code class="xref py py-class docutils literal notranslate"><span class="pre">Pile</span></code></a> and <a class="reference internal" href="../reference/widget.html#urwid.GridFlow" title="urwid.GridFlow"><code class="xref py py-class docutils literal notranslate"><span class="pre">GridFlow</span></code></a> allow assigning an iterable to <code class="docutils literal notranslate"><span class="pre">container.contents</span></code>
+to replace its values with the ones provided.</p>
+<p><a class="reference internal" href="../reference/widget.html#urwid.Columns" title="urwid.Columns"><code class="xref py py-class docutils literal notranslate"><span class="pre">Columns</span></code></a>, <a class="reference internal" href="../reference/widget.html#urwid.Pile" title="urwid.Pile"><code class="xref py py-class docutils literal notranslate"><span class="pre">Pile</span></code></a>, <a class="reference internal" href="../reference/widget.html#urwid.GridFlow" title="urwid.GridFlow"><code class="xref py py-class docutils literal notranslate"><span class="pre">GridFlow</span></code></a> and <a class="reference internal" href="../reference/widget.html#urwid.Frame" title="urwid.Frame"><code class="xref py py-class docutils literal notranslate"><span class="pre">Frame</span></code></a> support
+<code class="docutils literal notranslate"><span class="pre">container.contents</span></code> item assignment and deletion. <a class="reference internal" href="../reference/widget.html#urwid.Overlay" title="urwid.Overlay"><code class="xref py py-class docutils literal notranslate"><span class="pre">Overlay</span></code></a> supports
+item assignment only, because its two items are fixed.</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">container</span><span class="o">.</span><span class="n">options</span><span class="p">(</span><span class="o">...</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>is a method that returns option objects for items added to <code class="docutils literal notranslate"><span class="pre">container.contents</span></code>.
+The arguments are specific to the container type, and generally match the <code class="docutils literal notranslate"><span class="pre">__init__()</span></code> arguments of the container.
+The objects returned are tuples that start with a <code class="docutils literal notranslate"><span class="pre">WHSettings</span></code> member,
+such as <code class="docutils literal notranslate"><span class="pre">(WHSettings.WEIGHT,</span> <span class="pre">1)</span></code> for a <a class="reference internal" href="../reference/widget.html#urwid.Pile" title="urwid.Pile"><code class="xref py py-class docutils literal notranslate"><span class="pre">Pile</span></code></a>,
+or <code class="docutils literal notranslate"><span class="pre">None</span></code> for containers without child widget options.
+Their length differs between container types.
+A <a class="reference internal" href="../reference/widget.html#urwid.Columns" title="urwid.Columns"><code class="xref py py-class docutils literal notranslate"><span class="pre">Columns</span></code></a> option also says whether the child is treated as a box widget.</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">container</span><span class="o">.</span><span class="fm">__getitem__</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
+<span class="c1"># a.k.a.</span>
+<span class="n">container</span><span class="p">[</span><span class="n">x</span><span class="p">]</span>
+</pre></div>
+</div>
+<p>is a shortcut that behaves the same as <code class="docutils literal notranslate"><span class="pre">container.contents[x][0].base_widget</span></code>.
+It returns the child widget at position <em>x</em> without the decoration widgets that wrap it.
+Decoration widgets include <a class="reference internal" href="../reference/widget.html#urwid.Padding" title="urwid.Padding"><code class="xref py py-class docutils literal notranslate"><span class="pre">Padding</span></code></a>, <a class="reference internal" href="../reference/widget.html#urwid.Filler" title="urwid.Filler"><code class="xref py py-class docutils literal notranslate"><span class="pre">Filler</span></code></a>, <a class="reference internal" href="../reference/widget.html#urwid.AttrMap" title="urwid.AttrMap"><code class="xref py py-class docutils literal notranslate"><span class="pre">AttrMap</span></code></a> and others.</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">container</span><span class="o">.</span><span class="n">get_focus_path</span><span class="p">()</span>
+</pre></div>
+</div>
+<p>is a method that returns the focus position of this container <em>and</em> of all child containers
+along the path defined by their focus settings.
+This list of positions is the closest Urwid equivalent of the single widget in focus in other UI frameworks,
+because the widget that finally has the focus in Urwid depends on the focus settings of all its parent containers.</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">container</span><span class="o">.</span><span class="n">set_focus_path</span><span class="p">(</span><span class="n">p</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>is a method that assigns to the <code class="docutils literal notranslate"><span class="pre">focus_position</span></code> property of each container
+along the path given by the list of positions <em>p</em>.
+It can restore the focus to a widget, given the list returned by an earlier call to <code class="docutils literal notranslate"><span class="pre">container.get_focus_path()</span></code>.</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">container</span><span class="o">.</span><span class="n">get_focus_widgets</span><span class="p">()</span>
+</pre></div>
+</div>
+<p>is a method that returns the <code class="docutils literal notranslate"><span class="pre">.focus</span></code> values starting from this container
+and proceeding along each child widget until reaching a leaf
+(non-container) widget.</p>
+<p>The list does not contain the topmost container widget (the one the method is called on),
+but it does contain the lowest leaf widget.</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">container</span><span class="o">.</span><span class="fm">__iter__</span><span class="p">()</span>
+<span class="c1"># typically</span>
+<span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="n">container</span><span class="p">:</span> <span class="o">...</span>
+
+<span class="n">container</span><span class="o">.</span><span class="fm">__reversed__</span><span class="p">()</span>
+<span class="c1"># a.k.a</span>
+<span class="nb">reversed</span><span class="p">(</span><span class="n">container</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>are methods that iterate over the <em>positions</em> of this container.
+Normally <code class="docutils literal notranslate"><span class="pre">__reversed__()</span></code> generates the positions in the opposite order of <code class="docutils literal notranslate"><span class="pre">__iter__()</span></code>.
+The exception is a <a class="reference internal" href="../reference/widget.html#urwid.ListBox" title="urwid.ListBox"><code class="xref py py-class docutils literal notranslate"><span class="pre">ListBox</span></code></a> with certain custom list walkers,
+because of the way the list walker interface was originally defined.
+A custom list walker may also generate an unbounded number of positions,
+so take care when using this interface with a <a class="reference internal" href="../reference/widget.html#urwid.ListBox" title="urwid.ListBox"><code class="xref py py-class docutils literal notranslate"><span class="pre">ListBox</span></code></a>.</p>
+<section id="sizing-options-of-pile-and-columns-children">
+<span id="container-sizing-options"></span><h2>Sizing Options of Pile and Columns Children<a class="headerlink" href="#sizing-options-of-pile-and-columns-children" title="Link to this heading">¶</a></h2>
+<p>The constructors of <a class="reference internal" href="../reference/widget.html#urwid.Pile" title="urwid.Pile"><code class="xref py py-class docutils literal notranslate"><span class="pre">Pile</span></code></a> and <a class="reference internal" href="../reference/widget.html#urwid.Columns" title="urwid.Columns"><code class="xref py py-class docutils literal notranslate"><span class="pre">Columns</span></code></a> take a list of children.
+Each item is a widget, or a tuple that gives the widget a height in a Pile or a width in a Columns:</p>
+<dl class="simple">
+<dt><code class="docutils literal notranslate"><span class="pre">widget</span></code></dt><dd><p>The same as <code class="docutils literal notranslate"><span class="pre">('weight',</span> <span class="pre">1,</span> <span class="pre">widget)</span></code>.
+This is the default.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">('pack',</span> <span class="pre">widget)</span></code></dt><dd><p>The child takes the size that its content needs.
+A Pile asks a flow widget for its rows, and a fixed widget for its size.
+A Columns asks the widget for its width with <a class="reference internal" href="../reference/widget.html#urwid.Widget.pack" title="urwid.Widget.pack"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Widget.pack()</span></code></a>.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">('weight',</span> <span class="pre">n,</span> <span class="pre">widget)</span></code></dt><dd><p>The child gets a share of the space that the <code class="docutils literal notranslate"><span class="pre">'pack'</span></code> and <code class="docutils literal notranslate"><span class="pre">'given'</span></code> children leave, in proportion to <em>n</em>.
+<em>n</em> is a finite int or float of at least 0.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">(n,</span> <span class="pre">widget)</span></code> or <code class="docutils literal notranslate"><span class="pre">('given',</span> <span class="pre">n,</span> <span class="pre">widget)</span></code></dt><dd><p>The child gets exactly <em>n</em> rows in a Pile, or <em>n</em> screen columns in a Columns.
+<em>n</em> is an int of at least 0.</p>
+</dd>
+</dl>
+<p>The names in these tuples are the values of <a class="reference internal" href="../reference/constants.html#urwid.PACK" title="urwid.PACK"><code class="xref py py-data docutils literal notranslate"><span class="pre">PACK</span></code></a>, <a class="reference internal" href="../reference/constants.html#urwid.WEIGHT" title="urwid.WEIGHT"><code class="xref py py-data docutils literal notranslate"><span class="pre">WEIGHT</span></code></a> and <a class="reference internal" href="../reference/constants.html#urwid.GIVEN" title="urwid.GIVEN"><code class="xref py py-data docutils literal notranslate"><span class="pre">GIVEN</span></code></a>,
+so <code class="docutils literal notranslate"><span class="pre">(urwid.WEIGHT,</span> <span class="pre">2,</span> <span class="pre">widget)</span></code> is the same item as <code class="docutils literal notranslate"><span class="pre">('weight',</span> <span class="pre">2,</span> <span class="pre">widget)</span></code>.
+<code class="docutils literal notranslate"><span class="pre">'flow'</span></code> and <code class="docutils literal notranslate"><span class="pre">'fixed'</span></code> are accepted as older names of <code class="docutils literal notranslate"><span class="pre">'pack'</span></code> and <code class="docutils literal notranslate"><span class="pre">'given'</span></code>.
+Any other name, or an amount out of range, raises <a class="reference internal" href="../reference/exceptions.html#urwid.PileError" title="urwid.PileError"><code class="xref py py-exc docutils literal notranslate"><span class="pre">PileError</span></code></a> or <a class="reference internal" href="../reference/exceptions.html#urwid.ColumnsError" title="urwid.ColumnsError"><code class="xref py py-exc docutils literal notranslate"><span class="pre">ColumnsError</span></code></a>.</p>
+<p>The constructor stores each item in <code class="docutils literal notranslate"><span class="pre">container.contents</span></code> as a <code class="docutils literal notranslate"><span class="pre">(widget,</span> <span class="pre">options)</span></code> pair.
+The options tuple starts with the <code class="docutils literal notranslate"><span class="pre">WHSettings</span></code> member and the amount, and <code class="docutils literal notranslate"><span class="pre">container.options()</span></code>
+builds the same tuple for a child added later:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">urwid</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">pile</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">Pile</span><span class="p">([</span><span class="n">urwid</span><span class="o">.</span><span class="n">Text</span><span class="p">(</span><span class="s2">"a"</span><span class="p">),</span> <span class="p">(</span><span class="s2">"pack"</span><span class="p">,</span> <span class="n">urwid</span><span class="o">.</span><span class="n">Text</span><span class="p">(</span><span class="s2">"b"</span><span class="p">))])</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="p">[</span><span class="n">options</span> <span class="k">for</span> <span class="n">_widget</span><span class="p">,</span> <span class="n">options</span> <span class="ow">in</span> <span class="n">pile</span><span class="o">.</span><span class="n">contents</span><span class="p">]</span>
+<span class="go">[(&lt;WHSettings.WEIGHT: 'weight'&gt;, 1), (&lt;WHSettings.PACK: 'pack'&gt;, None)]</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">pile</span><span class="o">.</span><span class="n">contents</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">urwid</span><span class="o">.</span><span class="n">SolidFill</span><span class="p">(</span><span class="s2">"-"</span><span class="p">),</span> <span class="n">pile</span><span class="o">.</span><span class="n">options</span><span class="p">(</span><span class="s2">"given"</span><span class="p">,</span> <span class="mi">2</span><span class="p">)))</span>
+</pre></div>
+</div>
+<p>What an option does depends on whether the container itself is rendered as a box widget or as a flow widget.
+<a class="reference internal" href="#pile-widgets"><span class="std std-ref">Pile Widgets</span></a> and <a class="reference internal" href="#columns-widgets"><span class="std std-ref">Columns Widgets</span></a> describe both cases, and how the space is shared when it is too small.
+A container reports the sizing that its children and their options allow from <a class="reference internal" href="../reference/widget.html#urwid.Widget.sizing" title="urwid.Widget.sizing"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Widget.sizing()</span></code></a>,
+so a parent container lays it out as a box widget or as a flow widget from that answer.
+For example, a Pile of <a class="reference internal" href="../reference/widget.html#urwid.Text" title="urwid.Text"><code class="xref py py-class docutils literal notranslate"><span class="pre">Text</span></code></a> widgets with the default weight is a flow widget, not a box widget.</p>
+</section>
+<section id="moving-the-focus-with-tab">
+<span id="select-navigation"></span><h2>Moving the Focus with Tab<a class="headerlink" href="#moving-the-focus-with-tab" title="Link to this heading">¶</a></h2>
+<p>The default command map binds <kbd class="kbd docutils literal notranslate">tab</kbd> and <kbd class="kbd docutils literal notranslate">ctrl</kbd> <kbd class="kbd docutils literal notranslate">n</kbd> to the <code class="docutils literal notranslate"><span class="pre">'next</span> <span class="pre">selectable'</span></code> command,
+and <kbd class="kbd docutils literal notranslate">shift</kbd> <kbd class="kbd docutils literal notranslate">tab</kbd> and <kbd class="kbd docutils literal notranslate">ctrl</kbd> <kbd class="kbd docutils literal notranslate">p</kbd> to the <code class="docutils literal notranslate"><span class="pre">'prev</span> <span class="pre">selectable'</span></code> command.
+<a class="reference internal" href="../reference/widget.html#urwid.Pile" title="urwid.Pile"><code class="xref py py-class docutils literal notranslate"><span class="pre">Pile</span></code></a>, <a class="reference internal" href="../reference/widget.html#urwid.Columns" title="urwid.Columns"><code class="xref py py-class docutils literal notranslate"><span class="pre">Columns</span></code></a>, <a class="reference internal" href="../reference/widget.html#urwid.Frame" title="urwid.Frame"><code class="xref py py-class docutils literal notranslate"><span class="pre">Frame</span></code></a>, <a class="reference internal" href="../reference/widget.html#urwid.ListBox" title="urwid.ListBox"><code class="xref py py-class docutils literal notranslate"><span class="pre">ListBox</span></code></a> and <a class="reference internal" href="../reference/widget.html#urwid.GridFlow" title="urwid.GridFlow"><code class="xref py py-class docutils literal notranslate"><span class="pre">GridFlow</span></code></a> handle these commands
+only when they are created with <code class="docutils literal notranslate"><span class="pre">select_navigation=True</span></code> (or have their <code class="docutils literal notranslate"><span class="pre">select_navigation</span></code> attribute set).
+Otherwise the keys are returned unhandled, so an application that handles <kbd class="kbd docutils literal notranslate">tab</kbd> in its <code class="docutils literal notranslate"><span class="pre">unhandled_input</span></code>
+keeps working.</p>
+<p>An opted-in container handles <code class="docutils literal notranslate"><span class="pre">'next</span> <span class="pre">selectable'</span></code> as follows,
+and <code class="docutils literal notranslate"><span class="pre">'prev</span> <span class="pre">selectable'</span></code> the same way in the opposite direction:</p>
+<ol class="arabic simple">
+<li><p>The key goes to the child in focus first, like every other key.
+A child that handles the key keeps it.
+For example, an <a class="reference internal" href="../reference/widget.html#urwid.Edit" title="urwid.Edit"><code class="xref py py-class docutils literal notranslate"><span class="pre">Edit</span></code></a> created with <code class="docutils literal notranslate"><span class="pre">allow_tab=True</span></code> inserts a tab,
+an <a class="reference internal" href="../reference/widget.html#urwid.Edit" title="urwid.Edit"><code class="xref py py-class docutils literal notranslate"><span class="pre">Edit</span></code></a> with a <code class="docutils literal notranslate"><span class="pre">text_completer</span></code> completes its text when the completer returns something,
+and an opted-in child container moves its own focus.</p></li>
+<li><p>When the child returns the key unhandled, the container moves its focus to the next selectable child
+and enters it (see below).
+The following key presses go to that child until it returns the key unhandled again.</p></li>
+<li><p>When there is no selectable child after the focus, the container moves its focus back to its first selectable child,
+enters it, and returns the key unhandled.
+An opted-in parent then moves on to its own next child.
+At the outermost opted-in container, the same key press has already put the focus on its first selectable child,
+and the key still reaches <code class="docutils literal notranslate"><span class="pre">unhandled_input</span></code>, which an application may use or ignore.</p></li>
+</ol>
+<p>Each key press is decided from the answer of the child in focus and from the
+current contents and focus of the container, so children added, removed or
+changed between key presses are taken into account.</p>
+<p>Entering a child means calling its <code class="docutils literal notranslate"><span class="pre">enter_selectable(reverse=...)</span></code> method, when it has one.
+An opted-in container starts at its first selectable child (its last one, for <code class="docutils literal notranslate"><span class="pre">'prev</span> <span class="pre">selectable'</span></code>)
+and enters that child in turn.
+A container that is not opted in keeps its focus and is a single stop, the same as a widget without the method,
+such as a <a class="reference internal" href="../reference/widget.html#urwid.ListBox" title="urwid.ListBox"><code class="xref py py-class docutils literal notranslate"><span class="pre">ListBox</span></code></a> of records.
+Decoration widgets such as <a class="reference internal" href="../reference/widget.html#urwid.Padding" title="urwid.Padding"><code class="xref py py-class docutils literal notranslate"><span class="pre">Padding</span></code></a>, <a class="reference internal" href="../reference/widget.html#urwid.AttrMap" title="urwid.AttrMap"><code class="xref py py-class docutils literal notranslate"><span class="pre">AttrMap</span></code></a> and <a class="reference internal" href="../reference/widget.html#urwid.LineBox" title="urwid.LineBox"><code class="xref py py-class docutils literal notranslate"><span class="pre">LineBox</span></code></a>, and <a class="reference internal" href="../reference/widget.html#urwid.WidgetWrap" title="urwid.WidgetWrap"><code class="xref py py-class docutils literal notranslate"><span class="pre">WidgetWrap</span></code></a> subclasses,
+forward the method to the widget they send keys to.
+A subclass that sends keys to another widget overrides <code class="docutils literal notranslate"><span class="pre">enter_selectable()</span></code> to match.
+<a class="reference internal" href="../reference/widget.html#urwid.WidgetDisable" title="urwid.WidgetDisable"><code class="xref py py-class docutils literal notranslate"><span class="pre">WidgetDisable</span></code></a> is never entered while it is disabled.
+<a class="reference internal" href="../reference/widget.html#urwid.PopUpTarget" title="urwid.PopUpTarget"><code class="xref py py-class docutils literal notranslate"><span class="pre">PopUpTarget</span></code></a> does not forward the method and keeps every focus under it,
+because the widget that receives its keys is known only after the pop-ups have been laid out at the current size.</p>
+<p>After a step or a reset, every opted-in container on the new focus path,
+reached through containers and decorations that implement the method, is at its first (last) selectable child.
+Containers off the new focus path keep their focus until they are entered.</p>
+<p><code class="docutils literal notranslate"><span class="pre">container.focus_first_selectable()</span></code> and <code class="docutils literal notranslate"><span class="pre">container.focus_last_selectable()</span></code>
+move the focus to the first or last selectable child and enter it, whether or not the container is opted in.
+They return whether a selectable child exists.
+<a class="reference internal" href="../reference/widget.html#urwid.ListBox" title="urwid.ListBox"><code class="xref py py-class docutils literal notranslate"><span class="pre">ListBox</span></code></a> searches its whole body, not only the visible rows.</p>
+<p>A child of <a class="reference internal" href="../reference/widget.html#urwid.Pile" title="urwid.Pile"><code class="xref py py-class docutils literal notranslate"><span class="pre">Pile</span></code></a>, <a class="reference internal" href="../reference/widget.html#urwid.Columns" title="urwid.Columns"><code class="xref py py-class docutils literal notranslate"><span class="pre">Columns</span></code></a> or <a class="reference internal" href="../reference/widget.html#urwid.GridFlow" title="urwid.GridFlow"><code class="xref py py-class docutils literal notranslate"><span class="pre">GridFlow</span></code></a> sized <code class="docutils literal notranslate"><span class="pre">(GIVEN,</span> <span class="pre">0)</span></code> is not drawn,
+so neither these commands nor the arrow keys move the focus to it.
+A container whose only selectable children are sized this way still reports itself as selectable to its parent.</p>
+<p>Every focus change made by this navigation is an assignment to <code class="docutils literal notranslate"><span class="pre">container.focus_position</span></code>,
+so a subclass that overrides the <code class="docutils literal notranslate"><span class="pre">focus_position</span></code> setter sees each one.
+<a class="reference internal" href="../reference/widget.html#urwid.ListBox" title="urwid.ListBox"><code class="xref py py-class docutils literal notranslate"><span class="pre">ListBox</span></code></a> places the new focus like any undirected focus change.
+A visible widget stays where it is, and a widget out of view is centered.</p>
+<p>A custom container gets the same behavior from <a class="reference internal" href="../reference/widget.html#urwid.SelectNavigationMixin" title="urwid.SelectNavigationMixin"><code class="xref py py-class docutils literal notranslate"><span class="pre">SelectNavigationMixin</span></code></a>,
+or from <a class="reference internal" href="../reference/widget.html#urwid.SelectNavigationListContentsMixin" title="urwid.SelectNavigationListContentsMixin"><code class="xref py py-class docutils literal notranslate"><span class="pre">SelectNavigationListContentsMixin</span></code></a> when its positions are indexes into a <code class="docutils literal notranslate"><span class="pre">contents</span></code> list.
+The mixin documentation lists what the container has to provide.</p>
+<p><code class="docutils literal notranslate"><span class="pre">select_navigation=True</span></code> on a <a class="reference internal" href="../reference/widget.html#urwid.ListBox" title="urwid.ListBox"><code class="xref py py-class docutils literal notranslate"><span class="pre">ListBox</span></code></a> expects a finite body,
+in which <code class="docutils literal notranslate"><span class="pre">get_next()</span></code> and <code class="docutils literal notranslate"><span class="pre">get_prev()</span></code> of its list walker reach <code class="docutils literal notranslate"><span class="pre">(None,</span> <span class="pre">None)</span></code> in both directions.
+A body without an end never returns from the search.
+A list walker created with <code class="docutils literal notranslate"><span class="pre">wrap_around=True</span></code>, such as <code class="docutils literal notranslate"><span class="pre">SimpleFocusListWalker(items,</span> <span class="pre">wrap_around=True)</span></code>,
+is traversed from the first to the last position of its <code class="docutils literal notranslate"><span class="pre">positions()</span></code>, so the key is returned at its end.
+Any other list walker that repeats a position is treated as ending where the walk comes back to the focus.
+The search does not loop, but the key is returned only when no other selectable widget is left.</p>
+</section>
+<section id="asking-for-the-focus-from-a-mouse-event">
+<span id="focus-request"></span><h2>Asking for the Focus from a Mouse Event<a class="headerlink" href="#asking-for-the-focus-from-a-mouse-event" title="Link to this heading">¶</a></h2>
+<p><a class="reference internal" href="../reference/widget.html#urwid.Pile" title="urwid.Pile"><code class="xref py py-class docutils literal notranslate"><span class="pre">Pile</span></code></a>, <a class="reference internal" href="../reference/widget.html#urwid.Columns" title="urwid.Columns"><code class="xref py py-class docutils literal notranslate"><span class="pre">Columns</span></code></a>, <a class="reference internal" href="../reference/widget.html#urwid.ListBox" title="urwid.ListBox"><code class="xref py py-class docutils literal notranslate"><span class="pre">ListBox</span></code></a> and <a class="reference internal" href="../reference/widget.html#urwid.Frame" title="urwid.Frame"><code class="xref py py-class docutils literal notranslate"><span class="pre">Frame</span></code></a> move their focus to the widget under the pointer
+on a press of mouse button 1 only.
+A widget that wants the focus on another event, such as a context menu opened by mouse button 3,
+calls <a class="reference internal" href="../reference/widget.html#urwid.Widget.request_focus" title="urwid.Widget.request_focus"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Widget.request_focus()</span></code></a> inside its <code class="docutils literal notranslate"><span class="pre">mouse_event()</span></code>:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="k">class</span><span class="w"> </span><span class="nc">Row</span><span class="p">(</span><span class="n">urwid</span><span class="o">.</span><span class="n">WidgetWrap</span><span class="p">):</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">mouse_event</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">size</span><span class="p">,</span> <span class="n">event</span><span class="p">,</span> <span class="n">button</span><span class="p">,</span> <span class="n">col</span><span class="p">,</span> <span class="n">row</span><span class="p">,</span> <span class="n">focus</span><span class="p">):</span>
+        <span class="k">if</span> <span class="n">button</span> <span class="o">==</span> <span class="n">urwid</span><span class="o">.</span><span class="n">MouseButton</span><span class="o">.</span><span class="n">RIGHT</span> <span class="ow">and</span> <span class="n">urwid</span><span class="o">.</span><span class="n">util</span><span class="o">.</span><span class="n">is_mouse_press</span><span class="p">(</span><span class="n">event</span><span class="p">):</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">request_focus</span><span class="p">()</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">open_menu</span><span class="p">()</span>
+            <span class="k">return</span> <span class="kc">True</span>
+        <span class="k">return</span> <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">mouse_event</span><span class="p">(</span><span class="n">size</span><span class="p">,</span> <span class="n">event</span><span class="p">,</span> <span class="n">button</span><span class="p">,</span> <span class="n">col</span><span class="p">,</span> <span class="n">row</span><span class="p">,</span> <span class="n">focus</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>When the widget’s <code class="docutils literal notranslate"><span class="pre">mouse_event()</span></code> returns, each container on the path, from the innermost one out,
+moves its focus to the child the event went to and passes the request to the container above it,
+so the whole path ends up in focus.
+<a class="reference internal" href="../reference/widget.html#urwid.Tabs" title="urwid.Tabs"><code class="xref py py-class docutils literal notranslate"><span class="pre">Tabs</span></code></a> returns the focus from its bar to the body.
+A container whose child is not selectable passes the request on without moving its focus.
+A handler that changed the container, so that the widget is no longer where it was at the time of the call,
+cancels the request, and a focus that the handler set itself is kept.
+The request is for the path of the current event, whichever widget makes the call.
+A <a class="reference internal" href="../reference/widget.html#urwid.ListBox" title="urwid.ListBox"><code class="xref py py-class docutils literal notranslate"><span class="pre">ListBox</span></code></a> whose list walker keeps its widgets, such as <a class="reference internal" href="../reference/list_walkers.html#urwid.SimpleFocusListWalker" title="urwid.SimpleFocusListWalker"><code class="xref py py-class docutils literal notranslate"><span class="pre">SimpleFocusListWalker</span></code></a>,
+checks that the same widget is still at its position, because an insertion or a removal can move another widget there.
+With a list walker that creates a new widget each time it is asked,
+the <a class="reference internal" href="../reference/widget.html#urwid.ListBox" title="urwid.ListBox"><code class="xref py py-class docutils literal notranslate"><span class="pre">ListBox</span></code></a> checks that the walker still has the position.
+The positions of such a walker therefore have to keep naming the same rows.
+If the walker builds its widgets from an index into a list, and the handler inserts into or removes from that list,
+the focus can move to the row that took the index.
+The request is part of the event.
+A request made outside <code class="docutils literal notranslate"><span class="pre">mouse_event()</span></code>, or from a <code class="docutils literal notranslate"><span class="pre">mouse_event()</span></code> that raises an exception, has no effect.</p>
+</section>
+<section id="reacting-to-focus-changes">
+<span id="focus-changed-signal"></span><h2>Reacting to Focus Changes<a class="headerlink" href="#reacting-to-focus-changes" title="Link to this heading">¶</a></h2>
+<p><a class="reference internal" href="../reference/widget.html#urwid.Pile" title="urwid.Pile"><code class="xref py py-class docutils literal notranslate"><span class="pre">Pile</span></code></a>, <a class="reference internal" href="../reference/widget.html#urwid.Columns" title="urwid.Columns"><code class="xref py py-class docutils literal notranslate"><span class="pre">Columns</span></code></a>, <a class="reference internal" href="../reference/widget.html#urwid.GridFlow" title="urwid.GridFlow"><code class="xref py py-class docutils literal notranslate"><span class="pre">GridFlow</span></code></a> and <a class="reference internal" href="../reference/widget.html#urwid.Tabs" title="urwid.Tabs"><code class="xref py py-class docutils literal notranslate"><span class="pre">Tabs</span></code></a> send the <code class="docutils literal notranslate"><span class="pre">&quot;focus</span> <span class="pre">changed&quot;</span></code> signal
+after their focus position changes.
+The change can come from a key, a mouse click, the <code class="docutils literal notranslate"><span class="pre">focus_position</span></code> setter,
+or a change of <code class="docutils literal notranslate"><span class="pre">contents</span></code> that moves the focus to another position.
+Replacing the widget in focus at the same position is not reported.
+A handler receives the container, the old position and the new position.
+A position is <code class="docutils literal notranslate"><span class="pre">None</span></code> while the container is empty.
+The handler runs after the change, so the container already reports the new focus:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="k">def</span><span class="w"> </span><span class="nf">on_focus_changed</span><span class="p">(</span><span class="n">pile</span><span class="p">,</span> <span class="n">old_position</span><span class="p">,</span> <span class="n">new_position</span><span class="p">):</span>
+    <span class="n">status</span><span class="o">.</span><span class="n">set_text</span><span class="p">(</span><span class="sa">f</span><span class="s2">"field </span><span class="si">{</span><span class="n">new_position</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+
+<span class="n">urwid</span><span class="o">.</span><span class="n">connect_signal</span><span class="p">(</span><span class="n">pile</span><span class="p">,</span> <span class="s2">"focus changed"</span><span class="p">,</span> <span class="n">on_focus_changed</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>The signal is sent once for a change of <code class="docutils literal notranslate"><span class="pre">contents</span></code>, after the modified callback of the contents list.
+Replacing the callback set with <code class="docutils literal notranslate"><span class="pre">contents.set_focus_changed_callback()</span></code>, which runs before the change,
+does not stop the signal.</p>
+<p><a class="reference internal" href="../reference/widget.html#urwid.Frame" title="urwid.Frame"><code class="xref py py-class docutils literal notranslate"><span class="pre">Frame</span></code></a> sends the same signal after its focus part changes.
+The change can come from a key with <code class="docutils literal notranslate"><span class="pre">select_navigation</span></code>, a mouse click,
+the <code class="docutils literal notranslate"><span class="pre">focus_position</span></code> or <code class="docutils literal notranslate"><span class="pre">focus_part</span></code> setter,
+or the removal of the header or the footer in focus, which moves the focus to the body.
+Its positions are <code class="docutils literal notranslate"><span class="pre">'header'</span></code>, <code class="docutils literal notranslate"><span class="pre">'body'</span></code> and <code class="docutils literal notranslate"><span class="pre">'footer'</span></code>, never <code class="docutils literal notranslate"><span class="pre">None</span></code>.
+Replacing the widget of the part in focus is not reported.</p>
+<p>The positions of <a class="reference internal" href="../reference/widget.html#urwid.Tabs" title="urwid.Tabs"><code class="xref py py-class docutils literal notranslate"><span class="pre">Tabs</span></code></a> are tab indexes.
+Deleting the selected tab when another tab follows it keeps the index,
+so the next tab becomes selected without a signal.
+Moving the bar cursor is not reported either, because it does not select a tab.</p>
+<p>A handler that moves the focus again sends a new signal before the remaining handlers of the first one run,
+so those handlers see the second change first.
+The arguments of each signal, not the current <code class="docutils literal notranslate"><span class="pre">focus_position</span></code>, describe the change it reports.</p>
+<p>A focus child is drawn with its focus attributes only while its container is in focus.
+To keep it marked when the focus moves to another part of the screen,
+give <a class="reference internal" href="../reference/widget.html#urwid.Pile" title="urwid.Pile"><code class="xref py py-class docutils literal notranslate"><span class="pre">Pile</span></code></a>, <a class="reference internal" href="../reference/widget.html#urwid.Columns" title="urwid.Columns"><code class="xref py py-class docutils literal notranslate"><span class="pre">Columns</span></code></a>, <a class="reference internal" href="../reference/widget.html#urwid.ListBox" title="urwid.ListBox"><code class="xref py py-class docutils literal notranslate"><span class="pre">ListBox</span></code></a> or <a class="reference internal" href="../reference/widget.html#urwid.GridFlow" title="urwid.GridFlow"><code class="xref py py-class docutils literal notranslate"><span class="pre">GridFlow</span></code></a> an <code class="docutils literal notranslate"><span class="pre">unfocused_focus_attr</span></code>.
+While the container renders without focus, it applies that attribute map to the canvas of the focus child.
+The map may be in any form that <a class="reference internal" href="../reference/widget.html#urwid.AttrMap" title="urwid.AttrMap"><code class="xref py py-class docutils literal notranslate"><span class="pre">AttrMap</span></code></a> takes.
+<a class="reference internal" href="../reference/widget.html#urwid.Tabs" title="urwid.Tabs"><code class="xref py py-class docutils literal notranslate"><span class="pre">Tabs</span></code></a> applies it to the label of the selected tab, not to the body:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">listbox</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">ListBox</span><span class="p">(</span><span class="n">walker</span><span class="p">,</span> <span class="n">unfocused_focus_attr</span><span class="o">=</span><span class="p">{</span><span class="s2">"item"</span><span class="p">:</span> <span class="s2">"item selected"</span><span class="p">})</span>
+</pre></div>
+</div>
+<p>When the children carry their own <a class="reference internal" href="../reference/widget.html#urwid.AttrMap" title="urwid.AttrMap"><code class="xref py py-class docutils literal notranslate"><span class="pre">AttrMap</span></code></a> focus maps, a fixed map cannot follow the look of each child.
+<code class="docutils literal notranslate"><span class="pre">unfocused_focus_attr_func</span></code> takes a function instead.
+The function is called with the focus child
+(the selected label of a <a class="reference internal" href="../reference/widget.html#urwid.Tabs" title="urwid.Tabs"><code class="xref py py-class docutils literal notranslate"><span class="pre">Tabs</span></code></a>, the <a class="reference internal" href="../reference/widget.html#urwid.TableRow" title="urwid.TableRow"><code class="xref py py-class docutils literal notranslate"><span class="pre">TableRow</span></code></a> of a <a class="reference internal" href="../reference/widget.html#urwid.Table" title="urwid.Table"><code class="xref py py-class docutils literal notranslate"><span class="pre">Table</span></code></a>),
+and it returns a map in any form <a class="reference internal" href="../reference/widget.html#urwid.AttrMap" title="urwid.AttrMap"><code class="xref py py-class docutils literal notranslate"><span class="pre">AttrMap</span></code></a> takes, or <code class="docutils literal notranslate"><span class="pre">None</span></code> to fall back to <code class="docutils literal notranslate"><span class="pre">unfocused_focus_attr</span></code>.
+The function runs when the canvas of the container is drawn anew,
+so a result that depends on state outside the widgets needs the container invalidated before it shows:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="k">def</span><span class="w"> </span><span class="nf">own_focus_map</span><span class="p">(</span><span class="n">child</span><span class="p">):</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">child</span><span class="p">,</span> <span class="n">urwid</span><span class="o">.</span><span class="n">AttrMap</span><span class="p">)</span> <span class="ow">or</span> <span class="n">child</span><span class="o">.</span><span class="n">focus_map</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">None</span>
+    <span class="k">return</span> <span class="p">{</span><span class="n">child</span><span class="o">.</span><span class="n">attr_map</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="n">key</span><span class="p">):</span> <span class="n">value</span> <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">child</span><span class="o">.</span><span class="n">focus_map</span><span class="o">.</span><span class="n">items</span><span class="p">()}</span>
+
+<span class="n">pile</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">Pile</span><span class="p">(</span><span class="n">cells</span><span class="p">,</span> <span class="n">unfocused_focus_attr_func</span><span class="o">=</span><span class="n">own_focus_map</span><span class="p">)</span>
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">focus_map</span></code> is <code class="docutils literal notranslate"><span class="pre">None</span></code> for an <a class="reference internal" href="../reference/widget.html#urwid.AttrMap" title="urwid.AttrMap"><code class="xref py py-class docutils literal notranslate"><span class="pre">AttrMap</span></code></a> without one,
+and an attribute that the normal map does not name passes through unchanged.
+The mark is applied to the attributes that the normal map has already produced.
+It therefore reproduces the focused look only while the normal map keeps apart
+the attributes that the focus map tells apart.
+For example, with <code class="docutils literal notranslate"><span class="pre">attr_map={&quot;a&quot;:</span> <span class="pre">&quot;plain&quot;,</span> <span class="pre">&quot;b&quot;:</span> <span class="pre">&quot;plain&quot;}</span></code> and <code class="docutils literal notranslate"><span class="pre">focus_map={&quot;a&quot;:</span> <span class="pre">&quot;one&quot;,</span> <span class="pre">&quot;b&quot;:</span> <span class="pre">&quot;two&quot;}</span></code>,
+both parts are marked <code class="docutils literal notranslate"><span class="pre">&quot;two&quot;</span></code>.</p>
+</section>
+<section id="pile-widgets">
+<span id="id2"></span><h2>Pile Widgets<a class="headerlink" href="#pile-widgets" title="Link to this heading">¶</a></h2>
+<p><a class="reference internal" href="../reference/widget.html#urwid.Pile" title="urwid.Pile"><code class="xref py py-class docutils literal notranslate"><span class="pre">Pile</span></code></a> widgets combine multiple widgets by stacking them vertically.
+A Pile keeps track of which of its widgets is in focus,
+and it moves the focus between them when the user presses <kbd class="kbd docutils literal notranslate">Up</kbd> and <kbd class="kbd docutils literal notranslate">Down</kbd>.
+A Pile also works well inside a <a class="reference internal" href="../reference/widget.html#urwid.ListBox" title="urwid.ListBox"><code class="xref py py-class docutils literal notranslate"><span class="pre">ListBox</span></code></a>.</p>
+<p>A Pile is selectable if any of its widgets is selectable.
+If you create a Pile that contains one Text widget and one Edit widget,
+the Pile chooses the Edit widget as its default focus widget.
+<code class="docutils literal notranslate"><span class="pre">focus_item</span></code> chooses another one, by index or as the widget itself.
+Without it, the Pile skips rows of height or weight 0 unless no other row is selectable,
+and with no selectable row the focus is at position 0.
+An index out of range raises <code class="xref py py-exc docutils literal notranslate"><span class="pre">IndexError</span></code>, and a widget that is not in the list raises <code class="xref py py-exc docutils literal notranslate"><span class="pre">ValueError</span></code>.</p>
+<p>The options of the children (see <a class="reference internal" href="#container-sizing-options"><span class="std std-ref">Sizing Options of Pile and Columns Children</span></a>) act differently in a box Pile and in a flow Pile.
+In a box Pile, rendered at <code class="docutils literal notranslate"><span class="pre">(maxcol,</span> <span class="pre">maxrow)</span></code>:</p>
+<ul class="simple">
+<li><p>A <code class="docutils literal notranslate"><span class="pre">'pack'</span></code> row takes the rows its widget asks for.</p></li>
+<li><p>A <code class="docutils literal notranslate"><span class="pre">'given'</span></code> row takes its <em>n</em> rows and renders its widget as a box widget.</p></li>
+<li><p>The <code class="docutils literal notranslate"><span class="pre">'weight'</span></code> rows share the rows that are left, in proportion to their weights,
+and render their widgets as box widgets.
+A flow widget such as <a class="reference internal" href="../reference/widget.html#urwid.Text" title="urwid.Text"><code class="xref py py-class docutils literal notranslate"><span class="pre">Text</span></code></a> with the default weight therefore raises an error when a box Pile renders it.
+Give it <code class="docutils literal notranslate"><span class="pre">'pack'</span></code>, or wrap it in a <a class="reference internal" href="../reference/widget.html#urwid.Filler" title="urwid.Filler"><code class="xref py py-class docutils literal notranslate"><span class="pre">Filler</span></code></a>.</p></li>
+<li><p>A row of weight 0 gets no rows and is not drawn.</p></li>
+</ul>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">urwid</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">pile</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">Pile</span><span class="p">(</span>
+<span class="gp">... </span>    <span class="p">[</span>
+<span class="gp">... </span>        <span class="p">(</span><span class="s2">"pack"</span><span class="p">,</span> <span class="n">urwid</span><span class="o">.</span><span class="n">Text</span><span class="p">(</span><span class="s2">"head"</span><span class="p">)),</span>
+<span class="gp">... </span>        <span class="n">urwid</span><span class="o">.</span><span class="n">SolidFill</span><span class="p">(</span><span class="s2">"a"</span><span class="p">),</span>
+<span class="gp">... </span>        <span class="p">(</span><span class="s2">"weight"</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="n">urwid</span><span class="o">.</span><span class="n">SolidFill</span><span class="p">(</span><span class="s2">"b"</span><span class="p">)),</span>
+<span class="gp">... </span>        <span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="n">urwid</span><span class="o">.</span><span class="n">SolidFill</span><span class="p">(</span><span class="s2">"c"</span><span class="p">)),</span>
+<span class="gp">... </span>    <span class="p">]</span>
+<span class="gp">... </span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">pile</span><span class="o">.</span><span class="n">render</span><span class="p">((</span><span class="mi">4</span><span class="p">,</span> <span class="mi">8</span><span class="p">))</span><span class="o">.</span><span class="n">text</span>
+<span class="go">[b'head', b'aaaa', b'aaaa', b'bbbb', b'bbbb', b'bbbb', b'cccc', b'cccc']</span>
+</pre></div>
+</div>
+<p>In a flow Pile, rendered at <code class="docutils literal notranslate"><span class="pre">(maxcol,)</span></code>, a weighted row is laid out as a <code class="docutils literal notranslate"><span class="pre">'pack'</span></code> row and the weight is ignored.
+A <code class="docutils literal notranslate"><span class="pre">'given'</span></code> row still takes its <em>n</em> rows as a box widget:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">pile</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">Pile</span><span class="p">([</span><span class="n">urwid</span><span class="o">.</span><span class="n">Text</span><span class="p">(</span><span class="s2">"one"</span><span class="p">),</span> <span class="p">(</span><span class="s2">"pack"</span><span class="p">,</span> <span class="n">urwid</span><span class="o">.</span><span class="n">Text</span><span class="p">(</span><span class="s2">"two words"</span><span class="p">)),</span> <span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="n">urwid</span><span class="o">.</span><span class="n">SolidFill</span><span class="p">(</span><span class="s2">"-"</span><span class="p">))])</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">pile</span><span class="o">.</span><span class="n">render</span><span class="p">((</span><span class="mi">5</span><span class="p">,))</span><span class="o">.</span><span class="n">text</span>
+<span class="go">[b'one  ', b'two  ', b'words', b'-----', b'-----']</span>
+</pre></div>
+</div>
+<p>The weighted rows of a box Pile share what is left after the <code class="docutils literal notranslate"><span class="pre">'pack'</span></code> and <code class="docutils literal notranslate"><span class="pre">'given'</span></code> rows.
+Each share is rounded half up, and the shares add up to the rows left when every weight is an int.
+When the <code class="docutils literal notranslate"><span class="pre">'pack'</span></code> and <code class="docutils literal notranslate"><span class="pre">'given'</span></code> rows leave no row for a focus row that is weighted,
+the Pile hides <code class="docutils literal notranslate"><span class="pre">'pack'</span></code> and <code class="docutils literal notranslate"><span class="pre">'given'</span></code> rows from both ends towards the focus row, alternating between them,
+until a row is free.
+The weighted focus row then gets at least one row, taken from the nearest weighted row that has one.
+When the focus row is not weighted, the rows that do not fit are cut off at the bottom.
+Here the <a class="reference internal" href="../reference/widget.html#urwid.Edit" title="urwid.Edit"><code class="xref py py-class docutils literal notranslate"><span class="pre">Edit</span></code></a> in focus keeps its row, and the first and the last rows are hidden:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">pile</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">Pile</span><span class="p">(</span>
+<span class="gp">... </span>    <span class="p">[</span>
+<span class="gp">... </span>        <span class="p">(</span><span class="s2">"pack"</span><span class="p">,</span> <span class="n">urwid</span><span class="o">.</span><span class="n">Text</span><span class="p">(</span><span class="s2">"h1"</span><span class="p">)),</span>
+<span class="gp">... </span>        <span class="p">(</span><span class="s2">"pack"</span><span class="p">,</span> <span class="n">urwid</span><span class="o">.</span><span class="n">Text</span><span class="p">(</span><span class="s2">"h2"</span><span class="p">)),</span>
+<span class="gp">... </span>        <span class="n">urwid</span><span class="o">.</span><span class="n">Filler</span><span class="p">(</span><span class="n">urwid</span><span class="o">.</span><span class="n">Edit</span><span class="p">(</span><span class="s2">""</span><span class="p">,</span> <span class="s2">"ed"</span><span class="p">)),</span>
+<span class="gp">... </span>        <span class="p">(</span><span class="s2">"pack"</span><span class="p">,</span> <span class="n">urwid</span><span class="o">.</span><span class="n">Text</span><span class="p">(</span><span class="s2">"f1"</span><span class="p">)),</span>
+<span class="gp">... </span>        <span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="n">urwid</span><span class="o">.</span><span class="n">SolidFill</span><span class="p">(</span><span class="s2">"c"</span><span class="p">)),</span>
+<span class="gp">... </span>    <span class="p">]</span>
+<span class="gp">... </span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">pile</span><span class="o">.</span><span class="n">render</span><span class="p">((</span><span class="mi">4</span><span class="p">,</span> <span class="mi">3</span><span class="p">))</span><span class="o">.</span><span class="n">text</span>
+<span class="go">[b'h2  ', b'ed  ', b'f1  ']</span>
+</pre></div>
+</div>
+</section>
+<section id="columns-widgets">
+<span id="id3"></span><h2>Columns Widgets<a class="headerlink" href="#columns-widgets" title="Link to this heading">¶</a></h2>
+<p><a class="reference internal" href="../reference/widget.html#urwid.Columns" title="urwid.Columns"><code class="xref py py-class docutils literal notranslate"><span class="pre">Columns</span></code></a> widgets arrange flow widgets, box widgets or fixed widgets horizontally into columns.
+A Columns widget keeps track of which column is in focus,
+and it moves the focus between columns when the user presses <kbd class="kbd docutils literal notranslate">Left</kbd> and <kbd class="kbd docutils literal notranslate">Right</kbd>.
+Columns widgets also work well inside a <a class="reference internal" href="../reference/widget.html#urwid.ListBox" title="urwid.ListBox"><code class="xref py py-class docutils literal notranslate"><span class="pre">ListBox</span></code></a>.</p>
+<p>Columns widgets are selectable if any of their columns is selectable.
+If no focus column is given, the first selectable widget becomes the focus column.
+<code class="docutils literal notranslate"><span class="pre">focus_column</span></code> gives it by index or as the widget itself.
+Without it, the Columns skips columns of width 0, and of weight 0 when <code class="docutils literal notranslate"><span class="pre">min_width</span></code> is 0,
+unless no other column is selectable.
+An index out of range raises <code class="xref py py-exc docutils literal notranslate"><span class="pre">IndexError</span></code>, and a widget that is not in the list raises <code class="xref py py-exc docutils literal notranslate"><span class="pre">ValueError</span></code>.</p>
+<p>The widths come from the options of the children (see <a class="reference internal" href="#container-sizing-options"><span class="std std-ref">Sizing Options of Pile and Columns Children</span></a>) and from these arguments:</p>
+<dl class="simple">
+<dt><code class="docutils literal notranslate"><span class="pre">dividechars</span></code></dt><dd><p>The number of blank screen columns between two drawn columns.
+It is 0 by default, and no divider is drawn next to a hidden column or after the last one.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">min_width</span></code></dt><dd><p>The smallest width of a weighted column, 1 by default.
+A column of weight 0 gets exactly this width.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">box_columns</span></code></dt><dd><p>The indexes of the columns rendered as box widgets when the Columns is rendered as a flow widget.
+<code class="docutils literal notranslate"><span class="pre">container.options()</span></code> sets the same flag with <code class="docutils literal notranslate"><span class="pre">box_widget=True</span></code>.</p>
+</dd>
+</dl>
+<p>The <code class="docutils literal notranslate"><span class="pre">'given'</span></code> and <code class="docutils literal notranslate"><span class="pre">'pack'</span></code> columns take their widths first, and each weighted column takes <code class="docutils literal notranslate"><span class="pre">min_width</span></code>.
+The weighted columns then share the screen columns that are left, in proportion to their weights:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">urwid</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">columns</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">Columns</span><span class="p">(</span>
+<span class="gp">... </span>    <span class="p">[</span>
+<span class="gp">... </span>        <span class="p">(</span><span class="s2">"pack"</span><span class="p">,</span> <span class="n">urwid</span><span class="o">.</span><span class="n">Text</span><span class="p">(</span><span class="s2">"OK"</span><span class="p">)),</span>
+<span class="gp">... </span>        <span class="n">urwid</span><span class="o">.</span><span class="n">Text</span><span class="p">(</span><span class="s2">"abc"</span><span class="p">),</span>
+<span class="gp">... </span>        <span class="p">(</span><span class="s2">"weight"</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="n">urwid</span><span class="o">.</span><span class="n">Text</span><span class="p">(</span><span class="s2">"def"</span><span class="p">)),</span>
+<span class="gp">... </span>        <span class="p">(</span><span class="mi">3</span><span class="p">,</span> <span class="n">urwid</span><span class="o">.</span><span class="n">Text</span><span class="p">(</span><span class="s2">"ghi"</span><span class="p">)),</span>
+<span class="gp">... </span>    <span class="p">],</span>
+<span class="gp">... </span>    <span class="n">dividechars</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
+<span class="gp">... </span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">columns</span><span class="o">.</span><span class="n">column_widths</span><span class="p">((</span><span class="mi">20</span><span class="p">,))</span>
+<span class="go">[2, 4, 8, 3]</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">columns</span><span class="o">.</span><span class="n">render</span><span class="p">((</span><span class="mi">20</span><span class="p">,))</span><span class="o">.</span><span class="n">text</span>
+<span class="go">[b'OK abc  def      ghi']</span>
+</pre></div>
+</div>
+<p>A larger <code class="docutils literal notranslate"><span class="pre">min_width</span></code> leaves out the columns that cannot get it, by the rules below:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">urwid</span><span class="o">.</span><span class="n">Columns</span><span class="p">([</span><span class="n">urwid</span><span class="o">.</span><span class="n">Text</span><span class="p">(</span><span class="s2">"ab"</span><span class="p">),</span> <span class="n">urwid</span><span class="o">.</span><span class="n">Text</span><span class="p">(</span><span class="s2">"cd"</span><span class="p">),</span> <span class="n">urwid</span><span class="o">.</span><span class="n">Text</span><span class="p">(</span><span class="s2">"ef"</span><span class="p">)],</span> <span class="n">min_width</span><span class="o">=</span><span class="mi">3</span><span class="p">)</span><span class="o">.</span><span class="n">render</span><span class="p">((</span><span class="mi">7</span><span class="p">,))</span><span class="o">.</span><span class="n">text</span>
+<span class="go">[b'ab  cd ']</span>
+</pre></div>
+</div>
+<p>A Columns rendered as a flow widget, at <code class="docutils literal notranslate"><span class="pre">(maxcol,)</span></code>, is as tall as its tallest column outside <code class="docutils literal notranslate"><span class="pre">box_columns</span></code>.
+Each column in <code class="docutils literal notranslate"><span class="pre">box_columns</span></code> is rendered as a box widget at that height.
+A column whose widget supports only box sizing is rendered the same way,
+but a <code class="docutils literal notranslate"><span class="pre">ColumnsWarning</span></code> is issued when it is not listed in <code class="docutils literal notranslate"><span class="pre">box_columns</span></code>.
+Listing it also lets the Columns report flow sizing, so a parent container can lay it out as a flow widget:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">columns</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">Columns</span><span class="p">([</span><span class="n">urwid</span><span class="o">.</span><span class="n">Text</span><span class="p">(</span><span class="s2">"one two"</span><span class="p">),</span> <span class="n">urwid</span><span class="o">.</span><span class="n">SolidFill</span><span class="p">(</span><span class="s2">"|"</span><span class="p">),</span> <span class="n">urwid</span><span class="o">.</span><span class="n">Text</span><span class="p">(</span><span class="s2">"x"</span><span class="p">)],</span> <span class="n">box_columns</span><span class="o">=</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">columns</span><span class="o">.</span><span class="n">render</span><span class="p">((</span><span class="mi">9</span><span class="p">,))</span><span class="o">.</span><span class="n">text</span>
+<span class="go">[b'one|||x  ', b'two|||   ']</span>
+</pre></div>
+</div>
+<p>A Columns rendered as a box widget, at <code class="docutils literal notranslate"><span class="pre">(maxcol,</span> <span class="pre">maxrow)</span></code>, renders each column that supports box sizing at the
+full height and ignores <code class="docutils literal notranslate"><span class="pre">box_columns</span></code>.
+A column whose widget supports only flow sizing is rendered at the rows it needs, and the rows below it stay blank.</p>
+<p>The keys move the focus only to columns that are drawn.
+A column of width 0, or one left out because the columns do not fit the width, is skipped,
+since the user cannot see it.
+A Columns wider than the screen therefore does not scroll to its hidden columns when the focus moves.
+It shows them again once it is wide enough.</p>
+<p>When the columns do not fit, the columns after the focus column are left out first,
+then the ones before it, starting from the left.
+With <code class="docutils literal notranslate"><span class="pre">shrink_pack=True</span></code>, a <code class="docutils literal notranslate"><span class="pre">PACK</span></code> column whose widget can render at any width, such as a <a class="reference internal" href="../reference/widget.html#urwid.Text" title="urwid.Text"><code class="xref py py-class docutils literal notranslate"><span class="pre">Text</span></code></a> label,
+narrows towards <code class="docutils literal notranslate"><span class="pre">min_width</span></code> before any column is left out, as the <code class="docutils literal notranslate"><span class="pre">PACK</span></code> columns of a <a class="reference internal" href="../reference/widget.html#urwid.Table" title="urwid.Table"><code class="xref py py-class docutils literal notranslate"><span class="pre">Table</span></code></a> do.
+A narrowed text wraps onto more rows.
+See <a class="reference internal" href="../reference/widget.html#urwid.Columns.shrink_pack" title="urwid.Columns.shrink_pack"><code class="xref py py-attr docutils literal notranslate"><span class="pre">Columns.shrink_pack</span></code></a>.</p>
+</section>
+<section id="gridflow-widgets">
+<h2>GridFlow Widgets<a class="headerlink" href="#gridflow-widgets" title="Link to this heading">¶</a></h2>
+<p>The <a class="reference internal" href="../reference/widget.html#urwid.GridFlow" title="urwid.GridFlow"><code class="xref py py-class docutils literal notranslate"><span class="pre">GridFlow</span></code></a> widget is a fixed/flow widget designed for use with <a class="reference internal" href="../reference/widget.html#urwid.Button" title="urwid.Button"><code class="xref py py-class docutils literal notranslate"><span class="pre">Button</span></code></a>, <a class="reference internal" href="../reference/widget.html#urwid.CheckBox" title="urwid.CheckBox"><code class="xref py py-class docutils literal notranslate"><span class="pre">CheckBox</span></code></a>
+and <a class="reference internal" href="../reference/widget.html#urwid.RadioButton" title="urwid.RadioButton"><code class="xref py py-class docutils literal notranslate"><span class="pre">RadioButton</span></code></a> widgets.
+It renders the widgets it contains <code class="docutils literal notranslate"><span class="pre">cell_width</span></code> wide, unless the options of a cell give it its own width,
+and it arranges them from left to right and top to bottom.</p>
+<p>The GridFlow widget uses Pile, Columns, Padding and Divider widgets to build a display widget
+that handles the keyboard input and rendering.
+When the GridFlow widget is resized, it builds the display widget again to fit the new space.</p>
+<p>The constructor takes the layout of the grid:</p>
+<dl class="simple">
+<dt><code class="docutils literal notranslate"><span class="pre">cell_width</span></code></dt><dd><p>The width of each cell, which <code class="docutils literal notranslate"><span class="pre">container.contents</span></code> stores as <code class="docutils literal notranslate"><span class="pre">('given',</span> <span class="pre">cell_width)</span></code>.
+<code class="docutils literal notranslate"><span class="pre">container.options('pack')</span></code> makes a cell as wide as its widget packs to,
+and <code class="docutils literal notranslate"><span class="pre">container.options('given',</span> <span class="pre">n)</span></code> gives a cell its own width.
+Setting <a class="reference internal" href="../reference/widget.html#urwid.GridFlow.cell_width" title="urwid.GridFlow.cell_width"><code class="xref py py-attr docutils literal notranslate"><span class="pre">GridFlow.cell_width</span></code></a> gives every cell the new width, the <code class="docutils literal notranslate"><span class="pre">'pack'</span></code> cells included.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">h_sep</span></code></dt><dd><p>The number of blank screen columns between two cells of a row.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">v_sep</span></code></dt><dd><p>The number of blank rows between two rows of cells.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">align</span></code></dt><dd><p>The horizontal alignment of each row of cells: <code class="docutils literal notranslate"><span class="pre">'left'</span></code>, <code class="docutils literal notranslate"><span class="pre">'center'</span></code>, <code class="docutils literal notranslate"><span class="pre">'right'</span></code>,
+or <code class="docutils literal notranslate"><span class="pre">('relative',</span> <span class="pre">percentage)</span></code> with 0 for left and 100 for right.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">focus</span></code></dt><dd><p>The cell in focus, by index or as the widget itself.
+Without it, the first selectable cell takes the focus.
+A value that names no cell puts the focus on the first cell, without an error.</p>
+</dd>
+</dl>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">urwid</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">grid</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">GridFlow</span><span class="p">([</span><span class="n">urwid</span><span class="o">.</span><span class="n">Text</span><span class="p">(</span><span class="n">label</span><span class="p">)</span> <span class="k">for</span> <span class="n">label</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"one"</span><span class="p">,</span> <span class="s2">"two"</span><span class="p">,</span> <span class="s2">"three"</span><span class="p">,</span> <span class="s2">"four"</span><span class="p">)],</span> <span class="mi">5</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="s2">"center"</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">grid</span><span class="o">.</span><span class="n">render</span><span class="p">((</span><span class="mi">17</span><span class="p">,))</span><span class="o">.</span><span class="n">text</span>
+<span class="go">[b'  one    two     ', b'                 ', b'  three  four    ']</span>
+</pre></div>
+</div>
+</section>
+<section id="frame-widgets">
+<span id="id4"></span><h2>Frame Widgets<a class="headerlink" href="#frame-widgets" title="Link to this heading">¶</a></h2>
+<p><a class="reference internal" href="../reference/widget.html#urwid.Frame" title="urwid.Frame"><code class="xref py py-class docutils literal notranslate"><span class="pre">Frame</span></code></a> places an optional header above a body and an optional footer below it.
+The parts are sized as follows:</p>
+<ul class="simple">
+<li><p>The body is a box widget.
+It gets the rows that the header and the footer leave.</p></li>
+<li><p>The header and the footer are flow widgets, rendered at the full width with the rows they ask for.
+<code class="docutils literal notranslate"><span class="pre">None</span></code> leaves a part out.</p></li>
+<li><p>On a screen too short for all of them, the header and the footer are trimmed.
+The order, and the <code class="docutils literal notranslate"><span class="pre">min_body_rows</span></code> and <code class="docutils literal notranslate"><span class="pre">trim_first</span></code> arguments that change it,
+are described with <a class="reference internal" href="#shrink-to-fit"><span class="std std-ref">shrink_to_fit</span></a>.</p></li>
+<li><p>With <code class="docutils literal notranslate"><span class="pre">flow=True</span></code> and a body that supports flow sizing, the Frame is a flow widget as well,
+and every part takes all of its rows.</p></li>
+</ul>
+<p><code class="docutils literal notranslate"><span class="pre">focus_part</span></code> in the constructor chooses the part in focus, <code class="docutils literal notranslate"><span class="pre">'body'</span></code> by default.
+It takes <code class="docutils literal notranslate"><span class="pre">'header'</span></code>, <code class="docutils literal notranslate"><span class="pre">'body'</span></code> or <code class="docutils literal notranslate"><span class="pre">'footer'</span></code>, or the widget of one of the parts.
+Any other value raises <code class="xref py py-exc docutils literal notranslate"><span class="pre">ValueError</span></code>.</p>
+<p>After construction, <code class="docutils literal notranslate"><span class="pre">container.focus_position</span></code> and <a class="reference internal" href="../reference/widget.html#urwid.Frame.focus_part" title="urwid.Frame.focus_part"><code class="xref py py-attr docutils literal notranslate"><span class="pre">Frame.focus_part</span></code></a> read and set the same value.
+They differ when setting it:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">focus_position</span></code> raises <code class="xref py py-exc docutils literal notranslate"><span class="pre">IndexError</span></code> for a value that is not a part name,
+and for <code class="docutils literal notranslate"><span class="pre">'header'</span></code> or <code class="docutils literal notranslate"><span class="pre">'footer'</span></code> when the Frame has no such part.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">focus_part</span></code> does not check that the Frame has the part.
+<a class="reference internal" href="../reference/widget.html#urwid.Frame.focus" title="urwid.Frame.focus"><code class="xref py py-attr docutils literal notranslate"><span class="pre">Frame.focus</span></code></a> is <code class="docutils literal notranslate"><span class="pre">None</span></code> while it names a part the Frame does not have.</p></li>
+</ul>
+<p>Setting <a class="reference internal" href="../reference/widget.html#urwid.Frame.header" title="urwid.Frame.header"><code class="xref py py-attr docutils literal notranslate"><span class="pre">Frame.header</span></code></a> or <a class="reference internal" href="../reference/widget.html#urwid.Frame.footer" title="urwid.Frame.footer"><code class="xref py py-attr docutils literal notranslate"><span class="pre">Frame.footer</span></code></a> to <code class="docutils literal notranslate"><span class="pre">None</span></code> while that part is in focus moves the focus to the
+body.
+<code class="docutils literal notranslate"><span class="pre">container.contents</span></code> maps <code class="docutils literal notranslate"><span class="pre">'body'</span></code>, <code class="docutils literal notranslate"><span class="pre">'header'</span></code> and <code class="docutils literal notranslate"><span class="pre">'footer'</span></code> to <code class="docutils literal notranslate"><span class="pre">(widget,</span> <span class="pre">None)</span></code> for the parts the Frame
+has, and deleting <code class="docutils literal notranslate"><span class="pre">'header'</span></code> or <code class="docutils literal notranslate"><span class="pre">'footer'</span></code> from it removes that part.
+Iterating over the Frame gives the parts it has from the top down.</p>
+<p>Every key goes to the part in focus, and only when that part is selectable.
+The Frame returns the keys that the part leaves unhandled.
+Without <code class="docutils literal notranslate"><span class="pre">select_navigation</span></code>, a key never moves its focus to another part.
+This is the difference from a <a class="reference internal" href="../reference/widget.html#urwid.Pile" title="urwid.Pile"><code class="xref py py-class docutils literal notranslate"><span class="pre">Pile</span></code></a> of the same three widgets, which moves its focus on <kbd class="kbd docutils literal notranslate">Up</kbd> and
+<kbd class="kbd docutils literal notranslate">Down</kbd>.
+The focus moves between parts when the application sets <code class="docutils literal notranslate"><span class="pre">focus_position</span></code>,
+on a press of mouse button 1 on a selectable part,
+and with <code class="docutils literal notranslate"><span class="pre">select_navigation=True</span></code> on <kbd class="kbd docutils literal notranslate">Tab</kbd> and <kbd class="kbd docutils literal notranslate">Shift</kbd>+<kbd class="kbd docutils literal notranslate">Tab</kbd> (see <a class="reference internal" href="#select-navigation"><span class="std std-ref">Moving the Focus with Tab</span></a>):</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">urwid</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">frame</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">Frame</span><span class="p">(</span>
+<span class="gp">... </span>    <span class="n">urwid</span><span class="o">.</span><span class="n">ListBox</span><span class="p">([</span><span class="n">urwid</span><span class="o">.</span><span class="n">Edit</span><span class="p">(</span><span class="s2">""</span><span class="p">,</span> <span class="s2">"body text"</span><span class="p">)]),</span>
+<span class="gp">... </span>    <span class="n">header</span><span class="o">=</span><span class="n">urwid</span><span class="o">.</span><span class="n">Text</span><span class="p">(</span><span class="s2">"Title"</span><span class="p">),</span>
+<span class="gp">... </span>    <span class="n">footer</span><span class="o">=</span><span class="n">urwid</span><span class="o">.</span><span class="n">Edit</span><span class="p">(</span><span class="s2">"&gt; "</span><span class="p">),</span>
+<span class="gp">... </span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">frame</span><span class="o">.</span><span class="n">render</span><span class="p">((</span><span class="mi">10</span><span class="p">,</span> <span class="mi">4</span><span class="p">))</span><span class="o">.</span><span class="n">text</span>
+<span class="go">[b'Title     ', b'body text ', b'          ', b'&gt;         ']</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">frame</span><span class="o">.</span><span class="n">keypress</span><span class="p">((</span><span class="mi">10</span><span class="p">,</span> <span class="mi">4</span><span class="p">),</span> <span class="s2">"down"</span><span class="p">)</span>
+<span class="go">'down'</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">frame</span><span class="o">.</span><span class="n">focus_position</span> <span class="o">=</span> <span class="s2">"footer"</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">frame</span><span class="o">.</span><span class="n">keypress</span><span class="p">((</span><span class="mi">10</span><span class="p">,</span> <span class="mi">4</span><span class="p">),</span> <span class="s2">"x"</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">frame</span><span class="o">.</span><span class="n">footer</span><span class="o">.</span><span class="n">edit_text</span>
+<span class="go">'x'</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">list</span><span class="p">(</span><span class="n">frame</span><span class="p">)</span>
+<span class="go">['header', 'body', 'footer']</span>
+</pre></div>
+</div>
+<p>The Frame sends <code class="docutils literal notranslate"><span class="pre">&quot;focus</span> <span class="pre">changed&quot;</span></code> when its focus part changes, see <a class="reference internal" href="#focus-changed-signal"><span class="std std-ref">Reacting to Focus Changes</span></a>.</p>
+</section>
+<section id="table-widgets">
+<span id="id5"></span><h2>Table Widgets<a class="headerlink" href="#table-widgets" title="Link to this heading">¶</a></h2>
+<p><a class="reference internal" href="../reference/widget.html#urwid.Table" title="urwid.Table"><code class="xref py py-class docutils literal notranslate"><span class="pre">Table</span></code></a> lines up rows of cells between a header and an optional footer that stay in place while the rows scroll.
+Each <a class="reference internal" href="../reference/widget.html#urwid.TableColumn" title="urwid.TableColumn"><code class="xref py py-class docutils literal notranslate"><span class="pre">TableColumn</span></code></a> gives its column a width, which is <code class="docutils literal notranslate"><span class="pre">PACK</span></code> for the widest cell, a number of screen columns,
+or <code class="docutils literal notranslate"><span class="pre">(WEIGHT,</span> <span class="pre">weight)</span></code> for a share of the room the other columns leave:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">table</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">Table</span><span class="p">(</span>
+    <span class="p">[</span>
+        <span class="n">urwid</span><span class="o">.</span><span class="n">TableColumn</span><span class="p">(</span><span class="s2">"Name"</span><span class="p">),</span>
+        <span class="n">urwid</span><span class="o">.</span><span class="n">TableColumn</span><span class="p">(</span><span class="s2">"Size"</span><span class="p">,</span> <span class="n">align</span><span class="o">=</span><span class="n">urwid</span><span class="o">.</span><span class="n">RIGHT</span><span class="p">),</span>
+        <span class="n">urwid</span><span class="o">.</span><span class="n">TableColumn</span><span class="p">(</span><span class="s2">"Note"</span><span class="p">,</span> <span class="n">width</span><span class="o">=</span><span class="p">(</span><span class="n">urwid</span><span class="o">.</span><span class="n">WEIGHT</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span> <span class="n">wrap</span><span class="o">=</span><span class="n">urwid</span><span class="o">.</span><span class="n">ELLIPSIS</span><span class="p">),</span>
+    <span class="p">],</span>
+    <span class="p">[[</span><span class="s2">"urwid"</span><span class="p">,</span> <span class="s2">"1.2M"</span><span class="p">,</span> <span class="s2">"console user interface library"</span><span class="p">]],</span>
+    <span class="n">focus_attr</span><span class="o">=</span><span class="s2">"row focus"</span><span class="p">,</span>
+    <span class="n">unfocused_focus_attr</span><span class="o">=</span><span class="s2">"row marked"</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="n">table</span><span class="o">.</span><span class="n">body</span><span class="o">.</span><span class="n">append</span><span class="p">([</span><span class="s2">"tour.py"</span><span class="p">,</span> <span class="s2">"18K"</span><span class="p">,</span> <span class="s2">"the example program"</span><span class="p">])</span>
+</pre></div>
+</div>
+<p>A cell is a widget or text markup.
+Markup becomes a text cell with the <code class="docutils literal notranslate"><span class="pre">align</span></code> and <code class="docutils literal notranslate"><span class="pre">wrap</span></code> of the column.
+A widget keeps its own alignment and wrapping, so pass an aligned widget where that matters.
+A cell has to support <code class="docutils literal notranslate"><span class="pre">'flow'</span></code> or <code class="docutils literal notranslate"><span class="pre">'fixed'</span></code> sizing.
+A cell that supports only <code class="docutils literal notranslate"><span class="pre">'fixed'</span></code> sizing, such as a <a class="reference internal" href="../reference/widget.html#urwid.BigText" title="urwid.BigText"><code class="xref py py-class docutils literal notranslate"><span class="pre">BigText</span></code></a>, is drawn at its own size,
+aligned as the <code class="docutils literal notranslate"><span class="pre">align</span></code> of the column says, and cut to fit a narrower column.
+<a class="reference internal" href="../reference/widget.html#urwid.TableRow.cells" title="urwid.TableRow.cells"><code class="xref py py-attr docutils literal notranslate"><span class="pre">TableRow.cells</span></code></a> and <code class="docutils literal notranslate"><span class="pre">row[i]</span></code> still return the cell itself.
+Only a cell that supports <code class="docutils literal notranslate"><span class="pre">'fixed'</span></code> sizing is measured for a <code class="docutils literal notranslate"><span class="pre">PACK</span></code> column,
+so an <a class="reference internal" href="../reference/widget.html#urwid.Edit" title="urwid.Edit"><code class="xref py py-class docutils literal notranslate"><span class="pre">Edit</span></code></a> column is best given a number or a weight.</p>
+<p><a class="reference internal" href="../reference/widget.html#urwid.Table.body" title="urwid.Table.body"><code class="xref py py-attr docutils literal notranslate"><span class="pre">Table.body</span></code></a> holds the rows.
+A sequence of cells added to it becomes a <a class="reference internal" href="../reference/widget.html#urwid.TableRow" title="urwid.TableRow"><code class="xref py py-class docutils literal notranslate"><span class="pre">TableRow</span></code></a>.
+A row carries a <code class="docutils literal notranslate"><span class="pre">data</span></code> object for the caller, its own <code class="docutils literal notranslate"><span class="pre">attr</span></code> and <code class="docutils literal notranslate"><span class="pre">focus_attr</span></code>, and whether it is selectable.
+Every row is selectable unless built otherwise, so a row of plain text takes the focus.
+A change that does not fit the columns raises <a class="reference internal" href="../reference/exceptions.html#urwid.TableError" title="urwid.TableError"><code class="xref py py-exc docutils literal notranslate"><span class="pre">TableError</span></code></a> and leaves the rows as they were.</p>
+<p>A column’s <code class="docutils literal notranslate"><span class="pre">attr</span></code> maps every cell of that column in the rows.
+It does not map the header label, which takes <code class="docutils literal notranslate"><span class="pre">header_attr</span></code> only,
+nor a footer built from cells, which takes <code class="docutils literal notranslate"><span class="pre">footer_attr</span></code> only,
+and it does not map a span row.
+The row’s map applies over it.
+A dict <code class="docutils literal notranslate"><span class="pre">attr</span></code> or <code class="docutils literal notranslate"><span class="pre">focus_attr</span></code> of the row also maps the column attributes,
+so a dict <code class="docutils literal notranslate"><span class="pre">focus_attr</span></code> gives each column its own focus color.</p>
+<p>When the columns do not fit, the weighted columns shrink to their minimum first,
+then the <code class="docutils literal notranslate"><span class="pre">PACK</span></code> columns shrink towards their <code class="docutils literal notranslate"><span class="pre">min_width</span></code>, and as the last resort a column is hidden.
+A column with a given width never shrinks.
+Neither does a <code class="docutils literal notranslate"><span class="pre">PACK</span></code> column with <code class="docutils literal notranslate"><span class="pre">min_width=urwid.PACK</span></code>,
+which stays as wide as its widest measured cell and its label, so a column of numbers is hidden rather than cut:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">urwid</span><span class="o">.</span><span class="n">TableColumn</span><span class="p">(</span><span class="s2">"Size"</span><span class="p">,</span> <span class="n">align</span><span class="o">=</span><span class="n">urwid</span><span class="o">.</span><span class="n">RIGHT</span><span class="p">,</span> <span class="n">min_width</span><span class="o">=</span><span class="n">urwid</span><span class="o">.</span><span class="n">PACK</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>The column hidden first is the one with the lowest <code class="docutils literal notranslate"><span class="pre">priority</span></code>, and among equal priorities the rightmost one,
+so with every column at the default priority of 0 the rightmost column is hidden first.
+A negative priority hides a column of details before the others:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">urwid</span><span class="o">.</span><span class="n">TableColumn</span><span class="p">(</span><span class="s2">"Size"</span><span class="p">,</span> <span class="n">align</span><span class="o">=</span><span class="n">urwid</span><span class="o">.</span><span class="n">RIGHT</span><span class="p">,</span> <span class="n">priority</span><span class="o">=-</span><span class="mi">1</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>A hidden column stays hidden at that width even when hiding another column later leaves room for it.
+The keyboard skips a hidden column.</p>
+<p>A <code class="docutils literal notranslate"><span class="pre">PACK</span></code> column with <code class="docutils literal notranslate"><span class="pre">max_width</span></code> is never wider than that, even when there is room,
+so one long value does not take the room of the other columns.
+A longer cell or label is cut or wrapped by the column’s <code class="docutils literal notranslate"><span class="pre">wrap</span></code>:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">urwid</span><span class="o">.</span><span class="n">TableColumn</span><span class="p">(</span><span class="s2">"Name"</span><span class="p">,</span> <span class="n">max_width</span><span class="o">=</span><span class="mi">40</span><span class="p">,</span> <span class="n">wrap</span><span class="o">=</span><span class="n">urwid</span><span class="o">.</span><span class="n">ELLIPSIS</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>Where every column carries data the user needs, <code class="docutils literal notranslate"><span class="pre">overflow=&quot;scroll&quot;</span></code> keeps the columns at their natural widths
+and scrolls them sideways instead, with the header, the rows and the footer moving together.
+<kbd class="kbd docutils literal notranslate">left</kbd> and <kbd class="kbd docutils literal notranslate">right</kbd> that a row leaves unhandled scroll by a column,
+and moving the focus to a selectable cell scrolls it into view.
+An edge with columns hidden past it shows a marker on every row, as <a class="reference internal" href="../reference/widget.html#urwid.Tabs" title="urwid.Tabs"><code class="xref py py-class docutils literal notranslate"><span class="pre">Tabs</span></code></a> does for its labels,
+and a click on the marker scrolls a column towards that edge.
+A notch of the horizontal mouse wheel, or of the vertical wheel with <kbd class="kbd docutils literal notranslate">shift</kbd>,
+scrolls by <code class="docutils literal notranslate"><span class="pre">overflow_wheel_step</span></code> columns, one by default.
+Five columns in 11 screen columns, at the start and scrolled by one column:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">Col0</span> <span class="n">Col1</span> <span class="o">&gt;</span>      <span class="o">&lt;</span><span class="n">Col1</span> <span class="n">Col2</span><span class="o">&gt;</span>
+<span class="n">a00</span>  <span class="n">a01</span>  <span class="o">&gt;</span>      <span class="o">&lt;</span><span class="n">a01</span>  <span class="n">a02</span> <span class="o">&gt;</span>
+</pre></div>
+</div>
+<p>The <code class="docutils literal notranslate"><span class="pre">overflow_markers</span></code> argument sets the markers, from <a class="reference internal" href="../reference/widget.html#urwid.widget.constants.OverflowSymbols" title="urwid.widget.constants.OverflowSymbols"><code class="xref py py-class docutils literal notranslate"><span class="pre">Table.Symbols</span></code></a>
+(the same set as <code class="docutils literal notranslate"><span class="pre">Tabs.Symbols</span></code>) or any text:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">table</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">Table</span><span class="p">(</span>
+    <span class="n">columns</span><span class="p">,</span>
+    <span class="n">rows</span><span class="p">,</span>
+    <span class="n">overflow</span><span class="o">=</span><span class="s2">"scroll"</span><span class="p">,</span>
+    <span class="n">overflow_markers</span><span class="o">=</span><span class="p">(</span><span class="n">urwid</span><span class="o">.</span><span class="n">Table</span><span class="o">.</span><span class="n">Symbols</span><span class="o">.</span><span class="n">GUILLEMET_LEFT</span><span class="p">,</span> <span class="n">urwid</span><span class="o">.</span><span class="n">Table</span><span class="o">.</span><span class="n">Symbols</span><span class="o">.</span><span class="n">GUILLEMET_RIGHT</span><span class="p">),</span>
+<span class="p">)</span>
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">overflow_scrollbar=None</span></code> draws a <a class="reference internal" href="../reference/widget.html#urwid.HorizontalScrollBar" title="urwid.HorizontalScrollBar"><code class="xref py py-class docutils literal notranslate"><span class="pre">HorizontalScrollBar</span></code></a> under the columns while they do not fit,
+and <code class="docutils literal notranslate"><span class="pre">overflow_scrollbar=True</span></code> draws it always.
+The overflow markers are not drawn while the bar is.
+The bar takes a row, and only while the table keeps a row of body beside it,
+so a table reduced to its header shows the markers again.
+A drag on the thumb stops at the start of each column, at the last view,
+and at every view width inside a column wider than the view.
+The <a class="reference internal" href="../reference/widget.html#urwid.HorizontalScrollBar" title="urwid.HorizontalScrollBar"><code class="xref py py-class docutils literal notranslate"><span class="pre">HorizontalScrollBar</span></code></a> parameters are passed with an <code class="docutils literal notranslate"><span class="pre">overflow_scrollbar_</span></code> prefix:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span>table = urwid.Table(
+    columns,
+    rows,
+    overflow="scroll",
+    overflow_scrollbar=None,
+    overflow_scrollbar_end_markers=(
+        urwid.HorizontalScrollBar.Symbols.ARROW_TRIANGLE_LEFT,
+        urwid.HorizontalScrollBar.Symbols.ARROW_TRIANGLE_RIGHT,
+    ),
+)
+
+Col0 Col1 C
+a00  a01  a
+a10  a11  a
+◀████     ▶
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">frozen_columns=N</span></code> keeps the first <em>N</em> shown columns, in the order of <a class="reference internal" href="../reference/widget.html#urwid.widget.TableLayout.column_order" title="urwid.widget.TableLayout.column_order"><code class="xref py py-attr docutils literal notranslate"><span class="pre">column_order</span></code></a>,
+in place at the left while the others scroll, such as the name column of a wide table.
+The left marker is drawn after them, and a <a class="reference internal" href="../reference/widget.html#urwid.HorizontalScrollBar" title="urwid.HorizontalScrollBar"><code class="xref py py-class docutils literal notranslate"><span class="pre">HorizontalScrollBar</span></code></a> covers only the columns that scroll.
+At a width where the frozen columns leave no room for the others, every column scrolls.
+With <code class="docutils literal notranslate"><span class="pre">overflow=&quot;hide&quot;</span></code> the option has no effect.
+Five columns in 16 screen columns, with the first one frozen, at the start and scrolled by one column:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">Col0</span> <span class="n">Col1</span> <span class="n">Col2</span> <span class="o">&gt;</span>      <span class="n">Col0</span> <span class="o">&lt;</span><span class="n">Col2</span> <span class="n">Col3</span><span class="o">&gt;</span>
+<span class="n">a00</span>  <span class="n">a01</span>  <span class="n">a02</span>  <span class="o">&gt;</span>      <span class="n">a00</span>  <span class="o">&lt;</span><span class="n">a02</span>  <span class="n">a03</span> <span class="o">&gt;</span>
+</pre></div>
+</div>
+<p>A column is named by its index in the list of columns, or by a <code class="docutils literal notranslate"><span class="pre">key</span></code>.
+A <code class="docutils literal notranslate"><span class="pre">key</span></code> is any hashable value except a number, which would read as an index.
+A column without a <code class="docutils literal notranslate"><span class="pre">key</span></code> is also named by its label in lower case, as long as no other column has the same label.
+<a class="reference internal" href="../reference/widget.html#urwid.widget.TableLayout.column_index" title="urwid.widget.TableLayout.column_index"><code class="xref py py-meth docutils literal notranslate"><span class="pre">column_index()</span></code></a> resolves either form.
+<a class="reference internal" href="../reference/widget.html#urwid.widget.TableLayout.column_order" title="urwid.widget.TableLayout.column_order"><code class="xref py py-attr docutils literal notranslate"><span class="pre">column_order</span></code></a> shows, hides and reorders the columns of a built table.
+It lists the shown columns from left to right, and a column left out of it is hidden,
+so a setting such as “the columns to show, in order” maps onto it directly:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">table</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">Table</span><span class="p">(</span>
+    <span class="p">[</span>
+        <span class="n">urwid</span><span class="o">.</span><span class="n">TableColumn</span><span class="p">(</span><span class="s2">"Name"</span><span class="p">),</span>
+        <span class="n">urwid</span><span class="o">.</span><span class="n">TableColumn</span><span class="p">(</span><span class="s2">"Size"</span><span class="p">,</span> <span class="n">align</span><span class="o">=</span><span class="n">urwid</span><span class="o">.</span><span class="n">RIGHT</span><span class="p">),</span>
+        <span class="n">urwid</span><span class="o">.</span><span class="n">TableColumn</span><span class="p">(</span><span class="s2">"Last change"</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="s2">"mtime"</span><span class="p">),</span>
+    <span class="p">],</span>
+    <span class="n">rows</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="n">table</span><span class="o">.</span><span class="n">layout</span><span class="o">.</span><span class="n">column_order</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"mtime"</span><span class="p">,</span> <span class="s2">"name"</span><span class="p">)</span>  <span class="c1"># Size hidden</span>
+</pre></div>
+</div>
+<p>The order changes only what is drawn and what the keys and the mouse reach.
+The cells of a row, the cell positions, <a class="reference internal" href="../reference/widget.html#urwid.widget.TableLayout.widths" title="urwid.widget.TableLayout.widths"><code class="xref py py-meth docutils literal notranslate"><span class="pre">widths()</span></code></a>,
+<a class="reference internal" href="../reference/widget.html#urwid.Table.sort_column" title="urwid.Table.sort_column"><code class="xref py py-attr docutils literal notranslate"><span class="pre">Table.sort_column</span></code></a>, <a class="reference internal" href="../reference/widget.html#urwid.Table.header_column" title="urwid.Table.header_column"><code class="xref py py-attr docutils literal notranslate"><span class="pre">Table.header_column</span></code></a> and the
+<code class="docutils literal notranslate"><span class="pre">&quot;header</span> <span class="pre">activated&quot;</span></code> signal keep using the index in the list of columns.
+The focused row, the focused cell of each row, the scroll position and the
+sort state are kept, and a hidden column can still be sorted by.
+A row whose focused cell the order hides passes the focus to the nearest
+shown cell by index, a selectable one first, so the keys keep reaching a cell
+the user can see.</p>
+<p>Cells are measured once, when their row is built.
+A text cell that the table made measures itself again when its text changes.
+A widget passed as a cell whose width changes later needs <a class="reference internal" href="../reference/widget.html#urwid.widget.TableLayout.invalidate_widths" title="urwid.widget.TableLayout.invalidate_widths"><code class="xref py py-meth docutils literal notranslate"><span class="pre">invalidate_widths()</span></code></a>.</p>
+<p>A table that only ever grows, such as a log of structured records or a view of metrics, keeps a moving window
+of rows with <code class="docutils literal notranslate"><span class="pre">maxlen</span></code>, as <code class="docutils literal notranslate"><span class="pre">collections.deque</span></code> does.
+Rows added past it remove as many rows at the end of <a class="reference internal" href="../reference/widget.html#urwid.Table.body" title="urwid.Table.body"><code class="xref py py-attr docutils literal notranslate"><span class="pre">Table.body</span></code></a> farther from where they were added:
+an append removes the first rows, and an insert at position 0 removes the last ones.
+<code class="docutils literal notranslate"><span class="pre">body.follow_end</span> <span class="pre">=</span> <span class="pre">True</span></code> keeps the focus on the newest row while the focus is on the last row.
+A <code class="docutils literal notranslate"><span class="pre">PACK</span></code> column normally follows its widest cell, so it narrows when the row holding that cell leaves the window,
+and every column to its right moves.
+<code class="docutils literal notranslate"><span class="pre">keep_widest=True</span></code> keeps each <code class="docutils literal notranslate"><span class="pre">PACK</span></code> column as wide as its widest cell so far,
+until <a class="reference internal" href="../reference/widget.html#urwid.widget.TableLayout.invalidate_widths" title="urwid.widget.TableLayout.invalidate_widths"><code class="xref py py-meth docutils literal notranslate"><span class="pre">invalidate_widths()</span></code></a> measures the rows again.
+With it, <a class="reference internal" href="../reference/widget.html#urwid.widget.TableLayout.widen" title="urwid.widget.TableLayout.widen"><code class="xref py py-meth docutils literal notranslate"><span class="pre">widen()</span></code></a> gives a column a width the application knows without a row,
+such as the longest value its data holds or the digits of the largest number the column shows:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">log</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">Table</span><span class="p">(</span>
+    <span class="p">[</span>
+        <span class="n">urwid</span><span class="o">.</span><span class="n">TableColumn</span><span class="p">(</span><span class="s2">"Time"</span><span class="p">),</span>
+        <span class="n">urwid</span><span class="o">.</span><span class="n">TableColumn</span><span class="p">(</span><span class="s2">"Level"</span><span class="p">),</span>
+        <span class="n">urwid</span><span class="o">.</span><span class="n">TableColumn</span><span class="p">(</span><span class="s2">"Message"</span><span class="p">,</span> <span class="n">width</span><span class="o">=</span><span class="p">(</span><span class="n">urwid</span><span class="o">.</span><span class="n">WEIGHT</span><span class="p">,</span> <span class="mi">1</span><span class="p">)),</span>
+    <span class="p">],</span>
+    <span class="n">maxlen</span><span class="o">=</span><span class="mi">1000</span><span class="p">,</span>
+    <span class="n">keep_widest</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="n">log</span><span class="o">.</span><span class="n">body</span><span class="o">.</span><span class="n">follow_end</span> <span class="o">=</span> <span class="kc">True</span>
+<span class="n">log</span><span class="o">.</span><span class="n">layout</span><span class="o">.</span><span class="n">widen</span><span class="p">({</span><span class="mi">0</span><span class="p">:</span> <span class="mi">8</span><span class="p">,</span> <span class="mi">1</span><span class="p">:</span> <span class="mi">7</span><span class="p">})</span>  <span class="c1"># "12:00:01" and "WARNING"</span>
+<span class="n">log</span><span class="o">.</span><span class="n">body</span><span class="o">.</span><span class="n">append</span><span class="p">([</span><span class="s2">"12:00:01"</span><span class="p">,</span> <span class="s2">"INFO"</span><span class="p">,</span> <span class="s2">"service started"</span><span class="p">])</span>
+</pre></div>
+</div>
+<p>The table sends <code class="docutils literal notranslate"><span class="pre">&quot;focus</span> <span class="pre">changed&quot;</span></code> like the other containers.
+It sends <code class="docutils literal notranslate"><span class="pre">&quot;activate&quot;</span></code> with the focus position when the focused row leaves the <code class="docutils literal notranslate"><span class="pre">activate</span></code> command
+(<kbd class="kbd docutils literal notranslate">enter</kbd> or <kbd class="kbd docutils literal notranslate">space</kbd>) unhandled.
+A handler whose result is true consumes the key.
+Otherwise the key is returned, as <a class="reference internal" href="../reference/widget.html#urwid.Overlay" title="urwid.Overlay"><code class="xref py py-class docutils literal notranslate"><span class="pre">Overlay</span></code></a> does for <code class="docutils literal notranslate"><span class="pre">&quot;menu&quot;</span></code>.
+Every handler runs, whatever the earlier ones returned.
+A mouse click moves the focus and reaches the cell, as in a <a class="reference internal" href="../reference/widget.html#urwid.ListBox" title="urwid.ListBox"><code class="xref py py-class docutils literal notranslate"><span class="pre">ListBox</span></code></a>.
+The table also passes on the <code class="docutils literal notranslate"><span class="pre">&quot;edge</span> <span class="pre">reached&quot;</span></code> signal of its rows (see <a class="reference internal" href="../reference/widget.html#urwid.ListBox" title="urwid.ListBox"><code class="xref py py-class docutils literal notranslate"><span class="pre">ListBox</span></code></a>),
+so a table that loads its rows in batches adds the next batch when the signal is sent with <code class="docutils literal notranslate"><span class="pre">&quot;bottom&quot;</span></code>.
+In a sortable table, <kbd class="kbd docutils literal notranslate">up</kbd> at the first row sends <code class="docutils literal notranslate"><span class="pre">&quot;top&quot;</span></code> before the header takes the focus.
+A <code class="docutils literal notranslate"><span class="pre">row_attr(index,</span> <span class="pre">data)</span></code> callable colors rows by their position or their data, for example in stripes.
+It runs each time a row is drawn.
+A row is drawn again when the rows change, but not when its data changes,
+so call <a class="reference internal" href="../reference/widget.html#urwid.TableRow.invalidate" title="urwid.TableRow.invalidate"><code class="xref py py-meth docutils literal notranslate"><span class="pre">TableRow.invalidate()</span></code></a> after changing the <code class="docutils literal notranslate"><span class="pre">data</span></code> of the row.
+The <code class="docutils literal notranslate"><span class="pre">unfocused_focus_attr</span></code> map is applied over the row’s own map,
+so its keys are the attributes the row’s map produces.</p>
+<p><code class="docutils literal notranslate"><span class="pre">footer=</span></code> takes the cells of a row drawn below the rows, such as totals.
+<a class="reference internal" href="../reference/widget.html#urwid.Table.footer" title="urwid.Table.footer"><code class="xref py py-attr docutils literal notranslate"><span class="pre">Table.footer</span></code></a> can be set later to cells, to a <a class="reference internal" href="../reference/widget.html#urwid.TableRow" title="urwid.TableRow"><code class="xref py py-class docutils literal notranslate"><span class="pre">TableRow</span></code></a> of <a class="reference internal" href="../reference/widget.html#urwid.Table.layout" title="urwid.Table.layout"><code class="xref py py-attr docutils literal notranslate"><span class="pre">Table.layout</span></code></a> with its own maps
+(a span row for a one-line summary), or to <code class="docutils literal notranslate"><span class="pre">None</span></code>.
+The footer shares the column widths and never takes the focus or a mouse click.
+Neither does the header, unless the table is sortable.</p>
+<p>A box size that does not fit the whole table can drop the header or the footer.
+<code class="docutils literal notranslate"><span class="pre">header_drop=N</span></code> drops the header while keeping it would leave the body fewer than <code class="docutils literal notranslate"><span class="pre">N</span></code> rows,
+and <code class="docutils literal notranslate"><span class="pre">footer_drop</span></code> does the same for the footer.
+The part with the larger threshold is dropped first, so the two numbers also set which part matters more.
+With equal thresholds the footer is dropped first.
+Nothing is dropped while all the rows fit, and a flow size shows both parts.</p>
+<p>In a flow size, <code class="docutils literal notranslate"><span class="pre">max_rows</span></code> limits the rows shown, and <code class="docutils literal notranslate"><span class="pre">Table.pack(())</span></code>
+gives the natural width, so a table can size a dialog by itself.</p>
+<p><a class="reference internal" href="../reference/widget.html#urwid.Table.set_focus" title="urwid.Table.set_focus"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Table.set_focus()</span></code></a> takes <code class="docutils literal notranslate"><span class="pre">coming_from=</span></code> as <a class="reference internal" href="../reference/widget.html#urwid.ListBox.set_focus" title="urwid.ListBox.set_focus"><code class="xref py py-meth docutils literal notranslate"><span class="pre">ListBox.set_focus()</span></code></a> does,
+so a jump scrolls as if the focus arrived from that edge.
+<code class="docutils literal notranslate"><span class="pre">wheel=&quot;view&quot;</span></code> makes the mouse wheel scroll the rows instead of moving the focus, as for a <a class="reference internal" href="../reference/widget.html#urwid.ListBox" title="urwid.ListBox"><code class="xref py py-class docutils literal notranslate"><span class="pre">ListBox</span></code></a>.
+See <a class="reference internal" href="listbox.html#listbox-focus-scrolling"><span class="std std-ref">ListBox Focus and Scrolling</span></a>.</p>
+<p><code class="docutils literal notranslate"><span class="pre">scrollbar=True</span></code> draws a <a class="reference internal" href="../reference/widget.html#urwid.ScrollBar" title="urwid.ScrollBar"><code class="xref py py-class docutils literal notranslate"><span class="pre">ScrollBar</span></code></a> beside the rows, and
+<code class="docutils literal notranslate"><span class="pre">scrollbar=None</span></code> draws it only when the rows do not fit.
+The <a class="reference internal" href="../reference/widget.html#urwid.ScrollBar" title="urwid.ScrollBar"><code class="xref py py-class docutils literal notranslate"><span class="pre">ScrollBar</span></code></a> parameters for its look, its side and its mouse
+handling are passed with a <code class="docutils literal notranslate"><span class="pre">scrollbar_</span></code> prefix, such as
+<code class="docutils literal notranslate"><span class="pre">scrollbar_thumb_char</span></code>, <code class="docutils literal notranslate"><span class="pre">scrollbar_end_markers</span></code>, <code class="docutils literal notranslate"><span class="pre">scrollbar_side</span></code> and
+<code class="docutils literal notranslate"><span class="pre">scrollbar_attr</span></code>, so a table’s scrollbar can look like the other scrollbars
+of an application.</p>
+<p><a class="reference internal" href="../reference/widget.html#urwid.Table.sort" title="urwid.Table.sort"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Table.sort()</span></code></a> reorders the rows by the text of a column, given by its index or its key,
+or by a <code class="docutils literal notranslate"><span class="pre">key</span></code> that receives each <a class="reference internal" href="../reference/widget.html#urwid.TableRow" title="urwid.TableRow"><code class="xref py py-class docutils literal notranslate"><span class="pre">TableRow</span></code></a>, and it keeps the focus on the same row.
+<a class="reference internal" href="../reference/widget.html#urwid.Table.sort_column" title="urwid.Table.sort_column"><code class="xref py py-attr docutils literal notranslate"><span class="pre">Table.sort_column</span></code></a> and <a class="reference internal" href="../reference/widget.html#urwid.Table.sort_reverse" title="urwid.Table.sort_reverse"><code class="xref py py-attr docutils literal notranslate"><span class="pre">Table.sort_reverse</span></code></a> record the last sort.
+A table built with <code class="docutils literal notranslate"><span class="pre">sortable=True</span></code> also offers its header for sorting:</p>
+<ul>
+<li><p>A click on a column label, or <kbd class="kbd docutils literal notranslate">enter</kbd> on the focused label, sends <code class="docutils literal notranslate"><span class="pre">&quot;header</span> <span class="pre">activated&quot;</span></code> with the column index.
+The table does not sort by itself.
+The handler calls <a class="reference internal" href="../reference/widget.html#urwid.Table.sort" title="urwid.Table.sort"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Table.sort()</span></code></a>, and toggles the direction with:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">table</span><span class="o">.</span><span class="n">sort</span><span class="p">(</span><span class="n">column</span><span class="p">,</span> <span class="n">reverse</span><span class="o">=</span><span class="n">table</span><span class="o">.</span><span class="n">sort_column</span> <span class="o">==</span> <span class="n">column</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">table</span><span class="o">.</span><span class="n">sort_reverse</span><span class="p">)</span>
+</pre></div>
+</div>
+</li>
+<li><p><kbd class="kbd docutils literal notranslate">up</kbd> at the first row focuses the header, <kbd class="kbd docutils literal notranslate">left</kbd> and <kbd class="kbd docutils literal notranslate">right</kbd> move over the labels,
+and <kbd class="kbd docutils literal notranslate">down</kbd> goes back to the rows.
+<a class="reference internal" href="../reference/widget.html#urwid.Table.header_column" title="urwid.Table.header_column"><code class="xref py py-attr docutils literal notranslate"><span class="pre">Table.header_column</span></code></a> reads and sets the focused label.
+The table remembers that label for the next <kbd class="kbd docutils literal notranslate">up</kbd>.
+<a class="reference internal" href="../reference/widget.html#urwid.Table.forget_header_column" title="urwid.Table.forget_header_column"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Table.forget_header_column()</span></code></a> starts over at the first visible label.
+<code class="docutils literal notranslate"><span class="pre">header_focus_attr</span></code> marks the focused label while the table is in focus.</p></li>
+<li><p>The label of the sorted column carries a mark, <code class="docutils literal notranslate"><span class="pre">&quot;</span> <span class="pre">^&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">&quot;</span> <span class="pre">v&quot;</span></code> by default.
+<code class="docutils literal notranslate"><span class="pre">sort_marks=</span></code> changes the two marks, and <code class="docutils literal notranslate"><span class="pre">None</span></code> draws none.
+In a column too narrow for both, such as one with <code class="docutils literal notranslate"><span class="pre">max_width</span></code>, the label is cut or wrapped and the mark stays.
+An application that sorts its own data before building the rows shows the mark with
+<a class="reference internal" href="../reference/widget.html#urwid.Table.mark_sorted" title="urwid.Table.mark_sorted"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Table.mark_sorted()</span></code></a>, which records the column and the direction without moving a row.</p></li>
+</ul>
+<p>A table built without <code class="docutils literal notranslate"><span class="pre">sortable=True</span></code> keeps its header out of the focus and
+returns <kbd class="kbd docutils literal notranslate">up</kbd> at the first row to its parent, as other lists do.</p>
+<p><a class="reference internal" href="../reference/widget.html#urwid.widget.TableLayout" title="urwid.widget.TableLayout"><code class="xref py py-class docutils literal notranslate"><span class="pre">urwid.widget.TableLayout</span></code></a>, the part that shares the widths, also
+works without a table: rows built with <a class="reference internal" href="../reference/widget.html#urwid.widget.TableLayout.row" title="urwid.widget.TableLayout.row"><code class="xref py py-meth docutils literal notranslate"><span class="pre">row()</span></code></a> line up in a
+<a class="reference internal" href="../reference/widget.html#urwid.Pile" title="urwid.Pile"><code class="xref py py-class docutils literal notranslate"><span class="pre">Pile</span></code></a> or a <a class="reference internal" href="../reference/widget.html#urwid.ListBox" title="urwid.ListBox"><code class="xref py py-class docutils literal notranslate"><span class="pre">ListBox</span></code></a> of their own, such as the label and value
+columns of a form.</p>
+<section id="rows-from-a-list-walker">
+<span id="table-walker"></span><h3>Rows from a List Walker<a class="headerlink" href="#rows-from-a-list-walker" title="Link to this heading">¶</a></h3>
+<p><code class="docutils literal notranslate"><span class="pre">Table(layout,</span> <span class="pre">body=walker)</span></code> shows the rows a list walker gives, in place of the rows the table keeps itself.
+It is the form for data that changes as a whole, such as a view refreshed by a timer,
+and for data too long to build a row per record.
+The walker returns a <a class="reference internal" href="../reference/widget.html#urwid.TableRow" title="urwid.TableRow"><code class="xref py py-class docutils literal notranslate"><span class="pre">TableRow</span></code></a> of the table’s layout for each position.
+A <a class="reference internal" href="../reference/list_walkers.html#urwid.RecordListWalker" title="urwid.RecordListWalker"><code class="xref py py-class docutils literal notranslate"><span class="pre">RecordListWalker</span></code></a> builds the row of a record only when the table shows it, see <a class="reference internal" href="listbox.html#record-list-walker"><span class="std std-ref">Records with a Key</span></a>.
+The rows are built before the table exists, so the <a class="reference internal" href="../reference/widget.html#urwid.widget.TableLayout" title="urwid.widget.TableLayout"><code class="xref py py-class docutils literal notranslate"><span class="pre">TableLayout</span></code></a> is made first
+and passed as the columns; its <code class="docutils literal notranslate"><span class="pre">dividechars</span></code> and <code class="docutils literal notranslate"><span class="pre">keep_widest</span></code> are then given to the layout, not to the table:</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">urwid.widget</span><span class="w"> </span><span class="kn">import</span> <span class="n">TableLayout</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">layout</span> <span class="o">=</span> <span class="n">TableLayout</span><span class="p">(</span>
+<span class="gp">... </span>    <span class="p">[</span><span class="n">urwid</span><span class="o">.</span><span class="n">TableColumn</span><span class="p">(</span><span class="s2">"Name"</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="s2">"name"</span><span class="p">),</span> <span class="n">urwid</span><span class="o">.</span><span class="n">TableColumn</span><span class="p">(</span><span class="s2">"Price"</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="s2">"price"</span><span class="p">)],</span>
+<span class="gp">... </span>    <span class="n">keep_widest</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+<span class="gp">... </span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">fruit</span> <span class="o">=</span> <span class="p">[{</span><span class="s2">"name"</span><span class="p">:</span> <span class="s2">"pear"</span><span class="p">,</span> <span class="s2">"price"</span><span class="p">:</span> <span class="mi">4</span><span class="p">},</span> <span class="p">{</span><span class="s2">"name"</span><span class="p">:</span> <span class="s2">"apple"</span><span class="p">,</span> <span class="s2">"price"</span><span class="p">:</span> <span class="mi">3</span><span class="p">}]</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">walker</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">RecordListWalker</span><span class="p">(</span>
+<span class="gp">... </span>    <span class="n">fruit</span><span class="p">,</span>
+<span class="gp">... </span>    <span class="k">lambda</span> <span class="n">item</span><span class="p">:</span> <span class="n">layout</span><span class="o">.</span><span class="n">row</span><span class="p">([</span><span class="n">item</span><span class="p">[</span><span class="s2">"name"</span><span class="p">],</span> <span class="nb">str</span><span class="p">(</span><span class="n">item</span><span class="p">[</span><span class="s2">"price"</span><span class="p">])],</span> <span class="n">data</span><span class="o">=</span><span class="n">item</span><span class="p">),</span>
+<span class="gp">... </span>    <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">item</span><span class="p">:</span> <span class="n">item</span><span class="p">[</span><span class="s2">"name"</span><span class="p">],</span>
+<span class="gp">... </span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">table</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">Table</span><span class="p">(</span><span class="n">layout</span><span class="p">,</span> <span class="n">body</span><span class="o">=</span><span class="n">walker</span><span class="p">,</span> <span class="n">sortable</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">walker</span><span class="o">.</span><span class="n">sort</span><span class="p">(</span><span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">item</span><span class="p">:</span> <span class="n">item</span><span class="p">[</span><span class="s2">"name"</span><span class="p">])</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">table</span><span class="o">.</span><span class="n">mark_sorted</span><span class="p">(</span><span class="s2">"name"</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="p">[</span><span class="n">line</span><span class="o">.</span><span class="n">decode</span><span class="p">()</span> <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">table</span><span class="o">.</span><span class="n">render</span><span class="p">((</span><span class="mi">14</span><span class="p">,))</span><span class="o">.</span><span class="n">text</span><span class="p">]</span>
+<span class="go">['Name ^ Price  ', 'apple  3      ', 'pear   4      ']</span>
+</pre></div>
+</div>
+<p>What changes with a walker:</p>
+<ul class="simple">
+<li><p>The application keeps its walker and changes the rows through it.
+<a class="reference internal" href="../reference/widget.html#urwid.Table.body" title="urwid.Table.body"><code class="xref py py-attr docutils literal notranslate"><span class="pre">Table.body</span></code></a> and <a class="reference internal" href="../reference/widget.html#urwid.Table.sort" title="urwid.Table.sort"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Table.sort()</span></code></a> raise <a class="reference internal" href="../reference/exceptions.html#urwid.TableError" title="urwid.TableError"><code class="xref py py-exc docutils literal notranslate"><span class="pre">TableError</span></code></a>.
+A header handler sorts the walker and calls <a class="reference internal" href="../reference/widget.html#urwid.Table.mark_sorted" title="urwid.Table.mark_sorted"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Table.mark_sorted()</span></code></a> to draw the mark.</p></li>
+<li><p><a class="reference internal" href="../reference/widget.html#urwid.Table.focus_position" title="urwid.Table.focus_position"><code class="xref py py-attr docutils literal notranslate"><span class="pre">Table.focus_position</span></code></a>, the positions of <code class="docutils literal notranslate"><span class="pre">&quot;focus</span> <span class="pre">changed&quot;</span></code> and <code class="docutils literal notranslate"><span class="pre">&quot;activate&quot;</span></code>,
+<a class="reference internal" href="../reference/widget.html#urwid.TableRow.index" title="urwid.TableRow.index"><code class="xref py py-attr docutils literal notranslate"><span class="pre">TableRow.index</span></code></a> and the index given to <code class="docutils literal notranslate"><span class="pre">row_attr</span></code> are the walker’s positions.
+With a <a class="reference internal" href="../reference/list_walkers.html#urwid.RecordListWalker" title="urwid.RecordListWalker"><code class="xref py py-class docutils literal notranslate"><span class="pre">RecordListWalker</span></code></a> they are indexes of its records, and the focus by key is its <code class="docutils literal notranslate"><span class="pre">focus_key</span></code>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">&quot;focus</span> <span class="pre">changed&quot;</span></code> is sent when the walker’s focus position differs after the walker’s <code class="docutils literal notranslate"><span class="pre">&quot;modified&quot;</span></code>,
+or after a key or a mouse event the table took.
+So replacing the records keeps the focus on its record and reports its new position.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">keep_widest</span></code> is on by default, since a <code class="docutils literal notranslate"><span class="pre">PACK</span></code> column is measured only from the rows built so far.
+Without it the columns change width while the rows scroll.
+A width known from the data is declared with <a class="reference internal" href="../reference/widget.html#urwid.widget.TableLayout.widen" title="urwid.widget.TableLayout.widen"><code class="xref py py-meth docutils literal notranslate"><span class="pre">widen()</span></code></a>,
+which costs one pass over the values instead of a row per record.</p></li>
+<li><p>A widget that is not a row of the layout raises <a class="reference internal" href="../reference/exceptions.html#urwid.TableError" title="urwid.TableError"><code class="xref py py-exc docutils literal notranslate"><span class="pre">TableError</span></code></a> when the table first asks for it.</p></li>
+<li><p>The scroll bar needs a walker with <code class="docutils literal notranslate"><span class="pre">__len__</span></code> or <code class="docutils literal notranslate"><span class="pre">__length_hint__</span></code>,
+and <kbd class="kbd docutils literal notranslate">home</kbd> and <kbd class="kbd docutils literal notranslate">end</kbd> need its <code class="docutils literal notranslate"><span class="pre">positions()</span></code>, as in a <a class="reference internal" href="../reference/widget.html#urwid.ListBox" title="urwid.ListBox"><code class="xref py py-class docutils literal notranslate"><span class="pre">ListBox</span></code></a>.
+A <code class="docutils literal notranslate"><span class="pre">scrollbar</span></code> other than <code class="docutils literal notranslate"><span class="pre">False</span></code> over a walker without a length raises <a class="reference internal" href="../reference/exceptions.html#urwid.TableError" title="urwid.TableError"><code class="xref py py-exc docutils literal notranslate"><span class="pre">TableError</span></code></a>.</p></li>
+<li><p>A flow size shows every row, so it asks the walker for every row.
+Give <code class="docutils literal notranslate"><span class="pre">max_rows</span></code>, or a box size, for long data.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">maxlen</span></code> is the walker’s: a <a class="reference internal" href="../reference/list_walkers.html#urwid.RecordListWalker" title="urwid.RecordListWalker"><code class="xref py py-class docutils literal notranslate"><span class="pre">RecordListWalker</span></code></a> takes it, and <a class="reference internal" href="../reference/widget.html#urwid.Table.maxlen" title="urwid.Table.maxlen"><code class="xref py py-attr docutils literal notranslate"><span class="pre">Table.maxlen</span></code></a> is <code class="docutils literal notranslate"><span class="pre">None</span></code>.</p></li>
+</ul>
+<p>A live table refreshed by a timer replaces the records on each poll.
+The new records are new objects, and the focus stays on the record with the same key:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">layout</span> <span class="o">=</span> <span class="n">TableLayout</span><span class="p">(</span>
+    <span class="p">[</span>
+        <span class="n">urwid</span><span class="o">.</span><span class="n">TableColumn</span><span class="p">(</span><span class="s2">"PID"</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="s2">"pid"</span><span class="p">,</span> <span class="n">align</span><span class="o">=</span><span class="n">urwid</span><span class="o">.</span><span class="n">RIGHT</span><span class="p">),</span>
+        <span class="n">urwid</span><span class="o">.</span><span class="n">TableColumn</span><span class="p">(</span><span class="s2">"Command"</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="s2">"command"</span><span class="p">,</span> <span class="n">width</span><span class="o">=</span><span class="p">(</span><span class="n">urwid</span><span class="o">.</span><span class="n">WEIGHT</span><span class="p">,</span> <span class="mi">1</span><span class="p">)),</span>
+        <span class="n">urwid</span><span class="o">.</span><span class="n">TableColumn</span><span class="p">(</span><span class="s2">"CPU"</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="s2">"cpu"</span><span class="p">,</span> <span class="n">align</span><span class="o">=</span><span class="n">urwid</span><span class="o">.</span><span class="n">RIGHT</span><span class="p">),</span>
+    <span class="p">],</span>
+    <span class="n">keep_widest</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="n">layout</span><span class="o">.</span><span class="n">widen</span><span class="p">({</span><span class="s2">"pid"</span><span class="p">:</span> <span class="mi">7</span><span class="p">,</span> <span class="s2">"cpu"</span><span class="p">:</span> <span class="mi">6</span><span class="p">})</span>
+<span class="n">processes</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">RecordListWalker</span><span class="p">(</span>
+    <span class="p">(),</span>
+    <span class="k">lambda</span> <span class="n">process</span><span class="p">:</span> <span class="n">layout</span><span class="o">.</span><span class="n">row</span><span class="p">([</span><span class="nb">str</span><span class="p">(</span><span class="n">process</span><span class="o">.</span><span class="n">pid</span><span class="p">),</span> <span class="n">process</span><span class="o">.</span><span class="n">command</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">process</span><span class="o">.</span><span class="n">cpu</span><span class="si">:</span><span class="s2">.1f</span><span class="si">}</span><span class="s2">%"</span><span class="p">],</span> <span class="n">data</span><span class="o">=</span><span class="n">process</span><span class="p">),</span>
+    <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">process</span><span class="p">:</span> <span class="n">process</span><span class="o">.</span><span class="n">pid</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="n">table</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">Table</span><span class="p">(</span><span class="n">layout</span><span class="p">,</span> <span class="n">body</span><span class="o">=</span><span class="n">processes</span><span class="p">,</span> <span class="n">sortable</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">scrollbar</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">poll</span><span class="p">(</span><span class="n">loop</span><span class="p">,</span> <span class="n">_data</span><span class="p">):</span>
+    <span class="n">processes</span><span class="o">.</span><span class="n">records</span><span class="p">[:]</span> <span class="o">=</span> <span class="n">read_processes</span><span class="p">()</span>
+    <span class="n">processes</span><span class="o">.</span><span class="n">sort</span><span class="p">(</span><span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">process</span><span class="p">:</span> <span class="n">process</span><span class="o">.</span><span class="n">cpu</span><span class="p">,</span> <span class="n">reverse</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <span class="n">table</span><span class="o">.</span><span class="n">mark_sorted</span><span class="p">(</span><span class="s2">"cpu"</span><span class="p">,</span> <span class="n">reverse</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <span class="n">loop</span><span class="o">.</span><span class="n">set_alarm_in</span><span class="p">(</span><span class="mf">1.5</span><span class="p">,</span> <span class="n">poll</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>A row is a view of its record that the walker may drop and build again,
+so what the user changes in a row is kept by key, outside the row.
+A check list keeps the checked keys in a set, and the factory draws each check box from it:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">checked</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">toggle</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="n">checked</span><span class="o">.</span><span class="n">symmetric_difference_update</span><span class="p">({</span><span class="n">name</span><span class="p">})</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">row</span><span class="p">(</span><span class="n">package</span><span class="p">:</span> <span class="n">Package</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">urwid</span><span class="o">.</span><span class="n">TableRow</span><span class="p">:</span>
+    <span class="n">box</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">CheckBox</span><span class="p">(</span><span class="n">package</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="n">state</span><span class="o">=</span><span class="n">package</span><span class="o">.</span><span class="n">name</span> <span class="ow">in</span> <span class="n">checked</span><span class="p">)</span>
+    <span class="n">urwid</span><span class="o">.</span><span class="n">connect_signal</span><span class="p">(</span><span class="n">box</span><span class="p">,</span> <span class="s2">"postchange"</span><span class="p">,</span> <span class="k">lambda</span> <span class="n">_box</span><span class="p">,</span> <span class="n">_old</span><span class="p">:</span> <span class="n">toggle</span><span class="p">(</span><span class="n">package</span><span class="o">.</span><span class="n">name</span><span class="p">))</span>
+    <span class="k">return</span> <span class="n">layout</span><span class="o">.</span><span class="n">row</span><span class="p">([</span><span class="n">box</span><span class="p">,</span> <span class="n">package</span><span class="o">.</span><span class="n">version</span><span class="p">],</span> <span class="n">data</span><span class="o">=</span><span class="n">package</span><span class="p">,</span> <span class="n">selectable</span><span class="o">=</span><span class="ow">not</span> <span class="n">package</span><span class="o">.</span><span class="n">locked</span><span class="p">)</span>
+
+<span class="n">packages</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">RecordListWalker</span><span class="p">(</span><span class="n">all_packages</span><span class="p">,</span> <span class="n">row</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">package</span><span class="p">:</span> <span class="n">package</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+<span class="n">table</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">Table</span><span class="p">(</span><span class="n">layout</span><span class="p">,</span> <span class="n">body</span><span class="o">=</span><span class="n">packages</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>When a record changes in place, <code class="docutils literal notranslate"><span class="pre">packages.refresh(name)</span></code> draws its row again.</p>
+</section>
+</section>
+<section id="tabs-widgets">
+<h2>Tabs Widgets<a class="headerlink" href="#tabs-widgets" title="Link to this heading">¶</a></h2>
+<p><a class="reference internal" href="../reference/widget.html#urwid.Tabs" title="urwid.Tabs"><code class="xref py py-class docutils literal notranslate"><span class="pre">Tabs</span></code></a> shows a row of tab labels over the body of the selected tab.
+It is built from <code class="docutils literal notranslate"><span class="pre">(label,</span> <span class="pre">body)</span></code> pairs, and the label is text markup or a
+widget:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">tabs</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">Tabs</span><span class="p">(</span>
+    <span class="p">[</span>
+        <span class="p">(</span><span class="s2">"Log"</span><span class="p">,</span> <span class="n">urwid</span><span class="o">.</span><span class="n">Text</span><span class="p">(</span><span class="s2">"12:00 started"</span><span class="p">)),</span>
+        <span class="p">(</span><span class="s2">"Settings"</span><span class="p">,</span> <span class="n">urwid</span><span class="o">.</span><span class="n">Edit</span><span class="p">(</span><span class="s2">"Name: "</span><span class="p">,</span> <span class="s2">"demo"</span><span class="p">)),</span>
+        <span class="p">(</span><span class="s2">"Help"</span><span class="p">,</span> <span class="n">urwid</span><span class="o">.</span><span class="n">Text</span><span class="p">(</span><span class="s2">"F1 for help"</span><span class="p">)),</span>
+    <span class="p">],</span>
+    <span class="n">selected</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
+    <span class="n">selected_map</span><span class="o">=</span><span class="s2">"tab selected"</span><span class="p">,</span>
+<span class="p">)</span>
+</pre></div>
+</div>
+<p>which renders 24 columns wide as:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">Log</span> <span class="n">Settings</span> <span class="n">Help</span>
+<span class="n">Name</span><span class="p">:</span> <span class="n">demo</span>
+</pre></div>
+</div>
+<p>The selected tab is the focus of the container.
+<code class="docutils literal notranslate"><span class="pre">focus_position</span></code> is its index, and <code class="docutils literal notranslate"><span class="pre">focus</span></code> is its body.
+Keys go to the body, and a mouse click on a label selects its tab.
+The <code class="docutils literal notranslate"><span class="pre">'next</span> <span class="pre">tab'</span></code> and <code class="docutils literal notranslate"><span class="pre">'previous</span> <span class="pre">tab'</span></code> commands select the neighboring tab and wrap around at the ends.
+No key is mapped to them by default, since <kbd class="kbd docutils literal notranslate">tab</kbd> already moves the focus between widgets in many applications.
+Bind them to the keys the application uses:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">urwid.command_map</span><span class="w"> </span><span class="kn">import</span> <span class="n">Command</span>
+
+<span class="n">urwid</span><span class="o">.</span><span class="n">command_map</span><span class="o">.</span><span class="n">bind</span><span class="p">(</span><span class="n">Command</span><span class="o">.</span><span class="n">NEXT_TAB</span><span class="p">,</span> <span class="s2">"meta right"</span><span class="p">)</span>
+<span class="n">urwid</span><span class="o">.</span><span class="n">command_map</span><span class="o">.</span><span class="n">bind</span><span class="p">(</span><span class="n">Command</span><span class="o">.</span><span class="n">PREVIOUS_TAB</span><span class="p">,</span> <span class="s2">"meta left"</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>With two or more tabs the widget is selectable, so a parent container passes
+it these commands even when no body takes keys.</p>
+<p>With <code class="docutils literal notranslate"><span class="pre">bar_selectable=True</span></code> the label row can take the keyboard focus.
+<kbd class="kbd docutils literal notranslate">up</kbd> that the body leaves unhandled moves the focus to the bar,
+<kbd class="kbd docutils literal notranslate">left</kbd> and <kbd class="kbd docutils literal notranslate">right</kbd> move a bar cursor there, <kbd class="kbd docutils literal notranslate">enter</kbd> selects the tab under it,
+and <kbd class="kbd docutils literal notranslate">down</kbd> returns to the body.
+With a single tab there is nothing to switch to, so the bar never takes the focus,
+and the tab commands are returned to the widgets above.
+<code class="docutils literal notranslate"><span class="pre">bar_position=&quot;bottom&quot;</span></code> draws the bar under the body, and <kbd class="kbd docutils literal notranslate">up</kbd> and <kbd class="kbd docutils literal notranslate">down</kbd> swap their roles.
+When the labels do not fit, the bar centers the selected label,
+or the label under the bar cursor while the bar has the focus.
+An edge with labels hidden past it shows <code class="docutils literal notranslate"><span class="pre">&lt;</span></code> or <code class="docutils literal notranslate"><span class="pre">&gt;</span></code>, and a click on it selects the nearest hidden tab on that side.
+With five tabs in 12 columns, the first and then the third selected:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">one</span> <span class="n">two</span> <span class="n">thr</span><span class="o">&gt;</span>
+<span class="o">&lt;</span><span class="n">wo</span> <span class="n">three</span> <span class="n">f</span><span class="o">&gt;</span>
+</pre></div>
+</div>
+<p>The <code class="docutils literal notranslate"><span class="pre">overflow_markers</span></code> argument sets the markers, from
+<a class="reference internal" href="../reference/widget.html#urwid.widget.constants.OverflowSymbols" title="urwid.widget.constants.OverflowSymbols"><code class="xref py py-class docutils literal notranslate"><span class="pre">Tabs.Symbols</span></code></a> or any text:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">tabs</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">Tabs</span><span class="p">(</span>
+    <span class="n">pages</span><span class="p">,</span>
+    <span class="n">overflow_markers</span><span class="o">=</span><span class="p">(</span><span class="n">urwid</span><span class="o">.</span><span class="n">Tabs</span><span class="o">.</span><span class="n">Symbols</span><span class="o">.</span><span class="n">ARROW_TRIANGLE_LEFT</span><span class="p">,</span> <span class="n">urwid</span><span class="o">.</span><span class="n">Tabs</span><span class="o">.</span><span class="n">Symbols</span><span class="o">.</span><span class="n">ARROW_TRIANGLE_RIGHT</span><span class="p">),</span>
+<span class="p">)</span>
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">None</span></code> draws no markers, and an empty string leaves that edge without one.</p>
+<p><code class="docutils literal notranslate"><span class="pre">attr_map</span></code> applies to every label, <code class="docutils literal notranslate"><span class="pre">selected_map</span></code> to the selected one and
+<code class="docutils literal notranslate"><span class="pre">focus_map</span></code> to the label under the bar cursor.</p>
+<p>Labels on a colored background read as a row of buttons.
+The <code class="docutils literal notranslate"><span class="pre">underline</span></code> argument instead draws a line row between the labels and the body.
+The line uses its first glyph across the width,
+and its second glyph along the selected label, which joins that label to its body.
+The line takes <code class="docutils literal notranslate"><span class="pre">attr_map</span></code>, and its part along the selected label takes <code class="docutils literal notranslate"><span class="pre">selected_map</span></code>,
+so a palette can leave the labels without a background:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">tabs</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">Tabs</span><span class="p">(</span>
+    <span class="n">pages</span><span class="p">,</span>
+    <span class="n">underline</span><span class="o">=</span><span class="p">(</span><span class="n">urwid</span><span class="o">.</span><span class="n">Tabs</span><span class="o">.</span><span class="n">Symbols</span><span class="o">.</span><span class="n">LINE_LIGHT</span><span class="p">,</span> <span class="n">urwid</span><span class="o">.</span><span class="n">Tabs</span><span class="o">.</span><span class="n">Symbols</span><span class="o">.</span><span class="n">LINE_HEAVY</span><span class="p">),</span>
+    <span class="n">attr_map</span><span class="o">=</span><span class="s2">"tab"</span><span class="p">,</span>
+    <span class="n">selected_map</span><span class="o">=</span><span class="s2">"tab selected"</span><span class="p">,</span>
+<span class="p">)</span>
+</pre></div>
+</div>
+<p>which renders the second of three tabs 17 columns wide as:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span>Log Settings Help
+────━━━━━━━━─────
+Name: demo
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">LINE_ASCII</span></code> and <code class="docutils literal notranslate"><span class="pre">LINE_ASCII_DOUBLE</span></code> are also drawn on terminals without UTF-8.
+<code class="docutils literal notranslate"><span class="pre">bar_position=&quot;bottom&quot;</span></code> puts the line above the labels.
+A click on the line acts as a click on the label row next to it, including on an overflow marker.</p>
+<p><a class="reference internal" href="../reference/widget.html#urwid.Tabs.contents" title="urwid.Tabs.contents"><code class="xref py py-attr docutils literal notranslate"><span class="pre">Tabs.contents</span></code></a> holds <code class="docutils literal notranslate"><span class="pre">(body,</span> <span class="pre">label)</span></code> pairs, body first as in the other containers.
+<a class="reference internal" href="../reference/widget.html#urwid.Tabs.options" title="urwid.Tabs.options"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Tabs.options()</span></code></a> turns markup into a label widget:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">tabs</span><span class="o">.</span><span class="n">contents</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">urwid</span><span class="o">.</span><span class="n">Text</span><span class="p">(</span><span class="s2">"new body"</span><span class="p">),</span> <span class="n">urwid</span><span class="o">.</span><span class="n">Tabs</span><span class="o">.</span><span class="n">options</span><span class="p">(</span><span class="s2">"New"</span><span class="p">)))</span>
+<span class="k">del</span> <span class="n">tabs</span><span class="o">.</span><span class="n">contents</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+</pre></div>
+</div>
+<p>Removing the selected tab selects the next one, or the previous one when it was the last.
+The <code class="docutils literal notranslate"><span class="pre">&quot;focus</span> <span class="pre">changed&quot;</span></code> signal reports the index (see <a class="reference internal" href="#focus-changed-signal"><span class="std std-ref">Reacting to Focus Changes</span></a>),
+so an application that shows the selected tab somewhere else also updates that display after its own changes of
+<code class="docutils literal notranslate"><span class="pre">contents</span></code>.
+<code class="docutils literal notranslate"><span class="pre">examples/calc.py</span></code> uses the signal to move the number shown to the calculator of the selected tab.</p>
+</section>
+<section id="collapsible-widgets">
+<h2>Collapsible Widgets<a class="headerlink" href="#collapsible-widgets" title="Link to this heading">¶</a></h2>
+<p><a class="reference internal" href="../reference/widget.html#urwid.Collapsible" title="urwid.Collapsible"><code class="xref py py-class docutils literal notranslate"><span class="pre">Collapsible</span></code></a> shows a title row over a body, and shows the body only while the title is expanded.
+The title is text markup or a flow widget:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">details</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">Collapsible</span><span class="p">(</span><span class="s2">"Details"</span><span class="p">,</span> <span class="n">urwid</span><span class="o">.</span><span class="n">Edit</span><span class="p">(</span><span class="s2">"Name: "</span><span class="p">,</span> <span class="s2">"demo"</span><span class="p">))</span>
+</pre></div>
+</div>
+<p>which renders 16 columns wide, collapsed and then expanded, as:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="o">+</span> <span class="n">Details</span>
+
+<span class="o">-</span> <span class="n">Details</span>
+<span class="n">Name</span><span class="p">:</span> <span class="n">demo</span>
+</pre></div>
+</div>
+<p><kbd class="kbd docutils literal notranslate">enter</kbd> or a click on the title row toggles it.
+The body is kept while it is hidden, so text typed into it is kept across a toggle.
+<kbd class="kbd docutils literal notranslate">down</kbd> on the title moves the focus into a selectable expanded body,
+and <kbd class="kbd docutils literal notranslate">up</kbd> that the body leaves unhandled moves it back.
+A collapse moves the focus to the title.</p>
+<p>The title row is a <a class="reference internal" href="../reference/widget.html#urwid.CollapsibleTitle" title="urwid.CollapsibleTitle"><code class="xref py py-class docutils literal notranslate"><span class="pre">CollapsibleTitle</span></code></a>, available as <a class="reference internal" href="../reference/widget.html#urwid.Collapsible.header" title="urwid.Collapsible.header"><code class="xref py py-attr docutils literal notranslate"><span class="pre">Collapsible.header</span></code></a>.
+It holds the state, the indicators and the attribute maps, and the container reads them from it.
+A <a class="reference internal" href="../reference/widget.html#urwid.CollapsibleTitle" title="urwid.CollapsibleTitle"><code class="xref py py-class docutils literal notranslate"><span class="pre">CollapsibleTitle</span></code></a> built in advance can be passed as the title, and it is then used as it is.
+The container sends its <code class="docutils literal notranslate"><span class="pre">&quot;change&quot;</span></code> and <code class="docutils literal notranslate"><span class="pre">&quot;postchange&quot;</span></code> signals whichever object is toggled.
+The indicators default to <code class="docutils literal notranslate"><span class="pre">+</span></code> and <code class="docutils literal notranslate"><span class="pre">-</span></code>, which every terminal draws.
+<code class="docutils literal notranslate"><span class="pre">CollapsibleTitle.Symbols</span></code> has the triangles:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">details</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">Collapsible</span><span class="p">(</span>
+    <span class="s2">"Details"</span><span class="p">,</span>
+    <span class="n">body</span><span class="p">,</span>
+    <span class="n">indicators</span><span class="o">=</span><span class="p">(</span><span class="n">urwid</span><span class="o">.</span><span class="n">CollapsibleTitle</span><span class="o">.</span><span class="n">Symbols</span><span class="o">.</span><span class="n">TRIANGLE_RIGHT</span><span class="p">,</span> <span class="n">urwid</span><span class="o">.</span><span class="n">CollapsibleTitle</span><span class="o">.</span><span class="n">Symbols</span><span class="o">.</span><span class="n">TRIANGLE_DOWN</span><span class="p">),</span>
+<span class="p">)</span>
+</pre></div>
+</div>
+<p>The title row keeps its indicator before its title when it is narrow.
+With <code class="docutils literal notranslate"><span class="pre">w</span></code> as the width of the wider indicator, the title row draws the following:</p>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Columns</p></th>
+<th class="head"><p>Drawn</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>0</p></td>
+<td><p>one empty row</p></td>
+</tr>
+<tr class="row-odd"><td><p>1 to <code class="docutils literal notranslate"><span class="pre">w</span></code></p></td>
+<td><p>the indicator, cut to the width</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">w</span> <span class="pre">+</span> <span class="pre">1</span></code></p></td>
+<td><p>the indicator and the space after it</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">w</span> <span class="pre">+</span> <span class="pre">2</span></code> and more</p></td>
+<td><p>the indicator, the space and the title in the columns left</p></td>
+</tr>
+</tbody>
+</table>
+<p>Collapsed, or expanded with a flow body, the container is a flow widget of the title rows and the body rows.
+A box body makes it a box widget while it is expanded.
+Give it a weighted option in a <a class="reference internal" href="../reference/widget.html#urwid.Pile" title="urwid.Pile"><code class="xref py py-class docutils literal notranslate"><span class="pre">Pile</span></code></a>, or wrap the body in a <a class="reference internal" href="../reference/widget.html#urwid.BoxAdapter" title="urwid.BoxAdapter"><code class="xref py py-class docutils literal notranslate"><span class="pre">BoxAdapter</span></code></a> of a fixed height.
+A weighted option keeps the rows of the body while it is collapsed.
+A <code class="docutils literal notranslate"><span class="pre">&quot;postchange&quot;</span></code> handler can switch the option to <code class="docutils literal notranslate"><span class="pre">'pack'</span></code>:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="k">def</span><span class="w"> </span><span class="nf">follow</span><span class="p">(</span><span class="n">widget</span><span class="p">:</span> <span class="n">urwid</span><span class="o">.</span><span class="n">Collapsible</span><span class="p">,</span> <span class="n">_old</span><span class="p">:</span> <span class="nb">bool</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="n">option</span> <span class="o">=</span> <span class="n">pile</span><span class="o">.</span><span class="n">options</span><span class="p">(</span><span class="s2">"weight"</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span> <span class="k">if</span> <span class="n">widget</span><span class="o">.</span><span class="n">expanded</span> <span class="k">else</span> <span class="n">pile</span><span class="o">.</span><span class="n">options</span><span class="p">(</span><span class="s2">"pack"</span><span class="p">)</span>
+    <span class="n">pile</span><span class="o">.</span><span class="n">contents</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="n">widget</span><span class="p">,</span> <span class="n">option</span><span class="p">)</span>
+
+<span class="n">urwid</span><span class="o">.</span><span class="n">connect_signal</span><span class="p">(</span><span class="n">details</span><span class="p">,</span> <span class="s2">"postchange"</span><span class="p">,</span> <span class="n">follow</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>At a box size the title takes rows first.
+A flow body taller than the remaining rows is shown from its top, or lower when that is needed to show its cursor.
+A part takes keys and mouse events only while it shows at least one row,
+but <code class="docutils literal notranslate"><span class="pre">focus_position</span></code> keeps the stored part, so a larger size gives the body its input back.</p>
+<p>In a <a class="reference internal" href="../reference/widget.html#urwid.ListBox" title="urwid.ListBox"><code class="xref py py-class docutils literal notranslate"><span class="pre">ListBox</span></code></a> row, a title and a flow body keep one height whether they are rendered in focus or not.
+A height that changes with the focus can make the list box raise <a class="reference internal" href="../reference/exceptions.html#urwid.ListBoxError" title="urwid.ListBoxError"><code class="xref py py-exc docutils literal notranslate"><span class="pre">ListBoxError</span></code></a> when the focus moves.
+For a body of thousands of rows, use rows of the list itself rather than one <a class="reference internal" href="../reference/widget.html#urwid.Collapsible" title="urwid.Collapsible"><code class="xref py py-class docutils literal notranslate"><span class="pre">Collapsible</span></code></a> row,
+since the list box renders the whole focus row.</p>
+</section>
+<section id="overlay-widgets">
+<h2>Overlay Widgets<a class="headerlink" href="#overlay-widgets" title="Link to this heading">¶</a></h2>
+<p>The <a class="reference internal" href="../reference/widget.html#urwid.Overlay" title="urwid.Overlay"><code class="xref py py-class docutils literal notranslate"><span class="pre">Overlay</span></code></a> widget is a box/flow/fixed widget that contains two other widgets.
+The bottom widget is rendered as a box at the full size of the Overlay widget,
+and the top widget is placed on top of it, covering an area of the bottom widget.
+The sizing of the Overlay depends on the sizing of the top widget and on the sizing options.
+This widget can create effects such as overlapping “windows” or pop-up menus.</p>
+<p>The Overlay widget always treats the top widget as the one in focus.
+All keyboard input is passed to the top widget.
+When the top widget leaves a key for the <code class="docutils literal notranslate"><span class="pre">menu</span></code> command (<kbd class="kbd docutils literal notranslate">esc</kbd> by default) unhandled,
+the Overlay sends its <code class="docutils literal notranslate"><span class="pre">&quot;menu&quot;</span></code> signal with itself as the argument.
+A handler that returns <code class="docutils literal notranslate"><span class="pre">True</span></code> consumes the key, which makes it the place to close a dialog on <kbd class="kbd docutils literal notranslate">esc</kbd>.
+A press of mouse button 1, 2 or 3 outside the top widget sends the <code class="docutils literal notranslate"><span class="pre">&quot;click</span> <span class="pre">outside&quot;</span></code> signal the same way,
+and a handler that returns <code class="docutils literal notranslate"><span class="pre">True</span></code> consumes the press, for a dialog that closes on a click outside it.</p>
+<p>To use a flow widget as the bottom widget, wrap it in a <a class="reference internal" href="../reference/widget.html#urwid.Filler" title="urwid.Filler"><code class="xref py py-class docutils literal notranslate"><span class="pre">Filler</span></code></a> widget first.</p>
+<p id="shrink-to-fit">With a <code class="docutils literal notranslate"><span class="pre">'pack'</span></code> height, a top widget taller than the available rows is cut off at the bottom.
+With <code class="docutils literal notranslate"><span class="pre">shrink_to_fit=True</span></code>, a top widget that also supports <code class="docutils literal notranslate"><span class="pre">'box'</span></code> is rendered as a box at those rows instead,
+and <a class="reference internal" href="../reference/widget.html#urwid.Filler" title="urwid.Filler"><code class="xref py py-class docutils literal notranslate"><span class="pre">Filler</span></code></a> takes the same argument for its body.
+A dialog around a <a class="reference internal" href="../reference/widget.html#urwid.Table" title="urwid.Table"><code class="xref py py-class docutils literal notranslate"><span class="pre">Table</span></code></a>, or around a <a class="reference internal" href="../reference/widget.html#urwid.Pile" title="urwid.Pile"><code class="xref py py-class docutils literal notranslate"><span class="pre">Pile</span></code></a> with a weighted <code class="docutils literal notranslate"><span class="pre">ListBox(...,</span> <span class="pre">flow=True)</span></code> item,
+then takes the rows of its content, and scrolls the table or the list only when the screen is too short.
+A <code class="docutils literal notranslate"><span class="pre">Frame(...,</span> <span class="pre">flow=True)</span></code> around such a list keeps its footer, such as a row of buttons, on a short screen,
+because with the body or the footer in focus a <a class="reference internal" href="../reference/widget.html#urwid.Frame" title="urwid.Frame"><code class="xref py py-class docutils literal notranslate"><span class="pre">Frame</span></code></a> trims its header first.
+<code class="docutils literal notranslate"><span class="pre">trim_first='footer'</span></code> trims the footer first instead while the body is in focus,
+so a header, such as a path input above a list, keeps its rows longer than the footer does.
+<code class="docutils literal notranslate"><span class="pre">min_body_rows</span></code> gives the body that many rows right after the part in focus,
+so optional controls in a header or footer do not take the whole screen.
+The body takes these rows before a header or a footer that is not in focus,
+so a screen with no more rows than that shows neither of them.
+See <a class="reference internal" href="../reference/widget.html#urwid.Frame.frame_top_bottom" title="urwid.Frame.frame_top_bottom"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Frame.frame_top_bottom()</span></code></a> for the order.
+The top widget is measured in and out of focus on each layout.</p>
+<p>The <a class="reference internal" href="../reference/widget.html#urwid.OverlayStack" title="urwid.OverlayStack"><code class="xref py py-class docutils literal notranslate"><span class="pre">OverlayStack</span></code></a> widget is a box widget for dialogs that open on top of each other.
+It holds a base widget, usually the application’s <a class="reference internal" href="../reference/widget.html#urwid.Frame" title="urwid.Frame"><code class="xref py py-class docutils literal notranslate"><span class="pre">Frame</span></code></a>, and a stack of open dialogs,
+each one an Overlay over the one below, and it is meant to be the <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.widget" title="urwid.MainLoop.widget"><code class="xref py py-attr docutils literal notranslate"><span class="pre">MainLoop.widget</span></code></a>.
+<a class="reference internal" href="../reference/widget.html#urwid.OverlayStack.open" title="urwid.OverlayStack.open"><code class="xref py py-meth docutils literal notranslate"><span class="pre">OverlayStack.open()</span></code></a> puts a widget on top with the Overlay layout options.
+It takes <code class="docutils literal notranslate"><span class="pre">shrink_to_fit</span></code> as well, for a dialog taller than the screen.
+Without a <code class="docutils literal notranslate"><span class="pre">width</span></code> or <code class="docutils literal notranslate"><span class="pre">height</span></code>:</p>
+<ul class="simple">
+<li><p>A flow or box widget gets 80% of the width.</p></li>
+<li><p>A flow widget is packed to its rows.</p></li>
+<li><p>A box widget that is not a flow widget gets 80% of the height.</p></li>
+<li><p>A widget that is only fixed is packed in both directions.</p></li>
+</ul>
+<p><a class="reference internal" href="../reference/widget.html#urwid.OverlayStack.close" title="urwid.OverlayStack.close"><code class="xref py py-meth docutils literal notranslate"><span class="pre">OverlayStack.close()</span></code></a> closes the top dialog, or a given dialog and every dialog above it,
+and passes a result to the dialog’s <code class="docutils literal notranslate"><span class="pre">on_close</span></code> callback and to the <code class="docutils literal notranslate"><span class="pre">&quot;closed&quot;</span></code> signal.</p>
+<p>With <code class="docutils literal notranslate"><span class="pre">close_on_menu</span></code> or <code class="docutils literal notranslate"><span class="pre">close_on_click_outside</span></code>, a dialog also closes on a key for the <code class="docutils literal notranslate"><span class="pre">menu</span></code> command
+(<kbd class="kbd docutils literal notranslate">esc</kbd> by default) it leaves unhandled, or on a press outside it, with the result <code class="docutils literal notranslate"><span class="pre">None</span></code>.
+Both are defaults set on the stack that each <a class="reference internal" href="../reference/widget.html#urwid.OverlayStack.open" title="urwid.OverlayStack.open"><code class="xref py py-meth docutils literal notranslate"><span class="pre">open()</span></code></a> call can override,
+for example to keep the first dialog of an application open.
+Call the stack only from the thread that runs the loop.
+Another thread passes the call to that thread with <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.call_from_thread" title="urwid.MainLoop.call_from_thread"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.call_from_thread()</span></code></a>.
+<code class="docutils literal notranslate"><span class="pre">examples/calc.py</span></code> opens its help dialog in an <a class="reference internal" href="../reference/widget.html#urwid.OverlayStack" title="urwid.OverlayStack"><code class="xref py py-class docutils literal notranslate"><span class="pre">OverlayStack</span></code></a>.</p>
+</section>
+</section>
+
+
+            <div class="clearer"></div>
+          </div>
+        </div>
+      </div>
+      <div class="sphinxsidebar" role="navigation" aria-label="Main">
+        <div class="sphinxsidebarwrapper">
+            <p class="logo"><a href="../index.html">
+              <img class="logo" src="../_static/urwid-logo.png" alt="Logo of Urwid"/>
+            </a></p><h3>Table of contents</h3>
+    <ul><li><a href="index.html">Manual</a></li><ul>
+<li><a class="reference internal" href="#">Container Widgets</a><ul>
+<li><a class="reference internal" href="#sizing-options-of-pile-and-columns-children">Sizing Options of Pile and Columns Children</a></li>
+<li><a class="reference internal" href="#moving-the-focus-with-tab">Moving the Focus with Tab</a></li>
+<li><a class="reference internal" href="#asking-for-the-focus-from-a-mouse-event">Asking for the Focus from a Mouse Event</a></li>
+<li><a class="reference internal" href="#reacting-to-focus-changes">Reacting to Focus Changes</a></li>
+<li><a class="reference internal" href="#pile-widgets">Pile Widgets</a></li>
+<li><a class="reference internal" href="#columns-widgets">Columns Widgets</a></li>
+<li><a class="reference internal" href="#gridflow-widgets">GridFlow Widgets</a></li>
+<li><a class="reference internal" href="#frame-widgets">Frame Widgets</a></li>
+<li><a class="reference internal" href="#table-widgets">Table Widgets</a><ul>
+<li><a class="reference internal" href="#rows-from-a-list-walker">Rows from a List Walker</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#tabs-widgets">Tabs Widgets</a></li>
+<li><a class="reference internal" href="#collapsible-widgets">Collapsible Widgets</a></li>
+<li><a class="reference internal" href="#overlay-widgets">Overlay Widgets</a></li>
+</ul>
+</li>
+</ul>
+
+    </ul>
+  <div>
+    <h4>Previous topic</h4>
+    <p class="topless"><a href="widgets.html"
+                          title="previous chapter">Widgets</a></p>
+  </div>
+  <div>
+    <h4>Next topic</h4>
+    <p class="topless"><a href="listbox.html"
+                          title="next chapter">Lists and Scrolling</a></p>
+  </div>
+  <div role="note" aria-label="source link">
+    <h3>This Page</h3>
+    <ul class="this-page-menu">
+      <li><a href="../_sources/manual/containers.rst.txt"
+            rel="nofollow">Show Source</a></li>
+    </ul>
+   </div>
+<search id="searchbox" style="display: none" role="search">
+  <h3 id="searchlabel">Quick search</h3>
+    <div class="searchformwrapper">
+    <form class="search" action="../search.html" method="get">
+      <input type="text" name="q" aria-labelledby="searchlabel" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"/>
+      <input type="submit" value="Go" />
+    </form>
+    </div>
+</search>
+<script>document.getElementById('searchbox').style.display = "block"</script>
+        </div>
+      </div>
+      <div class="clearer"></div>
+    </div>
+    <div class="related" role="navigation" aria-label="Related">
+      <h3>Navigation</h3>
+      <ul>
+        <li class="right" style="margin-right: 10px">
+          <a href="../genindex.html" title="General Index"
+             >index</a></li>
+        <li class="right" >
+          <a href="listbox.html" title="Lists and Scrolling"
+             >next</a> |</li>
+        <li class="right" >
+          <a href="widgets.html" title="Widgets"
+             >previous</a> |</li>
+        <li class="nav-item nav-item-0"><a href="../index.html">Urwid 5.3.0</a> &#187;</li>
+          <li class="nav-item nav-item-1"><a href="index.html" >Urwid Manual</a> &#187;</li>
+        <li class="nav-item nav-item-this"><a href="">Container Widgets</a></li> 
+      </ul>
+    </div>
+    <div class="footer" role="contentinfo">
+    &#169; Copyright 2014, Ian Ward et al.
+      Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0.
+    </div>
+  </body>
+</html>

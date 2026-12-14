@@ -5,12 +5,12 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Constants &#8212; Urwid 5.2.1</title>
+    <title>Constants &#8212; Urwid 5.3.0</title>
     <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=03e43079" />
     <link rel="stylesheet" type="text/css" href="../_static/classic.css?v=65f223dd" />
     <link rel="stylesheet" type="text/css" href="../_static/urwid_theme.css?v=de5f08c4" />
     
-    <script src="../_static/documentation_options.js?v=89a6d609"></script>
+    <script src="../_static/documentation_options.js?v=5c0b1849"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     
@@ -32,7 +32,7 @@
         <li class="right" >
           <a href="command_map.html" title="Command Map"
              accesskey="P">previous</a> |</li>
-        <li class="nav-item nav-item-0"><a href="../index.html">Urwid 5.2.1</a> &#187;</li>
+        <li class="nav-item nav-item-0"><a href="../index.html">Urwid 5.3.0</a> &#187;</li>
           <li class="nav-item nav-item-1"><a href="index.html" accesskey="U">Urwid Reference</a> &#187;</li>
         <li class="nav-item nav-item-this"><a href="">Constants</a></li> 
       </ul>
@@ -416,7 +416,7 @@ attribute, see <a class="reference internal" href="../manual/displayattributes.h
 <p>Constants are not defined for these colors.</p>
 <div class="admonition seealso">
 <p class="admonition-title">See also</p>
-<p><a class="reference internal" href="../manual/displayattributes.html#high-colors"><span class="std std-ref">24-Bit Foreground and Background Colors</span></a></p>
+<p><a class="reference internal" href="../manual/displayattributes.html#high-colors"><span class="std std-ref">256-Color Foreground and Background Colors</span></a></p>
 </div>
 </section>
 </section>
@@ -430,9 +430,10 @@ attribute, see <a class="reference internal" href="../manual/displayattributes.h
 <a class="reference internal" href="main_loop.html#urwid.MainLoop" title="urwid.MainLoop"><code class="xref py py-class docutils literal notranslate"><span class="pre">MainLoop</span></code></a> does not handle it. <a class="reference internal" href="display_modules.html#urwid.display.raw.Screen" title="urwid.display.raw.Screen"><code class="xref py py-class docutils literal notranslate"><span class="pre">display.raw.Screen</span></code></a>
 subscribes to it itself, so that its next <a class="reference internal" href="display_modules.html#urwid.BaseScreen.draw_screen" title="urwid.BaseScreen.draw_screen"><code class="xref py py-meth docutils literal notranslate"><span class="pre">draw_screen()</span></code></a>
 redraws every row.</p>
-<p>An entry that <a class="reference internal" href="display_modules.html#urwid.BaseScreen.register_palette" title="urwid.BaseScreen.register_palette"><code class="xref py py-meth docutils literal notranslate"><span class="pre">BaseScreen.register_palette()</span></code></a> removes with <code class="docutils literal notranslate"><span class="pre">replace=True</span></code>
-is sent with the specifications it is drawn with from then on: the terminal’s
-default colors.</p>
+<p>An entry that <a class="reference internal" href="display_modules.html#urwid.BaseScreen.remove_palette_entry" title="urwid.BaseScreen.remove_palette_entry"><code class="xref py py-meth docutils literal notranslate"><span class="pre">BaseScreen.remove_palette_entry()</span></code></a> removes,
+also through <a class="reference internal" href="display_modules.html#urwid.BaseScreen.register_palette" title="urwid.BaseScreen.register_palette"><code class="xref py py-meth docutils literal notranslate"><span class="pre">BaseScreen.register_palette()</span></code></a> with
+<code class="docutils literal notranslate"><span class="pre">replace=True</span></code>, is sent with the specifications it is drawn
+with from then on: the terminal’s default colors.</p>
 </dd></dl>
 
 <dl class="py data">
@@ -699,7 +700,7 @@ or <a class="reference internal" href="widget.html#urwid.RadioButton" title="urw
         <li class="right" >
           <a href="command_map.html" title="Command Map"
              >previous</a> |</li>
-        <li class="nav-item nav-item-0"><a href="../index.html">Urwid 5.2.1</a> &#187;</li>
+        <li class="nav-item nav-item-0"><a href="../index.html">Urwid 5.3.0</a> &#187;</li>
           <li class="nav-item nav-item-1"><a href="index.html" >Urwid Reference</a> &#187;</li>
         <li class="nav-item nav-item-this"><a href="">Constants</a></li> 
       </ul>

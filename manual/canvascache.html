@@ -5,12 +5,12 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Canvas Cache &#8212; Urwid 5.2.1</title>
+    <title>Canvas Cache &#8212; Urwid 5.3.0</title>
     <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=03e43079" />
     <link rel="stylesheet" type="text/css" href="../_static/classic.css?v=65f223dd" />
     <link rel="stylesheet" type="text/css" href="../_static/urwid_theme.css?v=de5f08c4" />
     
-    <script src="../_static/documentation_options.js?v=89a6d609"></script>
+    <script src="../_static/documentation_options.js?v=5c0b1849"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     
@@ -32,7 +32,7 @@
         <li class="right" >
           <a href="displayattributes.html" title="Display Attributes"
              accesskey="P">previous</a> |</li>
-        <li class="nav-item nav-item-0"><a href="../index.html">Urwid 5.2.1</a> &#187;</li>
+        <li class="nav-item nav-item-0"><a href="../index.html">Urwid 5.3.0</a> &#187;</li>
           <li class="nav-item nav-item-1"><a href="index.html" accesskey="U">Urwid Manual</a> &#187;</li>
         <li class="nav-item nav-item-this"><a href="">Canvas Cache</a></li> 
       </ul>
@@ -45,18 +45,16 @@
             
   <section id="canvas-cache">
 <span id="id1"></span><h1>Canvas Cache<a class="headerlink" href="#canvas-cache" title="Link to this heading">¶</a></h1>
-<p>In an Urwid application each time the screen is redrawn typically only part of
-the screen actually needs to be updated. A canvas cache is used to store
-visible, unchanged canvases so that not all of the visible widgets need to be
-rendered for each update.</p>
-<p>The <a class="reference internal" href="../reference/widget.html#urwid.Widget" title="urwid.Widget"><code class="xref py py-class docutils literal notranslate"><span class="pre">Widget</span></code></a> base class uses some metaclass magic to
-capture the canvas objects returned when <a class="reference internal" href="../reference/widget.html#urwid.Widget.render" title="urwid.Widget.render"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Widget.render()</span></code></a> is called and return
-them the next time <a class="reference internal" href="../reference/widget.html#urwid.Widget.render" title="urwid.Widget.render"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Widget.render()</span></code></a> is called again with the same parameters. The
-<a class="reference internal" href="../reference/widget.html#urwid.Widget._invalidate" title="urwid.Widget._invalidate"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Widget._invalidate()</span></code></a> method is provided as a way to remove cached widgets so
-that changes to the widget are visible the next time the screen is redrawn.</p>
-<p>Similar metaclass magic is used for flow widgets’ <a class="reference internal" href="../reference/widget.html#urwid.Widget.rows" title="urwid.Widget.rows"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Widget.rows()</span></code></a> method. If a
-canvas for that widget with the same parameters is cached then the rows of that
-canvas are returned instead of calling the widget’s actual <a class="reference internal" href="../reference/widget.html#urwid.Widget.rows" title="urwid.Widget.rows"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Widget.rows()</span></code></a> method.</p>
+<p>Each time an Urwid application redraws the screen, typically only part of the screen needs to be updated.
+A canvas cache stores visible, unchanged canvases,
+so that not all of the visible widgets need to be rendered for each update.</p>
+<p>The <a class="reference internal" href="../reference/widget.html#urwid.Widget" title="urwid.Widget"><code class="xref py py-class docutils literal notranslate"><span class="pre">Widget</span></code></a> base class uses a metaclass to capture the canvas objects returned when <a class="reference internal" href="../reference/widget.html#urwid.Widget.render" title="urwid.Widget.render"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Widget.render()</span></code></a>
+is called, and returns them the next time <a class="reference internal" href="../reference/widget.html#urwid.Widget.render" title="urwid.Widget.render"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Widget.render()</span></code></a> is called with the same parameters.
+The <a class="reference internal" href="../reference/widget.html#urwid.Widget._invalidate" title="urwid.Widget._invalidate"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Widget._invalidate()</span></code></a> method removes the cached canvases of the widget,
+so that changes to the widget are visible the next time the screen is redrawn.</p>
+<p>The metaclass does the same for the <a class="reference internal" href="../reference/widget.html#urwid.Widget.rows" title="urwid.Widget.rows"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Widget.rows()</span></code></a> method of flow widgets.
+If a canvas for that widget with the same parameters is cached,
+the rows of that canvas are returned instead of calling the widget’s own <a class="reference internal" href="../reference/widget.html#urwid.Widget.rows" title="urwid.Widget.rows"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Widget.rows()</span></code></a> method.</p>
 <section id="composite-canvases">
 <h2>Composite Canvases<a class="headerlink" href="#composite-canvases" title="Link to this heading">¶</a></h2>
 <p>When container and decoration widgets are rendered, they collect the canvases
@@ -64,32 +62,33 @@ returned by their children and arrange them into a composite canvas. Composite
 canvases are nested to form a tree with the topmost widget’s <a class="reference internal" href="../reference/widget.html#urwid.Widget.render" title="urwid.Widget.render"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Widget.render()</span></code></a>
 method returning the root of the tree. That canvas is sent to the display
 module to be rendered on the screen.</p>
-<p>Composite canvases reference the content and layout from their children,
-reducing the number of copies required to build them. When a canvas is removed
-from the cache by a call to <a class="reference internal" href="../reference/widget.html#urwid.Widget._invalidate" title="urwid.Widget._invalidate"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Widget._invalidate()</span></code></a> all the direct parents of that
-canvas are removed from the cache as well, forcing those widgets to be re-drawn
-on the next screen update. This cascade-removal happens only once per update
-(the canvas is then no longer in the cache) so batched changes to visible
-widgets may be made efficiently. This is important when a user’s input gets
-ahead of the screen updating – Urwid handles all the pending input first then
-updates the screen with the final result, instead of falling further and
-further behind.</p>
+<p>Composite canvases reference the content and layout of their children,
+which reduces the number of copies needed to build them.
+When a call to <a class="reference internal" href="../reference/widget.html#urwid.Widget._invalidate" title="urwid.Widget._invalidate"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Widget._invalidate()</span></code></a> removes a canvas from the cache,
+every canvas built from it, up to the topmost canvas, is removed from the cache as well,
+so those widgets are rendered again on the next screen update.
+This cascading removal happens only once per update, because the canvas is then no longer in the cache,
+so a batch of changes to visible widgets is efficient.
+This matters when the user’s input arrives faster than the screen is updated.
+Urwid handles all the pending input first and then updates the screen with the final result,
+so the delay between the input and the screen does not keep growing.</p>
 </section>
 <section id="cache-lifetime">
 <h2>Cache Lifetime<a class="headerlink" href="#cache-lifetime" title="Link to this heading">¶</a></h2>
-<p>The canvases “stored” in the canvas cache are actually weak references to the
-canvases. The canvases must have a real reference somewhere for the cache to
-function properly. Urwid’s display modules store the currently displayed
-topmost canvas for this reason. All canvases that are visible on the screen
-will remain in the cache, and others will be garbage collected.</p>
+<p>The canvas cache holds weak references to the canvases, not the canvases themselves.
+A canvas must have a strong reference somewhere else for the cache to work.
+For this reason, Urwid’s display modules store the topmost canvas that is currently displayed.
+All canvases that are visible on the screen remain in the cache, and the others are garbage collected.</p>
+<p><a class="reference internal" href="../reference/widget.html#urwid.Widget.cached_size" title="urwid.Widget.cached_size"><code class="xref py py-attr docutils literal notranslate"><span class="pre">Widget.cached_size</span></code></a> reads the size of a widget’s canvas from the cache, without keeping a size of its own.
+It is <code class="docutils literal notranslate"><span class="pre">None</span></code> whenever nothing holds a canvas of the widget; its documentation lists when that happens.
+A handler of a key or a timer that reads it before changing anything gets the size the widget has on the screen.</p>
 </section>
 <section id="future-work">
 <h2>Future Work<a class="headerlink" href="#future-work" title="Link to this heading">¶</a></h2>
-<p>An updating method that invalidates regions of the display without redrawing
-parent widgets would be more efficient for the common case of a single change
-on the screen that does not affect the screen layout. Send an email to the
-mailing list if you’re interested in helping with this or other display
-optimizations.</p>
+<p>An updating method that invalidates regions of the display without redrawing parent widgets would be more efficient
+for the common case of a single change on the screen that does not affect the screen layout.
+If you want to help with this or other display optimizations, open an issue on
+<a class="reference external" href="https://github.com/urwid/urwid/issues">GitHub</a>.</p>
 </section>
 </section>
 
@@ -156,7 +155,7 @@ optimizations.</p>
         <li class="right" >
           <a href="displayattributes.html" title="Display Attributes"
              >previous</a> |</li>
-        <li class="nav-item nav-item-0"><a href="../index.html">Urwid 5.2.1</a> &#187;</li>
+        <li class="nav-item nav-item-0"><a href="../index.html">Urwid 5.3.0</a> &#187;</li>
           <li class="nav-item nav-item-1"><a href="index.html" >Urwid Manual</a> &#187;</li>
         <li class="nav-item nav-item-this"><a href="">Canvas Cache</a></li> 
       </ul>

@@ -5,12 +5,12 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>List Walker Classes &#8212; Urwid 5.2.1</title>
+    <title>List Walker Classes &#8212; Urwid 5.3.0</title>
     <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=03e43079" />
     <link rel="stylesheet" type="text/css" href="../_static/classic.css?v=65f223dd" />
     <link rel="stylesheet" type="text/css" href="../_static/urwid_theme.css?v=de5f08c4" />
     
-    <script src="../_static/documentation_options.js?v=89a6d609"></script>
+    <script src="../_static/documentation_options.js?v=5c0b1849"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     
@@ -32,7 +32,7 @@
         <li class="right" >
           <a href="display_modules.html" title="Display Modules"
              accesskey="P">previous</a> |</li>
-        <li class="nav-item nav-item-0"><a href="../index.html">Urwid 5.2.1</a> &#187;</li>
+        <li class="nav-item nav-item-0"><a href="../index.html">Urwid 5.3.0</a> &#187;</li>
           <li class="nav-item nav-item-1"><a href="index.html" accesskey="U">Urwid Reference</a> &#187;</li>
         <li class="nav-item nav-item-this"><a href="">List Walker Classes</a></li> 
       </ul>
@@ -147,6 +147,18 @@ see <code class="xref py py-attr docutils literal notranslate"><span class="pre"
 </dd></dl>
 
 <dl class="py method">
+<dt class="sig sig-object py" id="urwid.SimpleFocusListWalker.position_index">
+<span class="sig-name descname"><span class="pre">position_index</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">position</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">int</span></span></span><a class="headerlink" href="#urwid.SimpleFocusListWalker.position_index" title="Link to this definition">¶</a></dt>
+<dd><p>Return the number of positions before <em>position</em>.</p>
+<p>A position is an index, so it is <em>position</em> itself.
+See <a class="reference internal" href="../manual/listbox.html#list-walker-interface"><span class="std std-ref">List Walker Interface</span></a>.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">SimpleFocusListWalker</span><span class="p">([])</span><span class="o">.</span><span class="n">position_index</span><span class="p">(</span><span class="mi">3</span><span class="p">)</span>
+<span class="go">3</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="py method">
 <dt class="sig sig-object py" id="urwid.SimpleFocusListWalker.positions">
 <span class="sig-name descname"><span class="pre">positions</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">reverse</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">Iterable</span><span class="p"><span class="pre">[</span></span><span class="pre">int</span><span class="p"><span class="pre">]</span></span></span></span><a class="headerlink" href="#urwid.SimpleFocusListWalker.positions" title="Link to this definition">¶</a></dt>
 <dt class="sig sig-object py">
@@ -189,6 +201,14 @@ see <code class="xref py py-attr docutils literal notranslate"><span class="pre"
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>position</strong> – position to focus</p>
+</dd>
+<dt class="field-even">Raises<span class="colon">:</span></dt>
+<dd class="field-even"><ul class="simple">
+<li><p><strong>IndexError</strong> – <em>position</em> is out of range.</p></li>
+<li><p><strong>TypeError</strong> – <em>position</em> is not an integer.</p></li>
+<li><p><strong>BaseException</strong> – whatever a focus callback of the list raises.
+<code class="docutils literal notranslate"><span class="pre">&quot;modified&quot;</span></code> is still sent when the focus moved before the callback raised.</p></li>
+</ul>
 </dd>
 </dl>
 </dd></dl>
@@ -244,6 +264,18 @@ and will cause ListBox objects using this list walker to be updated.</p>
 <dd class="field-even"><p><strong>IndexError</strong> – if there is no next position and <code class="docutils literal notranslate"><span class="pre">wrap_around</span></code> is false</p>
 </dd>
 </dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="urwid.SimpleListWalker.position_index">
+<span class="sig-name descname"><span class="pre">position_index</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">position</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">int</span></span></span><a class="headerlink" href="#urwid.SimpleListWalker.position_index" title="Link to this definition">¶</a></dt>
+<dd><p>Return the number of positions before <em>position</em>.</p>
+<p>A position is an index, so it is <em>position</em> itself.
+See <a class="reference internal" href="../manual/listbox.html#list-walker-interface"><span class="std std-ref">List Walker Interface</span></a>.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">SimpleListWalker</span><span class="p">([])</span><span class="o">.</span><span class="n">position_index</span><span class="p">(</span><span class="mi">3</span><span class="p">)</span>
+<span class="go">3</span>
+</pre></div>
+</div>
 </dd></dl>
 
 <dl class="py method">
@@ -352,7 +384,7 @@ see <code class="xref py py-attr docutils literal notranslate"><span class="pre"
 <dl class="py method">
 <dt class="sig sig-object py" id="urwid.SimpleFocusDequeWalker.copy">
 <span class="sig-name descname"><span class="pre">copy</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">Self</span></span></span><a class="headerlink" href="#urwid.SimpleFocusDequeWalker.copy" title="Link to this definition">¶</a></dt>
-<dd><p>Return a shallow copy with the same capacity, wrapping and <code class="xref py py-attr docutils literal notranslate"><span class="pre">follow_end</span></code> settings.</p>
+<dd><p>Return a shallow copy with the same capacity, wrapping and <code class="xref py py-attr docutils literal notranslate"><span class="pre">follow_end</span></code> settings, and focus.</p>
 </dd></dl>
 
 <dl class="py method">
@@ -367,6 +399,18 @@ see <code class="xref py py-attr docutils literal notranslate"><span class="pre"
 <dd class="field-even"><p><strong>IndexError</strong> – if there is no next position and <code class="docutils literal notranslate"><span class="pre">wrap_around</span></code> is false</p>
 </dd>
 </dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="urwid.SimpleFocusDequeWalker.position_index">
+<span class="sig-name descname"><span class="pre">position_index</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">position</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">int</span></span></span><a class="headerlink" href="#urwid.SimpleFocusDequeWalker.position_index" title="Link to this definition">¶</a></dt>
+<dd><p>Return the number of positions before <em>position</em>.</p>
+<p>A position is an index, so it is <em>position</em> itself.
+See <a class="reference internal" href="../manual/listbox.html#list-walker-interface"><span class="std std-ref">List Walker Interface</span></a>.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">SimpleFocusDequeWalker</span><span class="p">([])</span><span class="o">.</span><span class="n">position_index</span><span class="p">(</span><span class="mi">3</span><span class="p">)</span>
+<span class="go">3</span>
+</pre></div>
+</div>
 </dd></dl>
 
 <dl class="py method">
@@ -412,6 +456,14 @@ see <code class="xref py py-attr docutils literal notranslate"><span class="pre"
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>position</strong> – position to focus</p>
+</dd>
+<dt class="field-even">Raises<span class="colon">:</span></dt>
+<dd class="field-even"><ul class="simple">
+<li><p><strong>IndexError</strong> – <em>position</em> is out of range.</p></li>
+<li><p><strong>TypeError</strong> – <em>position</em> is not an integer.</p></li>
+<li><p><strong>BaseException</strong> – whatever a focus callback of the deque raises.
+<code class="docutils literal notranslate"><span class="pre">&quot;modified&quot;</span></code> is still sent when the focus moved before the callback raised.</p></li>
+</ul>
 </dd>
 </dl>
 </dd></dl>
@@ -469,6 +521,12 @@ from the opposite end once full</p></li>
 </dd></dl>
 
 <dl class="py method">
+<dt class="sig sig-object py" id="urwid.SimpleDequeWalker.copy">
+<span class="sig-name descname"><span class="pre">copy</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">Self</span></span></span><a class="headerlink" href="#urwid.SimpleDequeWalker.copy" title="Link to this definition">¶</a></dt>
+<dd><p>Return a shallow copy with the same capacity, wrapping setting and focus.</p>
+</dd></dl>
+
+<dl class="py method">
 <dt class="sig sig-object py" id="urwid.SimpleDequeWalker.next_position">
 <span class="sig-name descname"><span class="pre">next_position</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">position</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">int</span></span></span><a class="headerlink" href="#urwid.SimpleDequeWalker.next_position" title="Link to this definition">¶</a></dt>
 <dd><p>Return position after <code class="docutils literal notranslate"><span class="pre">position</span></code>.</p>
@@ -480,6 +538,18 @@ from the opposite end once full</p></li>
 <dd class="field-even"><p><strong>IndexError</strong> – if there is no next position and <code class="docutils literal notranslate"><span class="pre">wrap_around</span></code> is false</p>
 </dd>
 </dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="urwid.SimpleDequeWalker.position_index">
+<span class="sig-name descname"><span class="pre">position_index</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">position</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">int</span></span></span><a class="headerlink" href="#urwid.SimpleDequeWalker.position_index" title="Link to this definition">¶</a></dt>
+<dd><p>Return the number of positions before <em>position</em>.</p>
+<p>A position is an index, so it is <em>position</em> itself.
+See <a class="reference internal" href="../manual/listbox.html#list-walker-interface"><span class="std std-ref">List Walker Interface</span></a>.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">SimpleDequeWalker</span><span class="p">([])</span><span class="o">.</span><span class="n">position_index</span><span class="p">(</span><span class="mi">3</span><span class="p">)</span>
+<span class="go">3</span>
+</pre></div>
+</div>
 </dd></dl>
 
 <dl class="py method">
@@ -624,6 +694,20 @@ Any other iterable of widgets is copied into a new <a class="reference internal"
 </dd></dl>
 
 <dl class="py method">
+<dt class="sig sig-object py" id="urwid.FilteredListWalker.position_index">
+<span class="sig-name descname"><span class="pre">position_index</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">position</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">int</span></span></span><a class="headerlink" href="#urwid.FilteredListWalker.position_index" title="Link to this definition">¶</a></dt>
+<dd><p>Return the number of visible positions before <em>position</em>.</p>
+<p><em>position</em> need not be visible.
+See <a class="reference internal" href="../manual/listbox.html#list-walker-interface"><span class="std std-ref">List Walker Interface</span></a>.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">urwid</span><span class="w"> </span><span class="kn">import</span> <span class="n">SimpleFocusListWalker</span><span class="p">,</span> <span class="n">Text</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">source</span> <span class="o">=</span> <span class="n">SimpleFocusListWalker</span><span class="p">([</span><span class="n">Text</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">i</span><span class="p">))</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">6</span><span class="p">)])</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">FilteredListWalker</span><span class="p">(</span><span class="n">source</span><span class="p">,</span> <span class="n">predicate</span><span class="o">=</span><span class="k">lambda</span> <span class="n">w</span><span class="p">:</span> <span class="nb">int</span><span class="p">(</span><span class="n">w</span><span class="o">.</span><span class="n">text</span><span class="p">)</span> <span class="o">%</span> <span class="mi">2</span> <span class="o">==</span> <span class="mi">0</span><span class="p">)</span><span class="o">.</span><span class="n">position_index</span><span class="p">(</span><span class="mi">3</span><span class="p">)</span>
+<span class="go">2</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="py method">
 <dt class="sig sig-object py" id="urwid.FilteredListWalker.positions">
 <span class="sig-name descname"><span class="pre">positions</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">reverse</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">Iterator</span><span class="p"><span class="pre">[</span></span><span class="pre">int</span><span class="p"><span class="pre">]</span></span></span></span><a class="headerlink" href="#urwid.FilteredListWalker.positions" title="Link to this definition">¶</a></dt>
 <dd><p>Return the visible positions in order.</p>
@@ -691,6 +775,605 @@ Any other iterable of widgets is copied into a new <a class="reference internal"
 <dt class="sig sig-object py" id="urwid.FilteredListWalker.source">
 <span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">source</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">Sequence</span><span class="p"><span class="pre">[</span></span><span class="pre">_T</span><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#urwid.FilteredListWalker.source" title="Link to this definition">¶</a></dt>
 <dd><p>The list walker whose items the view shows, and the one to add, remove or move items through.</p>
+</dd></dl>
+
+</dd></dl>
+
+</section>
+<section id="record-list-walkers">
+<h2>Record List Walkers<a class="headerlink" href="#record-list-walkers" title="Link to this heading">¶</a></h2>
+<dl class="py class">
+<dt class="sig sig-object py" id="urwid.RecordListWalker">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">urwid.</span></span><span class="sig-name descname"><span class="pre">RecordListWalker</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">records</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Iterable</span><span class="p"><span class="pre">[</span></span><span class="pre">_T</span><span class="p"><span class="pre">]</span></span></span></em>, <em class="sig-param"><span class="n"><span class="pre">widget</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Callable</span><span class="p"><span class="pre">[</span></span><span class="p"><span class="pre">[</span></span><span class="pre">_T</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">_W</span><span class="p"><span class="pre">]</span></span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">key</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Callable</span><span class="p"><span class="pre">[</span></span><span class="p"><span class="pre">[</span></span><span class="pre">_T</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">Hashable</span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">cache</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">1024</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">maxlen</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">follow_end</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">wrap_around</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">load</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">_Load</span><span class="p"><span class="pre">[</span></span><span class="pre">_T</span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">chunk</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">256</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">estimate</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Callable</span><span class="p"><span class="pre">[</span></span><span class="p"><span class="pre">[</span></span><span class="pre">_T</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">int</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">int</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">locate</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Callable</span><span class="p"><span class="pre">[</span></span><span class="p"><span class="pre">[</span></span><span class="pre">int</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">_T</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#urwid.RecordListWalker" title="Link to this definition">¶</a></dt>
+<dd><p>A list walker over records, which builds the widget of a record when a list box asks for its position.</p>
+<p>The walker owns the list of records, <a class="reference internal" href="#urwid.RecordListWalker.records" title="urwid.RecordListWalker.records"><code class="xref py py-attr docutils literal notranslate"><span class="pre">records</span></code></a>.
+The application adds, removes, replaces, sorts and filters records by changing that list,
+and the walker keeps the focus on the same record through each change.</p>
+<p>A position is an index of <a class="reference internal" href="#urwid.RecordListWalker.records" title="urwid.RecordListWalker.records"><code class="xref py py-attr docutils literal notranslate"><span class="pre">records</span></code></a>, except with a lazy source, see below.
+A record is identified by its key, the result of <em>key</em>, or by the record object itself without <em>key</em>.</p>
+<p>Widgets are views of the records:</p>
+<ul class="simple">
+<li><p>The widget of a record is built by <em>widget</em> the first time its position is asked for.</p></li>
+<li><p>Built widgets are kept in a cache by key, and the least recently used one is dropped first.</p></li>
+<li><p>A cached widget is used again only while the record at its key is the same object.
+Replacing a record builds its widget again when it is next shown; <a class="reference internal" href="#urwid.RecordListWalker.refresh" title="urwid.RecordListWalker.refresh"><code class="xref py py-meth docutils literal notranslate"><span class="pre">refresh()</span></code></a> does it for a record changed
+in place.</p></li>
+<li><p>A container widget built again for the same key takes the focus position of the widget it replaces.</p></li>
+</ul>
+<p>A widget can be dropped at any time while it is off screen, so what the user changes in a widget is written to its
+record, or to application state by key, by the widget itself, for example in a <code class="docutils literal notranslate"><span class="pre">&quot;postchange&quot;</span></code> handler.
+The widget in focus is never dropped.</p>
+<p>With <em>load</em>, the records come from a lazy source, such as a log file too large to read at once:</p>
+<ul class="simple">
+<li><p><a class="reference internal" href="#urwid.RecordListWalker.records" title="urwid.RecordListWalker.records"><code class="xref py py-attr docutils literal notranslate"><span class="pre">records</span></code></a> holds the records loaded so far, a window of the source that <em>maxlen</em> bounds.</p></li>
+<li><p>Moving past either end of the window loads <em>chunk</em> records there, and drops records at the other end.
+A load keeps the record in focus and the records on screen, so the window can pass <em>maxlen</em> by two views.
+The view is learned from recent renders, so after the list box grows taller,
+the focus can move during the next renders until the walker has seen the new height.</p></li>
+<li><p><kbd class="kbd docutils literal notranslate">Home</kbd> and <kbd class="kbd docutils literal notranslate">End</kbd> load the first or the last records of the source in place of the window,
+and <a class="reference internal" href="#urwid.RecordListWalker.load_at" title="urwid.RecordListWalker.load_at"><code class="xref py py-meth docutils literal notranslate"><span class="pre">load_at()</span></code></a> loads the records around one record of the source.</p></li>
+<li><p>A position counts from the first record of the first window loaded, so loading never changes the position of
+a record still loaded, and positions before that first record are negative.</p></li>
+</ul>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">urwid</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">fruit</span> <span class="o">=</span> <span class="p">[{</span><span class="s2">"name"</span><span class="p">:</span> <span class="s2">"apple"</span><span class="p">,</span> <span class="s2">"price"</span><span class="p">:</span> <span class="mi">3</span><span class="p">},</span> <span class="p">{</span><span class="s2">"name"</span><span class="p">:</span> <span class="s2">"pear"</span><span class="p">,</span> <span class="s2">"price"</span><span class="p">:</span> <span class="mi">4</span><span class="p">}]</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">walker</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">RecordListWalker</span><span class="p">(</span><span class="n">fruit</span><span class="p">,</span> <span class="k">lambda</span> <span class="n">item</span><span class="p">:</span> <span class="n">urwid</span><span class="o">.</span><span class="n">Text</span><span class="p">(</span><span class="n">item</span><span class="p">[</span><span class="s2">"name"</span><span class="p">]),</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">item</span><span class="p">:</span> <span class="n">item</span><span class="p">[</span><span class="s2">"name"</span><span class="p">])</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">walker</span><span class="o">.</span><span class="n">focus_key</span> <span class="o">=</span> <span class="s2">"pear"</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">walker</span><span class="o">.</span><span class="n">records</span><span class="p">[:]</span> <span class="o">=</span> <span class="p">[{</span><span class="s2">"name"</span><span class="p">:</span> <span class="s2">"apricot"</span><span class="p">,</span> <span class="s2">"price"</span><span class="p">:</span> <span class="mi">5</span><span class="p">},</span> <span class="o">*</span><span class="p">({</span><span class="o">**</span><span class="n">item</span><span class="p">}</span> <span class="k">for</span> <span class="n">item</span> <span class="ow">in</span> <span class="n">fruit</span><span class="p">)]</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">walker</span><span class="o">.</span><span class="n">get_focus</span><span class="p">()[</span><span class="mi">1</span><span class="p">],</span> <span class="n">walker</span><span class="o">.</span><span class="n">focus_key</span>
+<span class="go">(2, 'pear')</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">walker</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span><span class="o">.</span><span class="n">text</span>
+<span class="go">'pear'</span>
+</pre></div>
+</div>
+<p>Hold a copy of <em>records</em> and build their widgets with <em>widget</em>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>records</strong> – the initial records; with <em>maxlen</em>, only the last <em>maxlen</em> of them are kept.
+With <em>load</em>, they are the first window of the source, and none means the source is read when first shown.</p></li>
+<li><p><strong>widget</strong> – returns the widget of one record: any widget for a <a class="reference internal" href="widget.html#urwid.ListBox" title="urwid.ListBox"><code class="xref py py-class docutils literal notranslate"><span class="pre">ListBox</span></code></a>.</p></li>
+<li><p><strong>key</strong> – returns the key of a record, a hashable value that is unique among the records and does not
+change while the record is in them. <code class="docutils literal notranslate"><span class="pre">None</span></code> identifies a record by the object itself.</p></li>
+<li><p><strong>cache</strong> – the most widgets kept.
+The walker keeps at least four times the widgets a recent render asked for,
+so a render that measures every record raises the limit until a few renders have not done it.</p></li>
+<li><p><strong>maxlen</strong> – the most records kept, see <a class="reference internal" href="#urwid.RecordListWalker.records" title="urwid.RecordListWalker.records"><code class="xref py py-attr docutils literal notranslate"><span class="pre">records</span></code></a>; <code class="docutils literal notranslate"><span class="pre">None</span></code> keeps every record.</p></li>
+<li><p><strong>follow_end</strong> – if true, records added after a focused last record take the focus,
+see <code class="xref py py-attr docutils literal notranslate"><span class="pre">MonitoredFocusList.follow_end</span></code>; the initial focus is then on the last record,
+and a lazy source is first read from its end.</p></li>
+<li><p><strong>wrap_around</strong> – if true, moving past one end of the records continues at the other end.</p></li>
+<li><p><strong>load</strong> – reads a lazy source: <code class="docutils literal notranslate"><span class="pre">load(anchor,</span> <span class="pre">count,</span> <span class="pre">before=False)</span></code> returns up to <em>count</em> records that
+follow the record <em>anchor</em> in the source, and with <code class="docutils literal notranslate"><span class="pre">before=True</span></code> the records that precede it.
+<em>anchor</em> is <code class="docutils literal notranslate"><span class="pre">None</span></code> for the first records of the source, or its last records with <code class="docutils literal notranslate"><span class="pre">before=True</span></code>.
+Fewer than <em>count</em> records mean that end of the source is reached.
+It is called on the loop thread while a list box renders, so it reads a local file, not the network.</p></li>
+<li><p><strong>chunk</strong> – how many records <em>load</em> is asked for at a time.</p></li>
+<li><p><strong>estimate</strong> – for a scroll bar over a lazy source: returns the estimated index of a record in the source
+and the estimated number of records in the source.</p></li>
+<li><p><strong>locate</strong> – the reverse of <em>estimate</em>: returns the record at an estimated index,
+and <code class="docutils literal notranslate"><span class="pre">None</span></code> for an empty source.
+A click on a scroll bar with <code class="docutils literal notranslate"><span class="pre">scroll_by_focus=True</span></code> then shows that record at once,
+instead of reading the source up to it.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Raises<span class="colon">:</span></dt>
+<dd class="field-even"><ul class="simple">
+<li><p><strong>ValueError</strong> – <em>cache</em> or <em>maxlen</em> is not an int of at least 0, or <em>chunk</em> not one of at least 1.
+With <em>load</em>, <em>maxlen</em> is below twice <em>chunk</em>, or <em>wrap_around</em> is true.
+<em>estimate</em> comes without <em>load</em>, or <em>locate</em> without <em>estimate</em>.</p></li>
+<li><p><strong>ListWalkerError</strong> – two records have one key, or one record object is given twice without <em>key</em>.</p></li>
+</ul>
+</dd>
+</dl>
+<dl class="py property">
+<dt class="sig sig-object py" id="urwid.RecordListWalker.focus_key">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">focus_key</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">Hashable</span></span><a class="headerlink" href="#urwid.RecordListWalker.focus_key" title="Link to this definition">¶</a></dt>
+<dd><p>The key of the record in focus, the record itself without <em>key</em>.</p>
+<p>Setting it moves the focus to the record with that key.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>IndexError</strong> – there are no records, when read.</p></li>
+<li><p><strong>KeyError</strong> – no record has the key, when set.</p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="urwid.RecordListWalker.get_focus">
+<span class="sig-name descname"><span class="pre">get_focus</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">_W</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">int</span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">None</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">None</span><span class="p"><span class="pre">]</span></span></span></span><a class="headerlink" href="#urwid.RecordListWalker.get_focus" title="Link to this definition">¶</a></dt>
+<dd><p>Return the <code class="docutils literal notranslate"><span class="pre">(widget,</span> <span class="pre">position)</span></code> in focus, or <code class="docutils literal notranslate"><span class="pre">(None,</span> <span class="pre">None)</span></code> when there are no records.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="urwid.RecordListWalker.get_next">
+<span class="sig-name descname"><span class="pre">get_next</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">position</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">_W</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">int</span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">None</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">None</span><span class="p"><span class="pre">]</span></span></span></span><a class="headerlink" href="#urwid.RecordListWalker.get_next" title="Link to this definition">¶</a></dt>
+<dd><p>Return the <code class="docutils literal notranslate"><span class="pre">(widget,</span> <span class="pre">position)</span></code> after <em>position</em>, or <code class="docutils literal notranslate"><span class="pre">(None,</span> <span class="pre">None)</span></code> when there is none.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="urwid.RecordListWalker.get_prev">
+<span class="sig-name descname"><span class="pre">get_prev</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">position</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">_W</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">int</span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">None</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">None</span><span class="p"><span class="pre">]</span></span></span></span><a class="headerlink" href="#urwid.RecordListWalker.get_prev" title="Link to this definition">¶</a></dt>
+<dd><p>Return the <code class="docutils literal notranslate"><span class="pre">(widget,</span> <span class="pre">position)</span></code> before <em>position</em>, or <code class="docutils literal notranslate"><span class="pre">(None,</span> <span class="pre">None)</span></code> when there is none.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="urwid.RecordListWalker.load_at">
+<span class="sig-name descname"><span class="pre">load_at</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">record</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">_T</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">None</span></span></span><a class="headerlink" href="#urwid.RecordListWalker.load_at" title="Link to this definition">¶</a></dt>
+<dd><p>Replace the records of a lazy source with <em>record</em>, which takes the focus, then send <code class="docutils literal notranslate"><span class="pre">&quot;modified&quot;</span></code>.</p>
+<p>It shows a place in the middle of the source, such as a line found by its number.
+The records around it are loaded as they are shown.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>record</strong> – a record of the source, as <em>load</em> returns it, so that <em>load</em> reads on from it.</p>
+</dd>
+<dt class="field-even">Raises<span class="colon">:</span></dt>
+<dd class="field-even"><p><strong>ListWalkerError</strong> – the walker has no lazy source.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="urwid.RecordListWalker.load_more">
+<span class="sig-name descname"><span class="pre">load_more</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">bool</span></span></span><a class="headerlink" href="#urwid.RecordListWalker.load_more" title="Link to this definition">¶</a></dt>
+<dd><p>Load the records a lazy source added after its last record, when the records loaded reach it.</p>
+<p>With <em>follow_end</em> and the focus on the last record, the focus moves to the new last record.
+Records loaded past <em>maxlen</em> drop the first ones.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p>whether records were added.</p>
+</dd>
+<dt class="field-even">Raises<span class="colon">:</span></dt>
+<dd class="field-even"><p><strong>ListWalkerError</strong> – the walker has no lazy source.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="urwid.RecordListWalker.next_position">
+<span class="sig-name descname"><span class="pre">next_position</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">position</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">int</span></span></span><a class="headerlink" href="#urwid.RecordListWalker.next_position" title="Link to this definition">¶</a></dt>
+<dd><p>Return the position after <em>position</em>, loading it from a lazy source.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>IndexError</strong> – there is none and <code class="xref py py-attr docutils literal notranslate"><span class="pre">wrap_around</span></code> is false.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="urwid.RecordListWalker.position">
+<span class="sig-name descname"><span class="pre">position</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">key</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Hashable</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">int</span></span></span><a class="headerlink" href="#urwid.RecordListWalker.position" title="Link to this definition">¶</a></dt>
+<dd><p>Return the position of the record with <em>key</em>, which is the record itself without <em>key</em>.</p>
+<p>It searches the records, so it is linear in their number.
+A lazy source is not read: only the records loaded are searched.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>KeyError</strong> – no record has the key.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="urwid.RecordListWalker.position_at_index">
+<span class="sig-name descname"><span class="pre">position_at_index</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">index</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">int</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span></span><a class="headerlink" href="#urwid.RecordListWalker.position_at_index" title="Link to this definition">¶</a></dt>
+<dd><p>Return the position that has <em>index</em> positions before it, the reverse of <a class="reference internal" href="#urwid.RecordListWalker.position_index" title="urwid.RecordListWalker.position_index"><code class="xref py py-meth docutils literal notranslate"><span class="pre">position_index()</span></code></a>.</p>
+<p>A lazy source with <em>locate</em> loads the record at <em>index</em> in place of the records, as <a class="reference internal" href="#urwid.RecordListWalker.load_at" title="urwid.RecordListWalker.load_at"><code class="xref py py-meth docutils literal notranslate"><span class="pre">load_at()</span></code></a> does.
+See <a class="reference internal" href="../manual/listbox.html#list-walker-interface"><span class="std std-ref">List Walker Interface</span></a>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p>the position, the nearest one for an index past either end,
+or <code class="docutils literal notranslate"><span class="pre">None</span></code> when a lazy source with <em>estimate</em> has no <em>locate</em>, so the caller walks to it.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="urwid.RecordListWalker.position_index">
+<span class="sig-name descname"><span class="pre">position_index</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">position</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">int</span></span></span><a class="headerlink" href="#urwid.RecordListWalker.position_index" title="Link to this definition">¶</a></dt>
+<dd><p>Return the number of positions before <em>position</em>.</p>
+<p>It is the index of the record in <a class="reference internal" href="#urwid.RecordListWalker.records" title="urwid.RecordListWalker.records"><code class="xref py py-attr docutils literal notranslate"><span class="pre">records</span></code></a>, and for a lazy source the index <em>estimate</em> gives.
+See <a class="reference internal" href="../manual/listbox.html#list-walker-interface"><span class="std std-ref">List Walker Interface</span></a>.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="urwid.RecordListWalker.positions">
+<span class="sig-name descname"><span class="pre">positions</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">reverse</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">Iterator</span><span class="p"><span class="pre">[</span></span><span class="pre">int</span><span class="p"><span class="pre">]</span></span></span></span><a class="headerlink" href="#urwid.RecordListWalker.positions" title="Link to this definition">¶</a></dt>
+<dd><p>Return the positions in order.</p>
+<p>A lazy source first loads its first records, or its last ones with <em>reverse</em>, in place of the records,
+then reads the rest as the positions are taken.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>reverse</strong> – return them from the last to the first.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="urwid.RecordListWalker.prev_position">
+<span class="sig-name descname"><span class="pre">prev_position</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">position</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">int</span></span></span><a class="headerlink" href="#urwid.RecordListWalker.prev_position" title="Link to this definition">¶</a></dt>
+<dd><p>Return the position before <em>position</em>, loading it from a lazy source.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>IndexError</strong> – there is none and <code class="xref py py-attr docutils literal notranslate"><span class="pre">wrap_around</span></code> is false.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="urwid.RecordListWalker.records">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">records</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">MonitoredFocusList</span><span class="p"><span class="pre">[</span></span><span class="pre">_T</span><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#urwid.RecordListWalker.records" title="Link to this definition">¶</a></dt>
+<dd><p>The records, a list the walker owns.</p>
+<p>Change it with the usual list operations: <code class="docutils literal notranslate"><span class="pre">append</span></code>, <code class="docutils literal notranslate"><span class="pre">insert</span></code>, <code class="docutils literal notranslate"><span class="pre">del</span></code>, slice assignment, <code class="docutils literal notranslate"><span class="pre">sort</span></code>.
+A filter is <code class="docutils literal notranslate"><span class="pre">walker.records[:]</span> <span class="pre">=</span> <span class="pre">[record</span> <span class="pre">for</span> <span class="pre">record</span> <span class="pre">in</span> <span class="pre">every_record</span> <span class="pre">if</span> <span class="pre">...]</span></code>.</p>
+<ul class="simple">
+<li><p>Each change is checked before it applies; a change that would give two records one key raises
+<code class="xref py py-exc docutils literal notranslate"><span class="pre">ListWalkerError</span></code> and leaves the records as they were.</p></li>
+<li><p>With <em>maxlen</em>, the records past it go at the end farther from the change,
+the top when both are as far: an append drops the first records, and an insert at position 0 the last ones.</p></li>
+<li><p>The walker sends one <code class="docutils literal notranslate"><span class="pre">&quot;modified&quot;</span></code> per change, after the focus is settled.</p></li>
+</ul>
+<p>The focus stays on the same record object, and on the same key when a change replaces the record in focus
+by a new one with that key.
+When the key in focus is gone, the last position keeps the focus when it had it.
+Otherwise a removal of some records gives the focus to the record after them, or the last record,
+and a replacement of every record keeps the focus at its position, limited to the new length.
+Records added to an empty list take the focus at the first one, or at the last one with <em>follow_end</em>.</p>
+<p>With a lazy source, the records are the window the walker loaded, and the source decides what is in it:
+the application changes records in place and calls <a class="reference internal" href="#urwid.RecordListWalker.refresh" title="urwid.RecordListWalker.refresh"><code class="xref py py-meth docutils literal notranslate"><span class="pre">refresh()</span></code></a>, and calls <a class="reference internal" href="#urwid.RecordListWalker.load_more" title="urwid.RecordListWalker.load_more"><code class="xref py py-meth docutils literal notranslate"><span class="pre">load_more()</span></code></a> when the
+source grew.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="urwid.RecordListWalker.refresh">
+<span class="sig-name descname"><span class="pre">refresh</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="o"><span class="pre">*</span></span><span class="n"><span class="pre">keys</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Hashable</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">None</span></span></span><a class="headerlink" href="#urwid.RecordListWalker.refresh" title="Link to this definition">¶</a></dt>
+<dd><p>Build the widgets of the records with <em>keys</em> again when they are next shown, then send <code class="docutils literal notranslate"><span class="pre">&quot;modified&quot;</span></code>.</p>
+<p>It is for a record changed in place.
+A record replaced by a new object needs no refresh.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>keys</strong> – the keys of the records, the records themselves without <em>key</em>; none means every record,
+for a widget that depends on something outside its record.</p>
+</dd>
+<dt class="field-even">Raises<span class="colon">:</span></dt>
+<dd class="field-even"><p><strong>KeyError</strong> – no record has one of the keys; nothing is refreshed then.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="urwid.RecordListWalker.set_focus">
+<span class="sig-name descname"><span class="pre">set_focus</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">position</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">None</span></span></span><a class="headerlink" href="#urwid.RecordListWalker.set_focus" title="Link to this definition">¶</a></dt>
+<dd><p>Move the focus to <em>position</em> and send <code class="docutils literal notranslate"><span class="pre">&quot;modified&quot;</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>IndexError</strong> – no record has <em>position</em>.</p></li>
+<li><p><strong>BaseException</strong> – whatever a focus callback of <a class="reference internal" href="#urwid.RecordListWalker.records" title="urwid.RecordListWalker.records"><code class="xref py py-attr docutils literal notranslate"><span class="pre">records</span></code></a> raises.
+<code class="docutils literal notranslate"><span class="pre">&quot;modified&quot;</span></code> is still sent when the focus moved before the callback raised.</p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="urwid.RecordListWalker.sort">
+<span class="sig-name descname"><span class="pre">sort</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">key</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Callable</span><span class="p"><span class="pre">[</span></span><span class="p"><span class="pre">[</span></span><span class="pre">_T</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">SupportsRichComparison</span><span class="p"><span class="pre">]</span></span></span></em>, <em class="sig-param"><span class="n"><span class="pre">reverse</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">None</span></span></span><a class="headerlink" href="#urwid.RecordListWalker.sort" title="Link to this definition">¶</a></dt>
+<dd><p>Sort the records in place, keeping the focus on the same record.</p>
+<p>No widget is built again.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>key</strong> – returns the value a record is sorted by.</p></li>
+<li><p><strong>reverse</strong> – sort in descending order.</p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+</dd></dl>
+
+</section>
+<section id="grouping-list-walkers">
+<h2>Grouping List Walkers<a class="headerlink" href="#grouping-list-walkers" title="Link to this heading">¶</a></h2>
+<dl class="py class">
+<dt class="sig sig-object py" id="urwid.GroupedListWalker">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">urwid.</span></span><span class="sig-name descname"><span class="pre">GroupedListWalker</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">maxlen</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">group_maxlen</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">follow_end</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#urwid.GroupedListWalker" title="Link to this definition">¶</a></dt>
+<dd><p>A list walker over groups of rows, each group under a <a class="reference internal" href="widget.html#urwid.CollapsibleTitle" title="urwid.CollapsibleTitle"><code class="xref py py-class docutils literal notranslate"><span class="pre">CollapsibleTitle</span></code></a> header.</p>
+<p>The walker shows each header, and the rows of the expanded groups below it.
+A collapsed group costs the <a class="reference internal" href="widget.html#urwid.ListBox" title="urwid.ListBox"><code class="xref py py-class docutils literal notranslate"><span class="pre">ListBox</span></code></a> nothing for its rows, so a group can hold a long log.
+Activating a header or clicking it toggles its group.</p>
+<p>Positions are <code class="docutils literal notranslate"><span class="pre">(group,</span> <span class="pre">row_number)</span></code> for a row, <code class="docutils literal notranslate"><span class="pre">(group,</span> <span class="pre">None)</span></code> for a header,
+and <code class="docutils literal notranslate"><span class="pre">(group,</span> <span class="pre">RowGroup.PINNED)</span></code> for the <a class="reference internal" href="#urwid.RowGroup.pinned" title="urwid.RowGroup.pinned"><code class="xref py py-attr docutils literal notranslate"><span class="pre">pinned</span></code></a> row of a group.
+While a row exists, its position and the widget at it do not change; a pinned row keeps its position, and
+the widget at it changes only when <a class="reference internal" href="#urwid.RowGroup.pinned" title="urwid.RowGroup.pinned"><code class="xref py py-attr docutils literal notranslate"><span class="pre">RowGroup.pinned</span></code></a> is set:
+a row added, a group toggled or a row dropped elsewhere leaves the focus position and the focus widget the same.
+Which rows are visible can still change, since a <a class="reference internal" href="widget.html#urwid.ListBox" title="urwid.ListBox"><code class="xref py py-class docutils literal notranslate"><span class="pre">ListBox</span></code></a> lays the view out around the focus row.</p>
+<p>Bounds, applied after each row is added:</p>
+<ul class="simple">
+<li><p><em>group_maxlen</em> drops the oldest row of the group that went over it.</p></li>
+<li><p><em>maxlen</em> counts the rows of all groups, headers and pinned rows excluded, and drops the oldest row of the
+earliest collapsed group that has rows, or else of the earliest expanded one.</p></li>
+</ul>
+<p>Signals, sent once per call after the call has finished its changes:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">&quot;modified&quot;</span></code>, with no arguments, when anything visible changed.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">&quot;dropped&quot;</span></code>, after it, once per group that lost rows through a bound: handlers receive the group and the
+number of rows this call dropped from it.</p></li>
+</ul>
+<p>A lookup, a step to the next or the previous position, and adding a row are O(1);
+a drop through <em>maxlen</em> scans the groups once, so the walker is meant for tens of groups.
+The walker is used from the loop thread only.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">urwid</span><span class="w"> </span><span class="kn">import</span> <span class="n">ListBox</span><span class="p">,</span> <span class="n">Text</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">walker</span> <span class="o">=</span> <span class="n">GroupedListWalker</span><span class="p">()</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">group</span> <span class="o">=</span> <span class="n">walker</span><span class="o">.</span><span class="n">add_group</span><span class="p">(</span><span class="s2">"Build"</span><span class="p">,</span> <span class="n">rows</span><span class="o">=</span><span class="p">[</span><span class="n">Text</span><span class="p">(</span><span class="s2">"compiling"</span><span class="p">),</span> <span class="n">Text</span><span class="p">(</span><span class="s2">"linking"</span><span class="p">)],</span> <span class="n">expanded</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">ListBox</span><span class="p">(</span><span class="n">walker</span><span class="p">)</span><span class="o">.</span><span class="n">render</span><span class="p">((</span><span class="mi">12</span><span class="p">,</span> <span class="mi">4</span><span class="p">))</span><span class="o">.</span><span class="n">text</span>
+<span class="go">[b'- Build     ', b'compiling   ', b'linking     ', b'            ']</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">group</span><span class="o">.</span><span class="n">expanded</span> <span class="o">=</span> <span class="kc">False</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">ListBox</span><span class="p">(</span><span class="n">walker</span><span class="p">)</span><span class="o">.</span><span class="n">render</span><span class="p">((</span><span class="mi">12</span><span class="p">,</span> <span class="mi">2</span><span class="p">))</span><span class="o">.</span><span class="n">text</span>
+<span class="go">[b'+ Build     ', b'            ']</span>
+</pre></div>
+</div>
+<p>Build an empty walker.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>maxlen</strong> – the most rows of all groups together, or <code class="docutils literal notranslate"><span class="pre">None</span></code> for no bound.</p></li>
+<li><p><strong>group_maxlen</strong> – the most rows of each group added later, or <code class="docutils literal notranslate"><span class="pre">None</span></code> for no bound.</p></li>
+<li><p><strong>follow_end</strong> – keep the focus on the newest row of an expanded group while rows are added to it,
+when the focus was on its newest row, or on its header or its pinned row while it had none.
+While the group keeps no row, the focus goes to its pinned row, else to its header.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Raises<span class="colon">:</span></dt>
+<dd class="field-even"><p><strong>ValueError</strong> – <em>maxlen</em> or <em>group_maxlen</em> is negative.</p>
+</dd>
+</dl>
+<dl class="py method">
+<dt class="sig sig-object py" id="urwid.GroupedListWalker.add_group">
+<span class="sig-name descname"><span class="pre">add_group</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">title</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">_TagMarkup</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">AbstractWidget</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">rows</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Iterable</span><span class="p"><span class="pre">[</span></span><span class="pre">AbstractWidget</span><span class="p"><span class="pre">]</span></span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">pinned</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">AbstractWidget</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">expanded</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">before</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#urwid.RowGroup" title="urwid.RowGroup"><span class="pre">RowGroup</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference internal" href="#urwid.RowGroup" title="urwid.RowGroup"><span class="pre">RowGroup</span></a></span></span><a class="headerlink" href="#urwid.GroupedListWalker.add_group" title="Link to this definition">¶</a></dt>
+<dd><p>Add a group with a new header, then add <em>rows</em> to it as <a class="reference internal" href="#urwid.RowGroup.extend" title="urwid.RowGroup.extend"><code class="xref py py-meth docutils literal notranslate"><span class="pre">RowGroup.extend()</span></code></a> does.</p>
+<p>A walker without a focus gives it to the new header.
+Every row is checked before the group is added, so a call that raises changes nothing.
+A row is checked once, when it is stored, and has to keep flow sizing while the group holds it:
+a <a class="reference internal" href="widget.html#urwid.Collapsible" title="urwid.Collapsible"><code class="xref py py-class docutils literal notranslate"><span class="pre">Collapsible</span></code></a> with a box-only body loses flow sizing when expanded, so wrap that body in a
+<a class="reference internal" href="widget.html#urwid.BoxAdapter" title="urwid.BoxAdapter"><code class="xref py py-class docutils literal notranslate"><span class="pre">BoxAdapter</span></code></a>.
+With <code class="xref py py-attr docutils literal notranslate"><span class="pre">follow_end</span></code>, a group added at the end takes the focus from the last visible item:
+on its newest row when it is expanded and keeps one, else on its pinned row when it is expanded and has one,
+else on its header.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>title</strong> – the header title: text markup or a flow widget.</p></li>
+<li><p><strong>rows</strong> – the first rows.</p></li>
+<li><p><strong>pinned</strong> – the <a class="reference internal" href="#urwid.RowGroup.pinned" title="urwid.RowGroup.pinned"><code class="xref py py-attr docutils literal notranslate"><span class="pre">pinned</span></code></a> row, or <code class="docutils literal notranslate"><span class="pre">None</span></code> for none.</p></li>
+<li><p><strong>expanded</strong> – the initial state of the header.</p></li>
+<li><p><strong>before</strong> – the group to insert the new one before, or <code class="docutils literal notranslate"><span class="pre">None</span></code> to add it at the end.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>the new group.</p>
+</dd>
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>TypeError</strong> – a row, or <em>pinned</em>, is not a widget.</p></li>
+<li><p><strong>ValueError</strong> – a row, or <em>pinned</em>, does not support flow sizing.
+It is also raised when <em>before</em> is not a group of this walker.</p></li>
+<li><p><a class="reference internal" href="exceptions.html#urwid.CollapsibleError" title="urwid.CollapsibleError"><strong>CollapsibleError</strong></a> – <em>title</em> is a widget without flow sizing.</p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="urwid.GroupedListWalker.get_focus">
+<span class="sig-name descname"><span class="pre">get_focus</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">AbstractFlowWidget</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><a class="reference internal" href="#urwid.RowGroup" title="urwid.RowGroup"><span class="pre">RowGroup</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">int</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">None</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">None</span><span class="p"><span class="pre">]</span></span></span></span><a class="headerlink" href="#urwid.GroupedListWalker.get_focus" title="Link to this definition">¶</a></dt>
+<dd><p>Return the <code class="docutils literal notranslate"><span class="pre">(widget,</span> <span class="pre">position)</span></code> in focus, or <code class="docutils literal notranslate"><span class="pre">(None,</span> <span class="pre">None)</span></code> while the walker is empty.</p>
+</dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="urwid.GroupedListWalker.group_maxlen">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">group_maxlen</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">int</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#urwid.GroupedListWalker.group_maxlen" title="Link to this definition">¶</a></dt>
+<dd><p>The most rows of each group added later, or <code class="docutils literal notranslate"><span class="pre">None</span></code>.</p>
+</dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="urwid.GroupedListWalker.groups">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">groups</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><a class="reference internal" href="#urwid.RowGroup" title="urwid.widget.grouped_walker.RowGroup"><span class="pre">RowGroup</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="p"><span class="pre">...</span></span><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#urwid.GroupedListWalker.groups" title="Link to this definition">¶</a></dt>
+<dd><p>The groups in order.</p>
+</dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="urwid.GroupedListWalker.maxlen">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">maxlen</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">int</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#urwid.GroupedListWalker.maxlen" title="Link to this definition">¶</a></dt>
+<dd><p>The most rows of all groups together, or <code class="docutils literal notranslate"><span class="pre">None</span></code>.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="urwid.GroupedListWalker.next_position">
+<span class="sig-name descname"><span class="pre">next_position</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">position</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><a class="reference internal" href="#urwid.RowGroup" title="urwid.widget.grouped_walker.RowGroup"><span class="pre">RowGroup</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">int</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span><span class="p"><span class="pre">]</span></span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><a class="reference internal" href="#urwid.RowGroup" title="urwid.widget.grouped_walker.RowGroup"><span class="pre">RowGroup</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">int</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span><span class="p"><span class="pre">]</span></span></span></span><a class="headerlink" href="#urwid.GroupedListWalker.next_position" title="Link to this definition">¶</a></dt>
+<dd><p>Return the visible position after <em>position</em>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>IndexError</strong> – there is none, or <em>position</em> is not a visible item of this walker.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="urwid.GroupedListWalker.positions">
+<span class="sig-name descname"><span class="pre">positions</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">reverse</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">Iterator</span><span class="p"><span class="pre">[</span></span><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><a class="reference internal" href="#urwid.RowGroup" title="urwid.RowGroup"><span class="pre">RowGroup</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">int</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span></span></span><a class="headerlink" href="#urwid.GroupedListWalker.positions" title="Link to this definition">¶</a></dt>
+<dd><p>Yield the visible positions in order, without visiting the rows of collapsed groups.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>reverse</strong> – yield them from the last to the first.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="urwid.GroupedListWalker.prev_position">
+<span class="sig-name descname"><span class="pre">prev_position</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">position</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><a class="reference internal" href="#urwid.RowGroup" title="urwid.widget.grouped_walker.RowGroup"><span class="pre">RowGroup</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">int</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span><span class="p"><span class="pre">]</span></span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><a class="reference internal" href="#urwid.RowGroup" title="urwid.widget.grouped_walker.RowGroup"><span class="pre">RowGroup</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">int</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span><span class="p"><span class="pre">]</span></span></span></span><a class="headerlink" href="#urwid.GroupedListWalker.prev_position" title="Link to this definition">¶</a></dt>
+<dd><p>Return the visible position before <em>position</em>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>IndexError</strong> – there is none, or <em>position</em> is not a visible item of this walker.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="urwid.GroupedListWalker.remove_group">
+<span class="sig-name descname"><span class="pre">remove_group</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">group</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#urwid.RowGroup" title="urwid.widget.grouped_walker.RowGroup"><span class="pre">RowGroup</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">None</span></span></span><a class="headerlink" href="#urwid.GroupedListWalker.remove_group" title="Link to this definition">¶</a></dt>
+<dd><p>Remove <em>group</em> from the walker.</p>
+<p>The group keeps its rows and takes later rows, but the walker no longer shows it.</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span>group not in this walker -&gt; ValueError
+focus inside the group?
++- next group      -&gt; focus its header
++- else previous   -&gt; focus its header
++- else            -&gt; no focus
+unlink the group from its neighbours, the head and the tail
+stop following its header; the group sends nothing from now on
+-&gt; "modified"
+</pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>ValueError</strong> – <em>group</em> is not a group of this walker.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="urwid.GroupedListWalker.set_focus">
+<span class="sig-name descname"><span class="pre">set_focus</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">position</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><a class="reference internal" href="#urwid.RowGroup" title="urwid.widget.grouped_walker.RowGroup"><span class="pre">RowGroup</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">int</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span><span class="p"><span class="pre">]</span></span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">None</span></span></span><a class="headerlink" href="#urwid.GroupedListWalker.set_focus" title="Link to this definition">¶</a></dt>
+<dd><p>Move the focus to <em>position</em>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>IndexError</strong> – <em>position</em> is not a visible item of this walker.</p>
+</dd>
+</dl>
+</dd></dl>
+
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="urwid.RowGroup">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">urwid.</span></span><span class="sig-name descname"><span class="pre">RowGroup</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">header</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="widget.html#urwid.CollapsibleTitle" title="urwid.widget.collapsible.CollapsibleTitle"><span class="pre">CollapsibleTitle</span></a></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">maxlen</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#urwid.RowGroup" title="Link to this definition">¶</a></dt>
+<dd><p>The rows of one group of a <a class="reference internal" href="#urwid.GroupedListWalker" title="urwid.GroupedListWalker"><code class="xref py py-class docutils literal notranslate"><span class="pre">GroupedListWalker</span></code></a>, under a <a class="reference internal" href="widget.html#urwid.CollapsibleTitle" title="urwid.CollapsibleTitle"><code class="xref py py-class docutils literal notranslate"><span class="pre">CollapsibleTitle</span></code></a> header.</p>
+<p>Row numbers count from the first row ever appended to the group and never restart,
+so a row keeps its number, and its position in the walker, while it exists.
+A group removed from its walker keeps its rows and its bound, takes later rows, and sends nothing.</p>
+<p>A group can also show a <a class="reference internal" href="#urwid.RowGroup.pinned" title="urwid.RowGroup.pinned"><code class="xref py py-attr docutils literal notranslate"><span class="pre">pinned</span></code></a> row, such as a summary or a table of its own, first under its header while
+it is expanded. The pinned row is not counted against the bounds, so they never drop it.</p>
+<p>Each row is a widget that supports flow sizing, because a <a class="reference internal" href="widget.html#urwid.ListBox" title="urwid.ListBox"><code class="xref py py-class docutils literal notranslate"><span class="pre">ListBox</span></code></a> measures and renders every row with
+a flow size.
+It is checked once, when it is stored, and has to keep flow sizing for as long as the group holds it.
+A <a class="reference internal" href="widget.html#urwid.Collapsible" title="urwid.Collapsible"><code class="xref py py-class docutils literal notranslate"><span class="pre">Collapsible</span></code></a> with a box-only body loses flow sizing when it is expanded, so as a row its body is
+wrapped in a <a class="reference internal" href="widget.html#urwid.BoxAdapter" title="urwid.BoxAdapter"><code class="xref py py-class docutils literal notranslate"><span class="pre">BoxAdapter</span></code></a>.</p>
+<p>Build an empty group under <em>header</em>.</p>
+<p><a class="reference internal" href="#urwid.GroupedListWalker.add_group" title="urwid.GroupedListWalker.add_group"><code class="xref py py-meth docutils literal notranslate"><span class="pre">GroupedListWalker.add_group()</span></code></a> builds the groups of a walker.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>header</strong> – the header row; its state is the state of the group.</p></li>
+<li><p><strong>maxlen</strong> – the most rows the group keeps, or <code class="docutils literal notranslate"><span class="pre">None</span></code> for no bound.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Raises<span class="colon">:</span></dt>
+<dd class="field-even"><p><strong>ValueError</strong> – <em>maxlen</em> is negative.</p>
+</dd>
+</dl>
+<dl class="py attribute">
+<dt class="sig sig-object py" id="urwid.RowGroup.PINNED">
+<span class="sig-name descname"><span class="pre">PINNED</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">Final</span><span class="p"><span class="pre">[</span></span><span class="pre">int</span><span class="p"><span class="pre">]</span></span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">-1</span></span><a class="headerlink" href="#urwid.RowGroup.PINNED" title="Link to this definition">¶</a></dt>
+<dd><p>The row number of the <a class="reference internal" href="#urwid.RowGroup.pinned" title="urwid.RowGroup.pinned"><code class="xref py py-attr docutils literal notranslate"><span class="pre">pinned</span></code></a> row in a position; no row of the group has it.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="urwid.RowGroup.append">
+<span class="sig-name descname"><span class="pre">append</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">row</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">AbstractWidget</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">None</span></span></span><a class="headerlink" href="#urwid.RowGroup.append" title="Link to this definition">¶</a></dt>
+<dd><p>Add <em>row</em> after the last row, then apply the bounds.</p>
+<p>A row is checked once, when it is stored, and has to keep flow sizing while the group holds it:
+a <a class="reference internal" href="widget.html#urwid.Collapsible" title="urwid.Collapsible"><code class="xref py py-class docutils literal notranslate"><span class="pre">Collapsible</span></code></a> with a box-only body loses flow sizing when expanded, so wrap that body in a
+<a class="reference internal" href="widget.html#urwid.BoxAdapter" title="urwid.BoxAdapter"><code class="xref py py-class docutils literal notranslate"><span class="pre">BoxAdapter</span></code></a>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>TypeError</strong> – <em>row</em> is not a widget.</p></li>
+<li><p><strong>ValueError</strong> – <em>row</em> does not support flow sizing.</p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="urwid.RowGroup.clear">
+<span class="sig-name descname"><span class="pre">clear</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">None</span></span></span><a class="headerlink" href="#urwid.RowGroup.clear" title="Link to this definition">¶</a></dt>
+<dd><p>Remove every row.</p>
+<p>A focus on one of the rows moves to the header, and <a class="reference internal" href="#urwid.RowGroup.dropped" title="urwid.RowGroup.dropped"><code class="xref py py-attr docutils literal notranslate"><span class="pre">dropped</span></code></a> is unchanged.
+The <a class="reference internal" href="#urwid.RowGroup.pinned" title="urwid.RowGroup.pinned"><code class="xref py py-attr docutils literal notranslate"><span class="pre">pinned</span></code></a> row stays, and so does a focus on it.</p>
+</dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="urwid.RowGroup.dropped">
+<span class="sig-name descname"><span class="pre">dropped</span></span><a class="headerlink" href="#urwid.RowGroup.dropped" title="Link to this definition">¶</a></dt>
+<dd><p>The rows dropped through a bound since the group was built; <a class="reference internal" href="#urwid.RowGroup.clear" title="urwid.RowGroup.clear"><code class="xref py py-meth docutils literal notranslate"><span class="pre">clear()</span></code></a> does not count.</p>
+</dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="urwid.RowGroup.expanded">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">expanded</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">bool</span></span><a class="headerlink" href="#urwid.RowGroup.expanded" title="Link to this definition">¶</a></dt>
+<dd><p>Whether the rows are shown.</p>
+<p>It reads and sets <a class="reference internal" href="widget.html#urwid.CollapsibleTitle.expanded" title="urwid.CollapsibleTitle.expanded"><code class="xref py py-attr docutils literal notranslate"><span class="pre">CollapsibleTitle.expanded</span></code></a> of <a class="reference internal" href="#urwid.RowGroup.header" title="urwid.RowGroup.header"><code class="xref py py-attr docutils literal notranslate"><span class="pre">header</span></code></a>.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="urwid.RowGroup.extend">
+<span class="sig-name descname"><span class="pre">extend</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">rows</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Iterable</span><span class="p"><span class="pre">[</span></span><span class="pre">AbstractWidget</span><span class="p"><span class="pre">]</span></span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">None</span></span></span><a class="headerlink" href="#urwid.RowGroup.extend" title="Link to this definition">¶</a></dt>
+<dd><p>Add <em>rows</em> after the last row, then apply the bounds.</p>
+<p>One <code class="docutils literal notranslate"><span class="pre">&quot;modified&quot;</span></code> covers the call.
+Every row is checked before the first is stored, so a call that raises changes nothing.
+A row is checked once, when it is stored, and has to keep flow sizing while the group holds it:
+a <a class="reference internal" href="widget.html#urwid.Collapsible" title="urwid.Collapsible"><code class="xref py py-class docutils literal notranslate"><span class="pre">Collapsible</span></code></a> with a box-only body loses flow sizing when expanded, so wrap that body in a
+<a class="reference internal" href="widget.html#urwid.BoxAdapter" title="urwid.BoxAdapter"><code class="xref py py-class docutils literal notranslate"><span class="pre">BoxAdapter</span></code></a>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>TypeError</strong> – a row is not a widget.</p></li>
+<li><p><strong>ValueError</strong> – a row does not support flow sizing.</p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="urwid.RowGroup.first">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">first</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">int</span></span><a class="headerlink" href="#urwid.RowGroup.first" title="Link to this definition">¶</a></dt>
+<dd><p>The row number of the oldest row kept, or of the next row while the group is empty.</p>
+</dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="urwid.RowGroup.header">
+<span class="sig-name descname"><span class="pre">header</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">Final</span></span><a class="headerlink" href="#urwid.RowGroup.header" title="Link to this definition">¶</a></dt>
+<dd><p>The header row; its <a class="reference internal" href="widget.html#urwid.CollapsibleTitle.expanded" title="urwid.CollapsibleTitle.expanded"><code class="xref py py-attr docutils literal notranslate"><span class="pre">expanded</span></code></a> is the state of the group.</p>
+</dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="urwid.RowGroup.maxlen">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">maxlen</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">int</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#urwid.RowGroup.maxlen" title="Link to this definition">¶</a></dt>
+<dd><p>The most rows the group keeps, or <code class="docutils literal notranslate"><span class="pre">None</span></code> for no bound of its own.</p>
+</dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="urwid.RowGroup.pinned">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">pinned</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">AbstractFlowWidget</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#urwid.RowGroup.pinned" title="Link to this definition">¶</a></dt>
+<dd><p>The row shown first under the header while the group is expanded, or <code class="docutils literal notranslate"><span class="pre">None</span></code> for none.</p>
+<p>Its position is <code class="docutils literal notranslate"><span class="pre">(group,</span> <span class="pre">RowGroup.PINNED)</span></code>. It is not one of the rows: <code class="xref py py-func docutils literal notranslate"><span class="pre">len()</span></code>, iteration, the bounds
+and <a class="reference internal" href="#urwid.RowGroup.clear" title="urwid.RowGroup.clear"><code class="xref py py-meth docutils literal notranslate"><span class="pre">clear()</span></code></a> leave it out.
+Setting <code class="docutils literal notranslate"><span class="pre">None</span></code> removes it, and a focus on it moves to the header.
+It is checked when it is set, and has to keep flow sizing while the group holds it.</p>
 </dd></dl>
 
 </dd></dl>
@@ -995,6 +1678,7 @@ The walk stops at an ancestor whose class overrides this method, and uses the de
 <li><a class="reference internal" href="#list-like-list-walkers">List-like List Walkers</a><ul>
 <li><a class="reference internal" href="#urwid.SimpleFocusListWalker"><code class="docutils literal notranslate"><span class="pre">SimpleFocusListWalker</span></code></a><ul>
 <li><a class="reference internal" href="#urwid.SimpleFocusListWalker.next_position"><code class="docutils literal notranslate"><span class="pre">SimpleFocusListWalker.next_position()</span></code></a></li>
+<li><a class="reference internal" href="#urwid.SimpleFocusListWalker.position_index"><code class="docutils literal notranslate"><span class="pre">SimpleFocusListWalker.position_index()</span></code></a></li>
 <li><a class="reference internal" href="#urwid.SimpleFocusListWalker.positions"><code class="docutils literal notranslate"><span class="pre">SimpleFocusListWalker.positions()</span></code></a></li>
 <li><a class="reference internal" href="#urwid.SimpleFocusListWalker.prev_position"><code class="docutils literal notranslate"><span class="pre">SimpleFocusListWalker.prev_position()</span></code></a></li>
 <li><a class="reference internal" href="#urwid.SimpleFocusListWalker.set_focus"><code class="docutils literal notranslate"><span class="pre">SimpleFocusListWalker.set_focus()</span></code></a></li>
@@ -1004,6 +1688,7 @@ The walk stops at an ancestor whose class overrides this method, and uses the de
 <li><a class="reference internal" href="#urwid.SimpleListWalker"><code class="docutils literal notranslate"><span class="pre">SimpleListWalker</span></code></a><ul>
 <li><a class="reference internal" href="#urwid.SimpleListWalker.contents"><code class="docutils literal notranslate"><span class="pre">SimpleListWalker.contents</span></code></a></li>
 <li><a class="reference internal" href="#urwid.SimpleListWalker.next_position"><code class="docutils literal notranslate"><span class="pre">SimpleListWalker.next_position()</span></code></a></li>
+<li><a class="reference internal" href="#urwid.SimpleListWalker.position_index"><code class="docutils literal notranslate"><span class="pre">SimpleListWalker.position_index()</span></code></a></li>
 <li><a class="reference internal" href="#urwid.SimpleListWalker.positions"><code class="docutils literal notranslate"><span class="pre">SimpleListWalker.positions()</span></code></a></li>
 <li><a class="reference internal" href="#urwid.SimpleListWalker.prev_position"><code class="docutils literal notranslate"><span class="pre">SimpleListWalker.prev_position()</span></code></a></li>
 <li><a class="reference internal" href="#urwid.SimpleListWalker.set_focus"><code class="docutils literal notranslate"><span class="pre">SimpleListWalker.set_focus()</span></code></a></li>
@@ -1016,6 +1701,7 @@ The walk stops at an ancestor whose class overrides this method, and uses the de
 <li><a class="reference internal" href="#urwid.SimpleFocusDequeWalker"><code class="docutils literal notranslate"><span class="pre">SimpleFocusDequeWalker</span></code></a><ul>
 <li><a class="reference internal" href="#urwid.SimpleFocusDequeWalker.copy"><code class="docutils literal notranslate"><span class="pre">SimpleFocusDequeWalker.copy()</span></code></a></li>
 <li><a class="reference internal" href="#urwid.SimpleFocusDequeWalker.next_position"><code class="docutils literal notranslate"><span class="pre">SimpleFocusDequeWalker.next_position()</span></code></a></li>
+<li><a class="reference internal" href="#urwid.SimpleFocusDequeWalker.position_index"><code class="docutils literal notranslate"><span class="pre">SimpleFocusDequeWalker.position_index()</span></code></a></li>
 <li><a class="reference internal" href="#urwid.SimpleFocusDequeWalker.positions"><code class="docutils literal notranslate"><span class="pre">SimpleFocusDequeWalker.positions()</span></code></a></li>
 <li><a class="reference internal" href="#urwid.SimpleFocusDequeWalker.prev_position"><code class="docutils literal notranslate"><span class="pre">SimpleFocusDequeWalker.prev_position()</span></code></a></li>
 <li><a class="reference internal" href="#urwid.SimpleFocusDequeWalker.set_focus"><code class="docutils literal notranslate"><span class="pre">SimpleFocusDequeWalker.set_focus()</span></code></a></li>
@@ -1024,7 +1710,9 @@ The walk stops at an ancestor whose class overrides this method, and uses the de
 </li>
 <li><a class="reference internal" href="#urwid.SimpleDequeWalker"><code class="docutils literal notranslate"><span class="pre">SimpleDequeWalker</span></code></a><ul>
 <li><a class="reference internal" href="#urwid.SimpleDequeWalker.contents"><code class="docutils literal notranslate"><span class="pre">SimpleDequeWalker.contents</span></code></a></li>
+<li><a class="reference internal" href="#urwid.SimpleDequeWalker.copy"><code class="docutils literal notranslate"><span class="pre">SimpleDequeWalker.copy()</span></code></a></li>
 <li><a class="reference internal" href="#urwid.SimpleDequeWalker.next_position"><code class="docutils literal notranslate"><span class="pre">SimpleDequeWalker.next_position()</span></code></a></li>
+<li><a class="reference internal" href="#urwid.SimpleDequeWalker.position_index"><code class="docutils literal notranslate"><span class="pre">SimpleDequeWalker.position_index()</span></code></a></li>
 <li><a class="reference internal" href="#urwid.SimpleDequeWalker.positions"><code class="docutils literal notranslate"><span class="pre">SimpleDequeWalker.positions()</span></code></a></li>
 <li><a class="reference internal" href="#urwid.SimpleDequeWalker.prev_position"><code class="docutils literal notranslate"><span class="pre">SimpleDequeWalker.prev_position()</span></code></a></li>
 <li><a class="reference internal" href="#urwid.SimpleDequeWalker.set_focus"><code class="docutils literal notranslate"><span class="pre">SimpleDequeWalker.set_focus()</span></code></a></li>
@@ -1037,6 +1725,7 @@ The walk stops at an ancestor whose class overrides this method, and uses the de
 <li><a class="reference internal" href="#urwid.FilteredListWalker"><code class="docutils literal notranslate"><span class="pre">FilteredListWalker</span></code></a><ul>
 <li><a class="reference internal" href="#urwid.FilteredListWalker.get_focus"><code class="docutils literal notranslate"><span class="pre">FilteredListWalker.get_focus()</span></code></a></li>
 <li><a class="reference internal" href="#urwid.FilteredListWalker.next_position"><code class="docutils literal notranslate"><span class="pre">FilteredListWalker.next_position()</span></code></a></li>
+<li><a class="reference internal" href="#urwid.FilteredListWalker.position_index"><code class="docutils literal notranslate"><span class="pre">FilteredListWalker.position_index()</span></code></a></li>
 <li><a class="reference internal" href="#urwid.FilteredListWalker.positions"><code class="docutils literal notranslate"><span class="pre">FilteredListWalker.positions()</span></code></a></li>
 <li><a class="reference internal" href="#urwid.FilteredListWalker.predicate"><code class="docutils literal notranslate"><span class="pre">FilteredListWalker.predicate</span></code></a></li>
 <li><a class="reference internal" href="#urwid.FilteredListWalker.prev_position"><code class="docutils literal notranslate"><span class="pre">FilteredListWalker.prev_position()</span></code></a></li>
@@ -1044,6 +1733,57 @@ The walk stops at an ancestor whose class overrides this method, and uses the de
 <li><a class="reference internal" href="#urwid.FilteredListWalker.set_focus"><code class="docutils literal notranslate"><span class="pre">FilteredListWalker.set_focus()</span></code></a></li>
 <li><a class="reference internal" href="#urwid.FilteredListWalker.set_predicate"><code class="docutils literal notranslate"><span class="pre">FilteredListWalker.set_predicate()</span></code></a></li>
 <li><a class="reference internal" href="#urwid.FilteredListWalker.source"><code class="docutils literal notranslate"><span class="pre">FilteredListWalker.source</span></code></a></li>
+</ul>
+</li>
+</ul>
+</li>
+<li><a class="reference internal" href="#record-list-walkers">Record List Walkers</a><ul>
+<li><a class="reference internal" href="#urwid.RecordListWalker"><code class="docutils literal notranslate"><span class="pre">RecordListWalker</span></code></a><ul>
+<li><a class="reference internal" href="#urwid.RecordListWalker.focus_key"><code class="docutils literal notranslate"><span class="pre">RecordListWalker.focus_key</span></code></a></li>
+<li><a class="reference internal" href="#urwid.RecordListWalker.get_focus"><code class="docutils literal notranslate"><span class="pre">RecordListWalker.get_focus()</span></code></a></li>
+<li><a class="reference internal" href="#urwid.RecordListWalker.get_next"><code class="docutils literal notranslate"><span class="pre">RecordListWalker.get_next()</span></code></a></li>
+<li><a class="reference internal" href="#urwid.RecordListWalker.get_prev"><code class="docutils literal notranslate"><span class="pre">RecordListWalker.get_prev()</span></code></a></li>
+<li><a class="reference internal" href="#urwid.RecordListWalker.load_at"><code class="docutils literal notranslate"><span class="pre">RecordListWalker.load_at()</span></code></a></li>
+<li><a class="reference internal" href="#urwid.RecordListWalker.load_more"><code class="docutils literal notranslate"><span class="pre">RecordListWalker.load_more()</span></code></a></li>
+<li><a class="reference internal" href="#urwid.RecordListWalker.next_position"><code class="docutils literal notranslate"><span class="pre">RecordListWalker.next_position()</span></code></a></li>
+<li><a class="reference internal" href="#urwid.RecordListWalker.position"><code class="docutils literal notranslate"><span class="pre">RecordListWalker.position()</span></code></a></li>
+<li><a class="reference internal" href="#urwid.RecordListWalker.position_at_index"><code class="docutils literal notranslate"><span class="pre">RecordListWalker.position_at_index()</span></code></a></li>
+<li><a class="reference internal" href="#urwid.RecordListWalker.position_index"><code class="docutils literal notranslate"><span class="pre">RecordListWalker.position_index()</span></code></a></li>
+<li><a class="reference internal" href="#urwid.RecordListWalker.positions"><code class="docutils literal notranslate"><span class="pre">RecordListWalker.positions()</span></code></a></li>
+<li><a class="reference internal" href="#urwid.RecordListWalker.prev_position"><code class="docutils literal notranslate"><span class="pre">RecordListWalker.prev_position()</span></code></a></li>
+<li><a class="reference internal" href="#urwid.RecordListWalker.records"><code class="docutils literal notranslate"><span class="pre">RecordListWalker.records</span></code></a></li>
+<li><a class="reference internal" href="#urwid.RecordListWalker.refresh"><code class="docutils literal notranslate"><span class="pre">RecordListWalker.refresh()</span></code></a></li>
+<li><a class="reference internal" href="#urwid.RecordListWalker.set_focus"><code class="docutils literal notranslate"><span class="pre">RecordListWalker.set_focus()</span></code></a></li>
+<li><a class="reference internal" href="#urwid.RecordListWalker.sort"><code class="docutils literal notranslate"><span class="pre">RecordListWalker.sort()</span></code></a></li>
+</ul>
+</li>
+</ul>
+</li>
+<li><a class="reference internal" href="#grouping-list-walkers">Grouping List Walkers</a><ul>
+<li><a class="reference internal" href="#urwid.GroupedListWalker"><code class="docutils literal notranslate"><span class="pre">GroupedListWalker</span></code></a><ul>
+<li><a class="reference internal" href="#urwid.GroupedListWalker.add_group"><code class="docutils literal notranslate"><span class="pre">GroupedListWalker.add_group()</span></code></a></li>
+<li><a class="reference internal" href="#urwid.GroupedListWalker.get_focus"><code class="docutils literal notranslate"><span class="pre">GroupedListWalker.get_focus()</span></code></a></li>
+<li><a class="reference internal" href="#urwid.GroupedListWalker.group_maxlen"><code class="docutils literal notranslate"><span class="pre">GroupedListWalker.group_maxlen</span></code></a></li>
+<li><a class="reference internal" href="#urwid.GroupedListWalker.groups"><code class="docutils literal notranslate"><span class="pre">GroupedListWalker.groups</span></code></a></li>
+<li><a class="reference internal" href="#urwid.GroupedListWalker.maxlen"><code class="docutils literal notranslate"><span class="pre">GroupedListWalker.maxlen</span></code></a></li>
+<li><a class="reference internal" href="#urwid.GroupedListWalker.next_position"><code class="docutils literal notranslate"><span class="pre">GroupedListWalker.next_position()</span></code></a></li>
+<li><a class="reference internal" href="#urwid.GroupedListWalker.positions"><code class="docutils literal notranslate"><span class="pre">GroupedListWalker.positions()</span></code></a></li>
+<li><a class="reference internal" href="#urwid.GroupedListWalker.prev_position"><code class="docutils literal notranslate"><span class="pre">GroupedListWalker.prev_position()</span></code></a></li>
+<li><a class="reference internal" href="#urwid.GroupedListWalker.remove_group"><code class="docutils literal notranslate"><span class="pre">GroupedListWalker.remove_group()</span></code></a></li>
+<li><a class="reference internal" href="#urwid.GroupedListWalker.set_focus"><code class="docutils literal notranslate"><span class="pre">GroupedListWalker.set_focus()</span></code></a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#urwid.RowGroup"><code class="docutils literal notranslate"><span class="pre">RowGroup</span></code></a><ul>
+<li><a class="reference internal" href="#urwid.RowGroup.PINNED"><code class="docutils literal notranslate"><span class="pre">RowGroup.PINNED</span></code></a></li>
+<li><a class="reference internal" href="#urwid.RowGroup.append"><code class="docutils literal notranslate"><span class="pre">RowGroup.append()</span></code></a></li>
+<li><a class="reference internal" href="#urwid.RowGroup.clear"><code class="docutils literal notranslate"><span class="pre">RowGroup.clear()</span></code></a></li>
+<li><a class="reference internal" href="#urwid.RowGroup.dropped"><code class="docutils literal notranslate"><span class="pre">RowGroup.dropped</span></code></a></li>
+<li><a class="reference internal" href="#urwid.RowGroup.expanded"><code class="docutils literal notranslate"><span class="pre">RowGroup.expanded</span></code></a></li>
+<li><a class="reference internal" href="#urwid.RowGroup.extend"><code class="docutils literal notranslate"><span class="pre">RowGroup.extend()</span></code></a></li>
+<li><a class="reference internal" href="#urwid.RowGroup.first"><code class="docutils literal notranslate"><span class="pre">RowGroup.first</span></code></a></li>
+<li><a class="reference internal" href="#urwid.RowGroup.header"><code class="docutils literal notranslate"><span class="pre">RowGroup.header</span></code></a></li>
+<li><a class="reference internal" href="#urwid.RowGroup.maxlen"><code class="docutils literal notranslate"><span class="pre">RowGroup.maxlen</span></code></a></li>
+<li><a class="reference internal" href="#urwid.RowGroup.pinned"><code class="docutils literal notranslate"><span class="pre">RowGroup.pinned</span></code></a></li>
 </ul>
 </li>
 </ul>
@@ -1140,7 +1880,7 @@ The walk stops at an ancestor whose class overrides this method, and uses the de
         <li class="right" >
           <a href="display_modules.html" title="Display Modules"
              >previous</a> |</li>
-        <li class="nav-item nav-item-0"><a href="../index.html">Urwid 5.2.1</a> &#187;</li>
+        <li class="nav-item nav-item-0"><a href="../index.html">Urwid 5.3.0</a> &#187;</li>
           <li class="nav-item nav-item-1"><a href="index.html" >Urwid Reference</a> &#187;</li>
         <li class="nav-item nav-item-this"><a href="">List Walker Classes</a></li> 
       </ul>

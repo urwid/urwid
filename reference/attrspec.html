@@ -5,12 +5,12 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Raw Display Attributes &#8212; Urwid 5.2.1</title>
+    <title>Raw Display Attributes &#8212; Urwid 5.3.0</title>
     <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=03e43079" />
     <link rel="stylesheet" type="text/css" href="../_static/classic.css?v=65f223dd" />
     <link rel="stylesheet" type="text/css" href="../_static/urwid_theme.css?v=de5f08c4" />
     
-    <script src="../_static/documentation_options.js?v=89a6d609"></script>
+    <script src="../_static/documentation_options.js?v=5c0b1849"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     
@@ -32,7 +32,7 @@
         <li class="right" >
           <a href="global_settings.html" title="Global Settings"
              accesskey="P">previous</a> |</li>
-        <li class="nav-item nav-item-0"><a href="../index.html">Urwid 5.2.1</a> &#187;</li>
+        <li class="nav-item nav-item-0"><a href="../index.html">Urwid 5.3.0</a> &#187;</li>
           <li class="nav-item nav-item-1"><a href="index.html" accesskey="U">Urwid Reference</a> &#187;</li>
         <li class="nav-item nav-item-this"><a href="">Raw Display Attributes</a></li> 
       </ul>
@@ -70,7 +70,7 @@
 ‘h8’ (color number 8), ‘h255’ (color number 255);
 with 2**24 colors ‘hN’ is kept as palette entry N, and the cube and gray forms are 24-bit colors</p>
 <p>Setting:
-‘bold’, ‘italics’, ‘underline’, ‘blink’, ‘standout’, ‘strikethrough’, ‘faint’;
+‘bold’, ‘italics’, ‘underline’, ‘blink’, ‘standout’, ‘strikethrough’, ‘faint’, ‘overline’;
 with ‘no-’ in front (‘no-bold’) a setting is turned off rather than taken from the
 enclosing attribute; it is part of the attribute, so ‘red,no-bold’ and ‘red’ are unequal.
 ‘double underline’, ‘curly underline’, ‘dotted underline’ and ‘dashed underline’ are an
@@ -345,6 +345,12 @@ opaque one takes, needs more colors than that result has.</p>
 </dd></dl>
 
 <dl class="py property">
+<dt class="sig sig-object py" id="urwid.AttrSpec.overline">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">overline</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">bool</span></span><a class="headerlink" href="#urwid.AttrSpec.overline" title="Link to this definition">¶</a></dt>
+<dd><p>Return whether the overline setting is enabled.</p>
+</dd></dl>
+
+<dl class="py property">
 <dt class="sig sig-object py" id="urwid.AttrSpec.standout">
 <span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">standout</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">bool</span></span><a class="headerlink" href="#urwid.AttrSpec.standout" title="Link to this definition">¶</a></dt>
 <dd><p>Return whether the standout setting is enabled.</p>
@@ -439,31 +445,7 @@ when the link is drawn in several separate runs</p></li>
 <dl class="py data">
 <dt class="sig sig-object py" id="urwid.NO_HYPERLINK">
 <span class="sig-prename descclassname"><span class="pre">urwid.</span></span><span class="sig-name descname"><span class="pre">NO_HYPERLINK</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">Hyperlink(uri='',</span> <span class="pre">id='')</span></span><a class="headerlink" href="#urwid.NO_HYPERLINK" title="Link to this definition">¶</a></dt>
-<dd><p>Terminal hyperlink (OSC 8) carried by an <a class="reference internal" href="#urwid.AttrSpec" title="urwid.AttrSpec"><code class="xref py py-class docutils literal notranslate"><span class="pre">AttrSpec</span></code></a>.</p>
-<p>The fields keep the names of the OSC 8 specification.
-Only printable ASCII is accepted, so a link cannot inject other escape sequences.
-The URI is limited to 2083 characters and the id to 250: these are urwid’s compatibility limits,
-taken from the terminals that refuse longer values (VTE and iTerm2 for the URI, VTE for the id).
-The specification itself sets no limit.</p>
-<p>An empty URI is the explicit “no link” state, <a class="reference internal" href="#urwid.NO_HYPERLINK" title="urwid.NO_HYPERLINK"><code class="xref py py-data docutils literal notranslate"><span class="pre">NO_HYPERLINK</span></code></a>:
-it hides the link of an enclosing attribute.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><ul class="simple">
-<li><p><strong>uri</strong> – the link target</p></li>
-<li><p><strong>id</strong> – groups the cells of one link that the terminal highlights together,
-when the link is drawn in several separate runs</p></li>
-</ul>
-</dd>
-<dt class="field-even">Raises<span class="colon">:</span></dt>
-<dd class="field-even"><p><strong>ValueError</strong> – <em>uri</em> or <em>id</em> holds a character outside printable ASCII or is too long,
-<em>id</em> holds <code class="docutils literal notranslate"><span class="pre">:</span></code> or <code class="docutils literal notranslate"><span class="pre">;</span></code>, or <em>id</em> is given with an empty <em>uri</em>.</p>
-</dd>
-</dl>
-<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">Hyperlink</span><span class="p">(</span><span class="s2">"https://urwid.org"</span><span class="p">,</span> <span class="nb">id</span><span class="o">=</span><span class="s2">"home"</span><span class="p">)</span>
-<span class="go">Hyperlink(uri='https://urwid.org', id='home')</span>
-</pre></div>
-</div>
+<dd><p>hyperlink of an attribute that hides the link of the enclosing attribute</p>
 </dd></dl>
 
 <dl class="py class">
@@ -537,6 +519,7 @@ rather than wrapped.</p>
 <li><a class="reference internal" href="#urwid.AttrSpec.hyperlink"><code class="docutils literal notranslate"><span class="pre">AttrSpec.hyperlink</span></code></a></li>
 <li><a class="reference internal" href="#urwid.AttrSpec.italics"><code class="docutils literal notranslate"><span class="pre">AttrSpec.italics</span></code></a></li>
 <li><a class="reference internal" href="#urwid.AttrSpec.layered_over"><code class="docutils literal notranslate"><span class="pre">AttrSpec.layered_over()</span></code></a></li>
+<li><a class="reference internal" href="#urwid.AttrSpec.overline"><code class="docutils literal notranslate"><span class="pre">AttrSpec.overline</span></code></a></li>
 <li><a class="reference internal" href="#urwid.AttrSpec.standout"><code class="docutils literal notranslate"><span class="pre">AttrSpec.standout</span></code></a></li>
 <li><a class="reference internal" href="#urwid.AttrSpec.strikethrough"><code class="docutils literal notranslate"><span class="pre">AttrSpec.strikethrough</span></code></a></li>
 <li><a class="reference internal" href="#urwid.AttrSpec.style_only"><code class="docutils literal notranslate"><span class="pre">AttrSpec.style_only()</span></code></a></li>
@@ -601,7 +584,7 @@ rather than wrapped.</p>
         <li class="right" >
           <a href="global_settings.html" title="Global Settings"
              >previous</a> |</li>
-        <li class="nav-item nav-item-0"><a href="../index.html">Urwid 5.2.1</a> &#187;</li>
+        <li class="nav-item nav-item-0"><a href="../index.html">Urwid 5.3.0</a> &#187;</li>
           <li class="nav-item nav-item-1"><a href="index.html" >Urwid Reference</a> &#187;</li>
         <li class="nav-item nav-item-this"><a href="">Raw Display Attributes</a></li> 
       </ul>

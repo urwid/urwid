@@ -5,12 +5,12 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Text Layout &#8212; Urwid 5.2.1</title>
+    <title>Text Layout &#8212; Urwid 5.3.0</title>
     <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=03e43079" />
     <link rel="stylesheet" type="text/css" href="../_static/classic.css?v=65f223dd" />
     <link rel="stylesheet" type="text/css" href="../_static/urwid_theme.css?v=de5f08c4" />
     
-    <script src="../_static/documentation_options.js?v=89a6d609"></script>
+    <script src="../_static/documentation_options.js?v=5c0b1849"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     
@@ -32,7 +32,7 @@
         <li class="right" >
           <a href="userinput.html" title="User Input"
              accesskey="P">previous</a> |</li>
-        <li class="nav-item nav-item-0"><a href="../index.html">Urwid 5.2.1</a> &#187;</li>
+        <li class="nav-item nav-item-0"><a href="../index.html">Urwid 5.3.0</a> &#187;</li>
           <li class="nav-item nav-item-1"><a href="index.html" accesskey="U">Urwid Manual</a> &#187;</li>
         <li class="nav-item nav-item-this"><a href="">Text Layout</a></li> 
       </ul>
@@ -45,11 +45,10 @@
             
   <section id="text-layout">
 <span id="id1"></span><h1>Text Layout<a class="headerlink" href="#text-layout" title="Link to this heading">¶</a></h1>
-<p>Mapping a text string to screen coordinates within a widget is called text
-layout. The <a class="reference internal" href="../reference/widget.html#urwid.Text" title="urwid.Text"><code class="xref py py-class docutils literal notranslate"><span class="pre">Text</span></code></a> widget’s default layout class supports
-aligning text to the left, center or right, and can wrap text on space
-characters, at any location, or clip text that is off the edge, optionally
-inserting an ellipsis character.</p>
+<p>Mapping a text string to screen coordinates within a widget is called text layout.
+The <a class="reference internal" href="../reference/widget.html#urwid.Text" title="urwid.Text"><code class="xref py py-class docutils literal notranslate"><span class="pre">Text</span></code></a> widget’s default layout class aligns text to the left, center or right.
+It can wrap text on space characters or at any location, or clip text that is off the edge, optionally inserting
+an ellipsis character.</p>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">Text</span><span class="p">(</span><span class="s2">"Showing some different alignment modes"</span><span class="p">,</span> <span class="n">align</span><span class="o">=...</span><span class="p">)</span>
 
 <span class="n">align</span><span class="o">=</span><span class="s1">'left'</span> <span class="p">(</span><span class="n">default</span><span class="p">)</span>
@@ -62,8 +61,8 @@ inserting an ellipsis character.</p>
 <span class="n">align</span><span class="o">=</span><span class="s1">'center'</span>
 <span class="o">+----------------+</span>   <span class="o">+------------------------+</span>
 <span class="o">|</span>  <span class="n">Showing</span> <span class="n">some</span>  <span class="o">|</span>   <span class="o">|</span> <span class="n">Showing</span> <span class="n">some</span> <span class="n">different</span> <span class="o">|</span>
-<span class="o">|</span>   <span class="n">different</span>    <span class="o">|</span>   <span class="o">|</span>    <span class="n">alignment</span> <span class="n">modes</span>     <span class="o">|</span>
-<span class="o">|</span><span class="n">alignment</span> <span class="n">modes</span> <span class="o">|</span>   <span class="o">+------------------------+</span>
+<span class="o">|</span>    <span class="n">different</span>   <span class="o">|</span>   <span class="o">|</span>     <span class="n">alignment</span> <span class="n">modes</span>    <span class="o">|</span>
+<span class="o">|</span> <span class="n">alignment</span> <span class="n">modes</span><span class="o">|</span>   <span class="o">+------------------------+</span>
 <span class="o">+----------------+</span>
 
 <span class="n">align</span><span class="o">=</span><span class="s1">'right'</span>
@@ -105,12 +104,39 @@ wrap='ellipsis'
 +----------------+   +------------------------+
 </pre></div>
 </div>
-<p>If this is good enough for your application feel free to skip the rest of this
-section.</p>
+<p>If the default layout is enough for your application, the rest of this section can be skipped.</p>
 <div class="admonition seealso">
 <p class="admonition-title">See also</p>
 <p><a class="reference internal" href="../reference/widget.html#urwid.Text" title="urwid.Text"><code class="xref py py-class docutils literal notranslate"><span class="pre">Text</span> <span class="pre">widget</span> <span class="pre">reference</span></code></a></p>
 </div>
+<section id="character-widths">
+<span id="id2"></span><h2>Character Widths<a class="headerlink" href="#character-widths" title="Link to this heading">¶</a></h2>
+<p>A layout counts screen columns, not characters.
+Urwid measures the columns of each character with the <a class="reference external" href="https://pypi.org/project/wcwidth/">wcwidth</a> library:</p>
+<ul class="simple">
+<li><p>Most characters take one column.</p></li>
+<li><p>East Asian wide characters and most emoji take two columns.</p></li>
+<li><p>Combining marks, zero-width characters such as U+200B ZERO WIDTH SPACE, and control characters take no columns.</p></li>
+</ul>
+<p>A grapheme cluster, such as a letter with its combining marks or an emoji sequence joined with
+U+200D ZERO WIDTH JOINER, is measured as one unit.
+The layout never breaks a line inside a cluster, and the cursor of an <a class="reference internal" href="../reference/widget.html#urwid.Edit" title="urwid.Edit"><code class="xref py py-class docutils literal notranslate"><span class="pre">Edit</span></code></a> widget steps over it in one move.</p>
+<p><code class="docutils literal notranslate"><span class="pre">urwid.calc_width(text,</span> <span class="pre">start,</span> <span class="pre">end)</span></code> returns the columns of <code class="docutils literal notranslate"><span class="pre">text[start:end]</span></code>.
+<code class="docutils literal notranslate"><span class="pre">urwid.calc_text_pos(text,</span> <span class="pre">start,</span> <span class="pre">end,</span> <span class="pre">pref_col)</span></code> returns the offset of the last cluster boundary at or before
+column <code class="docutils literal notranslate"><span class="pre">pref_col</span></code>, counted from <code class="docutils literal notranslate"><span class="pre">start</span></code>, together with the column of that offset.
+A custom layout uses both to fit text into a line:</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">urwid</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">urwid</span><span class="o">.</span><span class="n">calc_width</span><span class="p">(</span><span class="s2">"漢字"</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">2</span><span class="p">)</span>
+<span class="go">4</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">urwid</span><span class="o">.</span><span class="n">calc_width</span><span class="p">(</span><span class="s2">"e</span><span class="se">\u0301</span><span class="s2">"</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">2</span><span class="p">)</span>
+<span class="go">1</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">urwid</span><span class="o">.</span><span class="n">calc_text_pos</span><span class="p">(</span><span class="s2">"漢字abc"</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">5</span><span class="p">,</span> <span class="mi">3</span><span class="p">)</span>
+<span class="go">(1, 2)</span>
+</pre></div>
+</div>
+<p>Column 3 falls inside the second wide character, so the position stops before it, at column 2.
+Byte strings are measured by the rules of the encoding, as <a class="reference internal" href="encodings.html#text-encodings"><span class="std std-ref">Encodings Supported</span></a> describes.</p>
+</section>
 <section id="tab-characters">
 <h2>Tab Characters<a class="headerlink" href="#tab-characters" title="Link to this heading">¶</a></h2>
 <p><a class="reference internal" href="../reference/text_layout.html#urwid.StandardTextLayout" title="urwid.StandardTextLayout"><code class="xref py py-class docutils literal notranslate"><span class="pre">StandardTextLayout</span></code></a> moves a tab character to the next tab stop, as a word processor does.
@@ -134,13 +160,15 @@ opportunity, like a space.</p>
 <h2>Custom Text Layouts<a class="headerlink" href="#custom-text-layouts" title="Link to this heading">¶</a></h2>
 <p>A <a class="reference internal" href="../reference/widget.html#urwid.Text" title="urwid.Text"><code class="xref py py-class docutils literal notranslate"><span class="pre">Text</span></code></a> widget created without a <code class="docutils literal notranslate"><span class="pre">layout</span></code> argument uses the shared
 <a class="reference internal" href="../reference/text_layout.html#urwid.StandardTextLayout" title="urwid.StandardTextLayout"><code class="xref py py-class docutils literal notranslate"><span class="pre">StandardTextLayout</span></code></a> instance <code class="docutils literal notranslate"><span class="pre">urwid.text_layout.default_layout</span></code>.
-Individual <a class="reference internal" href="../reference/widget.html#urwid.Text" title="urwid.Text"><code class="xref py py-class docutils literal notranslate"><span class="pre">Text</span></code></a> widgets may use a different layout by passing it as
-<code class="docutils literal notranslate"><span class="pre">layout</span></code>, or you can change the default by replacing
-<code class="docutils literal notranslate"><span class="pre">urwid.text_layout.default_layout</span></code> before the widgets are created.
+A <a class="reference internal" href="../reference/widget.html#urwid.Text" title="urwid.Text"><code class="xref py py-class docutils literal notranslate"><span class="pre">Text</span></code></a> widget uses a different layout when one is passed as <code class="docutils literal notranslate"><span class="pre">layout</span></code>.
+To change the default, replace <code class="docutils literal notranslate"><span class="pre">urwid.text_layout.default_layout</span></code> before the widgets are created.
 <a class="reference internal" href="../reference/widget.html#urwid.Text.layout" title="urwid.Text.layout"><code class="xref py py-attr docutils literal notranslate"><span class="pre">Text.layout</span></code></a> is read-only and returns the layout of one widget.</p>
 <p>A custom text layout class should extend the
 <a class="reference internal" href="../reference/text_layout.html#urwid.TextLayout" title="urwid.TextLayout"><code class="xref py py-class docutils literal notranslate"><span class="pre">TextLayout</span></code></a> base class and return text layout
-structures from its <code class="docutils literal notranslate"><span class="pre">layout()</span></code> method.</p>
+structures from its <code class="docutils literal notranslate"><span class="pre">layout()</span></code> method.
+<a class="reference internal" href="../reference/widget.html#urwid.Text" title="urwid.Text"><code class="xref py py-class docutils literal notranslate"><span class="pre">Text</span></code></a> also asks the layout whether it supports an alignment and a wrap mode,
+through <code class="docutils literal notranslate"><span class="pre">supports_align_mode()</span></code> and <code class="docutils literal notranslate"><span class="pre">supports_wrap_mode()</span></code>.
+The base class accepts every mode, so a layout that does not support one overrides them.</p>
 <div class="admonition seealso">
 <p class="admonition-title">See also</p>
 <p><a class="reference internal" href="../reference/text_layout.html#urwid.TextLayout" title="urwid.TextLayout"><code class="xref py py-class docutils literal notranslate"><span class="pre">TextLayout</span> <span class="pre">reference</span></code></a></p>
@@ -152,9 +180,9 @@ structures from its <code class="docutils literal notranslate"><span class="pre"
 <span class="mi">0</span><span class="o">----</span><span class="mi">5</span><span class="o">---</span><span class="mi">10</span><span class="o">---</span><span class="mi">15</span><span class="o">---</span><span class="mi">20</span><span class="o">---</span><span class="mi">25</span><span class="o">---</span><span class="mi">30</span><span class="o">---</span><span class="mi">35</span><span class="o">---</span><span class="mi">40</span><span class="o">---</span><span class="mi">45</span><span class="o">--</span>
 
 <span class="mi">0</span><span class="o">----</span><span class="mi">5</span><span class="o">---</span><span class="mi">10</span><span class="o">---</span><span class="mi">15</span><span class="o">---+</span>   <span class="n">right_aligned_text_layout</span> <span class="o">=</span> <span class="p">[</span>
-<span class="o">|</span>     <span class="n">This</span> <span class="ow">is</span> <span class="n">how</span> <span class="n">a</span><span class="o">|</span>     <span class="p">[(</span><span class="mi">5</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="p">(</span><span class="mi">13</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">13</span><span class="p">)],</span>
-<span class="o">|</span>    <span class="n">string</span> <span class="n">of</span> <span class="n">text</span><span class="o">|</span>     <span class="p">[(</span><span class="mi">4</span><span class="p">,</span> <span class="mi">13</span><span class="p">),</span> <span class="p">(</span><span class="mi">14</span><span class="p">,</span> <span class="mi">14</span><span class="p">,</span> <span class="mi">28</span><span class="p">)],</span>
-<span class="o">|</span><span class="n">might</span> <span class="n">be</span> <span class="n">displayed</span><span class="o">|</span>     <span class="p">[(</span><span class="mi">18</span><span class="p">,</span> <span class="mi">29</span><span class="p">,</span> <span class="mi">47</span><span class="p">)]</span>
+<span class="o">|</span>     <span class="n">This</span> <span class="ow">is</span> <span class="n">how</span> <span class="n">a</span><span class="o">|</span>     <span class="p">[(</span><span class="mi">5</span><span class="p">,</span> <span class="kc">None</span><span class="p">),</span> <span class="p">(</span><span class="mi">13</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">13</span><span class="p">),</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">13</span><span class="p">)],</span>
+<span class="o">|</span>    <span class="n">string</span> <span class="n">of</span> <span class="n">text</span><span class="o">|</span>     <span class="p">[(</span><span class="mi">4</span><span class="p">,</span> <span class="kc">None</span><span class="p">),</span> <span class="p">(</span><span class="mi">14</span><span class="p">,</span> <span class="mi">14</span><span class="p">,</span> <span class="mi">28</span><span class="p">),</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">28</span><span class="p">)],</span>
+<span class="o">|</span><span class="n">might</span> <span class="n">be</span> <span class="n">displayed</span><span class="o">|</span>     <span class="p">[(</span><span class="mi">18</span><span class="p">,</span> <span class="mi">29</span><span class="p">,</span> <span class="mi">47</span><span class="p">),</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">47</span><span class="p">)]</span>
 <span class="o">+------------------+</span>   <span class="p">]</span>
 </pre></div>
 </div>
@@ -166,26 +194,72 @@ corresponding offsets in the text. The latter is used when moving the cursor in
 <a class="reference internal" href="../reference/widget.html#urwid.Edit" title="urwid.Edit"><code class="xref py py-class docutils literal notranslate"><span class="pre">Edit</span></code></a> widgets up and down or by clicking with the mouse.</p>
 <p>A text layout structure is a list of one or more line layouts. Each line layout
 corresponds to a row of text in the widget, starting from its top.</p>
-<p>A line layout is a list zero or more of the following tuples, each expressing
-text to be displayed from left to right:</p>
+<p>A line layout is a list of zero or more of the following tuples, each describing text to be displayed from left
+to right:</p>
 <ol class="upperalpha simple">
 <li><p>(<em>column width</em>, <em>starting text offset</em>, <em>ending text offset</em>)</p></li>
 <li><p>(<em>column width of space characters to insert</em>, <em>text offset</em> or <code class="docutils literal notranslate"><span class="pre">None</span></code>)</p></li>
-<li><p>(<em>column width</em>, <em>text offset</em>, <em>new text to insert</em>)``</p></li>
+<li><p>(<em>column width</em>, <em>text offset</em>, <em>new text to insert</em>)</p></li>
 </ol>
 <p>Tuple A displays a segment of text from the <a class="reference internal" href="../reference/widget.html#urwid.Text" title="urwid.Text"><code class="xref py py-class docutils literal notranslate"><span class="pre">Text</span></code></a> widget.
 Column width is explicitly specified because some characters within the text
 may be zero width or double width.</p>
-<p>Tuple B inserts any number of space characters, and if those characters
-correspond to an offset within the text, that may be specified.</p>
-<p>Tuple C allows insertion of arbitrary text. This could be used for hyphenating
-split words or any other effect not covered by A or B. The
-<a class="reference internal" href="../reference/text_layout.html#urwid.StandardTextLayout" title="urwid.StandardTextLayout"><code class="xref py py-class docutils literal notranslate"><span class="pre">StandardTextLayout</span></code></a> uses it for the ellipsis of the <code class="docutils literal notranslate"><span class="pre">ellipsis</span></code> wrap mode
-and for tab characters, which it displays as spaces up to the next tab stop.</p>
+<p>Tuple B inserts any number of space characters.
+When those characters correspond to an offset within the text, the tuple can give that offset.
+<a class="reference internal" href="../reference/text_layout.html#urwid.StandardTextLayout" title="urwid.StandardTextLayout"><code class="xref py py-class docutils literal notranslate"><span class="pre">StandardTextLayout</span></code></a> ends a line with a tuple B of width 0
+that records the text offset where the line ends,
+so that a cursor after the last character of the line maps back to the text.
+A line that wraps inside a word or at a tab has no such tuple, because the next line starts at that offset.</p>
+<p>Tuple C inserts arbitrary text.
+It can be used to hyphenate split words, or for any other effect that A and B do not cover.
+<a class="reference internal" href="../reference/text_layout.html#urwid.StandardTextLayout" title="urwid.StandardTextLayout"><code class="xref py py-class docutils literal notranslate"><span class="pre">StandardTextLayout</span></code></a> uses it for the ellipsis of the <code class="docutils literal notranslate"><span class="pre">ellipsis</span></code> wrap mode and for tab characters, which
+it displays as spaces up to the next tab stop.
+The inserted text is given as bytes in the display encoding, such as <code class="docutils literal notranslate"><span class="pre">b'\xe2\x80\xa6'</span></code> for the ellipsis.</p>
 <div class="admonition seealso">
 <p class="admonition-title">See also</p>
 <p><a class="reference internal" href="../reference/text_layout.html#urwid.TextLayout" title="urwid.TextLayout"><code class="xref py py-class docutils literal notranslate"><span class="pre">TextLayout</span> <span class="pre">reference</span></code></a>,
 <a class="reference internal" href="../reference/text_layout.html#urwid.StandardTextLayout" title="urwid.StandardTextLayout"><code class="xref py py-class docutils literal notranslate"><span class="pre">StandardTextLayout</span> <span class="pre">reference</span></code></a></p>
+</div>
+</section>
+<section id="from-layout-to-canvas">
+<span id="layout-to-canvas"></span><h2>From Layout to Canvas<a class="headerlink" href="#from-layout-to-canvas" title="Link to this heading">¶</a></h2>
+<p><a class="reference internal" href="../reference/widget.html#urwid.Text.render" title="urwid.Text.render"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Text.render()</span></code></a> draws the widget in these steps:</p>
+<ol class="arabic simple">
+<li><p><a class="reference internal" href="../reference/widget.html#urwid.Text.get_text" title="urwid.Text.get_text"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Text.get_text()</span></code></a> gives the text and its attribute runs.</p></li>
+<li><p>The width is the <code class="docutils literal notranslate"><span class="pre">maxcol</span></code> of the size, or the width <a class="reference internal" href="../reference/widget.html#urwid.Text.pack" title="urwid.Text.pack"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Text.pack()</span></code></a> gives when the widget is rendered as a
+fixed widget.</p></li>
+<li><p><a class="reference internal" href="../reference/widget.html#urwid.Text.get_line_translation" title="urwid.Text.get_line_translation"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Text.get_line_translation()</span></code></a> returns the text layout structure for that width.
+It calls the layout’s <code class="docutils literal notranslate"><span class="pre">layout()</span></code> method with the widget’s alignment and wrap mode.
+The widget keeps the result until its text, alignment, wrap mode or layout changes, or another width is asked for.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">urwid.canvas.apply_text_layout</span></code> builds a <a class="reference internal" href="../reference/canvas.html#urwid.TextCanvas" title="urwid.TextCanvas"><code class="xref py py-class docutils literal notranslate"><span class="pre">TextCanvas</span></code></a> with one row per line layout.</p></li>
+</ol>
+<p>The canvas row is built from the line layout this way:</p>
+<ul class="simple">
+<li><p>The line is first cut to the width.</p></li>
+<li><p>Tuple A copies the text, encoded for the display, with the attributes of that range of the text.
+Control characters that the layout measured as zero columns are left out.</p></li>
+<li><p>Tuple B draws spaces in the attribute of the text at its offset.
+With an offset of <code class="docutils literal notranslate"><span class="pre">None</span></code> it draws them in the default attribute.</p></li>
+<li><p>Tuple C draws its text in the attribute of the text at its offset.</p></li>
+<li><p>The rest of the row up to the width is filled with spaces in the default attribute.</p></li>
+</ul>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">urwid</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">text</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">Text</span><span class="p">([(</span><span class="s2">"title"</span><span class="p">,</span> <span class="s2">"Hi"</span><span class="p">),</span> <span class="s2">" there"</span><span class="p">])</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">text</span><span class="o">.</span><span class="n">get_line_translation</span><span class="p">(</span><span class="mi">5</span><span class="p">)</span>
+<span class="go">[[(2, 0, 2), (0, 2)], [(5, 3, 8), (0, 8)]]</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">text</span><span class="o">.</span><span class="n">render</span><span class="p">((</span><span class="mi">5</span><span class="p">,))</span><span class="o">.</span><span class="n">text</span>
+<span class="go">[b'Hi   ', b'there']</span>
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">urwid.LayoutSegment</span></code> reads one tuple of a line layout into the fields <code class="docutils literal notranslate"><span class="pre">sc</span></code> (the column width), <code class="docutils literal notranslate"><span class="pre">offs</span></code>,
+<code class="docutils literal notranslate"><span class="pre">end</span></code> and <code class="docutils literal notranslate"><span class="pre">text</span></code>.
+A field that the tuple does not have is <code class="docutils literal notranslate"><span class="pre">None</span></code>.
+It raises <code class="xref py py-exc docutils literal notranslate"><span class="pre">ValueError</span></code> or <code class="xref py py-exc docutils literal notranslate"><span class="pre">TypeError</span></code> for a tuple that is not one of the three forms, such as a tuple A
+of width 0, so code that builds or reads line layouts can check them with it:</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">seg</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">LayoutSegment</span><span class="p">((</span><span class="mi">1</span><span class="p">,</span> <span class="mi">13</span><span class="p">,</span> <span class="sa">b</span><span class="s2">"</span><span class="se">\xe2\x80\xa6</span><span class="s2">"</span><span class="p">))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">seg</span><span class="o">.</span><span class="n">sc</span><span class="p">,</span> <span class="n">seg</span><span class="o">.</span><span class="n">offs</span><span class="p">,</span> <span class="n">seg</span><span class="o">.</span><span class="n">end</span><span class="p">,</span> <span class="n">seg</span><span class="o">.</span><span class="n">text</span>
+<span class="go">(1, 13, None, b'\xe2\x80\xa6')</span>
+</pre></div>
 </div>
 </section>
 </section>
@@ -202,9 +276,11 @@ and for tab characters, which it displays as spaces up to the next tab stop.</p>
             </a></p><h3>Table of contents</h3>
     <ul><li><a href="index.html">Manual</a></li><ul>
 <li><a class="reference internal" href="#">Text Layout</a><ul>
+<li><a class="reference internal" href="#character-widths">Character Widths</a></li>
 <li><a class="reference internal" href="#tab-characters">Tab Characters</a></li>
 <li><a class="reference internal" href="#custom-text-layouts">Custom Text Layouts</a></li>
 <li><a class="reference internal" href="#text-layout-structures">Text Layout Structures</a></li>
+<li><a class="reference internal" href="#from-layout-to-canvas">From Layout to Canvas</a></li>
 </ul>
 </li>
 </ul>
@@ -253,7 +329,7 @@ and for tab characters, which it displays as spaces up to the next tab stop.</p>
         <li class="right" >
           <a href="userinput.html" title="User Input"
              >previous</a> |</li>
-        <li class="nav-item nav-item-0"><a href="../index.html">Urwid 5.2.1</a> &#187;</li>
+        <li class="nav-item nav-item-0"><a href="../index.html">Urwid 5.3.0</a> &#187;</li>
           <li class="nav-item nav-item-1"><a href="index.html" >Urwid Manual</a> &#187;</li>
         <li class="nav-item nav-item-this"><a href="">Text Layout</a></li> 
       </ul>

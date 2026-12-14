@@ -16,6 +16,9 @@ Canvas Classes
 
 .. autoclass:: CompositeCanvas
 
+.. autodata:: urwid.canvas.CURSOR_SHAPES
+   :no-value:
+
 Terminal Canvas
 ---------------
 

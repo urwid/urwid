@@ -1,0 +1,1093 @@
+<!DOCTYPE html>
+
+<html lang="en" data-content_root="../">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+    <title>Lists and Scrolling &#8212; Urwid 5.3.0</title>
+    <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=03e43079" />
+    <link rel="stylesheet" type="text/css" href="../_static/classic.css?v=65f223dd" />
+    <link rel="stylesheet" type="text/css" href="../_static/urwid_theme.css?v=de5f08c4" />
+    
+    <script src="../_static/documentation_options.js?v=5c0b1849"></script>
+    <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    
+    <link rel="canonical" href="https://urwid.org/manual/listbox.html" />
+    <link rel="index" title="Index" href="../genindex.html" />
+    <link rel="search" title="Search" href="../search.html" />
+    <link rel="next" title="Terminal Widgets" href="terminal.html" />
+    <link rel="prev" title="Container Widgets" href="containers.html" /> 
+  </head><body>
+    <div class="related" role="navigation" aria-label="Related">
+      <h3>Navigation</h3>
+      <ul>
+        <li class="right" style="margin-right: 10px">
+          <a href="../genindex.html" title="General Index"
+             accesskey="I">index</a></li>
+        <li class="right" >
+          <a href="terminal.html" title="Terminal Widgets"
+             accesskey="N">next</a> |</li>
+        <li class="right" >
+          <a href="containers.html" title="Container Widgets"
+             accesskey="P">previous</a> |</li>
+        <li class="nav-item nav-item-0"><a href="../index.html">Urwid 5.3.0</a> &#187;</li>
+          <li class="nav-item nav-item-1"><a href="index.html" accesskey="U">Urwid Manual</a> &#187;</li>
+        <li class="nav-item nav-item-this"><a href="">Lists and Scrolling</a></li> 
+      </ul>
+    </div>  
+
+    <div class="document">
+      <div class="documentwrapper">
+        <div class="bodywrapper">
+          <div class="body" role="main">
+            
+  <section id="lists-and-scrolling">
+<span id="id1"></span><h1>Lists and Scrolling<a class="headerlink" href="#lists-and-scrolling" title="Link to this heading">¶</a></h1>
+<section id="listbox-contents">
+<span id="id2"></span><h2>ListBox Contents<a class="headerlink" href="#listbox-contents" title="Link to this heading">¶</a></h2>
+<p><a class="reference internal" href="../reference/widget.html#urwid.ListBox" title="urwid.ListBox"><code class="xref py py-class docutils literal notranslate"><span class="pre">ListBox</span></code></a> is a box widget that contains flow widgets.
+Its contents are displayed stacked vertically, and the
+<a class="reference internal" href="../reference/widget.html#urwid.ListBox" title="urwid.ListBox"><code class="xref py py-class docutils literal notranslate"><span class="pre">ListBox</span></code></a> allows the user to scroll through its content.
+One of the flow widgets displayed in the <a class="reference internal" href="../reference/widget.html#urwid.ListBox" title="urwid.ListBox"><code class="xref py py-class docutils literal notranslate"><span class="pre">ListBox</span></code></a> is its
+focus widget.</p>
+<p>A <a class="reference internal" href="../reference/widget.html#urwid.ListBox" title="urwid.ListBox"><code class="xref py py-class docutils literal notranslate"><span class="pre">ListBox</span></code></a> also accepts a flow size.
+At a flow size it shows all its widgets, and <a class="reference internal" href="../reference/widget.html#urwid.ListBox.rows" title="urwid.ListBox.rows"><code class="xref py py-meth docutils literal notranslate"><span class="pre">ListBox.rows()</span></code></a> returns the rows they take.
+The whole body is measured, so a flow size is meant for lists short enough for a dialog.
+It needs a list walker that the ListBox can measure, as <a class="reference internal" href="#listbox-measuring"><span class="std std-ref">Measuring the Body</span></a> describes.</p>
+<p>By default a <a class="reference internal" href="../reference/widget.html#urwid.ListBox" title="urwid.ListBox"><code class="xref py py-class docutils literal notranslate"><span class="pre">ListBox</span></code></a> reports BOX sizing only, so containers lay it out as a box widget.
+With <code class="docutils literal notranslate"><span class="pre">flow=True</span></code> it reports FLOW as well, under the same conditions on the list walker,
+except that a <a class="reference internal" href="../reference/list_walkers.html#urwid.TreeWalker" title="urwid.TreeWalker"><code class="xref py py-class docutils literal notranslate"><span class="pre">TreeWalker</span></code></a> qualifies only when it reports its length.
+A container can then give it the rows of all its widgets:</p>
+<ul class="simple">
+<li><p>A weighted <code class="docutils literal notranslate"><span class="pre">ListBox(...,</span> <span class="pre">flow=True)</span></code> item of a <a class="reference internal" href="../reference/widget.html#urwid.Pile" title="urwid.Pile"><code class="xref py py-class docutils literal notranslate"><span class="pre">Pile</span></code></a> takes the rows of its widgets
+when the Pile is rendered at a flow size, and the rows left over when it is rendered at a box size.
+An item with a <code class="docutils literal notranslate"><span class="pre">'pack'</span></code> height is rendered at a flow size, so it shows every widget and does not scroll.</p></li>
+<li><p>In a <a class="reference internal" href="../reference/widget.html#urwid.Columns" title="urwid.Columns"><code class="xref py py-class docutils literal notranslate"><span class="pre">Columns</span></code></a> it is a flow widget like a <a class="reference internal" href="../reference/widget.html#urwid.Text" title="urwid.Text"><code class="xref py py-class docutils literal notranslate"><span class="pre">Text</span></code></a>,
+so a Columns of it and of columns that are flow widgets only is a flow widget too.</p></li>
+<li><p><a class="reference internal" href="../reference/widget.html#urwid.BoxAdapter" title="urwid.BoxAdapter"><code class="xref py py-class docutils literal notranslate"><span class="pre">BoxAdapter</span></code></a> remains the way to give a <a class="reference internal" href="../reference/widget.html#urwid.ListBox" title="urwid.ListBox"><code class="xref py py-class docutils literal notranslate"><span class="pre">ListBox</span></code></a> a fixed number of rows.</p></li>
+</ul>
+<p>See <a class="reference internal" href="containers.html#shrink-to-fit"><span class="std std-ref">shrink_to_fit</span></a> for a dialog that shrinks to the screen and scrolls its list.</p>
+<section id="listbox-focus-and-scrolling">
+<span id="listbox-focus-scrolling"></span><h3>ListBox Focus and Scrolling<a class="headerlink" href="#listbox-focus-and-scrolling" title="Link to this heading">¶</a></h3>
+<p>The <a class="reference internal" href="../reference/widget.html#urwid.ListBox" title="urwid.ListBox"><code class="xref py py-class docutils literal notranslate"><span class="pre">ListBox</span></code></a> passes key presses to the focus widget so that the user can interact with it.
+If the focus widget does not handle a key press, the <a class="reference internal" href="../reference/widget.html#urwid.ListBox" title="urwid.ListBox"><code class="xref py py-class docutils literal notranslate"><span class="pre">ListBox</span></code></a> may handle it by scrolling,
+by moving the focus to another widget, or both.</p>
+<p id="listbox-keys">The <a class="reference internal" href="../reference/widget.html#urwid.ListBox" title="urwid.ListBox"><code class="xref py py-class docutils literal notranslate"><span class="pre">ListBox</span></code></a> looks each key up in its command map, <code class="docutils literal notranslate"><span class="pre">urwid.command_map</span></code> by default,
+and acts on the command it finds.
+A key bound to one of these commands in the command map moves the list in the same way.
+The default bindings are:</p>
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 20.0%" />
+<col style="width: 25.0%" />
+<col style="width: 55.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Key</p></th>
+<th class="head"><p>Command</p></th>
+<th class="head"><p>Action of the <a class="reference internal" href="../reference/widget.html#urwid.ListBox" title="urwid.ListBox"><code class="xref py py-class docutils literal notranslate"><span class="pre">ListBox</span></code></a></p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><kbd class="kbd docutils literal notranslate">Up</kbd></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">'cursor</span> <span class="pre">up'</span></code></p></td>
+<td><p>Move the focus to the selectable widget above, or scroll up one row.</p></td>
+</tr>
+<tr class="row-odd"><td><p><kbd class="kbd docutils literal notranslate">Down</kbd></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">'cursor</span> <span class="pre">down'</span></code></p></td>
+<td><p>Move the focus to the selectable widget below, or scroll down one row.</p></td>
+</tr>
+<tr class="row-even"><td><p><kbd class="kbd docutils literal notranslate">Page Up</kbd></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">'cursor</span> <span class="pre">page</span> <span class="pre">up'</span></code></p></td>
+<td><p>Scroll up by the height of the <a class="reference internal" href="../reference/widget.html#urwid.ListBox" title="urwid.ListBox"><code class="xref py py-class docutils literal notranslate"><span class="pre">ListBox</span></code></a> and move the focus to a widget in the new view.</p></td>
+</tr>
+<tr class="row-odd"><td><p><kbd class="kbd docutils literal notranslate">Page Down</kbd></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">'cursor</span> <span class="pre">page</span> <span class="pre">down'</span></code></p></td>
+<td><p>Scroll down by the height of the <a class="reference internal" href="../reference/widget.html#urwid.ListBox" title="urwid.ListBox"><code class="xref py py-class docutils literal notranslate"><span class="pre">ListBox</span></code></a> and move the focus to a widget in the new view.</p></td>
+</tr>
+<tr class="row-even"><td><p><kbd class="kbd docutils literal notranslate">Home</kbd></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">'cursor</span> <span class="pre">max</span> <span class="pre">left'</span></code></p></td>
+<td><p>Move the focus to the first widget, see <a class="reference internal" href="../reference/widget.html#urwid.ListBox.home_end" title="urwid.ListBox.home_end"><code class="xref py py-attr docutils literal notranslate"><span class="pre">ListBox.home_end</span></code></a> below.</p></td>
+</tr>
+<tr class="row-odd"><td><p><kbd class="kbd docutils literal notranslate">End</kbd></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">'cursor</span> <span class="pre">max</span> <span class="pre">right'</span></code></p></td>
+<td><p>Move the focus to the last widget, see <a class="reference internal" href="../reference/widget.html#urwid.ListBox.home_end" title="urwid.ListBox.home_end"><code class="xref py py-attr docutils literal notranslate"><span class="pre">ListBox.home_end</span></code></a> below.</p></td>
+</tr>
+</tbody>
+</table>
+<p>Created with <code class="docutils literal notranslate"><span class="pre">select_navigation=True</span></code>, the <a class="reference internal" href="../reference/widget.html#urwid.ListBox" title="urwid.ListBox"><code class="xref py py-class docutils literal notranslate"><span class="pre">ListBox</span></code></a> also handles the <code class="docutils literal notranslate"><span class="pre">'next</span> <span class="pre">selectable'</span></code>
+and <code class="docutils literal notranslate"><span class="pre">'prev</span> <span class="pre">selectable'</span></code> commands, see <a class="reference internal" href="containers.html#select-navigation"><span class="std std-ref">Moving the Focus with Tab</span></a>.
+The focus widget gets every key first, so an <a class="reference internal" href="../reference/widget.html#urwid.Edit" title="urwid.Edit"><code class="xref py py-class docutils literal notranslate"><span class="pre">Edit</span></code></a> in focus keeps <kbd class="kbd docutils literal notranslate">Home</kbd> and <kbd class="kbd docutils literal notranslate">End</kbd> for itself.</p>
+<p>The <a class="reference internal" href="../reference/widget.html#urwid.ListBox" title="urwid.ListBox"><code class="xref py py-class docutils literal notranslate"><span class="pre">ListBox</span></code></a> tries to do the most sensible thing when scrolling and changing the focus.
+When the widgets displayed are all <a class="reference internal" href="../reference/widget.html#urwid.Text" title="urwid.Text"><code class="xref py py-class docutils literal notranslate"><span class="pre">Text</span></code></a> widgets or other unselectable widgets,
+the <a class="reference internal" href="../reference/widget.html#urwid.ListBox" title="urwid.ListBox"><code class="xref py py-class docutils literal notranslate"><span class="pre">ListBox</span></code></a> behaves like a web browser when the user presses
+<kbd class="kbd docutils literal notranslate">Up</kbd>, <kbd class="kbd docutils literal notranslate">Down</kbd>, <kbd class="kbd docutils literal notranslate">Page Up</kbd> and <kbd class="kbd docutils literal notranslate">Page Down</kbd>,
+and scrolls new text in immediately from the top or the bottom.
+The <a class="reference internal" href="../reference/widget.html#urwid.ListBox" title="urwid.ListBox"><code class="xref py py-class docutils literal notranslate"><span class="pre">ListBox</span></code></a> chooses one of the visible widgets as its focus widget when scrolling.
+When scrolling up it chooses the topmost widget as the focus,
+and when scrolling down it chooses the bottommost widget.</p>
+<p>The <a class="reference internal" href="../reference/widget.html#urwid.ListBox" title="urwid.ListBox"><code class="xref py py-class docutils literal notranslate"><span class="pre">ListBox</span></code></a> remembers the location of the widget in focus as either an “offset” or an “inset”.
+An offset is the number of rows between the top of the <a class="reference internal" href="../reference/widget.html#urwid.ListBox" title="urwid.ListBox"><code class="xref py py-class docutils literal notranslate"><span class="pre">ListBox</span></code></a> and the beginning of the focus widget.
+An offset of zero means that the top of the widget is aligned with the top of the <a class="reference internal" href="../reference/widget.html#urwid.ListBox" title="urwid.ListBox"><code class="xref py py-class docutils literal notranslate"><span class="pre">ListBox</span></code></a>.
+An inset is the fraction of rows of the focus widget that are “above” the top of the <a class="reference internal" href="../reference/widget.html#urwid.ListBox" title="urwid.ListBox"><code class="xref py py-class docutils literal notranslate"><span class="pre">ListBox</span></code></a> and not visible.
+The <a class="reference internal" href="../reference/widget.html#urwid.ListBox" title="urwid.ListBox"><code class="xref py py-class docutils literal notranslate"><span class="pre">ListBox</span></code></a> remembers the location of the focus widget this way so that, when the <a class="reference internal" href="../reference/widget.html#urwid.ListBox" title="urwid.ListBox"><code class="xref py py-class docutils literal notranslate"><span class="pre">ListBox</span></code></a> is resized,
+the text displayed stays roughly aligned with the top of the <a class="reference internal" href="../reference/widget.html#urwid.ListBox" title="urwid.ListBox"><code class="xref py py-class docutils literal notranslate"><span class="pre">ListBox</span></code></a>.</p>
+<p>When there are selectable widgets in the <a class="reference internal" href="../reference/widget.html#urwid.ListBox" title="urwid.ListBox"><code class="xref py py-class docutils literal notranslate"><span class="pre">ListBox</span></code></a>, the focus moves between the selectable widgets
+and skips the unselectable ones.
+The <a class="reference internal" href="../reference/widget.html#urwid.ListBox" title="urwid.ListBox"><code class="xref py py-class docutils literal notranslate"><span class="pre">ListBox</span></code></a> tries to scroll all the rows of a selectable widget into view,
+so that the user can see the whole new focus widget.
+This behavior can bring more than one widget into view,
+when a composite widget combines a selectable widget with other widgets that should be displayed at the same time.</p>
+<p>A row of text that the user chooses by moving the focus to it can be created with <code class="docutils literal notranslate"><span class="pre">Text(markup,</span> <span class="pre">selectable=True)</span></code>.
+It takes the focus but shows no cursor and returns every key, so the <a class="reference internal" href="../reference/widget.html#urwid.ListBox" title="urwid.ListBox"><code class="xref py py-class docutils literal notranslate"><span class="pre">ListBox</span></code></a> or the application handles them.
+Wrap it in an <a class="reference internal" href="../reference/widget.html#urwid.AttrMap" title="urwid.AttrMap"><code class="xref py py-class docutils literal notranslate"><span class="pre">AttrMap</span></code></a> with a <code class="docutils literal notranslate"><span class="pre">focus_map</span></code> to mark the row in focus.</p>
+<p>A <a class="reference internal" href="../reference/widget.html#urwid.ListBox" title="urwid.ListBox"><code class="xref py py-class docutils literal notranslate"><span class="pre">ListBox</span></code></a> accepts the input focus even when it is empty.
+Created with <code class="docutils literal notranslate"><span class="pre">focus_when_empty=False</span></code>, it is not selectable while its body is empty,
+so a container moves the focus past it.
+To keep this behavior behind a scrollbar, wrap it in a <a class="reference internal" href="../reference/widget.html#urwid.ScrollBar" title="urwid.ScrollBar"><code class="xref py py-class docutils literal notranslate"><span class="pre">ScrollBar</span></code></a> with <code class="docutils literal notranslate"><span class="pre">delegate_selectable=True</span></code>.
+While such a ListBox is in focus and empty, its container passes the keys on to its own parent instead.</p>
+<p>At the first row a <a class="reference internal" href="../reference/widget.html#urwid.ListBox" title="urwid.ListBox"><code class="xref py py-class docutils literal notranslate"><span class="pre">ListBox</span></code></a> returns <kbd class="kbd docutils literal notranslate">up</kbd> unhandled, and at the last row it returns <kbd class="kbd docutils literal notranslate">down</kbd>,
+so a parent <a class="reference internal" href="../reference/widget.html#urwid.Pile" title="urwid.Pile"><code class="xref py py-class docutils literal notranslate"><span class="pre">Pile</span></code></a> moves the focus to the widget above or below the list.
+Created with <code class="docutils literal notranslate"><span class="pre">edge=&quot;stop&quot;</span></code>, it consumes those keys and the focus stays in the list.
+The attribute <a class="reference internal" href="../reference/widget.html#urwid.ListBox.edge" title="urwid.ListBox.edge"><code class="xref py py-attr docutils literal notranslate"><span class="pre">ListBox.edge</span></code></a> can be changed later.
+An empty ListBox returns the keys in both modes.</p>
+<p><kbd class="kbd docutils literal notranslate">home</kbd> and <kbd class="kbd docutils literal notranslate">end</kbd> move the focus to the first and the last widget of the body, whether it is selectable or not.
+When the ListBox is created with <code class="docutils literal notranslate"><span class="pre">home_end=&quot;selectable&quot;</span></code>,
+they move the focus to the first and the last selectable widget instead,
+so a heading or a divider never takes the focus,
+and the widgets before or after it stay in view as far as there is room for them.
+A body without a selectable widget is handled as in the default mode.
+The attribute <a class="reference internal" href="../reference/widget.html#urwid.ListBox.home_end" title="urwid.ListBox.home_end"><code class="xref py py-attr docutils literal notranslate"><span class="pre">ListBox.home_end</span></code></a> can be changed later.
+<a class="reference internal" href="../reference/widget.html#urwid.ListBox.scroll_to_selectable" title="urwid.ListBox.scroll_to_selectable"><code class="xref py py-meth docutils literal notranslate"><span class="pre">ListBox.scroll_to_selectable()</span></code></a> does the same for a program, such as one that binds its own keys to those moves.</p>
+<p>A list that loads more rows on demand connects to the <code class="docutils literal notranslate"><span class="pre">&quot;edge</span> <span class="pre">reached&quot;</span></code> signal of the ListBox.
+The signal is sent with <code class="docutils literal notranslate"><span class="pre">&quot;top&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">&quot;bottom&quot;</span></code>
+when <kbd class="kbd docutils literal notranslate">up</kbd>, <kbd class="kbd docutils literal notranslate">down</kbd>, <kbd class="kbd docutils literal notranslate">page up</kbd>, <kbd class="kbd docutils literal notranslate">page down</kbd> or a wheel notch asks the view to move past that end
+of the list and nothing moves, in both <code class="docutils literal notranslate"><span class="pre">edge</span></code> modes.
+The end is already in view when the signal is sent, so a handler may extend the body.</p>
+<p><a class="reference internal" href="../reference/widget.html#urwid.ListBox.set_scrollpos" title="urwid.ListBox.set_scrollpos"><code class="xref py py-meth docutils literal notranslate"><span class="pre">ListBox.set_scrollpos()</span></code></a> scrolls the view so that a given row of the body is its first row,
+as <a class="reference internal" href="#Scrollable.set_scrollpos" title="Scrollable.set_scrollpos"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Scrollable.set_scrollpos()</span></code></a> does.
+The view always contains the focus widget, so the focus stays only while one of its rows is in the new view.
+Otherwise the focus goes to the selectable widget in the view that is nearest to the edge the focus left by.
+The search starts from the top when the view moved down past the focus, and from the bottom when the view moved up.
+When the view holds no selectable widget, the widget at that edge takes the focus, as with <kbd class="kbd docutils literal notranslate">Up</kbd> and <kbd class="kbd docutils literal notranslate">Down</kbd>.</p>
+<p>By default each notch of the mouse wheel moves the focus one row, as <kbd class="kbd docutils literal notranslate">Up</kbd> and <kbd class="kbd docutils literal notranslate">Down</kbd> do.
+Created with <code class="docutils literal notranslate"><span class="pre">wheel=&quot;view&quot;</span></code>, the <a class="reference internal" href="../reference/widget.html#urwid.ListBox" title="urwid.ListBox"><code class="xref py py-class docutils literal notranslate"><span class="pre">ListBox</span></code></a> scrolls its view one row
+per notch instead, and moves the focus as <a class="reference internal" href="../reference/widget.html#urwid.ListBox.set_scrollpos" title="urwid.ListBox.set_scrollpos"><code class="xref py py-meth docutils literal notranslate"><span class="pre">ListBox.set_scrollpos()</span></code></a> does,
+so the focus stays where it is until it would leave the view.
+When the cursor of the selectable widget the focus would move to keeps the view
+from moving one row, the widget at the edge takes the focus instead.
+The attribute <a class="reference internal" href="../reference/widget.html#urwid.ListBox.wheel" title="urwid.ListBox.wheel"><code class="xref py py-attr docutils literal notranslate"><span class="pre">ListBox.wheel</span></code></a> can be changed later.
+When the cursor of the focus widget keeps the view from moving,
+the notch moves the focus as in the default mode.
+In both modes a notch at the end of the list is returned unhandled.</p>
+</section>
+<section id="dynamic-listbox-with-listwalker">
+<h3>Dynamic ListBox with ListWalker<a class="headerlink" href="#dynamic-listbox-with-listwalker" title="Link to this heading">¶</a></h3>
+<p>While the <a class="reference internal" href="../reference/widget.html#urwid.ListBox" title="urwid.ListBox"><code class="xref py py-class docutils literal notranslate"><span class="pre">ListBox</span></code></a> stores the location of its focus widget,
+it does not directly store the focus widget itself or the other contents of the <a class="reference internal" href="../reference/widget.html#urwid.ListBox" title="urwid.ListBox"><code class="xref py py-class docutils literal notranslate"><span class="pre">ListBox</span></code></a>.
+The <a class="reference internal" href="../reference/widget.html#urwid.ListBox" title="urwid.ListBox"><code class="xref py py-class docutils literal notranslate"><span class="pre">ListBox</span></code></a> delegates the storage of its content to a “list walker” object.
+If a list of widgets is passed to the <a class="reference internal" href="../reference/widget.html#urwid.ListBox" title="urwid.ListBox"><code class="xref py py-class docutils literal notranslate"><span class="pre">ListBox</span></code></a> constructor,
+it creates a <a class="reference internal" href="../reference/list_walkers.html#urwid.SimpleListWalker" title="urwid.SimpleListWalker"><code class="xref py py-class docutils literal notranslate"><span class="pre">SimpleListWalker</span></code></a> object to manage the list.</p>
+<p>When the <a class="reference internal" href="../reference/widget.html#urwid.ListBox" title="urwid.ListBox"><code class="xref py py-class docutils literal notranslate"><span class="pre">ListBox</span></code></a> renders a canvas (<a class="reference internal" href="../reference/widget.html#urwid.ListBox.render" title="urwid.ListBox.render"><code class="xref py py-meth docutils literal notranslate"><span class="pre">ListBox.render()</span></code></a>) or handles input (<a class="reference internal" href="../reference/widget.html#urwid.ListBox.keypress" title="urwid.ListBox.keypress"><code class="xref py py-meth docutils literal notranslate"><span class="pre">ListBox.keypress()</span></code></a>),
+it does the following:</p>
+<ol class="arabic simple">
+<li><p>Call the <a class="reference internal" href="#MyV1ListWalker.get_focus" title="MyV1ListWalker.get_focus"><code class="xref py py-meth docutils literal notranslate"><span class="pre">get_focus()</span></code></a> method of its list walker object.
+This method returns the focus widget and a position object.</p></li>
+<li><p>Optionally call the <a class="reference internal" href="#MyV1ListWalker.get_prev" title="MyV1ListWalker.get_prev"><code class="xref py py-meth docutils literal notranslate"><span class="pre">get_prev()</span></code></a> method of its list walker object one or more times,
+passing the focus position first and then the position returned by each previous call.
+This method returns the widget and the position object “above” the position passed.</p></li>
+<li><p>Optionally call the <a class="reference internal" href="#MyV1ListWalker.get_next" title="MyV1ListWalker.get_next"><code class="xref py py-meth docutils literal notranslate"><span class="pre">get_next()</span></code></a> method of its list walker object one or more times
+in the same way, to collect widgets and position objects “below” the focus position.</p></li>
+<li><p>Optionally call the <a class="reference internal" href="#MyV1ListWalker.set_focus" title="MyV1ListWalker.set_focus"><code class="xref py py-meth docutils literal notranslate"><span class="pre">set_focus()</span></code></a> method,
+passing one of the position objects returned in the previous steps.</p></li>
+</ol>
+<p>Rendering and input handling reach the contents only this way.
+Other parts of the <a class="reference internal" href="../reference/widget.html#urwid.ListBox" title="urwid.ListBox"><code class="xref py py-class docutils literal notranslate"><span class="pre">ListBox</span></code></a> API use more of the walker when it has it:
+<code class="docutils literal notranslate"><span class="pre">ListBox.contents[position]</span></code> calls the walker’s <code class="docutils literal notranslate"><span class="pre">__getitem__</span></code>,
+iterating over the <a class="reference internal" href="../reference/widget.html#urwid.ListBox" title="urwid.ListBox"><code class="xref py py-class docutils literal notranslate"><span class="pre">ListBox</span></code></a> uses the walker’s <code class="docutils literal notranslate"><span class="pre">positions()</span></code>,
+and a flow size and a <a class="reference internal" href="../reference/widget.html#urwid.ScrollBar" title="urwid.ScrollBar"><code class="xref py py-class docutils literal notranslate"><span class="pre">ScrollBar</span></code></a> need a walker that <a class="reference internal" href="#listbox-measuring"><span class="std std-ref">can be measured</span></a>.
+The <a class="reference internal" href="../reference/widget.html#urwid.ListBox" title="urwid.ListBox"><code class="xref py py-class docutils literal notranslate"><span class="pre">ListBox</span></code></a> does not keep copies of any widget or position object
+beyond the current rendering or input handling operation.</p>
+<p>The <a class="reference internal" href="../reference/list_walkers.html#urwid.SimpleListWalker" title="urwid.SimpleListWalker"><code class="xref py py-class docutils literal notranslate"><span class="pre">SimpleListWalker</span></code></a> stores a list of widgets and uses integer indexes into this list as its position objects.
+It stores the focus position as an integer, so if you insert a widget into the list above the focus position,
+you need to increment the focus position in the <a class="reference internal" href="../reference/list_walkers.html#urwid.SimpleListWalker" title="urwid.SimpleListWalker"><code class="xref py py-class docutils literal notranslate"><span class="pre">SimpleListWalker</span></code></a> object,
+or the contents of the <a class="reference internal" href="../reference/widget.html#urwid.ListBox" title="urwid.ListBox"><code class="xref py py-class docutils literal notranslate"><span class="pre">ListBox</span></code></a> will shift.</p>
+<p>The <a class="reference internal" href="../reference/list_walkers.html#urwid.FilteredListWalker" title="urwid.FilteredListWalker"><code class="xref py py-class docutils literal notranslate"><span class="pre">FilteredListWalker</span></code></a> shows the widgets of another list walker that pass a predicate,
+such as the rows matching a query typed into an <a class="reference internal" href="../reference/widget.html#urwid.Edit" title="urwid.Edit"><code class="xref py py-class docutils literal notranslate"><span class="pre">Edit</span></code></a>.
+Its positions are the indices of the source walker, so a position from the view addresses the same widget in the source,
+and widgets are added or removed through the source.
+The <a class="reference external" href="https://github.com/urwid/urwid/blob/master/examples/filter_list.py">filter_list.py</a> example program narrows a list as a query is typed.</p>
+<p>The <a class="reference internal" href="../reference/list_walkers.html#urwid.GroupedListWalker" title="urwid.GroupedListWalker"><code class="xref py py-class docutils literal notranslate"><span class="pre">GroupedListWalker</span></code></a> shows rows in groups,
+each under a <a class="reference internal" href="../reference/widget.html#urwid.CollapsibleTitle" title="urwid.CollapsibleTitle"><code class="xref py py-class docutils literal notranslate"><span class="pre">CollapsibleTitle</span></code></a> header that shows or hides the rows of its group.
+Its positions are <code class="docutils literal notranslate"><span class="pre">(group,</span> <span class="pre">row_number)</span></code> for a row and <code class="docutils literal notranslate"><span class="pre">(group,</span> <span class="pre">None)</span></code> for a header.
+It guarantees that while a row exists, its position and the widget at it do not change,
+so the focus stays on its row when rows are added, groups are toggled or rows are dropped elsewhere.
+It does not guarantee which rows are visible.
+The list box lays the view out around the focus row,
+so expanding a group above the focus can change the top visible row.
+A total bound and a per-group bound drop the oldest rows, rows of collapsed groups first,
+and <code class="docutils literal notranslate"><span class="pre">follow_end</span></code> keeps the focus on the newest row of the focused group.
+A group can also show a pinned row first under its header, such as a summary or a table of its own,
+at the position <code class="docutils literal notranslate"><span class="pre">(group,</span> <span class="pre">RowGroup.PINNED)</span></code>; the bounds never drop it.
+The <a class="reference external" href="https://github.com/urwid/urwid/blob/master/examples/thread_worker.py">thread_worker.py</a> example program logs each run into a group of its own.</p>
+<p>There are three ways to show and hide rows:</p>
+<ul class="simple">
+<li><p><a class="reference internal" href="../reference/widget.html#urwid.Collapsible" title="urwid.Collapsible"><code class="xref py py-class docutils literal notranslate"><span class="pre">Collapsible</span></code></a> holds one body in one widget.
+It fits a <a class="reference internal" href="../reference/widget.html#urwid.Pile" title="urwid.Pile"><code class="xref py py-class docutils literal notranslate"><span class="pre">Pile</span></code></a> or a few rows of a list box,
+but the list box renders the whole focus row, so it does not fit a body of thousands of rows.</p></li>
+<li><p><a class="reference internal" href="../reference/list_walkers.html#urwid.GroupedListWalker" title="urwid.GroupedListWalker"><code class="xref py py-class docutils literal notranslate"><span class="pre">GroupedListWalker</span></code></a> holds the rows themselves, one level deep,
+so a collapsed group costs nothing and the list box renders only the rows in view.
+A <a class="reference internal" href="../reference/widget.html#urwid.ScrollBar" title="urwid.ScrollBar"><code class="xref py py-class docutils literal notranslate"><span class="pre">ScrollBar</span></code></a> around the list box still walks the positions before the view on each redraw,
+as it does for any list walker.</p></li>
+<li><p><a class="reference internal" href="../reference/widget.html#urwid.TreeListBox" title="urwid.TreeListBox"><code class="xref py py-class docutils literal notranslate"><span class="pre">TreeListBox</span></code></a> shows nested levels through a <a class="reference internal" href="../reference/list_walkers.html#urwid.TreeWalker" title="urwid.TreeWalker"><code class="xref py py-class docutils literal notranslate"><span class="pre">TreeWalker</span></code></a>.</p></li>
+</ul>
+<p>The <a class="reference internal" href="../reference/list_walkers.html#urwid.RecordListWalker" title="urwid.RecordListWalker"><code class="xref py py-class docutils literal notranslate"><span class="pre">RecordListWalker</span></code></a> holds records, plain data such as dictionaries or data classes,
+and builds the widget of a record only when the <a class="reference internal" href="../reference/widget.html#urwid.ListBox" title="urwid.ListBox"><code class="xref py py-class docutils literal notranslate"><span class="pre">ListBox</span></code></a> asks for its position.
+Each record has a key, so the focus stays on the same record when the records are replaced by new objects,
+sorted or filtered, see <a class="reference internal" href="#record-list-walker"><span class="std std-ref">Records with a Key</span></a>.</p>
+<p>A custom list walker object may be passed to the <a class="reference internal" href="../reference/widget.html#urwid.ListBox" title="urwid.ListBox"><code class="xref py py-class docutils literal notranslate"><span class="pre">ListBox</span></code></a> constructor instead of a plain list of widgets.
+List walker objects must implement the <a class="reference internal" href="#list-walker-interface"><span class="std std-ref">List Walker Interface</span></a>.</p>
+<p>The <a class="reference external" href="https://github.com/urwid/urwid/blob/master/examples/fib.py">fib.py</a> example program demonstrates a custom list walker that does not store any widgets.
+It uses a tuple of two successive Fibonacci numbers as its position objects,
+and it creates Text widgets to display the numbers only when they are needed.
+The result is a <a class="reference internal" href="../reference/widget.html#urwid.ListBox" title="urwid.ListBox"><code class="xref py py-class docutils literal notranslate"><span class="pre">ListBox</span></code></a> that can scroll through an unending list of widgets.</p>
+<p>The <a class="reference external" href="https://github.com/urwid/urwid/blob/master/examples/browse.py">browse.py</a> example program demonstrates a custom list walker that uses a tuple of strings as position objects,
+one for the parent directory and one for the file selected.
+The widgets are cached in a separate class that is accessed through a dictionary indexed by parent directory names.
+This allows the directories to be read only when they are needed.
+The custom list walker also allows directories to be hidden from view when they are “collapsed”.</p>
+</section>
+<section id="setting-the-focus">
+<h3>Setting the Focus<a class="headerlink" href="#setting-the-focus" title="Link to this heading">¶</a></h3>
+<p>The easiest way to change the current <a class="reference internal" href="../reference/widget.html#urwid.ListBox" title="urwid.ListBox"><code class="xref py py-class docutils literal notranslate"><span class="pre">ListBox</span></code></a> focus is to call the <a class="reference internal" href="../reference/widget.html#urwid.ListBox.set_focus" title="urwid.ListBox.set_focus"><code class="xref py py-meth docutils literal notranslate"><span class="pre">ListBox.set_focus()</span></code></a> method.
+This method does not require that you know the current dimensions <code class="docutils literal notranslate"><span class="pre">(maxcol,</span> <span class="pre">maxrow)</span></code> of the <a class="reference internal" href="../reference/widget.html#urwid.ListBox" title="urwid.ListBox"><code class="xref py py-class docutils literal notranslate"><span class="pre">ListBox</span></code></a>.
+It waits until the next call to either keypress or render to finish setting the offset and inset values,
+using the dimensions passed to that method.</p>
+<p>The position passed to <a class="reference internal" href="../reference/widget.html#urwid.ListBox.set_focus" title="urwid.ListBox.set_focus"><code class="xref py py-meth docutils literal notranslate"><span class="pre">set_focus()</span></code></a> must be compatible with the list walker
+that the <a class="reference internal" href="../reference/widget.html#urwid.ListBox" title="urwid.ListBox"><code class="xref py py-class docutils literal notranslate"><span class="pre">ListBox</span></code></a> uses.
+For <a class="reference internal" href="../reference/list_walkers.html#urwid.SimpleListWalker" title="urwid.SimpleListWalker"><code class="xref py py-class docutils literal notranslate"><span class="pre">SimpleListWalker</span></code></a> the position is the integer index of the widget within the list.</p>
+<p>Set the <em>coming_from</em> parameter when you know whether the previous focus position is “above” or “below” the new one.
+When the <a class="reference internal" href="../reference/widget.html#urwid.ListBox" title="urwid.ListBox"><code class="xref py py-class docutils literal notranslate"><span class="pre">ListBox</span></code></a> finishes setting the offset and inset values,
+it tries to find the old widget among the visible widgets.
+If the old widget is still visible, the <a class="reference internal" href="../reference/widget.html#urwid.ListBox" title="urwid.ListBox"><code class="xref py py-class docutils literal notranslate"><span class="pre">ListBox</span></code></a> tries not to scroll its contents up or down
+from their previous position.
+If the widget is not visible, the <a class="reference internal" href="../reference/widget.html#urwid.ListBox" title="urwid.ListBox"><code class="xref py py-class docutils literal notranslate"><span class="pre">ListBox</span></code></a> displays the new focus as follows:</p>
+<ul class="simple">
+<li><p>At the bottom of the <a class="reference internal" href="../reference/widget.html#urwid.ListBox" title="urwid.ListBox"><code class="xref py py-class docutils literal notranslate"><span class="pre">ListBox</span></code></a> if <em>coming_from</em> is “above”.</p></li>
+<li><p>At the top of the <a class="reference internal" href="../reference/widget.html#urwid.ListBox" title="urwid.ListBox"><code class="xref py py-class docutils literal notranslate"><span class="pre">ListBox</span></code></a> if <em>coming_from</em> is “below”.</p></li>
+<li><p>In the middle of the <a class="reference internal" href="../reference/widget.html#urwid.ListBox" title="urwid.ListBox"><code class="xref py py-class docutils literal notranslate"><span class="pre">ListBox</span></code></a> if <em>coming_from</em> is <code class="docutils literal notranslate"><span class="pre">None</span></code>.</p></li>
+</ul>
+<p>If you know exactly where you want to display the new focus widget within the <a class="reference internal" href="../reference/widget.html#urwid.ListBox" title="urwid.ListBox"><code class="xref py py-class docutils literal notranslate"><span class="pre">ListBox</span></code></a>,
+call <a class="reference internal" href="../reference/widget.html#urwid.ListBox.set_focus_valign" title="urwid.ListBox.set_focus_valign"><code class="xref py py-meth docutils literal notranslate"><span class="pre">ListBox.set_focus_valign()</span></code></a>.
+This method lets you specify the <em>top</em>, <em>bottom</em>, <em>middle</em>, a relative position,
+or the exact number of rows from the top or bottom of the <a class="reference internal" href="../reference/widget.html#urwid.ListBox" title="urwid.ListBox"><code class="xref py py-class docutils literal notranslate"><span class="pre">ListBox</span></code></a>.</p>
+</section>
+<section id="list-walkers">
+<h3>List Walkers<a class="headerlink" href="#list-walkers" title="Link to this heading">¶</a></h3>
+<p><a class="reference internal" href="../reference/widget.html#urwid.ListBox" title="urwid.ListBox"><code class="xref py py-class docutils literal notranslate"><span class="pre">ListBox</span></code></a> does not manage the widgets it displays directly.
+Instead, it passes that task to a class called a “list walker”.
+List walkers keep track of the widget in focus and provide an opaque position object
+that the <a class="reference internal" href="../reference/widget.html#urwid.ListBox" title="urwid.ListBox"><code class="xref py py-class docutils literal notranslate"><span class="pre">ListBox</span></code></a> may use to iterate through the widgets above and below the focus widget.</p>
+<p>A <a class="reference internal" href="../reference/list_walkers.html#urwid.SimpleFocusListWalker" title="urwid.SimpleFocusListWalker"><code class="xref py py-class docutils literal notranslate"><span class="pre">SimpleFocusListWalker</span></code></a> is a list walker that behaves like a normal Python list.
+It is suitable whenever you display a moderate number of widgets.
+<code class="docutils literal notranslate"><span class="pre">SimpleFocusListWalker(widgets,</span> <span class="pre">focus=3)</span></code>, and <a class="reference internal" href="../reference/list_walkers.html#urwid.SimpleFocusDequeWalker" title="urwid.SimpleFocusDequeWalker"><code class="xref py py-class docutils literal notranslate"><span class="pre">SimpleFocusDequeWalker</span></code></a> with the same keyword,
+start with the focus on that index instead of the first widget.
+A <a class="reference internal" href="../reference/widget.html#urwid.ListBox" title="urwid.ListBox"><code class="xref py py-class docutils literal notranslate"><span class="pre">ListBox</span></code></a> treats it as the initial focus of its body.
+Its first render draws the focus widget on the top row,
+and moves the focus to the first selectable widget shown below it when the focus widget is not selectable.
+Setting <a class="reference internal" href="../reference/widget.html#urwid.ListBox.focus_position" title="urwid.ListBox.focus_position"><code class="xref py py-attr docutils literal notranslate"><span class="pre">ListBox.focus_position</span></code></a> after creating the ListBox does neither.
+The focus stays where it was set, below the widgets before it when they fit in the view,
+and in the middle of the view otherwise.</p>
+<p>A log or a progress view that grows at the end can be created with <code class="docutils literal notranslate"><span class="pre">SimpleFocusListWalker(...,</span> <span class="pre">follow_end=True)</span></code>,
+or with a bounded <a class="reference internal" href="../reference/list_walkers.html#urwid.SimpleFocusDequeWalker" title="urwid.SimpleFocusDequeWalker"><code class="xref py py-class docutils literal notranslate"><span class="pre">SimpleFocusDequeWalker</span></code></a> and the same keyword.
+While the focus is on the last widget, appended widgets take the focus,
+so the <a class="reference internal" href="../reference/widget.html#urwid.ListBox" title="urwid.ListBox"><code class="xref py py-class docutils literal notranslate"><span class="pre">ListBox</span></code></a> keeps showing the newest one.
+Once the user moves the focus up, appending leaves the focus where it is.</p>
+<p>To display a large number of widgets, implement your own list walker that creates widgets as they are requested
+and discards them later, to avoid excessive memory use.</p>
+<p>List walkers may also display a tree or other structures within a <a class="reference internal" href="../reference/widget.html#urwid.ListBox" title="urwid.ListBox"><code class="xref py py-class docutils literal notranslate"><span class="pre">ListBox</span></code></a>.
+Several of the <a class="reference external" href="https://github.com/urwid/urwid/tree/master/examples">example programs</a>
+demonstrate custom list walker classes.</p>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<p><a class="reference internal" href="../reference/list_walkers.html#urwid.ListWalker" title="urwid.ListWalker"><code class="xref py py-class docutils literal notranslate"><span class="pre">ListWalker</span> <span class="pre">base</span> <span class="pre">class</span> <span class="pre">reference</span></code></a></p>
+</div>
+<section id="choosing-a-list-walker">
+<span id="list-walker-classes"></span><h4>Choosing a List Walker<a class="headerlink" href="#choosing-a-list-walker" title="Link to this heading">¶</a></h4>
+<p>Urwid provides these list walkers:</p>
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 22.0%" />
+<col style="width: 26.0%" />
+<col style="width: 36.0%" />
+<col style="width: 16.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Walker</p></th>
+<th class="head"><p>Storage and positions</p></th>
+<th class="head"><p>Focus when widgets are added or removed</p></th>
+<th class="head"><p>Options</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><a class="reference internal" href="../reference/list_walkers.html#urwid.SimpleListWalker" title="urwid.SimpleListWalker"><code class="xref py py-class docutils literal notranslate"><span class="pre">SimpleListWalker</span></code></a></p></td>
+<td><p>A list, with integer indexes as positions.</p></td>
+<td><p>The focus is an index that does not move,
+so the focus widget changes when widgets are added or removed before it.
+A focus past the end moves to the last widget.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">wrap_around</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../reference/list_walkers.html#urwid.SimpleFocusListWalker" title="urwid.SimpleFocusListWalker"><code class="xref py py-class docutils literal notranslate"><span class="pre">SimpleFocusListWalker</span></code></a></p></td>
+<td><p>A list, with integer indexes as positions.</p></td>
+<td><p>The focus stays on its widget.
+When the focus widget is removed, the widget after it takes the focus,
+or the last widget when none follows.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">wrap_around</span></code>, <code class="docutils literal notranslate"><span class="pre">focus</span></code>, <code class="docutils literal notranslate"><span class="pre">follow_end</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../reference/list_walkers.html#urwid.SimpleDequeWalker" title="urwid.SimpleDequeWalker"><code class="xref py py-class docutils literal notranslate"><span class="pre">SimpleDequeWalker</span></code></a></p></td>
+<td><p>A <code class="docutils literal notranslate"><span class="pre">collections.deque</span></code>, with integer indexes as positions.
+<code class="docutils literal notranslate"><span class="pre">maxlen</span></code> drops the widgets at the other end when the deque is full.</p></td>
+<td><p>As <a class="reference internal" href="../reference/list_walkers.html#urwid.SimpleListWalker" title="urwid.SimpleListWalker"><code class="xref py py-class docutils literal notranslate"><span class="pre">SimpleListWalker</span></code></a>.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">wrap_around</span></code>, <code class="docutils literal notranslate"><span class="pre">maxlen</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../reference/list_walkers.html#urwid.SimpleFocusDequeWalker" title="urwid.SimpleFocusDequeWalker"><code class="xref py py-class docutils literal notranslate"><span class="pre">SimpleFocusDequeWalker</span></code></a></p></td>
+<td><p>As <a class="reference internal" href="../reference/list_walkers.html#urwid.SimpleDequeWalker" title="urwid.SimpleDequeWalker"><code class="xref py py-class docutils literal notranslate"><span class="pre">SimpleDequeWalker</span></code></a>.</p></td>
+<td><p>As <a class="reference internal" href="../reference/list_walkers.html#urwid.SimpleFocusListWalker" title="urwid.SimpleFocusListWalker"><code class="xref py py-class docutils literal notranslate"><span class="pre">SimpleFocusListWalker</span></code></a>.
+When <code class="docutils literal notranslate"><span class="pre">maxlen</span></code> drops the focus widget, the widget that is then at that end takes the focus.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">wrap_around</span></code>, <code class="docutils literal notranslate"><span class="pre">maxlen</span></code>, <code class="docutils literal notranslate"><span class="pre">focus</span></code>, <code class="docutils literal notranslate"><span class="pre">follow_end</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../reference/list_walkers.html#urwid.FilteredListWalker" title="urwid.FilteredListWalker"><code class="xref py py-class docutils literal notranslate"><span class="pre">FilteredListWalker</span></code></a></p></td>
+<td><p>A view of a list or deque walker, with the indexes of that walker as positions.</p></td>
+<td><p>The focus stays on its widget while the widget passes the predicate.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">wrap_around</span></code>, <code class="docutils literal notranslate"><span class="pre">predicate</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../reference/list_walkers.html#urwid.GroupedListWalker" title="urwid.GroupedListWalker"><code class="xref py py-class docutils literal notranslate"><span class="pre">GroupedListWalker</span></code></a></p></td>
+<td><p>Groups of rows, with <code class="docutils literal notranslate"><span class="pre">(group,</span> <span class="pre">row_number)</span></code> and <code class="docutils literal notranslate"><span class="pre">(group,</span> <span class="pre">None)</span></code> as positions.</p></td>
+<td><p>The focus stays on its row.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">maxlen</span></code>, <code class="docutils literal notranslate"><span class="pre">group_maxlen</span></code>, <code class="docutils literal notranslate"><span class="pre">follow_end</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../reference/list_walkers.html#urwid.RecordListWalker" title="urwid.RecordListWalker"><code class="xref py py-class docutils literal notranslate"><span class="pre">RecordListWalker</span></code></a></p></td>
+<td><p>A list of records, with integer indexes as positions.
+A widget is built for a record when its position is asked for.</p></td>
+<td><p>The focus stays on its record, and on its key when the record is replaced.
+When the key is gone, the focus moves as in <a class="reference internal" href="../reference/list_walkers.html#urwid.SimpleFocusListWalker" title="urwid.SimpleFocusListWalker"><code class="xref py py-class docutils literal notranslate"><span class="pre">SimpleFocusListWalker</span></code></a>.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">wrap_around</span></code>, <code class="docutils literal notranslate"><span class="pre">maxlen</span></code>, <code class="docutils literal notranslate"><span class="pre">follow_end</span></code>, <code class="docutils literal notranslate"><span class="pre">key</span></code>, <code class="docutils literal notranslate"><span class="pre">cache</span></code>, <code class="docutils literal notranslate"><span class="pre">load</span></code>, <code class="docutils literal notranslate"><span class="pre">chunk</span></code>, <code class="docutils literal notranslate"><span class="pre">estimate</span></code>,
+<code class="docutils literal notranslate"><span class="pre">locate</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../reference/list_walkers.html#urwid.TreeWalker" title="urwid.TreeWalker"><code class="xref py py-class docutils literal notranslate"><span class="pre">TreeWalker</span></code></a></p></td>
+<td><p>A tree of <a class="reference internal" href="../reference/list_walkers.html#urwid.TreeNode" title="urwid.TreeNode"><code class="xref py py-class docutils literal notranslate"><span class="pre">TreeNode</span></code></a> objects, with the nodes as positions.</p></td>
+<td><p>The focus is a node.</p></td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<p>A deque walker reads a widget by index in linear time, so it suits a bounded log rather than a long list.
+<a class="reference internal" href="../reference/list_walkers.html#urwid.SimpleListWalker" title="urwid.SimpleListWalker"><code class="xref py py-class docutils literal notranslate"><span class="pre">SimpleListWalker</span></code></a> and <a class="reference internal" href="../reference/list_walkers.html#urwid.SimpleDequeWalker" title="urwid.SimpleDequeWalker"><code class="xref py py-class docutils literal notranslate"><span class="pre">SimpleDequeWalker</span></code></a> suit a list that does not change while it is shown,
+or a program that sets the focus itself after each change.
+For a list that changes, <a class="reference internal" href="../reference/list_walkers.html#urwid.SimpleFocusListWalker" title="urwid.SimpleFocusListWalker"><code class="xref py py-class docutils literal notranslate"><span class="pre">SimpleFocusListWalker</span></code></a> keeps the user on the same widget:</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">urwid</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">walker</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">SimpleFocusListWalker</span><span class="p">([</span><span class="s2">"a"</span><span class="p">,</span> <span class="s2">"b"</span><span class="p">,</span> <span class="s2">"c"</span><span class="p">,</span> <span class="s2">"d"</span><span class="p">],</span> <span class="n">focus</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">walker</span><span class="o">.</span><span class="n">insert</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="s2">"z"</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">walker</span>
+<span class="go">SimpleFocusListWalker(['z', 'a', 'b', 'c', 'd'], focus=3)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="k">del</span> <span class="n">walker</span><span class="p">[</span><span class="mi">3</span><span class="p">]</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">walker</span>
+<span class="go">SimpleFocusListWalker(['z', 'a', 'b', 'd'], focus=3)</span>
+</pre></div>
+</div>
+</section>
+<section id="records-with-a-key">
+<span id="record-list-walker"></span><h4>Records with a Key<a class="headerlink" href="#records-with-a-key" title="Link to this heading">¶</a></h4>
+<p>A <a class="reference internal" href="../reference/list_walkers.html#urwid.RecordListWalker" title="urwid.RecordListWalker"><code class="xref py py-class docutils literal notranslate"><span class="pre">RecordListWalker</span></code></a> keeps the records, not the widgets.
+It takes the records, a function that builds the widget of one record, and a function that returns its key:</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">urwid</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">fruit</span> <span class="o">=</span> <span class="p">[{</span><span class="s2">"name"</span><span class="p">:</span> <span class="s2">"apple"</span><span class="p">,</span> <span class="s2">"price"</span><span class="p">:</span> <span class="mi">3</span><span class="p">},</span> <span class="p">{</span><span class="s2">"name"</span><span class="p">:</span> <span class="s2">"pear"</span><span class="p">,</span> <span class="s2">"price"</span><span class="p">:</span> <span class="mi">4</span><span class="p">}]</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">walker</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">RecordListWalker</span><span class="p">(</span>
+<span class="gp">... </span>    <span class="n">fruit</span><span class="p">,</span>
+<span class="gp">... </span>    <span class="k">lambda</span> <span class="n">item</span><span class="p">:</span> <span class="n">urwid</span><span class="o">.</span><span class="n">Text</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">item</span><span class="p">[</span><span class="s1">'name'</span><span class="p">]</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">item</span><span class="p">[</span><span class="s1">'price'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span><span class="p">),</span>
+<span class="gp">... </span>    <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">item</span><span class="p">:</span> <span class="n">item</span><span class="p">[</span><span class="s2">"name"</span><span class="p">],</span>
+<span class="gp">... </span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">listbox</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">ListBox</span><span class="p">(</span><span class="n">walker</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">walker</span><span class="o">.</span><span class="n">focus_key</span> <span class="o">=</span> <span class="s2">"pear"</span>
+</pre></div>
+</div>
+<p>The key is a hashable value that is unique among the records and does not change while the record is in the walker,
+such as a product code or a file path.
+Without <code class="docutils literal notranslate"><span class="pre">key</span></code> a record is identified by the object itself.</p>
+<p>The widgets are views of the records, and the walker drops a widget at any time while it is off screen.
+So what the user changes in a widget, such as the state of a check box,
+is written to the record, or to application state by key, by the widget itself,
+for example in a <code class="docutils literal notranslate"><span class="pre">&quot;postchange&quot;</span></code> handler.
+Only the widget in focus is never dropped.</p>
+<p>The records are a list the walker owns, <a class="reference internal" href="../reference/list_walkers.html#urwid.RecordListWalker.records" title="urwid.RecordListWalker.records"><code class="xref py py-attr docutils literal notranslate"><span class="pre">RecordListWalker.records</span></code></a>.
+The program changes them with the usual list operations,
+and the <a class="reference internal" href="../reference/widget.html#urwid.ListBox" title="urwid.ListBox"><code class="xref py py-class docutils literal notranslate"><span class="pre">ListBox</span></code></a> shows the change after the walker’s <code class="docutils literal notranslate"><span class="pre">&quot;modified&quot;</span></code> signal, sent once per change:</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">walker</span><span class="o">.</span><span class="n">records</span><span class="p">[:]</span> <span class="o">=</span> <span class="p">[{</span><span class="s2">"name"</span><span class="p">:</span> <span class="s2">"apricot"</span><span class="p">,</span> <span class="s2">"price"</span><span class="p">:</span> <span class="mi">5</span><span class="p">},</span> <span class="o">*</span><span class="p">({</span><span class="o">**</span><span class="n">item</span><span class="p">,</span> <span class="s2">"price"</span><span class="p">:</span> <span class="mi">2</span><span class="p">}</span> <span class="k">for</span> <span class="n">item</span> <span class="ow">in</span> <span class="n">fruit</span><span class="p">)]</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">walker</span><span class="o">.</span><span class="n">get_focus</span><span class="p">()[</span><span class="mi">1</span><span class="p">],</span> <span class="n">walker</span><span class="o">.</span><span class="n">focus_key</span>
+<span class="go">(2, 'pear')</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">walker</span><span class="o">.</span><span class="n">records</span><span class="o">.</span><span class="n">sort</span><span class="p">(</span><span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">item</span><span class="p">:</span> <span class="n">item</span><span class="p">[</span><span class="s2">"name"</span><span class="p">],</span> <span class="n">reverse</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">walker</span><span class="o">.</span><span class="n">get_focus</span><span class="p">()[</span><span class="mi">1</span><span class="p">]</span>
+<span class="go">0</span>
+</pre></div>
+</div>
+<ul class="simple">
+<li><p>A change that would give two records one key raises <code class="xref py py-exc docutils literal notranslate"><span class="pre">ListWalkerError</span></code> and changes nothing.</p></li>
+<li><p>A filter is a change of the records: <code class="docutils literal notranslate"><span class="pre">walker.records[:]</span> <span class="pre">=</span> <span class="pre">[record</span> <span class="pre">for</span> <span class="pre">record</span> <span class="pre">in</span> <span class="pre">every_record</span> <span class="pre">if</span> <span class="pre">...]</span></code>.
+The widgets of the records that come back are taken from the cache.</p></li>
+<li><p>The focus stays on its record object, and on its key when the record is replaced by a new object with that key.
+When the key is gone, the last position keeps the focus when it had it.
+Otherwise a removal of some records gives the focus to the record after them, or the last record,
+and a replacement of every record keeps the focus at its position, limited to the new length.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">maxlen</span></code> and <code class="docutils literal notranslate"><span class="pre">follow_end</span></code> make a log view, as <a class="reference internal" href="../reference/list_walkers.html#urwid.SimpleFocusListWalker" title="urwid.SimpleFocusListWalker"><code class="xref py py-class docutils literal notranslate"><span class="pre">SimpleFocusListWalker</span></code></a> and <code class="xref py py-class docutils literal notranslate"><span class="pre">Table</span></code> do.</p></li>
+<li><p>Changes come from the loop thread.
+Data from another thread arrives through <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.call_from_thread" title="urwid.MainLoop.call_from_thread"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.call_from_thread()</span></code></a>.</p></li>
+</ul>
+<p>The widgets are kept in a cache by key, at most <code class="docutils literal notranslate"><span class="pre">cache</span></code> of them, and the least recently used one goes first.
+The walker keeps at least four times the widgets a recent render asked for,
+so a body that a <a class="reference internal" href="../reference/widget.html#urwid.ScrollBar" title="urwid.ScrollBar"><code class="xref py py-class docutils literal notranslate"><span class="pre">ScrollBar</span></code></a> measures whole is not built again at each render.
+A render that measures a long body once, such as a flow size, raises that floor until a few renders have not done it.
+A cached widget is used again only while the record at its key is the same object:</p>
+<ul class="simple">
+<li><p>A record replaced by a new object gets a new widget when it is next shown.</p></li>
+<li><p><a class="reference internal" href="../reference/list_walkers.html#urwid.RecordListWalker.refresh" title="urwid.RecordListWalker.refresh"><code class="xref py py-meth docutils literal notranslate"><span class="pre">RecordListWalker.refresh()</span></code></a> with keys builds the widgets of records changed in place again;
+without keys it builds every widget again, for a widget that depends on something outside its record.</p></li>
+<li><p>A container widget built again takes the focus position of the widget it replaces,
+so a table row keeps the cell that had the focus.</p></li>
+</ul>
+<p>A widget the function builds can be any widget.
+Rows built with <a class="reference internal" href="../reference/widget.html#urwid.widget.TableLayout.row" title="urwid.widget.TableLayout.row"><code class="xref py py-meth docutils literal notranslate"><span class="pre">row()</span></code></a> share their column widths in a plain <a class="reference internal" href="../reference/widget.html#urwid.ListBox" title="urwid.ListBox"><code class="xref py py-class docutils literal notranslate"><span class="pre">ListBox</span></code></a>,
+and a <a class="reference internal" href="../reference/widget.html#urwid.Table" title="urwid.Table"><code class="xref py py-class docutils literal notranslate"><span class="pre">Table</span></code></a> shows them under a header, see <a class="reference internal" href="containers.html#table-walker"><span class="std std-ref">Rows from a List Walker</span></a>.</p>
+<p>A source too large to read at once, such as a log file of several gigabytes, is read as it is shown.
+<code class="docutils literal notranslate"><span class="pre">load(anchor,</span> <span class="pre">count,</span> <span class="pre">before=False)</span></code> returns up to <code class="docutils literal notranslate"><span class="pre">count</span></code> records after the record <code class="docutils literal notranslate"><span class="pre">anchor</span></code>,
+and with <code class="docutils literal notranslate"><span class="pre">before=True</span></code> the records before it.
+<code class="docutils literal notranslate"><span class="pre">anchor</span></code> is <code class="docutils literal notranslate"><span class="pre">None</span></code> for the first records of the source, or its last ones with <code class="docutils literal notranslate"><span class="pre">before=True</span></code>,
+and fewer than <code class="docutils literal notranslate"><span class="pre">count</span></code> records mean that end is reached.
+A record of a log file can carry the offset its line starts at, which is where the next read starts:</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">lines</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"first line"</span><span class="p">,</span> <span class="s2">"second line"</span><span class="p">,</span> <span class="s2">"third line"</span><span class="p">,</span> <span class="s2">"fourth line"</span><span class="p">]</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="k">def</span><span class="w"> </span><span class="nf">load</span><span class="p">(</span><span class="n">anchor</span><span class="p">,</span> <span class="n">count</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">before</span><span class="p">):</span>
+<span class="gp">... </span>    <span class="n">start</span> <span class="o">=</span> <span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">lines</span><span class="p">)</span> <span class="k">if</span> <span class="n">before</span> <span class="k">else</span> <span class="o">-</span><span class="mi">1</span><span class="p">)</span> <span class="k">if</span> <span class="n">anchor</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">anchor</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+<span class="gp">... </span>    <span class="k">if</span> <span class="n">before</span><span class="p">:</span>
+<span class="gp">... </span>        <span class="n">numbers</span> <span class="o">=</span> <span class="nb">range</span><span class="p">(</span><span class="nb">max</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">start</span> <span class="o">-</span> <span class="n">count</span><span class="p">),</span> <span class="n">start</span><span class="p">)</span>
+<span class="gp">... </span>    <span class="k">else</span><span class="p">:</span>
+<span class="gp">... </span>        <span class="n">numbers</span> <span class="o">=</span> <span class="nb">range</span><span class="p">(</span><span class="n">start</span> <span class="o">+</span> <span class="mi">1</span><span class="p">,</span> <span class="nb">min</span><span class="p">(</span><span class="n">start</span> <span class="o">+</span> <span class="mi">1</span> <span class="o">+</span> <span class="n">count</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">lines</span><span class="p">)))</span>
+<span class="gp">... </span>    <span class="k">return</span> <span class="p">[(</span><span class="n">number</span><span class="p">,</span> <span class="n">lines</span><span class="p">[</span><span class="n">number</span><span class="p">])</span> <span class="k">for</span> <span class="n">number</span> <span class="ow">in</span> <span class="n">numbers</span><span class="p">]</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">log</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">RecordListWalker</span><span class="p">(</span>
+<span class="gp">... </span>    <span class="p">(),</span>
+<span class="gp">... </span>    <span class="k">lambda</span> <span class="n">record</span><span class="p">:</span> <span class="n">urwid</span><span class="o">.</span><span class="n">Text</span><span class="p">(</span><span class="n">record</span><span class="p">[</span><span class="mi">1</span><span class="p">]),</span>
+<span class="gp">... </span>    <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">record</span><span class="p">:</span> <span class="n">record</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span>
+<span class="gp">... </span>    <span class="n">load</span><span class="o">=</span><span class="n">load</span><span class="p">,</span>
+<span class="gp">... </span>    <span class="n">chunk</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
+<span class="gp">... </span>    <span class="n">maxlen</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span>
+<span class="gp">... </span>    <span class="n">follow_end</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+<span class="gp">... </span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">log</span><span class="o">.</span><span class="n">get_focus</span><span class="p">()[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">text</span><span class="p">,</span> <span class="n">log</span><span class="o">.</span><span class="n">focus_key</span>
+<span class="go">('fourth line', 3)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"fifth line"</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">log</span><span class="o">.</span><span class="n">load_more</span><span class="p">(),</span> <span class="n">log</span><span class="o">.</span><span class="n">get_focus</span><span class="p">()[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">text</span>
+<span class="go">(True, 'fifth line')</span>
+</pre></div>
+</div>
+<ul class="simple">
+<li><p>Nothing is read before the walker is shown, and with <code class="docutils literal notranslate"><span class="pre">follow_end</span></code> the source is first read from its end.</p></li>
+<li><p><a class="reference internal" href="../reference/list_walkers.html#urwid.RecordListWalker.records" title="urwid.RecordListWalker.records"><code class="xref py py-attr docutils literal notranslate"><span class="pre">RecordListWalker.records</span></code></a> holds the records loaded so far.
+Moving past either end of them loads <code class="docutils literal notranslate"><span class="pre">chunk</span></code> records there,
+and <code class="docutils literal notranslate"><span class="pre">maxlen</span></code>, at least twice <code class="docutils literal notranslate"><span class="pre">chunk</span></code>, drops the records at the other end.
+A load keeps the record in focus and the records on screen,
+so the loaded records can pass <code class="docutils literal notranslate"><span class="pre">maxlen</span></code> by two views.
+The walker learns the height of the view from recent renders,
+so after the list box grows taller, the focus can move during the next renders.</p></li>
+<li><p><kbd class="kbd docutils literal notranslate">Home</kbd> and <kbd class="kbd docutils literal notranslate">End</kbd> load the first or the last records of the source in place of the loaded ones,
+and <a class="reference internal" href="../reference/list_walkers.html#urwid.RecordListWalker.load_at" title="urwid.RecordListWalker.load_at"><code class="xref py py-meth docutils literal notranslate"><span class="pre">RecordListWalker.load_at()</span></code></a> loads the records around one record of the source,
+such as a line found by its number.</p></li>
+<li><p>A position counts from the first record loaded, so a load never moves a record still loaded,
+and the positions of records loaded before it are negative.</p></li>
+<li><p><a class="reference internal" href="../reference/list_walkers.html#urwid.RecordListWalker.load_more" title="urwid.RecordListWalker.load_more"><code class="xref py py-meth docutils literal notranslate"><span class="pre">RecordListWalker.load_more()</span></code></a> loads the records the source added at its end,
+when the loaded records reach it, and the focus follows them with <code class="docutils literal notranslate"><span class="pre">follow_end</span></code>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">load</span></code> runs on the loop thread while the list box renders, so it suits a local file.
+A source across the network delivers its records through <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.call_from_thread" title="urwid.MainLoop.call_from_thread"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.call_from_thread()</span></code></a> instead.</p></li>
+<li><p>A <a class="reference internal" href="../reference/widget.html#urwid.ScrollBar" title="urwid.ScrollBar"><code class="xref py py-class docutils literal notranslate"><span class="pre">ScrollBar</span></code></a> needs <code class="docutils literal notranslate"><span class="pre">estimate(record)</span></code>, which returns the estimated index of the record in the source
+and the estimated number of records, for a file from its size and the average length of the lines read.
+<code class="docutils literal notranslate"><span class="pre">locate(index)</span></code>, the reverse, returns the record at an estimated index,
+so a click on a <a class="reference internal" href="../reference/widget.html#urwid.ScrollBar" title="urwid.ScrollBar"><code class="xref py py-class docutils literal notranslate"><span class="pre">ScrollBar</span></code></a> with <code class="docutils literal notranslate"><span class="pre">scroll_by_focus=True</span></code> shows that place at once.
+Without <code class="docutils literal notranslate"><span class="pre">locate</span></code>, the click moves through the source one record at a time and reads everything up to that place.
+Without <code class="docutils literal notranslate"><span class="pre">estimate</span></code>, the scroll bar measures every record of the source, and its first render loads them all.</p></li>
+</ul>
+<p>The <a class="reference external" href="https://github.com/urwid/urwid/blob/master/examples/less.py">less.py</a> example program pages through a text file this way.
+Each line is keyed by the offset it starts at in the file, which is known whichever way the file is read,
+and a line number followed by <code class="docutils literal notranslate"><span class="pre">g</span></code> reads the file up to that line and shows it with <code class="docutils literal notranslate"><span class="pre">load_at()</span></code>.
+Its scroll bar estimates a line’s number from the average length of the lines read so far,
+so on a file of uneven lines a click lands near the place rather than on an exact line.</p>
+</section>
+<section id="monitored-lists">
+<span id="monitored-list"></span><h4>Monitored Lists<a class="headerlink" href="#monitored-lists" title="Link to this heading">¶</a></h4>
+<p>The list and deque walkers are built on lists that report their own changes.
+<code class="docutils literal notranslate"><span class="pre">urwid.MonitoredList</span></code> is a <code class="docutils literal notranslate"><span class="pre">list</span></code> that calls a callback after every change made in place,
+such as <code class="docutils literal notranslate"><span class="pre">append</span></code>, <code class="docutils literal notranslate"><span class="pre">extend</span></code>, <code class="docutils literal notranslate"><span class="pre">insert</span></code>, <code class="docutils literal notranslate"><span class="pre">pop</span></code>, <code class="docutils literal notranslate"><span class="pre">sort</span></code>, item and slice assignment, and <code class="docutils literal notranslate"><span class="pre">del</span></code>.
+The callback takes no arguments and is set with <code class="docutils literal notranslate"><span class="pre">set_modified_callback(callback)</span></code>.
+An operation that returns a new list, such as <code class="docutils literal notranslate"><span class="pre">+</span></code>, leaves the list unchanged and calls nothing.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">urwid</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">items</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">MonitoredList</span><span class="p">([</span><span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">])</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">items</span><span class="o">.</span><span class="n">set_modified_callback</span><span class="p">(</span><span class="k">lambda</span><span class="p">:</span> <span class="nb">print</span><span class="p">(</span><span class="s2">"modified"</span><span class="p">))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">items</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="mi">3</span><span class="p">)</span>
+<span class="go">modified</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">items</span> <span class="o">+</span> <span class="p">[</span><span class="mi">4</span><span class="p">]</span>
+<span class="go">[1, 2, 3, 4]</span>
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">urwid.MonitoredFocusList</span></code> adds a focus index, <code class="docutils literal notranslate"><span class="pre">focus</span></code>, which follows its item as described for
+<a class="reference internal" href="../reference/list_walkers.html#urwid.SimpleFocusListWalker" title="urwid.SimpleFocusListWalker"><code class="xref py py-class docutils literal notranslate"><span class="pre">SimpleFocusListWalker</span></code></a> above, and is <code class="docutils literal notranslate"><span class="pre">None</span></code> while the list is empty.
+It takes three more callbacks:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">set_focus_changed_callback(callback)</span></code> calls <code class="docutils literal notranslate"><span class="pre">callback(new_focus)</span></code> before the focus index changes.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">set_focus_moved_callback(callback)</span></code> calls <code class="docutils literal notranslate"><span class="pre">callback(old_focus,</span> <span class="pre">new_focus)</span></code> after the focus index changed.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">set_validate_contents_modified(callback)</span></code> calls <code class="docutils literal notranslate"><span class="pre">callback(indices,</span> <span class="pre">new_items)</span></code> before a change.
+The callback may raise an exception to reject the change, or return the index of the new focus.</p></li>
+</ul>
+<p><code class="docutils literal notranslate"><span class="pre">urwid.MonitoredDeque</span></code> and <code class="docutils literal notranslate"><span class="pre">urwid.MonitoredFocusDeque</span></code> are the <code class="docutils literal notranslate"><span class="pre">collections.deque</span></code> versions of the two.
+The <code class="docutils literal notranslate"><span class="pre">contents</span></code> of <a class="reference internal" href="../reference/widget.html#urwid.Pile" title="urwid.Pile"><code class="xref py py-class docutils literal notranslate"><span class="pre">Pile</span></code></a>, <a class="reference internal" href="../reference/widget.html#urwid.Columns" title="urwid.Columns"><code class="xref py py-class docutils literal notranslate"><span class="pre">Columns</span></code></a> and <a class="reference internal" href="../reference/widget.html#urwid.GridFlow" title="urwid.GridFlow"><code class="xref py py-class docutils literal notranslate"><span class="pre">GridFlow</span></code></a> are a <code class="docutils literal notranslate"><span class="pre">MonitoredFocusList</span></code>.</p>
+<p>Each walker is built on one of them:</p>
+<ul class="simple">
+<li><p><a class="reference internal" href="../reference/list_walkers.html#urwid.SimpleListWalker" title="urwid.SimpleListWalker"><code class="xref py py-class docutils literal notranslate"><span class="pre">SimpleListWalker</span></code></a> on <code class="docutils literal notranslate"><span class="pre">MonitoredList</span></code>.</p></li>
+<li><p><a class="reference internal" href="../reference/list_walkers.html#urwid.SimpleFocusListWalker" title="urwid.SimpleFocusListWalker"><code class="xref py py-class docutils literal notranslate"><span class="pre">SimpleFocusListWalker</span></code></a> on <code class="docutils literal notranslate"><span class="pre">MonitoredFocusList</span></code>.</p></li>
+<li><p><a class="reference internal" href="../reference/list_walkers.html#urwid.SimpleDequeWalker" title="urwid.SimpleDequeWalker"><code class="xref py py-class docutils literal notranslate"><span class="pre">SimpleDequeWalker</span></code></a> on <code class="docutils literal notranslate"><span class="pre">MonitoredDeque</span></code>.</p></li>
+<li><p><a class="reference internal" href="../reference/list_walkers.html#urwid.SimpleFocusDequeWalker" title="urwid.SimpleFocusDequeWalker"><code class="xref py py-class docutils literal notranslate"><span class="pre">SimpleFocusDequeWalker</span></code></a> on <code class="docutils literal notranslate"><span class="pre">MonitoredFocusDeque</span></code>.</p></li>
+</ul>
+<p>A walker reports its changes with the <code class="docutils literal notranslate"><span class="pre">&quot;modified&quot;</span></code> signal instead of the callback,
+and its <code class="docutils literal notranslate"><span class="pre">set_modified_callback</span></code> raises <code class="xref py py-exc docutils literal notranslate"><span class="pre">NotImplementedError</span></code>.
+The <a class="reference internal" href="../reference/widget.html#urwid.ListBox" title="urwid.ListBox"><code class="xref py py-class docutils literal notranslate"><span class="pre">ListBox</span></code></a> connects to that signal itself.
+A program that wants to know about changes connects to it too:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">urwid</span><span class="o">.</span><span class="n">connect_signal</span><span class="p">(</span><span class="n">walker</span><span class="p">,</span> <span class="s2">"modified"</span><span class="p">,</span> <span class="n">on_modified</span><span class="p">)</span>
+</pre></div>
+</div>
+</section>
+<section id="wrapping-around">
+<span id="wrap-around"></span><h4>Wrapping Around<a class="headerlink" href="#wrapping-around" title="Link to this heading">¶</a></h4>
+<p><a class="reference internal" href="../reference/list_walkers.html#urwid.SimpleListWalker" title="urwid.SimpleListWalker"><code class="xref py py-class docutils literal notranslate"><span class="pre">SimpleListWalker</span></code></a>, <a class="reference internal" href="../reference/list_walkers.html#urwid.SimpleFocusListWalker" title="urwid.SimpleFocusListWalker"><code class="xref py py-class docutils literal notranslate"><span class="pre">SimpleFocusListWalker</span></code></a>, <a class="reference internal" href="../reference/list_walkers.html#urwid.SimpleDequeWalker" title="urwid.SimpleDequeWalker"><code class="xref py py-class docutils literal notranslate"><span class="pre">SimpleDequeWalker</span></code></a>,
+<a class="reference internal" href="../reference/list_walkers.html#urwid.SimpleFocusDequeWalker" title="urwid.SimpleFocusDequeWalker"><code class="xref py py-class docutils literal notranslate"><span class="pre">SimpleFocusDequeWalker</span></code></a>, <a class="reference internal" href="../reference/list_walkers.html#urwid.FilteredListWalker" title="urwid.FilteredListWalker"><code class="xref py py-class docutils literal notranslate"><span class="pre">FilteredListWalker</span></code></a> and <a class="reference internal" href="../reference/list_walkers.html#urwid.RecordListWalker" title="urwid.RecordListWalker"><code class="xref py py-class docutils literal notranslate"><span class="pre">RecordListWalker</span></code></a> take <code class="docutils literal notranslate"><span class="pre">wrap_around=True</span></code>,
+and have a <code class="docutils literal notranslate"><span class="pre">wrap_around</span></code> attribute that can be changed later.
+With it, the position after the last widget is the first widget, and the position before the first is the last.
+In a <a class="reference internal" href="../reference/widget.html#urwid.ListBox" title="urwid.ListBox"><code class="xref py py-class docutils literal notranslate"><span class="pre">ListBox</span></code></a> this changes the keys:</p>
+<ul class="simple">
+<li><p><kbd class="kbd docutils literal notranslate">Up</kbd> and <kbd class="kbd docutils literal notranslate">Page Up</kbd> at the top of the list continue at the bottom,
+and <kbd class="kbd docutils literal notranslate">Down</kbd> and <kbd class="kbd docutils literal notranslate">Page Down</kbd> at the bottom continue at the top.</p></li>
+<li><p>A <a class="reference internal" href="../reference/widget.html#urwid.ListBox" title="urwid.ListBox"><code class="xref py py-class docutils literal notranslate"><span class="pre">ListBox</span></code></a> with a non-empty body never returns these keys and never sends the <code class="docutils literal notranslate"><span class="pre">&quot;edge</span> <span class="pre">reached&quot;</span></code> signal,
+so a parent <a class="reference internal" href="../reference/widget.html#urwid.Pile" title="urwid.Pile"><code class="xref py py-class docutils literal notranslate"><span class="pre">Pile</span></code></a> does not move the focus past the list and <code class="docutils literal notranslate"><span class="pre">edge</span></code> has no effect.</p></li>
+<li><p><kbd class="kbd docutils literal notranslate">Home</kbd> and <kbd class="kbd docutils literal notranslate">End</kbd> still move the focus to the first and the last widget.</p></li>
+</ul>
+<p>A list that wraps around has no first row,
+so the features that measure the body do not work with it, see <a class="reference internal" href="#listbox-measuring"><span class="std std-ref">Measuring the Body</span></a>.</p>
+</section>
+<section id="measuring-the-body">
+<span id="listbox-measuring"></span><h4>Measuring the Body<a class="headerlink" href="#measuring-the-body" title="Link to this heading">¶</a></h4>
+<p>Rendering and handling keys reach only the widgets around the focus.
+These features of a <a class="reference internal" href="../reference/widget.html#urwid.ListBox" title="urwid.ListBox"><code class="xref py py-class docutils literal notranslate"><span class="pre">ListBox</span></code></a> measure the whole body:</p>
+<ul class="simple">
+<li><p>A flow size, <a class="reference internal" href="../reference/widget.html#urwid.ListBox.rows" title="urwid.ListBox.rows"><code class="xref py py-meth docutils literal notranslate"><span class="pre">ListBox.rows()</span></code></a> and <code class="docutils literal notranslate"><span class="pre">flow=True</span></code>, see <a class="reference internal" href="#listbox-contents"><span class="std std-ref">ListBox Contents</span></a>.</p></li>
+<li><p><a class="reference internal" href="../reference/widget.html#urwid.ListBox.get_scrollpos" title="urwid.ListBox.get_scrollpos"><code class="xref py py-meth docutils literal notranslate"><span class="pre">ListBox.get_scrollpos()</span></code></a>, <a class="reference internal" href="../reference/widget.html#urwid.ListBox.set_scrollpos" title="urwid.ListBox.set_scrollpos"><code class="xref py py-meth docutils literal notranslate"><span class="pre">ListBox.set_scrollpos()</span></code></a> and <a class="reference internal" href="../reference/widget.html#urwid.ListBox.rows_max" title="urwid.ListBox.rows_max"><code class="xref py py-meth docutils literal notranslate"><span class="pre">ListBox.rows_max()</span></code></a>.</p></li>
+<li><p>A <a class="reference internal" href="../reference/widget.html#urwid.ScrollBar" title="urwid.ScrollBar"><code class="xref py py-class docutils literal notranslate"><span class="pre">ScrollBar</span></code></a> around the <a class="reference internal" href="../reference/widget.html#urwid.ListBox" title="urwid.ListBox"><code class="xref py py-class docutils literal notranslate"><span class="pre">ListBox</span></code></a>.</p></li>
+</ul>
+<p>They need a list walker that meets both conditions:</p>
+<ul class="simple">
+<li><p>It reports its length with <code class="docutils literal notranslate"><span class="pre">__len__</span></code>, or an estimate of it with <code class="docutils literal notranslate"><span class="pre">__length_hint__</span></code> (<span class="target" id="index-0"></span><a class="pep reference external" href="https://peps.python.org/pep-0424/"><strong>PEP 424</strong></a>),
+or it is a <a class="reference internal" href="../reference/list_walkers.html#urwid.TreeWalker" title="urwid.TreeWalker"><code class="xref py py-class docutils literal notranslate"><span class="pre">TreeWalker</span></code></a>.
+A walker that does neither could generate widgets without end, as the <a class="reference external" href="https://github.com/urwid/urwid/blob/master/examples/fib.py">fib.py</a> example does.</p></li>
+<li><p>It does not wrap around.</p></li>
+</ul>
+<p>Otherwise these methods, and the render of the <a class="reference internal" href="../reference/widget.html#urwid.ScrollBar" title="urwid.ScrollBar"><code class="xref py py-class docutils literal notranslate"><span class="pre">ScrollBar</span></code></a>, raise <a class="reference internal" href="../reference/exceptions.html#urwid.ListBoxError" title="urwid.ListBoxError"><code class="xref py py-exc docutils literal notranslate"><span class="pre">ListBoxError</span></code></a>.
+<code class="docutils literal notranslate"><span class="pre">flow=True</span></code> raises nothing and reports BOX sizing only.
+Every list walker in the table above meets the first condition.</p>
+<p>A <a class="reference internal" href="../reference/widget.html#urwid.ScrollBar" title="urwid.ScrollBar"><code class="xref py py-class docutils literal notranslate"><span class="pre">ScrollBar</span></code></a> sizes its thumb in one of two ways:</p>
+<ul class="simple">
+<li><p>When the walker reports a length that is more than three times the rows of the <a class="reference internal" href="../reference/widget.html#urwid.ListBox" title="urwid.ListBox"><code class="xref py py-class docutils literal notranslate"><span class="pre">ListBox</span></code></a>,
+the thumb is measured in widgets.
+The <a class="reference internal" href="../reference/widget.html#urwid.ListBox" title="urwid.ListBox"><code class="xref py py-class docutils literal notranslate"><span class="pre">ListBox</span></code></a> reports the index of its first visible widget and the number of visible widgets
+through <a class="reference internal" href="../reference/widget.html#urwid.widget.scrollable.SupportsRelativeScroll" title="urwid.widget.scrollable.SupportsRelativeScroll"><code class="xref py py-class docutils literal notranslate"><span class="pre">SupportsRelativeScroll</span></code></a>, a part of the <a class="reference internal" href="#scrollable-api"><span class="std std-ref">scrolling API</span></a>,
+and the thumb takes their share of the length.
+A widget of several rows counts as one, and an estimated length gives an estimated thumb.</p></li>
+<li><p>Otherwise the thumb is measured in rows.
+The <a class="reference internal" href="../reference/widget.html#urwid.ListBox" title="urwid.ListBox"><code class="xref py py-class docutils literal notranslate"><span class="pre">ListBox</span></code></a> measures every widget of the body on each render, so this suits a short list.
+A <a class="reference internal" href="../reference/list_walkers.html#urwid.TreeWalker" title="urwid.TreeWalker"><code class="xref py py-class docutils literal notranslate"><span class="pre">TreeWalker</span></code></a> that reports no length is always measured in rows.</p></li>
+</ul>
+<p>Measured in widgets, the thumb needs the number of widgets above the view.
+A walker with <a class="reference internal" href="#MyV2ListWalker.position_index" title="MyV2ListWalker.position_index"><code class="xref py py-meth docutils literal notranslate"><span class="pre">position_index()</span></code></a> gives that number directly,
+as the list and deque walkers, <a class="reference internal" href="../reference/list_walkers.html#urwid.FilteredListWalker" title="urwid.FilteredListWalker"><code class="xref py py-class docutils literal notranslate"><span class="pre">FilteredListWalker</span></code></a> and <a class="reference internal" href="../reference/list_walkers.html#urwid.RecordListWalker" title="urwid.RecordListWalker"><code class="xref py py-class docutils literal notranslate"><span class="pre">RecordListWalker</span></code></a> do.
+For any other walker the <a class="reference internal" href="../reference/widget.html#urwid.ListBox" title="urwid.ListBox"><code class="xref py py-class docutils literal notranslate"><span class="pre">ListBox</span></code></a> walks the positions above the view on each render,
+one call per position, which a long lazy walker should avoid.</p>
+</section>
+</section>
+<section id="list-walker-interface">
+<span id="id3"></span><h3>List Walker Interface<a class="headerlink" href="#list-walker-interface" title="Link to this heading">¶</a></h3>
+<section id="list-walker-api-version-1">
+<h4>List Walker API Version 1<a class="headerlink" href="#list-walker-api-version-1" title="Link to this heading">¶</a></h4>
+<p>This API remains available and is still the least restrictive option for the programmer.
+Your class must subclass <a class="reference internal" href="../reference/list_walkers.html#urwid.ListWalker" title="urwid.ListWalker"><code class="xref py py-class docutils literal notranslate"><span class="pre">ListWalker</span></code></a>.
+A body with <code class="docutils literal notranslate"><span class="pre">get_focus</span></code> that is not a <a class="reference internal" href="../reference/list_walkers.html#urwid.ListWalker" title="urwid.ListWalker"><code class="xref py py-class docutils literal notranslate"><span class="pre">ListWalker</span></code></a> is deprecated and stops working in version 7.0.
+Call <code class="docutils literal notranslate"><span class="pre">self._modified()</span></code> whenever the focus or the content changes.</p>
+<dl class="py method">
+<dt class="sig sig-object py" id="MyV1ListWalker.get_focus">
+<span class="sig-prename descclassname"><span class="pre">MyV1ListWalker.</span></span><span class="sig-name descname"><span class="pre">get_focus</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#MyV1ListWalker.get_focus" title="Link to this definition">¶</a></dt>
+<dd><p>Return a <code class="docutils literal notranslate"><span class="pre">(widget,</span> <span class="pre">position)</span></code> tuple, or <code class="docutils literal notranslate"><span class="pre">(None,</span> <span class="pre">None)</span></code> if the walker is empty.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="MyV1ListWalker.set_focus">
+<span class="sig-prename descclassname"><span class="pre">MyV1ListWalker.</span></span><span class="sig-name descname"><span class="pre">set_focus</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">position</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#MyV1ListWalker.set_focus" title="Link to this definition">¶</a></dt>
+<dd><p>Set the focus and call <code class="docutils literal notranslate"><span class="pre">self._modified()</span></code>, or raise an <code class="xref py py-exc docutils literal notranslate"><span class="pre">IndexError</span></code>.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="MyV1ListWalker.get_next">
+<span class="sig-prename descclassname"><span class="pre">MyV1ListWalker.</span></span><span class="sig-name descname"><span class="pre">get_next</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">position</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#MyV1ListWalker.get_next" title="Link to this definition">¶</a></dt>
+<dd><p>Return the <code class="docutils literal notranslate"><span class="pre">(widget,</span> <span class="pre">position)</span></code> tuple below the <em>position</em> passed,
+or <code class="docutils literal notranslate"><span class="pre">(None,</span> <span class="pre">None)</span></code> if there is none.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="MyV1ListWalker.get_prev">
+<span class="sig-prename descclassname"><span class="pre">MyV1ListWalker.</span></span><span class="sig-name descname"><span class="pre">get_prev</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">position</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#MyV1ListWalker.get_prev" title="Link to this definition">¶</a></dt>
+<dd><p>Return the <code class="docutils literal notranslate"><span class="pre">(widget,</span> <span class="pre">position)</span></code> tuple above the <em>position</em> passed,
+or <code class="docutils literal notranslate"><span class="pre">(None,</span> <span class="pre">None)</span></code> if there is none.</p>
+</dd></dl>
+
+</section>
+<section id="list-walker-api-version-2">
+<h4>List Walker API Version 2<a class="headerlink" href="#list-walker-api-version-2" title="Link to this heading">¶</a></h4>
+<p>This API removes some of the code that V1 makes many users duplicate.
+Subclassing <a class="reference internal" href="../reference/list_walkers.html#urwid.ListWalker" title="urwid.ListWalker"><code class="xref py py-class docutils literal notranslate"><span class="pre">ListWalker</span></code></a> and implementing the V2 methods provides the V1 API automatically.
+Call <code class="docutils literal notranslate"><span class="pre">self._modified()</span></code> whenever the focus or the content changes.</p>
+<dl class="py method">
+<dt class="sig sig-object py" id="MyV2ListWalker.__getitem__">
+<span class="sig-prename descclassname"><span class="pre">MyV2ListWalker.</span></span><span class="sig-name descname"><span class="pre">__getitem__</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">position</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#MyV2ListWalker.__getitem__" title="Link to this definition">¶</a></dt>
+<dd><p>Return the widget at <em>position</em>, or raise an <code class="xref py py-exc docutils literal notranslate"><span class="pre">IndexError</span></code> or <code class="xref py py-exc docutils literal notranslate"><span class="pre">KeyError</span></code>.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="MyV2ListWalker.next_position">
+<span class="sig-prename descclassname"><span class="pre">MyV2ListWalker.</span></span><span class="sig-name descname"><span class="pre">next_position</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">position</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#MyV2ListWalker.next_position" title="Link to this definition">¶</a></dt>
+<dd><p>Return the position below the <em>position</em> passed, or raise an <code class="xref py py-exc docutils literal notranslate"><span class="pre">IndexError</span></code> or <code class="xref py py-exc docutils literal notranslate"><span class="pre">KeyError</span></code>.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="MyV2ListWalker.prev_position">
+<span class="sig-prename descclassname"><span class="pre">MyV2ListWalker.</span></span><span class="sig-name descname"><span class="pre">prev_position</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">position</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#MyV2ListWalker.prev_position" title="Link to this definition">¶</a></dt>
+<dd><p>Return the position above the <em>position</em> passed, or raise an <code class="xref py py-exc docutils literal notranslate"><span class="pre">IndexError</span></code> or <code class="xref py py-exc docutils literal notranslate"><span class="pre">KeyError</span></code>.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="MyV2ListWalker.set_focus">
+<span class="sig-prename descclassname"><span class="pre">MyV2ListWalker.</span></span><span class="sig-name descname"><span class="pre">set_focus</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">position</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#MyV2ListWalker.set_focus" title="Link to this definition">¶</a></dt>
+<dd><p>Set the focus and call <code class="docutils literal notranslate"><span class="pre">self._modified()</span></code>, or raise an <code class="xref py py-exc docutils literal notranslate"><span class="pre">IndexError</span></code>.</p>
+</dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="MyV2ListWalker.focus">
+<span class="sig-prename descclassname"><span class="pre">MyV2ListWalker.</span></span><span class="sig-name descname"><span class="pre">focus</span></span><a class="headerlink" href="#MyV2ListWalker.focus" title="Link to this definition">¶</a></dt>
+<dd><p>An attribute or property that holds the focus position.
+Alternatively, define <a class="reference internal" href="#MyV1ListWalker.get_focus" title="MyV1ListWalker.get_focus"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MyV1ListWalker.get_focus()</span></code></a> as above.</p>
+</dd></dl>
+
+</section>
+<section id="list-walker-iteration">
+<h4>List Walker Iteration<a class="headerlink" href="#list-walker-iteration" title="Link to this heading">¶</a></h4>
+<p>Any list walker may define an optional iteration helper method.
+When it is defined, <code class="docutils literal notranslate"><span class="pre">iter(list_box)</span></code> and <code class="docutils literal notranslate"><span class="pre">reversed(list_box)</span></code> use it:</p>
+<dl class="py method">
+<dt class="sig sig-object py" id="MyV2ListWalker.positions">
+<span class="sig-prename descclassname"><span class="pre">MyV2ListWalker.</span></span><span class="sig-name descname"><span class="pre">positions</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">reverse</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#MyV2ListWalker.positions" title="Link to this definition">¶</a></dt>
+<dd><p>Return a forward or reverse iterable of positions.
+<a class="reference internal" href="../reference/widget.html#urwid.ListBox" title="urwid.ListBox"><code class="xref py py-class docutils literal notranslate"><span class="pre">ListBox</span></code></a> always passes <em>reverse</em> by keyword, so a custom walker may accept it
+either positionally or as keyword-only.
+<kbd class="kbd docutils literal notranslate">home</kbd> and <kbd class="kbd docutils literal notranslate">end</kbd> in a <a class="reference internal" href="../reference/widget.html#urwid.ListBox" title="urwid.ListBox"><code class="xref py py-class docutils literal notranslate"><span class="pre">ListBox</span></code></a> need it.</p>
+</dd></dl>
+
+<p>A list walker may also define optional methods that a <code class="xref py py-class docutils literal notranslate"><span class="pre">ScrollBar</span></code> uses:</p>
+<dl class="py method">
+<dt class="sig sig-object py" id="MyV2ListWalker.position_index">
+<span class="sig-prename descclassname"><span class="pre">MyV2ListWalker.</span></span><span class="sig-name descname"><span class="pre">position_index</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">position</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#MyV2ListWalker.position_index" title="Link to this definition">¶</a></dt>
+<dd><p>Return the number of positions before <em>position</em>.
+For positions that are indexes from 0, it is <em>position</em> itself.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="MyV2ListWalker.position_at_index">
+<span class="sig-prename descclassname"><span class="pre">MyV2ListWalker.</span></span><span class="sig-name descname"><span class="pre">position_at_index</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">index</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#MyV2ListWalker.position_at_index" title="Link to this definition">¶</a></dt>
+<dd><p>Return the position that has <em>index</em> positions before it, the reverse of <a class="reference internal" href="#MyV2ListWalker.position_index" title="MyV2ListWalker.position_index"><code class="xref py py-meth docutils literal notranslate"><span class="pre">position_index()</span></code></a>.
+For an index past either end, return the nearest position.
+Return <code class="docutils literal notranslate"><span class="pre">None</span></code> when the walker cannot tell without walking.
+On a list long enough for the scroll bar to count widgets rather than rows,
+a click or a drag on a <code class="xref py py-class docutils literal notranslate"><span class="pre">ScrollBar</span></code> with <code class="docutils literal notranslate"><span class="pre">scroll_by_focus=True</span></code> then moves to that position at once.
+Without the method, or with <code class="docutils literal notranslate"><span class="pre">None</span></code>, the scroll bar walks from the top of the view to the position,
+one call of <code class="docutils literal notranslate"><span class="pre">get_next()</span></code> or <code class="docutils literal notranslate"><span class="pre">get_prev()</span></code> per position.</p>
+</dd></dl>
+
+</section>
+</section>
+<section id="tree-widgets">
+<h3>Tree Widgets<a class="headerlink" href="#tree-widgets" title="Link to this heading">¶</a></h3>
+<p><a class="reference internal" href="../reference/widget.html#urwid.TreeListBox" title="urwid.TreeListBox"><code class="xref py py-class docutils literal notranslate"><span class="pre">TreeListBox</span></code></a> shows a tree through a <a class="reference internal" href="../reference/list_walkers.html#urwid.TreeWalker" title="urwid.TreeWalker"><code class="xref py py-class docutils literal notranslate"><span class="pre">TreeWalker</span></code></a>.
+Each node is a <a class="reference internal" href="../reference/list_walkers.html#urwid.TreeNode" title="urwid.TreeNode"><code class="xref py py-class docutils literal notranslate"><span class="pre">TreeNode</span></code></a> or a <a class="reference internal" href="../reference/list_walkers.html#urwid.ParentNode" title="urwid.ParentNode"><code class="xref py py-class docutils literal notranslate"><span class="pre">ParentNode</span></code></a>,
+and its <a class="reference internal" href="../reference/list_walkers.html#urwid.TreeNode.load_widget" title="urwid.TreeNode.load_widget"><code class="xref py py-meth docutils literal notranslate"><span class="pre">TreeNode.load_widget()</span></code></a> creates the <a class="reference internal" href="../reference/widget.html#urwid.TreeWidget" title="urwid.TreeWidget"><code class="xref py py-class docutils literal notranslate"><span class="pre">TreeWidget</span></code></a> that draws it.
+The application never builds a tree widget itself,
+so a tree widget is customized by overriding class attributes in a subclass, not by constructor arguments:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="k">class</span><span class="w"> </span><span class="nc">FileWidget</span><span class="p">(</span><span class="n">urwid</span><span class="o">.</span><span class="n">TreeWidget</span><span class="p">):</span>
+    <span class="n">unexpanded_icon</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">SelectableIcon</span><span class="p">(</span><span class="n">urwid</span><span class="o">.</span><span class="n">TreeWidget</span><span class="o">.</span><span class="n">Symbols</span><span class="o">.</span><span class="n">TRIANGLE_RIGHT</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span>
+    <span class="n">expanded_icon</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">SelectableIcon</span><span class="p">(</span><span class="n">urwid</span><span class="o">.</span><span class="n">TreeWidget</span><span class="o">.</span><span class="n">Symbols</span><span class="o">.</span><span class="n">TRIANGLE_DOWN</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span>
+    <span class="n">leaf_icon</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">Text</span><span class="p">(</span><span class="n">urwid</span><span class="o">.</span><span class="n">TreeWidget</span><span class="o">.</span><span class="n">Symbols</span><span class="o">.</span><span class="n">BULLET</span><span class="p">)</span>
+    <span class="n">connector_lines</span> <span class="o">=</span> <span class="kc">True</span>
+    <span class="n">line_attr</span> <span class="o">=</span> <span class="s2">"tree line"</span>
+</pre></div>
+</div>
+<p>which renders 22 columns wide, with <code class="docutils literal notranslate"><span class="pre">2/</span></code> collapsed, as:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span>▼ /: root
+├──▼ 1/: nested_1
+│  ├──• 1: child_11
+│  └──• 2: child_12
+└──▶ 2/: nested_2
+</pre></div>
+</div>
+<p>The icons may be any widgets.
+The icon column is as wide as the widest icon of fixed size,
+and a click on any of its cells expands or collapses the node.
+<a class="reference internal" href="../reference/widget.html#urwid.TreeWidget.leaf_icon" title="urwid.TreeWidget.leaf_icon"><code class="xref py py-attr docutils literal notranslate"><span class="pre">TreeWidget.leaf_icon</span></code></a> is <code class="docutils literal notranslate"><span class="pre">None</span></code> by default, which leaves a leaf without an icon column.
+With an icon set, the text of a leaf starts in the same column as the text of a parent at the same depth.</p>
+<p>With <a class="reference internal" href="../reference/widget.html#urwid.TreeWidget.connector_lines" title="urwid.TreeWidget.connector_lines"><code class="xref py py-attr docutils literal notranslate"><span class="pre">TreeWidget.connector_lines</span></code></a> set, the indentation of each node shows lines to its parent and to its siblings.
+The glyphs are <code class="docutils literal notranslate"><span class="pre">line_vertical</span></code>, <code class="docutils literal notranslate"><span class="pre">line_tee</span></code>, <code class="docutils literal notranslate"><span class="pre">line_corner</span></code> and <code class="docutils literal notranslate"><span class="pre">line_horizontal</span></code>, each one column wide.
+<code class="docutils literal notranslate"><span class="pre">line_tip</span></code> ends the connector next to the icon.
+<code class="docutils literal notranslate"><span class="pre">line_attr</span></code> is the display attribute of the lines, and <code class="docutils literal notranslate"><span class="pre">line_tip_attr</span></code> is the display attribute of the tip.
+A row too narrow for the indentation plus one more column leaves the lines out.
+After the child keys of a node change, call <code class="docutils literal notranslate"><span class="pre">get_child_keys(reload=True)</span></code> on the node,
+so that the lines of the child that was last and of the child that is last now are drawn again.
+A subclass that builds its own layout in <a class="reference internal" href="../reference/widget.html#urwid.TreeWidget.get_indented_widget" title="urwid.TreeWidget.get_indented_widget"><code class="xref py py-meth docutils literal notranslate"><span class="pre">TreeWidget.get_indented_widget()</span></code></a>
+places the widget from <a class="reference internal" href="../reference/widget.html#urwid.TreeWidget.get_lines_widget" title="urwid.TreeWidget.get_lines_widget"><code class="xref py py-meth docutils literal notranslate"><span class="pre">TreeWidget.get_lines_widget()</span></code></a> at the start of the row, as a box column.</p>
+<p><a class="reference internal" href="../reference/widget.html#urwid.widget.treetools.TreeSymbols" title="urwid.widget.treetools.TreeSymbols"><code class="xref py py-class docutils literal notranslate"><span class="pre">TreeWidget.Symbols</span></code></a> lists the glyphs for icons and lines.
+On a terminal without UTF-8, the ASCII glyphs are drawn as they are,
+and the light lines are drawn with the DEC special graphics character set.
+Every other glyph is drawn with its replacement from <a class="reference internal" href="../reference/global_settings.html#urwid.set_ascii_fallbacks" title="urwid.set_ascii_fallbacks"><code class="xref py py-func docutils literal notranslate"><span class="pre">set_ascii_fallbacks()</span></code></a>, or as <code class="docutils literal notranslate"><span class="pre">?</span></code>.
+The defaults, <code class="docutils literal notranslate"><span class="pre">+</span></code>, <code class="docutils literal notranslate"><span class="pre">-</span></code> and the light lines, are drawn correctly on every terminal.</p>
+</section>
+</section>
+<section id="scrollable-widgets">
+<h2>Scrollable Widgets<a class="headerlink" href="#scrollable-widgets" title="Link to this heading">¶</a></h2>
+<p>Scrollable widgets scroll content that does not fit on the screen, with the positioning keys and the mouse wheel.</p>
+<p><a class="reference internal" href="../reference/widget.html#urwid.ScrollBar" title="urwid.ScrollBar"><code class="xref py py-class docutils literal notranslate"><span class="pre">ScrollBar</span></code></a> draws a scrollbar beside any box widget that supports the <a class="reference internal" href="#scrollable-api"><span class="std std-ref">scrolling API</span></a>.</p>
+<section id="scrollbar-widget">
+<h3>ScrollBar Widget<a class="headerlink" href="#scrollbar-widget" title="Link to this heading">¶</a></h3>
+<p>The <a class="reference internal" href="../reference/widget.html#urwid.ScrollBar" title="urwid.ScrollBar"><code class="xref py py-class docutils literal notranslate"><span class="pre">ScrollBar</span></code></a> widget draws a scrollbar on the right or left side of a widget when scrolling is required,
+that is, when the widget does not fit in the rows it is given.
+With <code class="docutils literal notranslate"><span class="pre">visible=True</span></code> the scrollbar is drawn even when no scrolling is required,
+so the wrapped widget keeps the same width whatever its content.
+With <code class="docutils literal notranslate"><span class="pre">visible=False</span></code> it is never drawn,
+and the wrapped widget gets the full width and still scrolls by keys and wheel.
+With <code class="docutils literal notranslate"><span class="pre">end_markers</span></code>, such as <code class="docutils literal notranslate"><span class="pre">(ScrollBar.Symbols.ARROW_TRIANGLE_UP,</span> <span class="pre">ScrollBar.Symbols.ARROW_TRIANGLE_DOWN)</span></code>,
+the first and the last row of the scrollbar hold markers that scroll one step when clicked.
+A marker whose end of the content is visible is drawn with <code class="docutils literal notranslate"><span class="pre">marker_dim_attr</span></code>.
+A press on the thumb grabs it without scrolling, and a drag then moves the thumb by the rows the pointer moves.
+A press on the trough moves the top of the thumb to that row, as far as the trough allows, and grabs the thumb there.
+<code class="docutils literal notranslate"><span class="pre">wheel_step</span></code> sets the rows that a notch of the mouse wheel, or a click on an end marker, scrolls
+for a widget that the scrollbar scrolls through <code class="docutils literal notranslate"><span class="pre">set_scrollpos</span></code>, such as <a class="reference internal" href="../reference/widget.html#urwid.Scrollable" title="urwid.Scrollable"><code class="xref py py-class docutils literal notranslate"><span class="pre">Scrollable</span></code></a>.
+A <a class="reference internal" href="../reference/widget.html#urwid.ListBox" title="urwid.ListBox"><code class="xref py py-class docutils literal notranslate"><span class="pre">ListBox</span></code></a> scrolls itself on the wheel.
+<code class="docutils literal notranslate"><span class="pre">attr</span></code> and <code class="docutils literal notranslate"><span class="pre">thumb_attr</span></code> set the display attributes of the bar and the thumb,
+and <code class="docutils literal notranslate"><span class="pre">focus_attr</span></code> and <code class="docutils literal notranslate"><span class="pre">thumb_focus_attr</span></code> replace them when the scrollbar is rendered in focus.
+The widget reports BOX sizing.
+It reports FLOW as well around a <a class="reference internal" href="../reference/widget.html#urwid.ListBox" title="urwid.ListBox"><code class="xref py py-class docutils literal notranslate"><span class="pre">ListBox</span></code></a> with <a class="reference internal" href="../reference/widget.html#urwid.ListBox.flow" title="urwid.ListBox.flow"><code class="xref py py-attr docutils literal notranslate"><span class="pre">ListBox.flow</span></code></a> set
+or a <a class="reference internal" href="../reference/widget.html#urwid.Scrollable" title="urwid.Scrollable"><code class="xref py py-class docutils literal notranslate"><span class="pre">Scrollable</span></code></a> with <a class="reference internal" href="../reference/widget.html#urwid.Scrollable.flow" title="urwid.Scrollable.flow"><code class="xref py py-attr docutils literal notranslate"><span class="pre">Scrollable.flow</span></code></a> set, even when that widget is wrapped in a decoration such as
+<a class="reference internal" href="../reference/widget.html#urwid.AttrMap" title="urwid.AttrMap"><code class="xref py py-class docutils literal notranslate"><span class="pre">AttrMap</span></code></a>.
+The wrapped widget must support BOX.
+Around a <a class="reference internal" href="../reference/widget.html#urwid.ListBox" title="urwid.ListBox"><code class="xref py py-class docutils literal notranslate"><span class="pre">ListBox</span></code></a> or a <a class="reference internal" href="../reference/widget.html#urwid.Scrollable" title="urwid.Scrollable"><code class="xref py py-class docutils literal notranslate"><span class="pre">Scrollable</span></code></a>, the scrollbar also accepts a flow size.
+It then takes the rows of the content, draws no scrollbar with <code class="docutils literal notranslate"><span class="pre">visible=None</span></code>,
+and fills the scrollbar with the thumb with <code class="docutils literal notranslate"><span class="pre">visible=True</span></code>.
+Widgets of other types should be wrapped so that they support BOX sizing.</p>
+<ul class="simple">
+<li><p><a class="reference internal" href="../reference/widget.html#urwid.Scrollable" title="urwid.Scrollable"><code class="xref py py-class docutils literal notranslate"><span class="pre">Scrollable</span></code></a> makes any flow or fixed widget support the scrolling API.</p></li>
+<li><p><a class="reference internal" href="../reference/widget.html#urwid.ListBox" title="urwid.ListBox"><code class="xref py py-class docutils literal notranslate"><span class="pre">ListBox</span></code></a> can be used with <a class="reference internal" href="../reference/widget.html#urwid.ScrollBar" title="urwid.ScrollBar"><code class="xref py py-class docutils literal notranslate"><span class="pre">ScrollBar</span></code></a> directly,
+with a list walker that <a class="reference internal" href="#listbox-measuring"><span class="std std-ref">can be measured</span></a>.
+All input outside the scrollbar, and the mouse wheel over it, are handled by the <a class="reference internal" href="../reference/widget.html#urwid.ListBox" title="urwid.ListBox"><code class="xref py py-class docutils literal notranslate"><span class="pre">ListBox</span></code></a> and its widgets.
+By default a click or drag on the scrollbar does nothing.
+With <code class="docutils literal notranslate"><span class="pre">scroll_by_focus=True</span></code>, a click or drag on the scrollbar scrolls the <a class="reference internal" href="../reference/widget.html#urwid.ListBox" title="urwid.ListBox"><code class="xref py py-class docutils literal notranslate"><span class="pre">ListBox</span></code></a> by moving its focus
+to the widget at the top of the new view (at the end of the list the view may shift to fill the rows).
+The focus stays when the view does.
+<code class="docutils literal notranslate"><span class="pre">scroll_by_focus</span></code> is off by default, because this focus change does not pass through the input methods of the
+<a class="reference internal" href="../reference/widget.html#urwid.ListBox" title="urwid.ListBox"><code class="xref py py-class docutils literal notranslate"><span class="pre">ListBox</span></code></a>.</p></li>
+<li><p><a class="reference internal" href="../reference/widget.html#urwid.ScrollBar" title="urwid.ScrollBar"><code class="xref py py-class docutils literal notranslate"><span class="pre">ScrollBar</span></code></a> and <a class="reference internal" href="../reference/widget.html#urwid.Scrollable" title="urwid.Scrollable"><code class="xref py py-class docutils literal notranslate"><span class="pre">Scrollable</span></code></a> always accept the input focus.
+With <code class="docutils literal notranslate"><span class="pre">delegate_selectable=True</span></code> they accept it only when the wrapped widget is selectable,
+so a container moves the focus past a <a class="reference internal" href="../reference/widget.html#urwid.ListBox" title="urwid.ListBox"><code class="xref py py-class docutils literal notranslate"><span class="pre">ListBox</span></code></a> created with <code class="docutils literal notranslate"><span class="pre">focus_when_empty=False</span></code> while it is empty.
+<code class="docutils literal notranslate"><span class="pre">delegate_selectable</span></code> is off by default, because a wrapped widget that is not selectable then cannot be scrolled by
+keys.</p></li>
+</ul>
+<p>The positioning keys and the mouse wheel scroll the view when the wrapped widget does not handle them.
+Scrolling is done line by line.</p>
+</section>
+<section id="horizontalscrollbar-widget">
+<h3>HorizontalScrollBar Widget<a class="headerlink" href="#horizontalscrollbar-widget" title="Link to this heading">¶</a></h3>
+<p>The <a class="reference internal" href="../reference/widget.html#urwid.HorizontalScrollBar" title="urwid.HorizontalScrollBar"><code class="xref py py-class docutils literal notranslate"><span class="pre">HorizontalScrollBar</span></code></a> widget draws a scrollbar row under its wrapped widget,
+or over it with <code class="docutils literal notranslate"><span class="pre">side=&quot;top&quot;</span></code>, for a widget that scrolls its columns sideways.
+<code class="docutils literal notranslate"><span class="pre">visible</span></code> works as for <a class="reference internal" href="../reference/widget.html#urwid.ScrollBar" title="urwid.ScrollBar"><code class="xref py py-class docutils literal notranslate"><span class="pre">ScrollBar</span></code></a>, and so do <code class="docutils literal notranslate"><span class="pre">end_markers</span></code>, the display attributes and
+<code class="docutils literal notranslate"><span class="pre">delegate_selectable</span></code>.
+Its symbols are in <code class="docutils literal notranslate"><span class="pre">HorizontalScrollBar.Symbols</span></code>.
+A press on the thumb grabs it, a press on the trough moves the thumb there,
+and a click on an end marker acts as one notch of the horizontal mouse wheel for the wrapped widget.
+<a class="reference internal" href="../reference/widget.html#urwid.Table" title="urwid.Table"><code class="xref py py-class docutils literal notranslate"><span class="pre">Table</span></code></a> builds one itself with <code class="docutils literal notranslate"><span class="pre">overflow_scrollbar=</span></code>, see <a class="reference internal" href="containers.html#table-widgets"><span class="std std-ref">Table Widgets</span></a>.</p>
+<p>The wrapped widget supports the horizontal scroll protocol, <a class="reference internal" href="../reference/widget.html#urwid.widget.scrollable.SupportsHorizontalScroll" title="urwid.widget.scrollable.SupportsHorizontalScroll"><code class="xref py py-class docutils literal notranslate"><span class="pre">SupportsHorizontalScroll</span></code></a>:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">cols_max(size,</span> <span class="pre">focus=False)</span></code> returns the content columns in total.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">hscroll_viewport(size,</span> <span class="pre">focus=False)</span></code> returns the screen column at which the scrolling part starts, and its width.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">get_hscrollpos(size,</span> <span class="pre">focus=False)</span></code> returns the first content column shown.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">set_hscrollpos(size,</span> <span class="pre">position,</span> <span class="pre">focus=False)</span></code> is optional and scrolls to a position.
+The widget may move it to a position it can show.
+The thumb and the trough take clicks and drags only when the widget has this method.</p></li>
+</ul>
+<p><em>size</em> is the size the bar gives the widget, a flow or a box size.
+Each method answers from it and from the current state of the widget,
+so the bar is correct before the first render and right after a resize.
+The widget may sit inside <a class="reference internal" href="../reference/widget.html#urwid.AttrMap" title="urwid.AttrMap"><code class="xref py py-class docutils literal notranslate"><span class="pre">AttrMap</span></code></a> decorations, which keep its size and its columns.
+Any other decoration, such as <a class="reference internal" href="../reference/widget.html#urwid.Padding" title="urwid.Padding"><code class="xref py py-class docutils literal notranslate"><span class="pre">Padding</span></code></a> or <a class="reference internal" href="../reference/widget.html#urwid.LineBox" title="urwid.LineBox"><code class="xref py py-class docutils literal notranslate"><span class="pre">LineBox</span></code></a>, goes outside the bar.</p>
+<p>A <a class="reference internal" href="../reference/widget.html#urwid.Table" title="urwid.Table"><code class="xref py py-class docutils literal notranslate"><span class="pre">Table</span></code></a> supports the protocol with <code class="docutils literal notranslate"><span class="pre">overflow_markers=None</span></code>,
+or with <code class="docutils literal notranslate"><span class="pre">overflow=&quot;hide&quot;</span></code>, where it does not scroll.
+While the columns scroll with markers configured, its protocol methods raise <a class="reference internal" href="../reference/exceptions.html#urwid.TableError" title="urwid.TableError"><code class="xref py py-exc docutils literal notranslate"><span class="pre">TableError</span></code></a>.
+So a table wrapped from outside needs <code class="docutils literal notranslate"><span class="pre">overflow_markers=None</span></code>,
+and <code class="docutils literal notranslate"><span class="pre">overflow_scrollbar=False</span></code> so that it draws no second bar:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">table</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">Table</span><span class="p">(</span><span class="n">columns</span><span class="p">,</span> <span class="n">rows</span><span class="p">,</span> <span class="n">overflow</span><span class="o">=</span><span class="s2">"scroll"</span><span class="p">,</span> <span class="n">overflow_markers</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span>
+<span class="n">widget</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">HorizontalScrollBar</span><span class="p">(</span><span class="n">table</span><span class="p">,</span> <span class="n">side</span><span class="o">=</span><span class="s2">"top"</span><span class="p">)</span>
+</pre></div>
+</div>
+</section>
+<section id="scrollable-widget">
+<span id="id4"></span><h3>Scrollable Widget<a class="headerlink" href="#scrollable-widget" title="Link to this heading">¶</a></h3>
+<p>The <a class="reference internal" href="../reference/widget.html#urwid.Scrollable" title="urwid.Scrollable"><code class="xref py py-class docutils literal notranslate"><span class="pre">Scrollable</span></code></a> widget makes any flow or fixed widget support the scrolling API.
+It renders the wrapped widget at its full size and shows the part that fits in the view.</p>
+<p>The positioning keys and the mouse wheel scroll the view when the wrapped widget does not handle them.
+A positioning key that would not move the view, such as <kbd class="kbd docutils literal notranslate">Down</kbd> with the last row in view
+or any of them while the whole content fits, is returned unhandled,
+so that a container such as <a class="reference internal" href="../reference/widget.html#urwid.Pile" title="urwid.Pile"><code class="xref py py-class docutils literal notranslate"><span class="pre">Pile</span></code></a> moves the focus to the next widget, as it does around a <a class="reference internal" href="../reference/widget.html#urwid.ListBox" title="urwid.ListBox"><code class="xref py py-class docutils literal notranslate"><span class="pre">ListBox</span></code></a>.</p>
+<p>A <a class="reference internal" href="../reference/widget.html#urwid.Scrollable" title="urwid.Scrollable"><code class="xref py py-class docutils literal notranslate"><span class="pre">Scrollable</span></code></a> around a flow widget also accepts a flow size, and then shows all the rows of the wrapped widget.
+By default it reports BOX sizing only, so containers lay it out as a box widget.
+With <code class="docutils literal notranslate"><span class="pre">flow=True</span></code> it reports FLOW as well, and a <a class="reference internal" href="../reference/widget.html#urwid.ScrollBar" title="urwid.ScrollBar"><code class="xref py py-class docutils literal notranslate"><span class="pre">ScrollBar</span></code></a> around it does too.
+For a text that a container shows in full when the screen has room, and scrolls when it does not,
+use <code class="docutils literal notranslate"><span class="pre">ScrollBar(Scrollable(Text(...),</span> <span class="pre">flow=True))</span></code>.
+As a <code class="docutils literal notranslate"><span class="pre">'pack'</span></code> item of a <a class="reference internal" href="../reference/widget.html#urwid.Pile" title="urwid.Pile"><code class="xref py py-class docutils literal notranslate"><span class="pre">Pile</span></code></a> it takes the rows of the text,
+and as a weighted item it takes the rows left over and scrolls the text in them.
+While it has the focus it takes the scrolling keys, even when the whole text is shown,
+so <kbd class="kbd docutils literal notranslate">Up</kbd> and <kbd class="kbd docutils literal notranslate">Down</kbd> do not move the focus of the container past it.
+<code class="docutils literal notranslate"><span class="pre">flow=True</span></code> needs a flow widget, because a fixed widget has no rows for a given number of columns.</p>
+<p>A fixed widget wider than the view, such as a <a class="reference internal" href="../reference/widget.html#urwid.BigText" title="urwid.BigText"><code class="xref py py-class docutils literal notranslate"><span class="pre">BigText</span></code></a>, also scrolls sideways.
+<kbd class="kbd docutils literal notranslate">Left</kbd> and <kbd class="kbd docutils literal notranslate">Right</kbd> that the wrapped widget leaves unhandled scroll by a column,
+and are returned at the end of the content, so that a <a class="reference internal" href="../reference/widget.html#urwid.Columns" title="urwid.Columns"><code class="xref py py-class docutils literal notranslate"><span class="pre">Columns</span></code></a> moves the focus instead.
+A notch of the horizontal mouse wheel, or of the vertical wheel with <kbd class="kbd docutils literal notranslate">Shift</kbd>, scrolls by a column too.
+Not every terminal passes <kbd class="kbd docutils literal notranslate">Shift</kbd> with the wheel on to the application.
+xterm and the Linux console do not.
+When the cursor of the wrapped widget moves, or the view changes size, the cursor is scrolled into view in both directions.
+<a class="reference internal" href="../reference/widget.html#urwid.Scrollable" title="urwid.Scrollable"><code class="xref py py-class docutils literal notranslate"><span class="pre">Scrollable</span></code></a> supports <a class="reference internal" href="../reference/widget.html#urwid.widget.scrollable.SupportsHorizontalScroll" title="urwid.widget.scrollable.SupportsHorizontalScroll"><code class="xref py py-class docutils literal notranslate"><span class="pre">SupportsHorizontalScroll</span></code></a>,
+so <code class="docutils literal notranslate"><span class="pre">HorizontalScrollBar(Scrollable(BigText(...)))</span></code> draws a bar under it.
+<code class="docutils literal notranslate"><span class="pre">ScrollBar(HorizontalScrollBar(Scrollable(...)))</span></code> scrolls both ways.
+The vertical bar spans only the scrolled rows, and the cell beside the horizontal bar row is left blank.
+With <code class="docutils literal notranslate"><span class="pre">visible=None</span></code> each bar is drawn when the content overflows the room the other bar leaves.
+A flow widget is rendered at the width of the view, so it never scrolls sideways.
+With <code class="docutils literal notranslate"><span class="pre">natural_width=True</span></code> it is rendered at the width its <code class="docutils literal notranslate"><span class="pre">pack(())</span></code> reports, at least the view width,
+so a <a class="reference internal" href="../reference/widget.html#urwid.Text" title="urwid.Text"><code class="xref py py-class docutils literal notranslate"><span class="pre">Text</span></code></a> or an <a class="reference internal" href="../reference/widget.html#urwid.Edit" title="urwid.Edit"><code class="xref py py-class docutils literal notranslate"><span class="pre">Edit</span></code></a> keeps its long lines and scrolls them sideways instead of wrapping them.
+A flow widget that has no <code class="docutils literal notranslate"><span class="pre">pack(())</span></code> then raises <a class="reference internal" href="../reference/widget.html#urwid.widget.scrollable.ScrollableError" title="urwid.widget.scrollable.ScrollableError"><code class="xref py py-exc docutils literal notranslate"><span class="pre">ScrollableError</span></code></a>.
+This includes a <a class="reference internal" href="../reference/widget.html#urwid.Pile" title="urwid.Pile"><code class="xref py py-class docutils literal notranslate"><span class="pre">Pile</span></code></a> or a <a class="reference internal" href="../reference/widget.html#urwid.Columns" title="urwid.Columns"><code class="xref py py-class docutils literal notranslate"><span class="pre">Columns</span></code></a> of <a class="reference internal" href="../reference/widget.html#urwid.Edit" title="urwid.Edit"><code class="xref py py-class docutils literal notranslate"><span class="pre">Edit</span></code></a> widgets,
+because an <a class="reference internal" href="../reference/widget.html#urwid.Edit" title="urwid.Edit"><code class="xref py py-class docutils literal notranslate"><span class="pre">Edit</span></code></a> is a flow widget only and the container cannot measure it with <code class="docutils literal notranslate"><span class="pre">pack(())</span></code>.
+<a class="reference internal" href="../reference/widget.html#urwid.Edit.pack" title="urwid.Edit.pack"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Edit.pack()</span></code></a> leaves a column for the cursor after the text, so the cursor at the end of the text has a cell.
+Right-aligned text gets no such column, because it would be on the left of the text.
+While the placeholder is drawn, <a class="reference internal" href="../reference/widget.html#urwid.Edit.pack" title="urwid.Edit.pack"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Edit.pack()</span></code></a> measures it as well.
+<kbd class="kbd docutils literal notranslate">Page Up</kbd> and <kbd class="kbd docutils literal notranslate">Page Down</kbd> scroll the view by a page.
+With <code class="docutils literal notranslate"><span class="pre">page_keys=&quot;cursor&quot;</span></code> they move the cursor of a wrapped <a class="reference internal" href="../reference/widget.html#urwid.Edit" title="urwid.Edit"><code class="xref py py-class docutils literal notranslate"><span class="pre">Edit</span></code></a> by a page instead, as a text editor does,
+and the view moves with it, so the cursor keeps its row on the screen (see <a class="reference internal" href="../reference/widget.html#urwid.Scrollable.page_keys" title="urwid.Scrollable.page_keys"><code class="xref py py-attr docutils literal notranslate"><span class="pre">Scrollable.page_keys</span></code></a>).</p>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p><a class="reference internal" href="../reference/widget.html#urwid.Scrollable" title="urwid.Scrollable"><code class="xref py py-class docutils literal notranslate"><span class="pre">Scrollable</span></code></a> cannot tell whether the selectable part of the wrapped widget is visible
+when the wrapped widget draws no cursor.
+Keyboard input may therefore reach the wrapped selectable widget while that part is scrolled out of view.
+<strong>Mouse input is not affected by this limitation</strong>, because a mouse event carries its column and row.</p>
+</div>
+<p>Compared with the <a class="reference internal" href="../reference/widget.html#urwid.ListBox" title="urwid.ListBox"><code class="xref py py-class docutils literal notranslate"><span class="pre">ListBox</span></code></a>,
+<a class="reference internal" href="../reference/widget.html#urwid.Scrollable" title="urwid.Scrollable"><code class="xref py py-class docutils literal notranslate"><span class="pre">Scrollable</span></code></a> handles fixed and flow widgets directly instead of using a list of small widgets.
+Use a <a class="reference internal" href="../reference/widget.html#urwid.ListBox" title="urwid.ListBox"><code class="xref py py-class docutils literal notranslate"><span class="pre">ListBox</span></code></a> to scroll between widgets, each of which may span several rows.</p>
+</section>
+<section id="scrollable-api">
+<span id="id5"></span><h3>Scrollable API<a class="headerlink" href="#scrollable-api" title="Link to this heading">¶</a></h3>
+<p>A box widget scrolled by <a class="reference internal" href="../reference/widget.html#urwid.ScrollBar" title="urwid.ScrollBar"><code class="xref py py-class docutils literal notranslate"><span class="pre">ScrollBar</span></code></a> implements the positioning API below,
+the <a class="reference internal" href="../reference/widget.html#urwid.widget.scrollable.SupportsScroll" title="urwid.widget.scrollable.SupportsScroll"><code class="xref py py-class docutils literal notranslate"><span class="pre">SupportsScroll</span></code></a> protocol.
+It does not have to subclass a particular class.
+A widget that tracks its position in items rather than in rows, as <a class="reference internal" href="../reference/widget.html#urwid.ListBox" title="urwid.ListBox"><code class="xref py py-class docutils literal notranslate"><span class="pre">ListBox</span></code></a> does,
+implements <a class="reference internal" href="../reference/widget.html#urwid.widget.scrollable.SupportsRelativeScroll" title="urwid.widget.scrollable.SupportsRelativeScroll"><code class="xref py py-class docutils literal notranslate"><span class="pre">SupportsRelativeScroll</span></code></a> instead:
+<code class="docutils literal notranslate"><span class="pre">require_relative_scroll</span></code>, <code class="docutils literal notranslate"><span class="pre">get_first_visible_pos</span></code> and <code class="docutils literal notranslate"><span class="pre">get_visible_amount</span></code>.</p>
+<dl class="py method">
+<dt class="sig sig-object py" id="Scrollable.get_scrollpos">
+<span class="sig-prename descclassname"><span class="pre">Scrollable.</span></span><span class="sig-name descname"><span class="pre">get_scrollpos</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">size</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">focus</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#Scrollable.get_scrollpos" title="Link to this definition">¶</a></dt>
+<dd><p>Get the scrolling position.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>size</strong> (<em>tuple</em><em>[</em><em>int</em><em>, </em><em>int</em><em>]</em>) – widget render size</p></li>
+<li><p><strong>focus</strong> (<em>bool</em>) – widget is focused</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>the index of the first visible row.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>int</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="Scrollable.set_scrollpos">
+<span class="sig-prename descclassname"><span class="pre">Scrollable.</span></span><span class="sig-name descname"><span class="pre">set_scrollpos</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">position</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">SupportsInt</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#Scrollable.set_scrollpos" title="Link to this definition">¶</a></dt>
+<dd><p><strong>Optional</strong> method that sets the scrolling position.</p>
+<p>The method is called on a mouse wheel scroll if it is implemented and the widget did not handle the mouse event.
+A <a class="reference internal" href="../reference/widget.html#urwid.ListBox" title="urwid.ListBox"><code class="xref py py-class docutils literal notranslate"><span class="pre">ListBox</span></code></a> normally scrolls by moving its focus.
+If a subclass overrides <a class="reference internal" href="../reference/widget.html#urwid.ListBox.set_scrollpos" title="urwid.ListBox.set_scrollpos"><code class="xref py py-meth docutils literal notranslate"><span class="pre">urwid.ListBox.set_scrollpos()</span></code></a>, <a class="reference internal" href="../reference/widget.html#urwid.ScrollBar" title="urwid.ScrollBar"><code class="xref py py-class docutils literal notranslate"><span class="pre">ScrollBar</span></code></a> calls that override.</p>
+<p>If <cite>position</cite> is positive it is interpreted as lines from the top.
+If <cite>position</cite> is negative it is interpreted as lines from the bottom.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="Scrollable.rows_max">
+<span class="sig-prename descclassname"><span class="pre">Scrollable.</span></span><span class="sig-name descname"><span class="pre">rows_max</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">size</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">focus</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#Scrollable.rows_max" title="Link to this definition">¶</a></dt>
+<dd><p>Get the total number of rows <cite>widget</cite> can render.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>size</strong> (<em>tuple</em><em>[</em><em>int</em><em>, </em><em>int</em><em>] </em><em>| </em><em>None</em>) – widget render size. If <cite>size</cite> is not given, the currently rendered number of rows is returned.</p></li>
+<li><p><strong>focus</strong> (<em>bool</em>) – widget is focused</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>the number of rows for <cite>size</cite></p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>int</p>
+</dd>
+</dl>
+</dd></dl>
+
+</section>
+</section>
+</section>
+
+
+            <div class="clearer"></div>
+          </div>
+        </div>
+      </div>
+      <div class="sphinxsidebar" role="navigation" aria-label="Main">
+        <div class="sphinxsidebarwrapper">
+            <p class="logo"><a href="../index.html">
+              <img class="logo" src="../_static/urwid-logo.png" alt="Logo of Urwid"/>
+            </a></p><h3>Table of contents</h3>
+    <ul><li><a href="index.html">Manual</a></li><ul>
+<li><a class="reference internal" href="#">Lists and Scrolling</a><ul>
+<li><a class="reference internal" href="#listbox-contents">ListBox Contents</a><ul>
+<li><a class="reference internal" href="#listbox-focus-and-scrolling">ListBox Focus and Scrolling</a></li>
+<li><a class="reference internal" href="#dynamic-listbox-with-listwalker">Dynamic ListBox with ListWalker</a></li>
+<li><a class="reference internal" href="#setting-the-focus">Setting the Focus</a></li>
+<li><a class="reference internal" href="#list-walkers">List Walkers</a><ul>
+<li><a class="reference internal" href="#choosing-a-list-walker">Choosing a List Walker</a></li>
+<li><a class="reference internal" href="#records-with-a-key">Records with a Key</a></li>
+<li><a class="reference internal" href="#monitored-lists">Monitored Lists</a></li>
+<li><a class="reference internal" href="#wrapping-around">Wrapping Around</a></li>
+<li><a class="reference internal" href="#measuring-the-body">Measuring the Body</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#list-walker-interface">List Walker Interface</a><ul>
+<li><a class="reference internal" href="#list-walker-api-version-1">List Walker API Version 1</a><ul>
+<li><a class="reference internal" href="#MyV1ListWalker.get_focus"><code class="docutils literal notranslate"><span class="pre">get_focus()</span></code></a></li>
+<li><a class="reference internal" href="#MyV1ListWalker.set_focus"><code class="docutils literal notranslate"><span class="pre">set_focus()</span></code></a></li>
+<li><a class="reference internal" href="#MyV1ListWalker.get_next"><code class="docutils literal notranslate"><span class="pre">get_next()</span></code></a></li>
+<li><a class="reference internal" href="#MyV1ListWalker.get_prev"><code class="docutils literal notranslate"><span class="pre">get_prev()</span></code></a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#list-walker-api-version-2">List Walker API Version 2</a><ul>
+<li><a class="reference internal" href="#MyV2ListWalker.__getitem__"><code class="docutils literal notranslate"><span class="pre">__getitem__()</span></code></a></li>
+<li><a class="reference internal" href="#MyV2ListWalker.next_position"><code class="docutils literal notranslate"><span class="pre">next_position()</span></code></a></li>
+<li><a class="reference internal" href="#MyV2ListWalker.prev_position"><code class="docutils literal notranslate"><span class="pre">prev_position()</span></code></a></li>
+<li><a class="reference internal" href="#MyV2ListWalker.set_focus"><code class="docutils literal notranslate"><span class="pre">set_focus()</span></code></a></li>
+<li><a class="reference internal" href="#MyV2ListWalker.focus"><code class="docutils literal notranslate"><span class="pre">focus</span></code></a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#list-walker-iteration">List Walker Iteration</a><ul>
+<li><a class="reference internal" href="#MyV2ListWalker.positions"><code class="docutils literal notranslate"><span class="pre">positions()</span></code></a></li>
+<li><a class="reference internal" href="#MyV2ListWalker.position_index"><code class="docutils literal notranslate"><span class="pre">position_index()</span></code></a></li>
+<li><a class="reference internal" href="#MyV2ListWalker.position_at_index"><code class="docutils literal notranslate"><span class="pre">position_at_index()</span></code></a></li>
+</ul>
+</li>
+</ul>
+</li>
+<li><a class="reference internal" href="#tree-widgets">Tree Widgets</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#scrollable-widgets">Scrollable Widgets</a><ul>
+<li><a class="reference internal" href="#scrollbar-widget">ScrollBar Widget</a></li>
+<li><a class="reference internal" href="#horizontalscrollbar-widget">HorizontalScrollBar Widget</a></li>
+<li><a class="reference internal" href="#scrollable-widget">Scrollable Widget</a></li>
+<li><a class="reference internal" href="#scrollable-api">Scrollable API</a><ul>
+<li><a class="reference internal" href="#Scrollable.get_scrollpos"><code class="docutils literal notranslate"><span class="pre">get_scrollpos()</span></code></a></li>
+<li><a class="reference internal" href="#Scrollable.set_scrollpos"><code class="docutils literal notranslate"><span class="pre">set_scrollpos()</span></code></a></li>
+<li><a class="reference internal" href="#Scrollable.rows_max"><code class="docutils literal notranslate"><span class="pre">rows_max()</span></code></a></li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+
+    </ul>
+  <div>
+    <h4>Previous topic</h4>
+    <p class="topless"><a href="containers.html"
+                          title="previous chapter">Container Widgets</a></p>
+  </div>
+  <div>
+    <h4>Next topic</h4>
+    <p class="topless"><a href="terminal.html"
+                          title="next chapter">Terminal Widgets</a></p>
+  </div>
+  <div role="note" aria-label="source link">
+    <h3>This Page</h3>
+    <ul class="this-page-menu">
+      <li><a href="../_sources/manual/listbox.rst.txt"
+            rel="nofollow">Show Source</a></li>
+    </ul>
+   </div>
+<search id="searchbox" style="display: none" role="search">
+  <h3 id="searchlabel">Quick search</h3>
+    <div class="searchformwrapper">
+    <form class="search" action="../search.html" method="get">
+      <input type="text" name="q" aria-labelledby="searchlabel" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"/>
+      <input type="submit" value="Go" />
+    </form>
+    </div>
+</search>
+<script>document.getElementById('searchbox').style.display = "block"</script>
+        </div>
+      </div>
+      <div class="clearer"></div>
+    </div>
+    <div class="related" role="navigation" aria-label="Related">
+      <h3>Navigation</h3>
+      <ul>
+        <li class="right" style="margin-right: 10px">
+          <a href="../genindex.html" title="General Index"
+             >index</a></li>
+        <li class="right" >
+          <a href="terminal.html" title="Terminal Widgets"
+             >next</a> |</li>
+        <li class="right" >
+          <a href="containers.html" title="Container Widgets"
+             >previous</a> |</li>
+        <li class="nav-item nav-item-0"><a href="../index.html">Urwid 5.3.0</a> &#187;</li>
+          <li class="nav-item nav-item-1"><a href="index.html" >Urwid Manual</a> &#187;</li>
+        <li class="nav-item nav-item-this"><a href="">Lists and Scrolling</a></li> 
+      </ul>
+    </div>
+    <div class="footer" role="contentinfo">
+    &#169; Copyright 2014, Ian Ward et al.
+      Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0.
+    </div>
+  </body>
+</html>

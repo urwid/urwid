@@ -2,6 +2,167 @@
 Changelog
 ---------
 
+Urwid 5.3.0
+============
+
+2026-12-14
+
+Breaking Changes ⚠
+++++++++++++++++++
+* ``TermCanvas.content()`` yields the terminal's default cells as ``AttrSpec("default", "default")`` instead of ``None``, so an ``AttrMap`` or a ``None`` palette entry around a ``Terminal`` or ``TerminalOutput`` no longer recolours them by @penguinolog in https://github.com/urwid/urwid/pull/1837
+* The web displays: the page script and the server have to come from the same release, ``StaticFile.source`` is a path relative to ``urwid.display``, and a ``web`` module constant assigned through the package no longer reaches the screen by @penguinolog in https://github.com/urwid/urwid/pull/1877
+
+New features 🗹
++++++++++++++++
+
+Themes
+^^^^^^
+* Add ``urwid.display.theming`` and ``urwid.display.themes``: palettes written with roles (``"@panel"``, ``"@red,bold"``) instead of colours, and ``Theme.syntax_palette()`` with ``Highlighter`` to colour pygments tokens in an ``Edit``. Monokai dark and light, Catppuccin Mocha and Latte and a 16-colour Linux theme ship with urwid. Each theme loads only when asked for, and another distribution can add its own by @penguinolog in https://github.com/urwid/urwid/pull/1824 and https://github.com/urwid/urwid/pull/1871
+* A theme gives 18 colour roles, and a syntax role it leaves out takes a neutral default. ``Theme.extend()`` adds roles of the program's own, such as the request methods of an HTTP tool by @penguinolog in https://github.com/urwid/urwid/pull/1886
+
+Raw display
+^^^^^^^^^^^
+* Draw below the shell prompt: ``raw.Screen(alternate_buffer=False)`` keeps every start in the normal buffer, ``print_above()`` writes lines that scroll into the terminal's history above the frame, ``erase_frame()`` and ``erase_on_exit=True`` remove the frame, and ``MainLoop.pause()``, ``paused()`` and the suspend erase it before handing the terminal over by @penguinolog in https://github.com/urwid/urwid/pull/1860, https://github.com/urwid/urwid/pull/1863 and https://github.com/urwid/urwid/pull/1864
+* Add overline (``'overline'``), ``Screen.bell()`` on the raw and curses screens, task progress in the tab or taskbar with ``set_progress()``, the cursor shape with ``Canvas.cursor_shape`` and ``set_cursor_shape()``, and ``Screen(color_scheme_reporting=True)`` for the terminal's dark or light scheme. Fixes https://github.com/urwid/urwid/issues/203 by @penguinolog in https://github.com/urwid/urwid/pull/1873
+* Add ``raw.Screen.cell_size`` and ``Screen(mouse_pixels=True)``, which delivers mouse events as ``PixelMouseEvent`` with the pointer's offset inside its cell by @penguinolog in https://github.com/urwid/urwid/pull/1874
+* Add ``raw.Screen.notify()``: a desktop notification through kitty's OSC 99, iTerm2's OSC 9 or OSC 777 by @penguinolog in https://github.com/urwid/urwid/pull/1876
+* Run a raw screen off the main thread: ``Screen(install_signal_handlers=False)``, ``notify_resize()`` for the application's own SIGWINCH handler, ``request_suspend()`` and ``Screen(suspend_dispatch=...)`` to suspend from a loop thread, and ``stop_sequence()`` with the bytes a stop would write by @penguinolog in https://github.com/urwid/urwid/pull/1794, https://github.com/urwid/urwid/pull/1814 and https://github.com/urwid/urwid/pull/1850
+* ``tty_signal_keys(keep=True)`` keeps the signal keys it sets and sets them again after every start, such as after a suspend by @penguinolog in https://github.com/urwid/urwid/pull/1854
+* ``register_palette()`` takes an entry read from ``palette`` back, and ``remove_palette_entry()`` removes one entry by @penguinolog in https://github.com/urwid/urwid/pull/1851
+
+Writing markup and canvases
+^^^^^^^^^^^^^^^^^^^^^^^^^^^
+* Add ``urwid.display.attr_spec_to_sgr()``, ``markup_to_ansi()``, ``canvas_to_ansi()`` and ``canvas_to_html()`` to write markup and rendered canvases as ANSI text or HTML without a screen, with fbterm's own colours on fbterm. ``TerminalProperties`` and ``detect_terminal_properties()`` are exported from ``urwid.display.raw`` by @penguinolog in https://github.com/urwid/urwid/pull/1834
+
+Web displays
+^^^^^^^^^^^^
+* Draw ``Canvas.cursor_shape`` in both web displays. The WebSocket display sets the page title, reports focus and the colour scheme, rings the bell, shows notifications and progress, copies to the clipboard, and reports the cell size and pixel mouse positions by @penguinolog in https://github.com/urwid/urwid/pull/1877 and https://github.com/urwid/urwid/pull/1878
+
+``Terminal`` widget
+^^^^^^^^^^^^^^^^^^^
+* Add ``Terminal(transport=...)`` to show a program that is not on a pty, through ``TerminalTransport``. ``ThreadedTransport`` runs a blocking channel such as a websocket, a serial line or SSH on two threads, with ``send_size()`` in order with the keys. See ``examples/terminal_tcp.py`` and ``examples/terminal_ssh.py`` by @penguinolog in https://github.com/urwid/urwid/pull/1788, https://github.com/urwid/urwid/pull/1790 and https://github.com/urwid/urwid/pull/1791
+* Run ``Terminal`` on Windows: without a transport it starts its command on a pseudoconsole (``ConPtyTransport``, terminal type ``"conpty"``), sends keys as win32 input records, and a focused ``Terminal`` gets Ctrl+C by @penguinolog in https://github.com/urwid/urwid/pull/1792, https://github.com/urwid/urwid/pull/1802 and https://github.com/urwid/urwid/pull/1833
+* Add ``Terminal.exit_status``, ``scrollback=``, ``grab_keys=``, the ``scroll_on_output`` property, and the ``"progress"`` signal by @penguinolog in https://github.com/urwid/urwid/pull/1768, https://github.com/urwid/urwid/pull/1793, https://github.com/urwid/urwid/pull/1796 and https://github.com/urwid/urwid/pull/1873
+* Start a command with ``os.posix_spawn`` on a small helper instead of running Python in a forked child, so threads of the application cannot leave a lock held in the child by @penguinolog in https://github.com/urwid/urwid/pull/1809
+* Keep xterm's dynamic colours OSC 13 to 19, and answer a query of an unset one with the display's default colours by @penguinolog in https://github.com/urwid/urwid/pull/1837
+
+Text editing
+^^^^^^^^^^^^
+* Add ``Edit(highlighter=...)``, ``Edit.edit_attrib`` and ``rehighlight()`` to colour the edit text by its content by @penguinolog in https://github.com/urwid/urwid/pull/1745
+* Select text in an ``Edit`` with the mouse and with Shift and the cursor keys: ``allow_select``, the ``highlight`` property and signal, ``selected_text``, ``select_attr`` and ``editing()`` for one undo step by @penguinolog in https://github.com/urwid/urwid/pull/1759, https://github.com/urwid/urwid/pull/1762 and https://github.com/urwid/urwid/pull/1780
+* Add ``Edit(overwrite=...)`` and the ``"overwrite"`` signal. ``Command.TOGGLE_OVERWRITE`` switches the mode and is unbound by default. The cursor is a block while overwriting by @penguinolog in https://github.com/urwid/urwid/pull/1887
+* Add the ``"edit_pos"`` signal, sent for every cursor move, and the ``Edit.mask`` property by @penguinolog in https://github.com/urwid/urwid/pull/1742 and https://github.com/urwid/urwid/pull/1862
+
+Files
+^^^^^
+* Add ``FileChooser``, a path field joined to a list of one directory for Open and Save As dialogs, and ``PathCompleter`` with ``DirectoryReader`` to complete paths in an ``Edit``. On Windows the other drives are listed at a drive root by @penguinolog in https://github.com/urwid/urwid/pull/1747, https://github.com/urwid/urwid/pull/1748 and https://github.com/urwid/urwid/pull/1885
+
+``Table``
+^^^^^^^^^
+* Scroll the columns sideways with ``Table(overflow="scroll")``, keep leading columns in place with ``frozen_columns=``, and draw a ``HorizontalScrollBar`` with ``overflow_scrollbar=``. Shift with the wheel scrolls the columns by @penguinolog in https://github.com/urwid/urwid/pull/1764, https://github.com/urwid/urwid/pull/1770, https://github.com/urwid/urwid/pull/1771 and https://github.com/urwid/urwid/pull/1782
+* Take rows from a list walker with ``Table(layout, body=walker)``, so a ``RecordListWalker`` builds a row only for the records on screen by @penguinolog in https://github.com/urwid/urwid/pull/1844
+* Keep a moving window of rows with ``Table(maxlen=)`` and ``body.follow_end``, columns that do not shrink with ``keep_widest=True``, and widths known in advance with ``TableLayout.widen()`` by @penguinolog in https://github.com/urwid/urwid/pull/1838 and https://github.com/urwid/urwid/pull/1841
+* Add ``TableColumn(max_width=)``, ``Table.mark_sorted()`` for data the application sorts itself, ``TableRow.invalidate()``, and cells that support FIXED sizing only, such as ``BigText`` by @penguinolog in https://github.com/urwid/urwid/pull/1763, https://github.com/urwid/urwid/pull/1783 and https://github.com/urwid/urwid/pull/1842
+
+Scrolling
+^^^^^^^^^
+* Add ``HorizontalScrollBar`` and the ``SupportsHorizontalScroll`` protocol. ``Scrollable`` scrolls a FIXED widget wider than the view sideways, and ``ScrollBar`` leaves a blank corner beside a horizontal bar by @penguinolog in https://github.com/urwid/urwid/pull/1771, https://github.com/urwid/urwid/pull/1778 and https://github.com/urwid/urwid/pull/1779
+* Add ``Scrollable(flow=True)``, ``Scrollable(natural_width=True)`` for long lines that scroll instead of wrapping, and ``Scrollable(page_keys="cursor")`` by @penguinolog in https://github.com/urwid/urwid/pull/1757, https://github.com/urwid/urwid/pull/1781 and https://github.com/urwid/urwid/pull/1823
+* ``ScrollBar`` gets ``wheel_step=``, and a press on its thumb grabs it where it was pressed instead of scrolling by @penguinolog in https://github.com/urwid/urwid/pull/1770
+
+Lists and collapsible widgets
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+* Add ``RecordListWalker``: records with a key, a widget built only for the positions on screen, and lazy loading of a large source in a bounded window by @penguinolog in https://github.com/urwid/urwid/pull/1843
+* Add ``Collapsible`` and ``CollapsibleTitle``: a title row over a body it shows and hides by @penguinolog in https://github.com/urwid/urwid/pull/1810
+* Add ``GroupedListWalker``: rows in groups under collapsible headers, with bounds per group and over all groups and a pinned row per group by @penguinolog in https://github.com/urwid/urwid/pull/1811 and https://github.com/urwid/urwid/pull/1865
+* A list walker may define ``position_index()`` and ``position_at_index()``, so a scroll bar places its thumb and jumps in a long list without walking it by @penguinolog in https://github.com/urwid/urwid/pull/1839 and https://github.com/urwid/urwid/pull/1843
+
+Command map
+^^^^^^^^^^^
+* Add ``CommandMap.keys_for()`` and command descriptions with ``bind(description=)``, ``describe()`` and ``help_rows()``, so a help view lists the keys bound now. ``key_label()`` and ``KEY_LABELS`` turn key names into labels such as ``Ctrl+A``. urwid never translates a description, so gettext and other mechanisms work, also after a language change by @penguinolog in https://github.com/urwid/urwid/pull/1803 and https://github.com/urwid/urwid/pull/1888
+
+Other widgets
+^^^^^^^^^^^^^
+* ``ActionMenu.items`` can be assigned to enable or disable items by @penguinolog in https://github.com/urwid/urwid/pull/1758
+* ``Columns.focus`` and ``GridFlow.focus`` take a child widget or a position, as ``Pile.focus`` does by @penguinolog in https://github.com/urwid/urwid/pull/1887
+* Add ``Widget.cached_size``, the size the widget was last rendered at by @penguinolog in https://github.com/urwid/urwid/pull/1840
+* Add ``Text.get_markup()`` and ``urwid.util.rle_segments()`` by @penguinolog in https://github.com/urwid/urwid/pull/1753
+* Add ``Button.press()``, which keys and the mouse go through by @penguinolog in https://github.com/urwid/urwid/pull/1801
+
+Event loops
+^^^^^^^^^^^
+* Add ``MainLoop.request_redraw()`` and ``MainLoop.submit_from_thread()``, which returns a ``concurrent.futures.Future`` by @penguinolog in https://github.com/urwid/urwid/pull/1800
+* Add ``MainLoop.pause()``, which hands the terminal over without holding the event loop's thread by @penguinolog in https://github.com/urwid/urwid/pull/1853
+* Add ``MainLoop.subscribe_stop()`` and ``MainLoop.subscribe_mouse_release()`` by @penguinolog in https://github.com/urwid/urwid/pull/1762 and https://github.com/urwid/urwid/pull/1794
+* Add ``urwid.testing.VirtualClockAsyncioLoop``, an asyncio loop on a virtual clock for tests by @penguinolog in https://github.com/urwid/urwid/pull/1847
+
+Deprecations ⚡
++++++++++++++++
+* Setting ``automove_cursor_on_scroll`` on the widget wrapped by ``Scrollable``, which will be removed in 7.0 by @penguinolog in https://github.com/urwid/urwid/pull/1766
+* ``Terminal._reap_child()`` and overriding ``Terminal._send()``, which will be removed in 6.0, and assigning ``Terminal.pid`` or ``Terminal.master``, which will be removed in 8.0. Give the widget a transport instead by @penguinolog in https://github.com/urwid/urwid/pull/1787 and https://github.com/urwid/urwid/pull/1788
+
+Bug fixes 🕷
+++++++++++++
+
+Displays
+^^^^^^^^
+* Raw screen in the normal buffer: draw frames below the printed lines, leave the cursor below the frame at the stop, draw coloured blank rows, redraw after a width change, and route mouse events to the frame's rows by @penguinolog in https://github.com/urwid/urwid/pull/1859, https://github.com/urwid/urwid/pull/1861 and https://github.com/urwid/urwid/pull/1866
+* Report a resize made while the raw screen was stopped, in its place among the input, and restart on the buffer the screen started with after a suspend. ``BaseScreen.start()`` without arguments repeats the arguments of the last start, so ``start(False)``, ``stop()``, ``start()`` stays in the normal buffer by @penguinolog in https://github.com/urwid/urwid/pull/1808, https://github.com/urwid/urwid/pull/1813, https://github.com/urwid/urwid/pull/1857 and https://github.com/urwid/urwid/pull/1868
+* Map a ``#rrggbb`` colour in 256- and 88-colour mode to the nearest palette entry instead of the entry named by the high 4 bits of each channel (``#a6e22e`` is now entry 148, not 154), and raise ``AttrSpecError`` for a seven-character colour that is not six hex digits by @penguinolog in https://github.com/urwid/urwid/pull/1818
+* Restore the Windows console when Ctrl+Break ends the process by @penguinolog in https://github.com/urwid/urwid/pull/1797
+* Send the terminal palette in short OSC 4 sequences, which terminals with a limit on string length apply by @penguinolog in https://github.com/urwid/urwid/pull/1819
+* Draw the mono field of a palette entry on a curses screen without colour by @penguinolog in https://github.com/urwid/urwid/pull/1829
+* Read F3 with the super modifier as a key instead of a cursor position report by @penguinolog in https://github.com/urwid/urwid/pull/1872
+* Keep decoded keys when an event loop or a callback is false in a boolean context, remove an alarm handle of ``0``, and send Windows socket pairs and console input without delay by @penguinolog in https://github.com/urwid/urwid/pull/1801 and https://github.com/urwid/urwid/pull/1804
+* Keep the attribute of a space a text layout inserts at offset 0 by @penguinolog in https://github.com/urwid/urwid/pull/1830
+
+``Terminal`` widget
+^^^^^^^^^^^^^^^^^^^
+* Undo a failed start, and wait at most one second for a killed child by @penguinolog in https://github.com/urwid/urwid/pull/1786
+* Give the child a new size after the input typed before the resize by @penguinolog in https://github.com/urwid/urwid/pull/1789
+* Give a command the default SIGPIPE and SIGXFSZ handling by @penguinolog in https://github.com/urwid/urwid/pull/1808
+* Turn off the signal keys of the screen's own terminal, also in the raw ``Screen.tty_signal_keys()`` without a file descriptor, which acted on ``sys.stdin`` before. Keep one set of signal keys for all focused ``Terminal`` widgets, and remove the watch of a ``Terminal`` without ``main_loop=`` when the loop stops by @penguinolog in https://github.com/urwid/urwid/pull/1792, https://github.com/urwid/urwid/pull/1794 and https://github.com/urwid/urwid/pull/1796
+* Answer DECRQCRA and the tertiary device attributes at the VT420 level only, as xterm does by @penguinolog in https://github.com/urwid/urwid/pull/1825
+
+Widgets
+^^^^^^^
+* ``Edit``: a subclass that overrides ``set_edit_pos()`` sees every cursor move, a validator result for a replaced text is discarded, Shift+Backspace deletes, and ``Edit.pack()`` reserves a column for the cursor by @penguinolog in https://github.com/urwid/urwid/pull/1742, https://github.com/urwid/urwid/pull/1743, https://github.com/urwid/urwid/pull/1781 and https://github.com/urwid/urwid/pull/1884
+* ``ListBox``: Up, Down, Page Up and Page Down mirror each other, and a focus row taller than the view shows its end at the bottom by @penguinolog in https://github.com/urwid/urwid/pull/1773 and https://github.com/urwid/urwid/pull/1806
+* ``Scrollable`` follows the cursor of the wrapped widget, also after a resize, and returns a scrolling key that would not move the view, as ``ListBox`` does at its ends, so the container around it moves the focus. A wrapped widget with a cursor, or a selectable one that fits the view, gets the keys first by @penguinolog in https://github.com/urwid/urwid/pull/1765, https://github.com/urwid/urwid/pull/1767, https://github.com/urwid/urwid/pull/1845 and https://github.com/urwid/urwid/pull/1848
+* ``Scrollable`` and ``ScrollBar``: a click on content that fits reaches the right row, and a press released over another widget ends by @penguinolog in https://github.com/urwid/urwid/pull/1757 and https://github.com/urwid/urwid/pull/1836
+* ``Table``: no scroll bar for rows that fit without it, and the header focus kept after a refused ``set_focus()`` by @penguinolog in https://github.com/urwid/urwid/pull/1844 and https://github.com/urwid/urwid/pull/1846
+* ``Padding`` applies ``min_width`` to ``'pack'`` and given widths when rendering by @penguinolog in https://github.com/urwid/urwid/pull/1831
+* ``Columns.options()`` and ``Pile.options()`` reject what the contents reject, and empty ``GridFlow`` and ``Columns`` answer the cursor methods by @penguinolog in https://github.com/urwid/urwid/pull/1756 and https://github.com/urwid/urwid/pull/1777
+* ``Button`` and ``CheckBox`` connect a callback that is false in a boolean context by @penguinolog in https://github.com/urwid/urwid/pull/1801
+* ``ActionMenu`` and ``DropDown``: an empty indicator takes no column, and the launcher keeps its focus colours while its list is open by @penguinolog in https://github.com/urwid/urwid/pull/1746 and https://github.com/urwid/urwid/pull/1751
+* Keep the focus of a copied deque walker by @dylanpulver in https://github.com/urwid/urwid/pull/1821
+* Keep the list walkers consistent when a focus callback raises by @penguinolog in https://github.com/urwid/urwid/pull/1858
+* Redraw ``BarGraph`` and ``GraphVScale`` after their display settings change by @charan-rathore in https://github.com/urwid/urwid/pull/1775
+
+Event loops
+^^^^^^^^^^^
+* Close the ``watch_pipe`` read end when the callback raises at end of file by @penguinolog in https://github.com/urwid/urwid/pull/1826
+* ``TornadoEventLoop`` closes the asyncio loop it created by @penguinolog in https://github.com/urwid/urwid/pull/1870
+* ``MainLoop.resized()`` reports one resize once when both ``paused()`` and the screen report it by @penguinolog in https://github.com/urwid/urwid/pull/1808
+
+Optimizations 🛠
++++++++++++++++
+* Place the scroll bar thumb of a long list without walking it: 0.4 ms instead of 60 ms per render at row 500,000 of a 1,000,000-row list by @penguinolog in https://github.com/urwid/urwid/pull/1839
+* Cache ``ProgressBar`` and the containers holding it again, and skip the redraw for an unchanged value by @penguinolog in https://github.com/urwid/urwid/pull/1805
+* Append to a full ``Table(maxlen=)`` window without renumbering the rows, and render a ``ScrollBar`` frame whose content fits about twice as fast by @penguinolog in https://github.com/urwid/urwid/pull/1841 and https://github.com/urwid/urwid/pull/1848
+
+Refactoring 🔧
++++++++++++++++
+* Split ``Edit``, ``Scrollable``, ``ListBox``, ``Table``, ``MainLoop`` and ``urwid.vterm`` into packages of private modules. Every name stays importable from its old path, the classes report their new modules in ``__module__``, and the ``Terminal`` logger is now ``urwid.vterm._widget`` by @penguinolog in https://github.com/urwid/urwid/pull/1744, https://github.com/urwid/urwid/pull/1769, https://github.com/urwid/urwid/pull/1774, https://github.com/urwid/urwid/pull/1776, https://github.com/urwid/urwid/pull/1787 and https://github.com/urwid/urwid/pull/1795
+
+Documentation 🕮
+++++++++++++++++
+* Rework the tutorial and the manual, with a new architecture chapter, and figures with a plain SVG source by @penguinolog in https://github.com/urwid/urwid/pull/1749, https://github.com/urwid/urwid/pull/1827 and https://github.com/urwid/urwid/pull/1832
+* Rewrite ``examples/edit.py`` as a menu-driven editor with file dialogs, selection, highlighting, themes and a key help, and add ``month_calendar.py``, ``ps.py``, ``inline_tasks.py`` and ``normal_buffer.py`` by @penguinolog in https://github.com/urwid/urwid/pull/1750, https://github.com/urwid/urwid/pull/1760, https://github.com/urwid/urwid/pull/1783, https://github.com/urwid/urwid/pull/1844 and https://github.com/urwid/urwid/pull/1869
+* The tour shows a table that scrolls sideways, ``input_test.py --mouse-pixels`` shows pixel positions, and ``browse.py`` works below a Windows drive or share root by @penguinolog in https://github.com/urwid/urwid/pull/1772, https://github.com/urwid/urwid/pull/1875 and https://github.com/urwid/urwid/pull/1879
+
+**Full Changelog**: https://github.com/urwid/urwid/compare/5.2.1...5.3.0
+
 Urwid 5.2.1
 ============
 

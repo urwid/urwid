@@ -5,12 +5,12 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Example Programs &#8212; Urwid 5.2.1</title>
+    <title>Example Programs &#8212; Urwid 5.3.0</title>
     <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=03e43079" />
     <link rel="stylesheet" type="text/css" href="../_static/classic.css?v=65f223dd" />
     <link rel="stylesheet" type="text/css" href="../_static/urwid_theme.css?v=de5f08c4" />
     
-    <script src="../_static/documentation_options.js?v=89a6d609"></script>
+    <script src="../_static/documentation_options.js?v=5c0b1849"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     
@@ -18,7 +18,7 @@
     <link rel="index" title="Index" href="../genindex.html" />
     <link rel="search" title="Search" href="../search.html" />
     <link rel="next" title="tour.py" href="code/tour.html" />
-    <link rel="prev" title="Urwid 5.2.1 Documentation" href="../index.html" /> 
+    <link rel="prev" title="Urwid 5.3.0 Documentation" href="../index.html" /> 
   </head><body>
     <div class="related" role="navigation" aria-label="Related">
       <h3>Navigation</h3>
@@ -30,9 +30,9 @@
           <a href="code/tour.html" title="tour.py"
              accesskey="N">next</a> |</li>
         <li class="right" >
-          <a href="../index.html" title="Urwid 5.2.1 Documentation"
+          <a href="../index.html" title="Urwid 5.3.0 Documentation"
              accesskey="P">previous</a> |</li>
-        <li class="nav-item nav-item-0"><a href="../index.html">Urwid 5.2.1</a> &#187;</li>
+        <li class="nav-item nav-item-0"><a href="../index.html">Urwid 5.3.0</a> &#187;</li>
         <li class="nav-item nav-item-this"><a href="">Example Programs</a></li> 
       </ul>
     </div>  
@@ -67,11 +67,56 @@ on the screen, including a DropDown with its list open</p>
 <section id="edit-py">
 <h2>edit.py<a class="headerlink" href="#edit-py" title="Link to this heading">¶</a></h2>
 <p>Source: <a class="reference internal" href="code/edit.html"><span class="doc">edit.py</span></a></p>
-<a class="reference internal image-reference" href="../_images/edit1.png"><img alt="../_images/edit1.png" height="320" src="../_images/edit1.png" width="312" />
+<a class="reference internal image-reference" href="../_images/edit1.png"><img alt="../_images/edit1.png" height="288" src="../_images/edit1.png" width="576" />
 </a>
-<a class="reference internal image-reference" href="../_images/edit2.png"><img alt="../_images/edit2.png" height="320" src="../_images/edit2.png" width="312" />
+<a class="reference internal image-reference" href="../_images/edit2.png"><img alt="../_images/edit2.png" height="288" src="../_images/edit2.png" width="576" />
 </a>
-<p>A simple text editor with lazy loading</p>
+<a class="reference internal image-reference" href="../_images/edit3.png"><img alt="../_images/edit3.png" height="288" src="../_images/edit3.png" width="576" />
+</a>
+<a class="reference internal image-reference" href="../_images/edit4.png"><img alt="../_images/edit4.png" height="288" src="../_images/edit4.png" width="576" />
+</a>
+<p>A file editor with syntax highlighting through the highlighter of Edit, Open and Save As dialogs built on
+FileChooser that veto <code class="docutils literal notranslate"><span class="pre">&quot;accept&quot;</span></code> to stay open while the choice is checked, a question before Save As replaces a
+file, and a classic menu bar of ActionMenu launchers whose Theme menu redraws the editor, highlighting included,
+in any theme of <code class="docutils literal notranslate"><span class="pre">urwid.display.themes</span></code>.
+A mouse drag selects text and draws the selection; Cut and Copy put it on the terminal’s clipboard,
+on terminals that accept OSC 52 clipboard writes, and Delete removes it.
+The text has the readline editing keys, and Insert switches to overwriting (<code class="docutils literal notranslate"><span class="pre">Edit.overwrite</span></code>),
+with the cursor drawn as a block instead of a bar.
+Help, Keys lists the keys with their descriptions, read from the command map of the text (<code class="docutils literal notranslate"><span class="pre">CommandMap.help_rows()</span></code>)
+and labelled with <code class="docutils literal notranslate"><span class="pre">urwid.key_label()</span></code>, in a dialog that scrolls when the terminal is short.</p>
+</section>
+<section id="month-calendar-py">
+<h2>month_calendar.py<a class="headerlink" href="#month-calendar-py" title="Link to this heading">¶</a></h2>
+<p>Source: <a class="reference internal" href="code/month_calendar.html"><span class="doc">month_calendar.py</span></a></p>
+<a class="reference internal image-reference" href="../_images/month_calendar1.png"><img alt="../_images/month_calendar1.png" height="256" src="../_images/month_calendar1.png" width="480" />
+</a>
+<a class="reference internal image-reference" href="../_images/month_calendar2.png"><img alt="../_images/month_calendar2.png" height="256" src="../_images/month_calendar2.png" width="480" />
+</a>
+<p>The current month as a Table of BigText dates, with the week numbers in a frozen first column, today and the past
+days in their own colours, and a clock, a check box and an Exit button beside it.  On a terminal smaller than 78 by
+20 the table scrolls.  The first weekday, the week numbers and the names follow the locale when <code class="docutils literal notranslate"><span class="pre">babel</span></code> is
+installed.</p>
+</section>
+<section id="less-py">
+<h2>less.py<a class="headerlink" href="#less-py" title="Link to this heading">¶</a></h2>
+<p>Source: <a class="reference internal" href="code/less.html"><span class="doc">less.py</span></a></p>
+<a class="reference internal image-reference" href="../_images/less1.png"><img alt="../_images/less1.png" height="288" src="../_images/less1.png" width="576" />
+</a>
+<a class="reference internal image-reference" href="../_images/less2.png"><img alt="../_images/less2.png" height="288" src="../_images/less2.png" width="576" />
+</a>
+<p>A pager over a <code class="docutils literal notranslate"><span class="pre">RecordListWalker</span></code> that reads a text file in chunks as it is shown and keeps a bounded number of
+lines, so even a huge file opens at once and paging through it uses little memory; a line number followed by <code class="docutils literal notranslate"><span class="pre">g</span></code>
+goes to that line, and a click on the scroll bar goes to that place in the file without reading up to it</p>
+</section>
+<section id="ps-py">
+<h2>ps.py<a class="headerlink" href="#ps-py" title="Link to this heading">¶</a></h2>
+<p>Source: <a class="reference internal" href="code/ps.html"><span class="doc">ps.py</span></a></p>
+<p>The processes of the current user, read once with <code class="docutils literal notranslate"><span class="pre">psutil</span></code> when the program starts, in a <code class="docutils literal notranslate"><span class="pre">Table</span></code> over a
+<code class="docutils literal notranslate"><span class="pre">RecordListWalker</span></code> that builds a row only for the processes on screen; the arrow keys, the page keys, Home, End,
+the mouse wheel and the scroll bar scroll, a click on a column label sorts by it, and <code class="docutils literal notranslate"><span class="pre">q</span></code>, <code class="docutils literal notranslate"><span class="pre">Q</span></code> or Esc quit.
+It is drawn in the dark Monokai theme, or the light one while the terminal reports light colors.
+It runs on Linux, the BSDs, macOS and Windows.</p>
 </section>
 <section id="browse-py">
 <h2>browse.py<a class="headerlink" href="#browse-py" title="Link to this heading">¶</a></h2>
@@ -103,8 +148,8 @@ and list walker</p>
 </a>
 <p>A calculator with a decimal and a programmer tab over one display of big
 digits, which carries the number shown to the selected tab. It takes numeric
-keypad input, and has a theme pop-up that previews the palette until OK or
-Cancel, and a help dialog. The calculator logic is plain Python, kept apart
+keypad input, and has a menu bar like the editor’s, whose Theme menu redraws it
+in any theme of <code class="docutils literal notranslate"><span class="pre">urwid.display.themes</span></code>, and a help dialog. The calculator logic is plain Python, kept apart
 from the user interface in the same file</p>
 </section>
 <section id="notifications-py">
@@ -124,10 +169,42 @@ five seconds, and a message that stays until it is dismissed</p>
 <p>A chart drawn with 256-color and true-color escape sequences, drawn again for each new size, with the earlier
 charts in the scrollback</p>
 </section>
+<section id="terminal-tcp-py">
+<h2>terminal_tcp.py<a class="headerlink" href="#terminal-tcp-py" title="Link to this heading">¶</a></h2>
+<p>Source: <a class="reference internal" href="code/terminal_tcp.html"><span class="doc">terminal_tcp.py</span></a></p>
+<p>A Terminal widget connected to a local TCP echo server instead of a program on a pseudo-terminal; it runs on
+Windows too</p>
+</section>
+<section id="terminal-ssh-py">
+<h2>terminal_ssh.py<a class="headerlink" href="#terminal-ssh-py" title="Link to this heading">¶</a></h2>
+<p>Source: <a class="reference internal" href="code/terminal_ssh.html"><span class="doc">terminal_ssh.py</span></a></p>
+<p>A shell on a remote host in a Terminal widget, over SSH with Paramiko; the example is a client and needs a host that
+runs an SSH server, and it runs on Windows too</p>
+</section>
 <section id="external-editor-py">
 <h2>external_editor.py<a class="headerlink" href="#external-editor-py" title="Link to this heading">¶</a></h2>
 <p>Source: <a class="reference internal" href="code/external_editor.html"><span class="doc">external_editor.py</span></a></p>
 <p>Hand the terminal to an external editor and show the text written in it</p>
+</section>
+<section id="inline-tasks-py">
+<h2>inline_tasks.py<a class="headerlink" href="#inline-tasks-py" title="Link to this heading">¶</a></h2>
+<p>Source: <a class="reference internal" href="code/inline_tasks.html"><span class="doc">inline_tasks.py</span></a></p>
+<a class="reference internal image-reference" href="../_images/inline_tasks1.png"><img alt="../_images/inline_tasks1.png" height="192" src="../_images/inline_tasks1.png" width="640" />
+</a>
+<a class="reference internal image-reference" href="../_images/inline_tasks2.png"><img alt="../_images/inline_tasks2.png" height="192" src="../_images/inline_tasks2.png" width="640" />
+</a>
+<p>Tasks with progress bars drawn below the shell prompt in the terminal’s normal buffer: the frame grows and shrinks
+with its content, each finished task is printed above it into the terminal’s history, a click on a task’s skip button
+finishes it, and the last frame stays on the terminal after the exit.
+See <a class="reference internal" href="../manual/displaymodules.html#raw-screen-inline"><span class="std std-ref">Drawing Below the Shell Prompt</span></a>.</p>
+</section>
+<section id="normal-buffer-py">
+<h2>normal_buffer.py<a class="headerlink" href="#normal-buffer-py" title="Link to this heading">¶</a></h2>
+<p>Source: <a class="reference internal" href="code/normal_buffer.html"><span class="doc">normal_buffer.py</span></a></p>
+<p>An application that fills the terminal, drawn in the normal buffer instead of the alternate screen, for checking by
+hand a width change, the mouse on the frame’s rows, a pause of the screen, a line printed above the frame, and the
+suspend.
+See <a class="reference internal" href="../manual/displaymodules.html#raw-screen-inline"><span class="std std-ref">Drawing Below the Shell Prompt</span></a>.</p>
 </section>
 <section id="thread-worker-py">
 <h2>thread_worker.py<a class="headerlink" href="#thread-worker-py" title="Link to this heading">¶</a></h2>
@@ -169,13 +246,20 @@ charts in the scrollback</p>
 <li><a class="reference internal" href="#tour-py">tour.py</a></li>
 <li><a class="reference internal" href="#graph-py">graph.py</a></li>
 <li><a class="reference internal" href="#edit-py">edit.py</a></li>
+<li><a class="reference internal" href="#month-calendar-py">month_calendar.py</a></li>
+<li><a class="reference internal" href="#less-py">less.py</a></li>
+<li><a class="reference internal" href="#ps-py">ps.py</a></li>
 <li><a class="reference internal" href="#browse-py">browse.py</a></li>
 <li><a class="reference internal" href="#subproc-py">subproc.py</a></li>
 <li><a class="reference internal" href="#calc-py">calc.py</a></li>
 <li><a class="reference internal" href="#notifications-py">notifications.py</a></li>
 <li><a class="reference internal" href="#spinner-py">spinner.py</a></li>
 <li><a class="reference internal" href="#terminal-output-py">terminal_output.py</a></li>
+<li><a class="reference internal" href="#terminal-tcp-py">terminal_tcp.py</a></li>
+<li><a class="reference internal" href="#terminal-ssh-py">terminal_ssh.py</a></li>
 <li><a class="reference internal" href="#external-editor-py">external_editor.py</a></li>
+<li><a class="reference internal" href="#inline-tasks-py">inline_tasks.py</a></li>
+<li><a class="reference internal" href="#normal-buffer-py">normal_buffer.py</a></li>
 <li><a class="reference internal" href="#thread-worker-py">thread_worker.py</a></li>
 <li><a class="reference internal" href="#palette-test-py">palette_test.py</a></li>
 <li><a class="reference internal" href="#bigtext-py">bigtext.py</a></li>
@@ -187,7 +271,7 @@ charts in the scrollback</p>
   <div>
     <h4>Previous topic</h4>
     <p class="topless"><a href="../index.html"
-                          title="previous chapter">Urwid 5.2.1 Documentation</a></p>
+                          title="previous chapter">Urwid 5.3.0 Documentation</a></p>
   </div>
   <div>
     <h4>Next topic</h4>
@@ -225,9 +309,9 @@ charts in the scrollback</p>
           <a href="code/tour.html" title="tour.py"
              >next</a> |</li>
         <li class="right" >
-          <a href="../index.html" title="Urwid 5.2.1 Documentation"
+          <a href="../index.html" title="Urwid 5.3.0 Documentation"
              >previous</a> |</li>
-        <li class="nav-item nav-item-0"><a href="../index.html">Urwid 5.2.1</a> &#187;</li>
+        <li class="nav-item nav-item-0"><a href="../index.html">Urwid 5.3.0</a> &#187;</li>
         <li class="nav-item nav-item-this"><a href="">Example Programs</a></li> 
       </ul>
     </div>

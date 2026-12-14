@@ -5,12 +5,12 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Display Modules &#8212; Urwid 5.2.1</title>
+    <title>Display Modules &#8212; Urwid 5.3.0</title>
     <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=03e43079" />
     <link rel="stylesheet" type="text/css" href="../_static/classic.css?v=65f223dd" />
     <link rel="stylesheet" type="text/css" href="../_static/urwid_theme.css?v=de5f08c4" />
     
-    <script src="../_static/documentation_options.js?v=89a6d609"></script>
+    <script src="../_static/documentation_options.js?v=5c0b1849"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     
@@ -32,7 +32,7 @@
         <li class="right" >
           <a href="mainloop.html" title="Main Loop"
              accesskey="P">previous</a> |</li>
-        <li class="nav-item nav-item-0"><a href="../index.html">Urwid 5.2.1</a> &#187;</li>
+        <li class="nav-item nav-item-0"><a href="../index.html">Urwid 5.3.0</a> &#187;</li>
           <li class="nav-item nav-item-1"><a href="index.html" accesskey="U">Urwid Manual</a> &#187;</li>
         <li class="nav-item nav-item-this"><a href="">Display Modules</a></li> 
       </ul>
@@ -45,17 +45,14 @@
             
   <section id="display-modules">
 <span id="id1"></span><h1>Display Modules<a class="headerlink" href="#display-modules" title="Link to this heading">¶</a></h1>
-<p>Urwid’s display modules provide a layer of abstraction for drawing to the
-screen and reading user input. The display module you choose will depend on
-how you plan to use Urwid.</p>
-<img alt="../_images/display_modules.png" src="../_images/display_modules.png" />
-<p>Typically you will select a display module by passing it to your
-<a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop" title="urwid.MainLoop"><code class="xref py py-class docutils literal notranslate"><span class="pre">MainLoop</span></code></a> constructor, eg:</p>
+<p>Urwid’s display modules provide a layer of abstraction for drawing to the screen and reading user input.
+Which display module you choose depends on how you plan to use Urwid.</p>
+<img alt="Display modules figure. display.raw reads a POSIX tty or the Windows console and draws on a console or terminal. display.curses works through the curses library and draws on a console or terminal. display.websocket works through a WebSocket connection of the application's server and draws in a web browser. display.web runs as a CGI script under Apache and draws in a web browser. display.html_fragment takes simulated input and draws HTML text. display.lcd, which is deprecated, works through a serial port and draws on a Crystalfontz LCD." src="../_images/display_modules.png" />
+<p>You typically select a display module by passing it to the <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop" title="urwid.MainLoop"><code class="xref py py-class docutils literal notranslate"><span class="pre">MainLoop</span></code></a> constructor:</p>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">loop</span> <span class="o">=</span> <span class="n">MainLoop</span><span class="p">(</span><span class="n">widget</span><span class="p">,</span> <span class="o">...</span><span class="p">,</span> <span class="n">screen</span><span class="o">=</span><span class="n">urwid</span><span class="o">.</span><span class="n">display</span><span class="o">.</span><span class="n">curses</span><span class="o">.</span><span class="n">Screen</span><span class="p">())</span>
 </pre></div>
 </div>
-<p>If you don’t specify a display module, the default main loop will use
-<a class="reference internal" href="../reference/display_modules.html#urwid.display.raw.Screen" title="urwid.display.raw.Screen"><code class="xref py py-class docutils literal notranslate"><span class="pre">display.raw.Screen</span></code></a> by default</p>
+<p>If you do not specify a display module, the main loop uses <a class="reference internal" href="../reference/display_modules.html#urwid.display.raw.Screen" title="urwid.display.raw.Screen"><code class="xref py py-class docutils literal notranslate"><span class="pre">display.raw.Screen</span></code></a> by default:</p>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="c1"># These are the same</span>
 <span class="n">loop</span> <span class="o">=</span> <span class="n">MainLoop</span><span class="p">(</span><span class="n">widget</span><span class="p">,</span> <span class="o">...</span><span class="p">)</span>
 <span class="n">loop</span> <span class="o">=</span> <span class="n">MainLoop</span><span class="p">(</span><span class="n">widget</span><span class="p">,</span> <span class="o">...</span><span class="p">,</span> <span class="n">screen</span><span class="o">=</span><span class="n">urwid</span><span class="o">.</span><span class="n">display</span><span class="o">.</span><span class="n">raw</span><span class="o">.</span><span class="n">Screen</span><span class="p">())</span>
@@ -64,18 +61,27 @@ how you plan to use Urwid.</p>
 <section id="raw-and-curses-display-modules">
 <h2>Raw and Curses Display Modules<a class="headerlink" href="#raw-and-curses-display-modules" title="Link to this heading">¶</a></h2>
 <p>Urwid has two display modules for displaying to terminals or the console.</p>
-<p>The <a class="reference internal" href="../reference/display_modules.html#urwid.display.raw.Screen" title="urwid.display.raw.Screen"><code class="xref py py-class docutils literal notranslate"><span class="pre">display.raw.Screen</span></code></a> module is a pure-python display module with no
-external dependencies. It sends and interprets terminal escape sequences
-directly. This is the default display module used by
-<a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop" title="urwid.MainLoop"><code class="xref py py-class docutils literal notranslate"><span class="pre">MainLoop</span></code></a>.</p>
-<p>The <a class="reference internal" href="../reference/display_modules.html#urwid.display.curses.Screen" title="urwid.display.curses.Screen"><code class="xref py py-class docutils literal notranslate"><span class="pre">display.curses.Screen</span></code></a> module uses the curses or ncurses library
+<p>The raw display module implements <a class="reference internal" href="../reference/display_modules.html#urwid.display.raw.Screen" title="urwid.display.raw.Screen"><code class="xref py py-class docutils literal notranslate"><span class="pre">display.raw.Screen</span></code></a> in Python without external dependencies.
+The screen sends and interprets terminal escape sequences directly.
+<a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop" title="urwid.MainLoop"><code class="xref py py-class docutils literal notranslate"><span class="pre">MainLoop</span></code></a> uses it by default.</p>
+<p>The <a class="reference internal" href="../reference/display_modules.html#urwid.display.curses.Screen" title="urwid.display.curses.Screen"><code class="xref py py-class docutils literal notranslate"><span class="pre">display.curses.Screen</span></code></a> class uses the curses or ncurses library
 provided by the operating system. The library does some optimization of screen
-updates and uses termcap to adjust to the user’s terminal.</p>
-<p>The (n)curses library will disable colors if it detects a monochrome terminal,
-so a separate set of attributes should be given for monochrome mode when
-registering a palette with <a class="reference internal" href="../reference/display_modules.html#urwid.display.curses.Screen" title="urwid.display.curses.Screen"><code class="xref py py-class docutils literal notranslate"><span class="pre">display.curses.Screen</span></code></a> High colors will not be
-used by the <a class="reference internal" href="../reference/display_modules.html#urwid.display.curses.Screen" title="urwid.display.curses.Screen"><code class="xref py py-class docutils literal notranslate"><span class="pre">display.curses.Screen</span></code></a> module. See <a class="reference internal" href="#setting-a-palette"><span class="std std-ref">Setting a Palette</span></a>
-below.</p>
+updates and uses terminfo to adjust to the user’s terminal.</p>
+<p>The (n)curses library disables colors when it detects a monochrome terminal,
+so give a separate set of attributes for monochrome mode when registering a palette with
+<a class="reference internal" href="../reference/display_modules.html#urwid.display.curses.Screen" title="urwid.display.curses.Screen"><code class="xref py py-class docutils literal notranslate"><span class="pre">display.curses.Screen</span></code></a>.
+The curses screen draws the 8 basic colors, and draws a bright color as its dark counterpart.
+See <a class="reference internal" href="displayattributes.html#setting-a-palette"><span class="std std-ref">Setting a Palette</span></a>.</p>
+<p>The curses screen takes one constructor option, <code class="docutils literal notranslate"><span class="pre">in_band_resize</span></code>, which is <code class="docutils literal notranslate"><span class="pre">False</span></code> by default.
+With <code class="docutils literal notranslate"><span class="pre">in_band_resize=True</span></code> the screen turns on the resize notifications that the terminal sends in the input
+(DEC private mode 2048) and takes the size from them as well as from the resizes curses reports,
+as described in <a class="reference internal" href="userinput.html#in-band-resize"><span class="std std-ref">Window Resize</span></a>.
+The screen does not ask the terminal whether it supports the mode, so pass <code class="docutils literal notranslate"><span class="pre">True</span></code> only for a terminal known to
+support it.
+The screen turns the mode on only when both standard input and the curses output are terminals,
+and never on Windows.
+The mode stays on while ncurses suspends the program, so a terminal resized then sends the notifications to the
+shell.</p>
 <p>This table summarizes the differences between the two modules:</p>
 <table class="docutils align-default">
 <thead>
@@ -91,14 +97,14 @@ below.</p>
 </tr>
 <tr class="row-odd"><td><p>compatible with any terminal</p></td>
 <td><p>no</p></td>
-<td><p>YES <a class="footnote-reference brackets" href="#id12" id="id2" role="doc-noteref"><span class="fn-bracket">[</span>1<span class="fn-bracket">]</span></a></p></td>
+<td><p>YES <a class="footnote-reference brackets" href="#id17" id="id2" role="doc-noteref"><span class="fn-bracket">[</span>1<span class="fn-bracket">]</span></a></p></td>
 </tr>
 <tr class="row-even"><td><p>UTF-8 support</p></td>
 <td><p>YES</p></td>
-<td><p>YES <a class="footnote-reference brackets" href="#id13" id="id3" role="doc-noteref"><span class="fn-bracket">[</span>2<span class="fn-bracket">]</span></a></p></td>
+<td><p>YES <a class="footnote-reference brackets" href="#id18" id="id3" role="doc-noteref"><span class="fn-bracket">[</span>2<span class="fn-bracket">]</span></a></p></td>
 </tr>
 <tr class="row-odd"><td><p>bright foreground without bold</p></td>
-<td><p>YES <a class="footnote-reference brackets" href="#id14" id="id4" role="doc-noteref"><span class="fn-bracket">[</span>3<span class="fn-bracket">]</span></a></p></td>
+<td><p>YES <a class="footnote-reference brackets" href="#id19" id="id4" role="doc-noteref"><span class="fn-bracket">[</span>3<span class="fn-bracket">]</span></a></p></td>
 <td><p>no</p></td>
 </tr>
 <tr class="row-even"><td><p>88-/256-/24-bit color support</p></td>
@@ -114,111 +120,472 @@ below.</p>
 <td><p>no</p></td>
 </tr>
 <tr class="row-odd"><td><p>OSC 8 hyperlinks</p></td>
-<td><p>YES <a class="footnote-reference brackets" href="#id15" id="id5" role="doc-noteref"><span class="fn-bracket">[</span>4<span class="fn-bracket">]</span></a></p></td>
+<td><p>YES <a class="footnote-reference brackets" href="#id20" id="id5" role="doc-noteref"><span class="fn-bracket">[</span>4<span class="fn-bracket">]</span></a></p></td>
 <td><p>no</p></td>
 </tr>
 <tr class="row-even"><td><p>window title</p></td>
-<td><p>YES <a class="footnote-reference brackets" href="#id16" id="id6" role="doc-noteref"><span class="fn-bracket">[</span>5<span class="fn-bracket">]</span></a></p></td>
+<td><p>YES <a class="footnote-reference brackets" href="#id21" id="id6" role="doc-noteref"><span class="fn-bracket">[</span>5<span class="fn-bracket">]</span></a></p></td>
 <td><p>no</p></td>
 </tr>
 <tr class="row-odd"><td><p>clipboard copy (OSC 52)</p></td>
-<td><p>YES <a class="footnote-reference brackets" href="#id17" id="id7" role="doc-noteref"><span class="fn-bracket">[</span>6<span class="fn-bracket">]</span></a></p></td>
+<td><p>YES <a class="footnote-reference brackets" href="#id22" id="id7" role="doc-noteref"><span class="fn-bracket">[</span>6<span class="fn-bracket">]</span></a></p></td>
 <td><p>no</p></td>
 </tr>
 <tr class="row-even"><td><p>in-band resize (mode 2048)</p></td>
-<td><p>YES <a class="footnote-reference brackets" href="#id18" id="id8" role="doc-noteref"><span class="fn-bracket">[</span>7<span class="fn-bracket">]</span></a></p></td>
-<td><p>YES <a class="footnote-reference brackets" href="#id19" id="id9" role="doc-noteref"><span class="fn-bracket">[</span>8<span class="fn-bracket">]</span></a></p></td>
+<td><p>YES <a class="footnote-reference brackets" href="#id23" id="id8" role="doc-noteref"><span class="fn-bracket">[</span>7<span class="fn-bracket">]</span></a></p></td>
+<td><p>YES <a class="footnote-reference brackets" href="#id24" id="id9" role="doc-noteref"><span class="fn-bracket">[</span>8<span class="fn-bracket">]</span></a></p></td>
 </tr>
 <tr class="row-odd"><td><p>alternate scroll (mode 1007)</p></td>
-<td><p>YES <a class="footnote-reference brackets" href="#id20" id="id10" role="doc-noteref"><span class="fn-bracket">[</span>9<span class="fn-bracket">]</span></a></p></td>
+<td><p>YES <a class="footnote-reference brackets" href="#id25" id="id10" role="doc-noteref"><span class="fn-bracket">[</span>9<span class="fn-bracket">]</span></a></p></td>
 <td><p>no</p></td>
 </tr>
 <tr class="row-even"><td><p>underline styles and color</p></td>
-<td><p>YES <a class="footnote-reference brackets" href="#id21" id="id11" role="doc-noteref"><span class="fn-bracket">[</span>10<span class="fn-bracket">]</span></a></p></td>
+<td><p>YES <a class="footnote-reference brackets" href="#id26" id="id11" role="doc-noteref"><span class="fn-bracket">[</span>10<span class="fn-bracket">]</span></a></p></td>
+<td><p>no</p></td>
+</tr>
+<tr class="row-odd"><td><p>bell</p></td>
+<td><p>YES <a class="footnote-reference brackets" href="#id27" id="id12" role="doc-noteref"><span class="fn-bracket">[</span>11<span class="fn-bracket">]</span></a></p></td>
+<td><p>YES <a class="footnote-reference brackets" href="#id27" id="id13" role="doc-noteref"><span class="fn-bracket">[</span>11<span class="fn-bracket">]</span></a></p></td>
+</tr>
+<tr class="row-even"><td><p>task progress (OSC 9;4)</p></td>
+<td><p>YES <a class="footnote-reference brackets" href="#id28" id="id14" role="doc-noteref"><span class="fn-bracket">[</span>12<span class="fn-bracket">]</span></a></p></td>
+<td><p>no</p></td>
+</tr>
+<tr class="row-odd"><td><p>cursor shape (DECSCUSR)</p></td>
+<td><p>YES <a class="footnote-reference brackets" href="#id29" id="id15" role="doc-noteref"><span class="fn-bracket">[</span>13<span class="fn-bracket">]</span></a></p></td>
+<td><p>no</p></td>
+</tr>
+<tr class="row-even"><td><p>desktop notification</p></td>
+<td><p>YES <a class="footnote-reference brackets" href="#id30" id="id16" role="doc-noteref"><span class="fn-bracket">[</span>14<span class="fn-bracket">]</span></a></p></td>
 <td><p>no</p></td>
 </tr>
 </tbody>
 </table>
 <aside class="footnote-list brackets">
-<aside class="footnote brackets" id="id12" role="doc-footnote">
+<aside class="footnote brackets" id="id17" role="doc-footnote">
 <span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#id2">1</a><span class="fn-bracket">]</span></span>
-<p>if the termcap entry exists and TERM environment variable is set
+<p>if the terminfo entry exists and the TERM environment variable is set
 correctly</p>
 </aside>
-<aside class="footnote brackets" id="id13" role="doc-footnote">
+<aside class="footnote brackets" id="id18" role="doc-footnote">
 <span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#id3">2</a><span class="fn-bracket">]</span></span>
-<p>if python is linked against the wide version of ncurses</p>
+<p>if Python is linked against the wide version of ncurses</p>
 </aside>
-<aside class="footnote brackets" id="id14" role="doc-footnote">
+<aside class="footnote brackets" id="id19" role="doc-footnote">
 <span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#id4">3</a><span class="fn-bracket">]</span></span>
-<p>when using xterm or gnome-terminal</p>
+<p>when <code class="docutils literal notranslate"><span class="pre">TERM</span></code> names a terminal that draws bright colors without bold, such as xterm, a VTE-based
+terminal, Konsole, kitty or Windows Terminal, or after <code class="docutils literal notranslate"><span class="pre">set_terminal_properties(bright_is_bold=False)</span></code></p>
 </aside>
-<aside class="footnote brackets" id="id15" role="doc-footnote">
+<aside class="footnote brackets" id="id20" role="doc-footnote">
 <span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#id5">4</a><span class="fn-bracket">]</span></span>
 <p>after <code class="docutils literal notranslate"><span class="pre">set_terminal_properties(hyperlinks=True)</span></code>, see <a class="reference internal" href="displayattributes.html#hyperlinks"><span class="std std-ref">Hyperlinks</span></a></p>
 </aside>
-<aside class="footnote brackets" id="id16" role="doc-footnote">
+<aside class="footnote brackets" id="id21" role="doc-footnote">
 <span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#id6">5</a><span class="fn-bracket">]</span></span>
-<p>with <code class="xref py py-meth docutils literal notranslate"><span class="pre">display.raw.Screen.set_title()</span></code>; the previous title comes back
-when the screen stops, on terminals with a title stack and on the Windows console</p>
+<p>with <a class="reference internal" href="../reference/display_modules.html#urwid.display.raw.Screen.set_title" title="urwid.display.raw.Screen.set_title"><code class="xref py py-meth docutils literal notranslate"><span class="pre">display.raw.Screen.set_title()</span></code></a>.
+The previous title comes back when the screen stops, on terminals with a title stack and on the Windows console.</p>
 </aside>
-<aside class="footnote brackets" id="id17" role="doc-footnote">
+<aside class="footnote brackets" id="id22" role="doc-footnote">
 <span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#id7">6</a><span class="fn-bracket">]</span></span>
-<p>with <code class="xref py py-meth docutils literal notranslate"><span class="pre">display.raw.Screen.copy_to_clipboard()</span></code>, on terminals that support OSC 52</p>
+<p>with <a class="reference internal" href="../reference/display_modules.html#urwid.display.raw.Screen.copy_to_clipboard" title="urwid.display.raw.Screen.copy_to_clipboard"><code class="xref py py-meth docutils literal notranslate"><span class="pre">display.raw.Screen.copy_to_clipboard()</span></code></a>, on terminals that support OSC 52</p>
 </aside>
-<aside class="footnote brackets" id="id18" role="doc-footnote">
+<aside class="footnote brackets" id="id23" role="doc-footnote">
 <span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#id8">7</a><span class="fn-bracket">]</span></span>
 <p>on terminals that support it, see <a class="reference internal" href="userinput.html#in-band-resize"><span class="std std-ref">Window Resize</span></a></p>
 </aside>
-<aside class="footnote brackets" id="id19" role="doc-footnote">
+<aside class="footnote brackets" id="id24" role="doc-footnote">
 <span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#id9">8</a><span class="fn-bracket">]</span></span>
 <p>with <code class="docutils literal notranslate"><span class="pre">in_band_resize=True</span></code>, see <a class="reference internal" href="userinput.html#in-band-resize"><span class="std std-ref">Window Resize</span></a></p>
 </aside>
-<aside class="footnote brackets" id="id20" role="doc-footnote">
+<aside class="footnote brackets" id="id25" role="doc-footnote">
 <span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#id10">9</a><span class="fn-bracket">]</span></span>
 <p>with <code class="docutils literal notranslate"><span class="pre">alternate_scroll=True</span></code> or <code class="docutils literal notranslate"><span class="pre">False</span></code>, see <a class="reference internal" href="userinput.html#mouse-input"><span class="std std-ref">Mouse Input</span></a>;
 left to the terminal by default</p>
 </aside>
-<aside class="footnote brackets" id="id21" role="doc-footnote">
+<aside class="footnote brackets" id="id26" role="doc-footnote">
 <span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#id11">10</a><span class="fn-bracket">]</span></span>
 <p>on terminals that draw them, see <a class="reference internal" href="displayattributes.html#underline-styles"><span class="std std-ref">Underline Styles and Color</span></a></p>
 </aside>
+<aside class="footnote brackets" id="id27" role="doc-footnote">
+<span class="label"><span class="fn-bracket">[</span>11<span class="fn-bracket">]</span></span>
+<span class="backrefs">(<a role="doc-backlink" href="#id12">1</a>,<a role="doc-backlink" href="#id13">2</a>)</span>
+<p>with <code class="docutils literal notranslate"><span class="pre">bell()</span></code> while the screen runs; the terminal decides whether it sounds or flashes</p>
 </aside>
-</section>
-<section id="screens-without-event-loop-support">
-<span id="id22"></span><h2>Screens Without Event Loop Support<a class="headerlink" href="#screens-without-event-loop-support" title="Link to this heading">¶</a></h2>
-<p>The curses and web screens read their input themselves and cannot hand their
-descriptors to an event loop, so <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop" title="urwid.MainLoop"><code class="xref py py-class docutils literal notranslate"><span class="pre">MainLoop</span></code></a> drives them with a loop of its
-own that waits in the screen’s <code class="docutils literal notranslate"><span class="pre">get_input()</span></code>.
-Files watched with <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.watch_file" title="urwid.MainLoop.watch_file"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.watch_file()</span></code></a>, and calls made with
-<a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.call_from_thread" title="urwid.MainLoop.call_from_thread"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.call_from_thread()</span></code></a>, are handled when that wait ends.</p>
-<p>The curses screen waits until a key arrives (a window resize counts as one) or the
-next alarm is due, so a worker’s update can wait until the user presses a key.
-Pass <code class="docutils literal notranslate"><span class="pre">poll_interval</span></code> to cut the wait into polls, so they are handled within that
-many seconds:</p>
-<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">loop</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">MainLoop</span><span class="p">(</span><span class="n">widget</span><span class="p">,</span> <span class="n">screen</span><span class="o">=</span><span class="n">urwid</span><span class="o">.</span><span class="n">display</span><span class="o">.</span><span class="n">curses</span><span class="o">.</span><span class="n">Screen</span><span class="p">(),</span> <span class="n">poll_interval</span><span class="o">=</span><span class="mf">0.5</span><span class="p">)</span>
+<aside class="footnote brackets" id="id28" role="doc-footnote">
+<span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#id14">12</a><span class="fn-bracket">]</span></span>
+<p>with <a class="reference internal" href="../reference/display_modules.html#urwid.display.raw.Screen.set_progress" title="urwid.display.raw.Screen.set_progress"><code class="xref py py-meth docutils literal notranslate"><span class="pre">display.raw.Screen.set_progress()</span></code></a>, on terminals that show OSC 9;4 in the tab or the taskbar,
+such as Windows Terminal</p>
+</aside>
+<aside class="footnote brackets" id="id29" role="doc-footnote">
+<span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#id15">13</a><span class="fn-bracket">]</span></span>
+<p>with <a class="reference internal" href="../reference/canvas.html#urwid.Canvas.cursor_shape" title="urwid.Canvas.cursor_shape"><code class="xref py py-attr docutils literal notranslate"><span class="pre">Canvas.cursor_shape</span></code></a> or <a class="reference internal" href="../reference/display_modules.html#urwid.display.raw.Screen.set_cursor_shape" title="urwid.display.raw.Screen.set_cursor_shape"><code class="xref py py-meth docutils literal notranslate"><span class="pre">display.raw.Screen.set_cursor_shape()</span></code></a>, see
+<a class="reference internal" href="customwidgets.html#custom-widgets-cursor"><span class="std std-ref">the custom widgets section</span></a></p>
+</aside>
+<aside class="footnote brackets" id="id30" role="doc-footnote">
+<span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#id16">14</a><span class="fn-bracket">]</span></span>
+<p>with <a class="reference internal" href="../reference/display_modules.html#urwid.display.raw.Screen.notify" title="urwid.display.raw.Screen.notify"><code class="xref py py-meth docutils literal notranslate"><span class="pre">display.raw.Screen.notify()</span></code></a>, on terminals that show OSC 99, OSC 9 or OSC 777 notifications,
+such as kitty and Konsole</p>
+</aside>
+</aside>
+<section id="raw-screen-options">
+<span id="id31"></span><h3>Raw Screen Options<a class="headerlink" href="#raw-screen-options" title="Link to this heading">¶</a></h3>
+<p>The <a class="reference internal" href="../reference/display_modules.html#urwid.display.raw.Screen" title="urwid.display.raw.Screen"><code class="xref py py-class docutils literal notranslate"><span class="pre">display.raw.Screen</span></code></a> constructor takes these arguments.
+The first five can be passed by position, the rest by keyword only.</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">input</span></code> is the terminal input, <code class="docutils literal notranslate"><span class="pre">sys.stdin</span></code> by default.
+It is any object with a <code class="docutils literal notranslate"><span class="pre">fileno()</span></code> method, and the screen reads that descriptor directly.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">output</span></code> is the terminal output, <code class="docutils literal notranslate"><span class="pre">sys.stdout</span></code> by default.
+It is any object with <code class="docutils literal notranslate"><span class="pre">write(str)</span></code> and <code class="docutils literal notranslate"><span class="pre">flush()</span></code> methods.
+The screen reads the terminal size from its descriptor, when it has one.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">bracketed_paste_mode</span></code> turns on bracketed paste.
+The terminal then sends pasted text between a <code class="docutils literal notranslate"><span class="pre">'begin</span> <span class="pre">paste'</span></code> key and an <code class="docutils literal notranslate"><span class="pre">'end</span> <span class="pre">paste'</span></code> key.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">focus_reporting</span></code> turns on focus reporting.
+The terminal then sends a <code class="docutils literal notranslate"><span class="pre">'focus</span> <span class="pre">in'</span></code> key and a <code class="docutils literal notranslate"><span class="pre">'focus</span> <span class="pre">out'</span></code> key when its window gains or loses focus.
+See <a class="reference internal" href="userinput.html#paste-and-focus"><span class="std std-ref">Bracketed Paste and Focus Reports</span></a> for both modes.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">extended_keys</span></code> reports the keys that the legacy key encodings cannot tell apart, such as <code class="docutils literal notranslate"><span class="pre">'ctrl</span> <span class="pre">enter'</span></code>,
+through the keyboard protocol the terminal supports.
+It is <code class="docutils literal notranslate"><span class="pre">False</span></code> by default.
+See <a class="reference internal" href="userinput.html#extended-keys"><span class="std std-ref">Extended Keys</span></a>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">in_band_resize</span></code> takes the terminal size from the resize notifications that the terminal sends in the input
+(DEC private mode 2048) as well as from <code class="docutils literal notranslate"><span class="pre">SIGWINCH</span></code>.
+See <a class="reference internal" href="userinput.html#in-band-resize"><span class="std std-ref">Window Resize</span></a>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">alternate_scroll</span></code> sets whether the terminal sends the mouse wheel as cursor up and down keys
+(DEC private mode 1007).
+<code class="docutils literal notranslate"><span class="pre">None</span></code>, the default, leaves the terminal’s own setting.
+<code class="docutils literal notranslate"><span class="pre">True</span></code> or <code class="docutils literal notranslate"><span class="pre">False</span></code> sets the mode when the screen starts, and the screen sets back the state the terminal
+reported when it stops.
+See <a class="reference internal" href="userinput.html#mouse-input"><span class="std std-ref">Mouse Input</span></a>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">underline_styles</span></code> draws the underline styles and underline colors of the display attributes.
+<code class="docutils literal notranslate"><span class="pre">None</span></code>, the default, decides by the terminfo entry of <code class="docutils literal notranslate"><span class="pre">TERM</span></code> and by the terminal’s replies to its queries.
+<code class="docutils literal notranslate"><span class="pre">True</span></code> or <code class="docutils literal notranslate"><span class="pre">False</span></code> forces the choice.
+See <a class="reference internal" href="displayattributes.html#underline-styles"><span class="std std-ref">Underline Styles and Color</span></a>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">alternate_buffer</span></code> decides whether the screen draws on the terminal’s alternate screen.
+It is <code class="docutils literal notranslate"><span class="pre">True</span></code> by default.
+See <a class="reference internal" href="#raw-screen-buffer"><span class="std std-ref">The Alternate Screen and the Normal Buffer</span></a>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">erase_on_exit</span></code> erases the last frame drawn in the normal buffer when the screen stops.
+It is <code class="docutils literal notranslate"><span class="pre">False</span></code> by default.
+See <a class="reference internal" href="#raw-screen-buffer"><span class="std std-ref">The Alternate Screen and the Normal Buffer</span></a>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">install_signal_handlers</span></code> decides whether the screen installs its <code class="docutils literal notranslate"><span class="pre">SIGWINCH</span></code> and <code class="docutils literal notranslate"><span class="pre">SIGTSTP</span></code> handlers.
+It is <code class="docutils literal notranslate"><span class="pre">True</span></code> by default.
+See <a class="reference internal" href="#loop-off-main-thread"><span class="std std-ref">A Loop Off the Main Thread</span></a>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">suspend_dispatch</span></code> is called with a suspend that the application carries out in its main thread.
+It exists on POSIX systems only.
+See <a class="reference internal" href="#suspend-off-main-thread"><span class="std std-ref">Suspend Off the Main Thread</span></a>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">color_scheme_reporting</span></code> reports whether the terminal’s colors are dark or light (DEC private mode 2031).
+It is <code class="docutils literal notranslate"><span class="pre">False</span></code> by default.
+See <a class="reference internal" href="displayattributes.html#color-scheme"><span class="std std-ref">Following the Terminal’s Color Scheme</span></a>.</p></li>
+</ul>
+<p><code class="docutils literal notranslate"><span class="pre">bracketed_paste_mode</span></code>, <code class="docutils literal notranslate"><span class="pre">focus_reporting</span></code> and <code class="docutils literal notranslate"><span class="pre">in_band_resize</span></code> are <code class="docutils literal notranslate"><span class="pre">None</span></code> by default,
+and <code class="docutils literal notranslate"><span class="pre">color_scheme_reporting</span></code> can be <code class="docutils literal notranslate"><span class="pre">None</span></code> too.
+<code class="docutils literal notranslate"><span class="pre">None</span></code> asks the terminal with a DECRQM query when the screen starts, and turns the mode on once the terminal
+reports that it supports the mode.
+<code class="docutils literal notranslate"><span class="pre">True</span></code> or <code class="docutils literal notranslate"><span class="pre">False</span></code> sets the mode without asking.
+On POSIX, <code class="docutils literal notranslate"><span class="pre">in_band_resize=None</span></code> stays off on the iTerm2 releases that send the notifications without their final
+byte.
+The screen sends the queries only when the input is a terminal.</p>
+<p>The screen can run on a terminal other than the one on standard input and output,
+such as a second terminal window or a pseudo-terminal the application opened.
+The input is opened in binary mode without buffering, and the output in text mode:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">tty_in</span> <span class="o">=</span> <span class="nb">open</span><span class="p">(</span><span class="s2">"/dev/pts/3"</span><span class="p">,</span> <span class="s2">"rb"</span><span class="p">,</span> <span class="n">buffering</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+<span class="n">tty_out</span> <span class="o">=</span> <span class="nb">open</span><span class="p">(</span><span class="s2">"/dev/pts/3"</span><span class="p">,</span> <span class="s2">"w"</span><span class="p">,</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span>
+<span class="n">screen</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">display</span><span class="o">.</span><span class="n">raw</span><span class="o">.</span><span class="n">Screen</span><span class="p">(</span><span class="nb">input</span><span class="o">=</span><span class="n">tty_in</span><span class="p">,</span> <span class="n">output</span><span class="o">=</span><span class="n">tty_out</span><span class="p">)</span>
+<span class="n">loop</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">MainLoop</span><span class="p">(</span><span class="n">widget</span><span class="p">,</span> <span class="n">screen</span><span class="o">=</span><span class="n">screen</span><span class="p">)</span>
 </pre></div>
 </div>
-<p>Each poll wakes the process, which costs CPU time and power while the application is
-idle, so set it only when something has to reach the screen without input, and
-choose the longest interval the application can accept. The shortest is 0.1 seconds,
-since the curses screen waits in tenths of a second.
-An application with an alarm that fires regularly, such as a clock, gets the same
-effect from that alarm.
-On Windows the curses screen cannot stop waiting before a key arrives, so
-<code class="docutils literal notranslate"><span class="pre">poll_interval</span></code> has no effect there.</p>
-<p>The web screen ends its wait every 0.5 seconds by itself, so it needs no
-<code class="docutils literal notranslate"><span class="pre">poll_interval</span></code>, and a shorter one does not make it check sooner.</p>
-<p>The raw display, the default, needs none of this: it waits on all its descriptors and
-the watched files at once.</p>
+<p>The kernel sends <code class="docutils literal notranslate"><span class="pre">SIGWINCH</span></code> only to the foreground process group of the terminal whose size changed.
+A screen on a terminal that is not the process’s controlling terminal therefore learns of a resize
+from the in-band resize notifications, on a terminal that sends them,
+or from a call to <a class="reference internal" href="../reference/display_modules.html#urwid.display.raw.Screen.notify_resize" title="urwid.display.raw.Screen.notify_resize"><code class="xref py py-meth docutils literal notranslate"><span class="pre">notify_resize()</span></code></a>.</p>
+</section>
+<section id="the-alternate-screen-and-the-normal-buffer">
+<span id="raw-screen-buffer"></span><h3>The Alternate Screen and the Normal Buffer<a class="headerlink" href="#the-alternate-screen-and-the-normal-buffer" title="Link to this heading">¶</a></h3>
+<p>By default the raw screen draws on the terminal’s alternate screen, which the stop leaves again,
+so what was printed before the start is shown unchanged after it.
+A terminal without an alternate screen ignores the switch to it, and the frames are drawn over its normal screen.
+What was printed before the start is then not shown again after the stop.
+When the input is a terminal, the screen asks the terminal at each start whether it has an alternate screen.
+Once the terminal reported that it has none, later starts skip the switch.</p>
+<p>A screen made with <code class="docutils literal notranslate"><span class="pre">alternate_buffer=False</span></code> draws in the terminal’s normal buffer instead:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">screen</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">display</span><span class="o">.</span><span class="n">raw</span><span class="o">.</span><span class="n">Screen</span><span class="p">(</span><span class="n">alternate_buffer</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+<span class="n">loop</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">MainLoop</span><span class="p">(</span><span class="n">widget</span><span class="p">,</span> <span class="n">screen</span><span class="o">=</span><span class="n">screen</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>The frames start on the row the cursor is on at the start, below what was printed before, and scroll the terminal
+when they reach past its last row.
+A frame ends at its last row that shows something: text, a background color other than the default one,
+or the cursor.
+Blank rows in the default attributes below that row are not drawn, and the rows a shorter frame gives up are erased.
+The stop leaves the cursor in the first column below the frame, so what is printed after it follows the frame.
+A screen made with <code class="docutils literal notranslate"><span class="pre">erase_on_exit=True</span></code> erases the frame when it stops instead, and leaves the cursor on its first row,
+so nothing of the interface is left on the terminal.
+<a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.paused" title="urwid.MainLoop.paused"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.paused()</span></code></a>, <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.pause" title="urwid.MainLoop.pause"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.pause()</span></code></a> and the suspend on ctrl z erase the frame either way, through
+<code class="xref py py-meth docutils literal notranslate"><span class="pre">erase_frame()</span></code>:
+the other program’s output then follows what was printed before the start, and the frame is drawn again below it.
+An application that stops and starts the screen itself calls <code class="xref py py-meth docutils literal notranslate"><span class="pre">erase_frame()</span></code> before
+the stop for the same result.
+A frame taller than the terminal has scrolled its first rows into the history, and no erase reaches them.
+After a width change that no frame has been drawn at yet, the erase scrolls the visible rows into the history
+instead, as a frame does after a width change, described below.</p>
+<p><code class="xref py py-meth docutils literal notranslate"><span class="pre">print_above()</span></code> writes text markup as lines above the frame, such as a log of what
+the application has done, in the screen’s palette:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">loop</span><span class="o">.</span><span class="n">screen</span><span class="o">.</span><span class="n">print_above</span><span class="p">([</span><span class="s2">"finished: "</span><span class="p">,</span> <span class="p">(</span><span class="s2">"name"</span><span class="p">,</span> <span class="s2">"build"</span><span class="p">)])</span>
+</pre></div>
+</div>
+<p>It erases the frame, writes the lines where the frame started, and the next draw draws the frame below them.
+As later output pushes them up, the lines scroll into the terminal’s history and stay there after the stop.
+Control characters other than tab and line feed are written as <code class="docutils literal notranslate"><span class="pre">?</span></code>.
+On the alternate screen it writes nothing, since that screen has no history.
+Text printed with <code class="xref py py-func docutils literal notranslate"><span class="pre">print()</span></code> while the screen runs is not moved above the frame and lands inside it.</p>
+<p>Some terminals, such as kitty, tmux and VTE, wrap the rows already on the screen again when the window’s width changes,
+which moves the frame’s rows.
+So after a width change the screen scrolls every visible row into the terminal’s history
+and draws the next frame from the first row.
+The earlier frame stays in the history above it.</p>
+<p>The terminal reports the mouse on its own rows, counted from its first row, while the frame starts lower.
+So while mouse tracking is on, once a frame is written, the screen asks the terminal for the cursor position
+(<code class="docutils literal notranslate"><span class="pre">CSI</span> <span class="pre">6</span> <span class="pre">n</span></code>) and learns the terminal row of the frame’s first row from the reply.
+Mouse events then arrive on the frame’s rows, as on the alternate screen.</p>
+<ul class="simple">
+<li><p>A mouse event above or below the frame is dropped, except a release, which is moved onto the frame’s nearest row
+because it ends a press or a drag.</p></li>
+<li><p>Until the reply is in, mouse events are dropped, and a release arrives on the frame’s first row.
+A request with no reply within two seconds is sent again, and after three of them the screen stops asking until
+the next start, or until a late reply shows that the terminal answers.
+A terminal that does not answer gives no mouse events.</p></li>
+<li><p>The screen asks from the 17th column or a later one, a column per request, so the column of a reply tells which
+request it answers. A reply from the first 16 columns of the terminal’s first row has the form of F3 with
+modifiers. On a terminal narrower than 17 columns the screen does not ask.</p></li>
+<li><p>The screen keeps the frame’s row current when frames scroll the terminal.
+A resize moves the frame, so mouse events from the resize on wait for the next frame: after a width change it
+starts on the first row, and after a change of the height alone the screen asks again.
+It also asks again after a restart, and after lines are printed above the frame.</p></li>
+<li><p>A mouse event made while a frame scrolls the terminal can be read after that frame, and then lands on a row the
+scroll moved.</p></li>
+</ul>
+<p><a class="reference internal" href="../reference/display_modules.html#urwid.display.raw.Screen.start" title="urwid.display.raw.Screen.start"><code class="xref py py-meth docutils literal notranslate"><span class="pre">start()</span></code></a> takes the same choice as its one argument.
+The buffer of a start is, in this order:</p>
+<ol class="arabic simple">
+<li><p>the <code class="docutils literal notranslate"><span class="pre">alternate_buffer</span></code> argument of this start;</p></li>
+<li><p>the argument of the last start that was given one;</p></li>
+<li><p>the setting the screen was made with.</p></li>
+</ol>
+<p>So a screen stopped and started again, as <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.paused" title="urwid.MainLoop.paused"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.paused()</span></code></a> and <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.pause" title="urwid.MainLoop.pause"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.pause()</span></code></a> do,
+stays in the buffer it was started in.
+<code class="docutils literal notranslate"><span class="pre">start(alternate_buffer=None)</span></code> goes back to the setting.</p>
+</section>
+<section id="drawing-below-the-shell-prompt">
+<span id="raw-screen-inline"></span><h3>Drawing Below the Shell Prompt<a class="headerlink" href="#drawing-below-the-shell-prompt" title="Link to this heading">¶</a></h3>
+<p>A screen in the normal buffer can take only the rows its interface needs, below what the shell printed before it,
+as a progress display does.
+Put the content at the top of a <a class="reference internal" href="../reference/widget.html#urwid.Filler" title="urwid.Filler"><code class="xref py py-class docutils literal notranslate"><span class="pre">Filler</span></code></a>:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">body</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">Filler</span><span class="p">(</span><span class="n">urwid</span><span class="o">.</span><span class="n">Pile</span><span class="p">(</span><span class="n">rows</span><span class="p">),</span> <span class="n">valign</span><span class="o">=</span><span class="n">urwid</span><span class="o">.</span><span class="n">TOP</span><span class="p">)</span>
+<span class="n">screen</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">display</span><span class="o">.</span><span class="n">raw</span><span class="o">.</span><span class="n">Screen</span><span class="p">(</span><span class="n">alternate_buffer</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+<span class="n">loop</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">MainLoop</span><span class="p">(</span><span class="n">body</span><span class="p">,</span> <span class="n">palette</span><span class="p">,</span> <span class="n">screen</span><span class="o">=</span><span class="n">screen</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>The application is given the whole terminal size, as on the alternate screen,
+and the frame ends at the content’s last row, as <a class="reference internal" href="#raw-screen-buffer"><span class="std std-ref">The Alternate Screen and the Normal Buffer</span></a> describes,
+together with the lines printed above the frame, the stop, the width changes and the mouse.</p>
+<p>Content that fills every row gives a frame as tall as the terminal.
+Such a frame behaves like a full-screen application drawn in the normal buffer:
+the earlier output scrolls into the history, and each frame replaces the visible screen.</p>
+<p>Two programs in <a class="reference internal" href="../examples/index.html#example-programs"><span class="std std-ref">Example Programs</span></a> show this in a terminal and are meant for checking it by hand:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">inline_tasks.py</span></code> draws a list of tasks with progress bars below the shell prompt.
+It prints each finished task above the frame, finishes a task when its skip button is clicked,
+and leaves the last frame on the terminal when it exits.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">normal_buffer.py</span></code> fills the terminal, and shows each input event with the frame row it reached.
+It hands the terminal over with the screen paused, prints a line above the frame,
+and suspends on <kbd class="kbd docutils literal notranslate">ctrl</kbd> <kbd class="kbd docutils literal notranslate">z</kbd> on POSIX systems.</p></li>
+</ul>
+<p>Limits besides those in <a class="reference internal" href="#raw-screen-buffer"><span class="std std-ref">The Alternate Screen and the Normal Buffer</span></a>:</p>
+<ul class="simple">
+<li><p>A stop after a width change and before the next frame, without <code class="docutils literal notranslate"><span class="pre">erase_on_exit</span></code>, moves the cursor down by
+the rows the earlier frame had, so that frame stays visible.
+A terminal that wrapped those rows again at the new width can leave the shell’s prompt a few rows away from
+where the frame now ends.</p></li>
+<li><p>tmux copies a screen that is erased whole into its history, while its option <code class="docutils literal notranslate"><span class="pre">scroll-on-clear</span></code> is on,
+which is its default.
+A frame that starts on the first row, as a frame as tall as the terminal and every frame after a width change do,
+is erased whole: before <code class="xref py py-meth docutils literal notranslate"><span class="pre">print_above()</span></code>, at a hand-over, and at the stop with
+<code class="docutils literal notranslate"><span class="pre">erase_on_exit</span></code>. A copy of the frame then stays in tmux’s history.</p></li>
+<li><p>The normal buffer was checked in xterm, kitty, Alacritty, tmux, VTE, Konsole, xterm.js and the Linux console.
+It was not checked on the Windows screen or in the terminals of macOS.</p></li>
+</ul>
+</section>
+<section id="the-raw-screen-on-windows">
+<span id="raw-screen-windows"></span><h3>The Raw Screen on Windows<a class="headerlink" href="#the-raw-screen-on-windows" title="Link to this heading">¶</a></h3>
+<p>On Windows, <a class="reference internal" href="../reference/display_modules.html#module-urwid.display.raw" title="urwid.display.raw"><code class="xref py py-mod docutils literal notranslate"><span class="pre">urwid.display.raw</span></code></a> exports a Windows implementation under the same name,
+<a class="reference internal" href="../reference/display_modules.html#urwid.display.raw.Screen" title="urwid.display.raw.Screen"><code class="xref py py-class docutils literal notranslate"><span class="pre">display.raw.Screen</span></code></a>, and <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop" title="urwid.MainLoop"><code class="xref py py-class docutils literal notranslate"><span class="pre">MainLoop</span></code></a> uses it by default.
+It draws with the same escape sequences as on POSIX, and these parts differ:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">input</span></code> is a socket, not a file.
+With the default <code class="docutils literal notranslate"><span class="pre">None</span></code> the screen creates a socket pair, and a thread reads the console input and writes it into
+that socket.
+The thread writes a console resize into the socket as an in-band resize notification, in order with the keys.
+A socket that the caller passes gets no console input and no resizes from the screen.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">in_band_resize</span></code> is accepted and has no effect, because the console reports each resize itself.</p></li>
+<li><p>The screen installs no signal handlers and starts in any thread.
+<code class="docutils literal notranslate"><span class="pre">install_signal_handlers</span></code> decides instead whether it registers a console control handler.
+When <kbd class="kbd docutils literal notranslate">Ctrl</kbd>+<kbd class="kbd docutils literal notranslate">Break</kbd>, or a <kbd class="kbd docutils literal notranslate">Ctrl</kbd>+<kbd class="kbd docutils literal notranslate">C</kbd> that the application left to Windows, ends the process,
+that handler restores the console first.</p></li>
+<li><p>The constructor has no <code class="docutils literal notranslate"><span class="pre">suspend_dispatch</span></code>.
+The screen has no <a class="reference internal" href="../reference/display_modules.html#urwid.display.raw.Screen.request_suspend" title="urwid.display.raw.Screen.request_suspend"><code class="xref py py-meth docutils literal notranslate"><span class="pre">request_suspend()</span></code></a>, and <a class="reference internal" href="../reference/display_modules.html#module-urwid.display.raw" title="urwid.display.raw"><code class="xref py py-mod docutils literal notranslate"><span class="pre">urwid.display.raw</span></code></a> does not export
+the suspend classes.</p></li>
+<li><p>The screen reads the size of the console window only when <code class="docutils literal notranslate"><span class="pre">output</span></code> is <code class="docutils literal notranslate"><span class="pre">sys.stdout</span></code>.
+For any other output it uses 80 columns by 24 rows.</p></li>
+</ul>
+<p>When standard input and standard output are both console handles, <a class="reference internal" href="../reference/display_modules.html#urwid.display.raw.Screen.start" title="urwid.display.raw.Screen.start"><code class="xref py py-meth docutils literal notranslate"><span class="pre">start()</span></code></a> turns on
+virtual terminal processing for the output and virtual terminal input for the input
+(<code class="docutils literal notranslate"><span class="pre">ENABLE_VIRTUAL_TERMINAL_PROCESSING</span></code> and <code class="docutils literal notranslate"><span class="pre">ENABLE_VIRTUAL_TERMINAL_INPUT</span></code>),
+and <a class="reference internal" href="../reference/display_modules.html#urwid.display.raw.Screen.stop" title="urwid.display.raw.Screen.stop"><code class="xref py py-meth docutils literal notranslate"><span class="pre">stop()</span></code></a> sets back the modes it found.
+On a console that refuses the output mode, <code class="docutils literal notranslate"><span class="pre">start()</span></code> raises <code class="xref py py-exc docutils literal notranslate"><span class="pre">RuntimeError</span></code> before it writes any escape
+sequence, since such a console prints the sequences as text.
+When the standard handles are not consoles, for example when they are redirected, the screen changes no console
+mode and writes the escape sequences as they are.</p>
+<p><a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.watch_pipe" title="urwid.MainLoop.watch_pipe"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.watch_pipe()</span></code></a> does not exist on Windows.
+Another thread hands work to the loop with <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.call_from_thread" title="urwid.MainLoop.call_from_thread"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.call_from_thread()</span></code></a>.
+For asyncio on Windows, see <a class="reference internal" href="mainloop.html#event-loops"><span class="std std-ref">Event Loops</span></a>.</p>
+</section>
+<section id="a-loop-off-the-main-thread">
+<span id="loop-off-main-thread"></span><h3>A Loop Off the Main Thread<a class="headerlink" href="#a-loop-off-the-main-thread" title="Link to this heading">¶</a></h3>
+<p>Only the main thread can install a signal handler.
+The raw screen installs two as it starts: one for <code class="docutils literal notranslate"><span class="pre">SIGWINCH</span></code>, which reports a resize,
+and one for <code class="docutils literal notranslate"><span class="pre">SIGTSTP</span></code>, which restores the terminal before the process is suspended.
+In any other thread its <a class="reference internal" href="../reference/display_modules.html#urwid.display.raw.Screen.start" title="urwid.display.raw.Screen.start"><code class="xref py py-meth docutils literal notranslate"><span class="pre">start()</span></code></a> therefore raises <code class="xref py py-exc docutils literal notranslate"><span class="pre">ValueError</span></code>,
+before it writes anything to the terminal.</p>
+<p>An application that keeps the main thread for its own work makes the screen with
+<code class="docutils literal notranslate"><span class="pre">install_signal_handlers=False</span></code> and handles both signals itself.
+The screen then starts in any thread.
+The application’s <code class="docutils literal notranslate"><span class="pre">SIGWINCH</span></code> handler, installed in the main thread, tells the screen that the size may have
+changed with <a class="reference internal" href="../reference/display_modules.html#urwid.display.raw.Screen.notify_resize" title="urwid.display.raw.Screen.notify_resize"><code class="xref py py-meth docutils literal notranslate"><span class="pre">notify_resize()</span></code></a>, which is safe to call from a signal handler:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">screen</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">display</span><span class="o">.</span><span class="n">raw</span><span class="o">.</span><span class="n">Screen</span><span class="p">(</span><span class="n">install_signal_handlers</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+<span class="n">signal</span><span class="o">.</span><span class="n">signal</span><span class="p">(</span><span class="n">signal</span><span class="o">.</span><span class="n">SIGWINCH</span><span class="p">,</span> <span class="k">lambda</span> <span class="n">_signum</span><span class="p">,</span> <span class="n">_frame</span><span class="p">:</span> <span class="n">screen</span><span class="o">.</span><span class="n">notify_resize</span><span class="p">())</span>
+<span class="n">loop</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">MainLoop</span><span class="p">(</span><span class="n">widget</span><span class="p">,</span> <span class="n">screen</span><span class="o">=</span><span class="n">screen</span><span class="p">)</span>
+<span class="n">threading</span><span class="o">.</span><span class="n">Thread</span><span class="p">(</span><span class="n">target</span><span class="o">=</span><span class="n">loop</span><span class="o">.</span><span class="n">run</span><span class="p">)</span><span class="o">.</span><span class="n">start</span><span class="p">()</span>
+</pre></div>
+</div>
+<p>Without the screen’s <code class="docutils literal notranslate"><span class="pre">SIGTSTP</span></code> handler, an outside <code class="docutils literal notranslate"><span class="pre">SIGTSTP</span></code> stops the process with the terminal still in the
+screen’s modes.
+Such an application installs its own <code class="docutils literal notranslate"><span class="pre">SIGTSTP</span></code> handler, which asks the screen for the suspend,
+as described in <a class="reference internal" href="#suspend-off-main-thread"><span class="std std-ref">Suspend Off the Main Thread</span></a>,
+or turns the terminal’s suspend key off (<a class="reference internal" href="../reference/display_modules.html#urwid.display.raw.Screen.tty_signal_keys" title="urwid.display.raw.Screen.tty_signal_keys"><code class="xref py py-meth docutils literal notranslate"><span class="pre">tty_signal_keys()</span></code></a>),
+so that Ctrl+Z arrives as a key.</p>
+<p>Overriding <a class="reference internal" href="../reference/display_modules.html#urwid.display.raw.Screen.signal_init" title="urwid.display.raw.Screen.signal_init"><code class="xref py py-meth docutils literal notranslate"><span class="pre">signal_init()</span></code></a> and
+<a class="reference internal" href="../reference/display_modules.html#urwid.display.raw.Screen.signal_restore" title="urwid.display.raw.Screen.signal_restore"><code class="xref py py-meth docutils literal notranslate"><span class="pre">signal_restore()</span></code></a> to do nothing has the same effect.</p>
+<p>An application that gives up waiting for the loop’s thread, for example one that hangs in a callback,
+cannot stop the screen from its own thread, since the screen belongs to the loop’s thread.
+<a class="reference internal" href="../reference/display_modules.html#urwid.display.raw.Screen.stop_sequence" title="urwid.display.raw.Screen.stop_sequence"><code class="xref py py-meth docutils literal notranslate"><span class="pre">stop_sequence()</span></code></a> returns the escape sequences the screen’s stop would write,
+without writing them or changing the screen, so the application writes them to the terminal itself and restores
+the terminal settings it saved before the screen started.
+It writes through a descriptor of its own that does not block, since the loop’s thread can hold the lock of
+<code class="docutils literal notranslate"><span class="pre">sys.stdout</span></code> or wait in a write to a terminal that stopped reading:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">saved</span> <span class="o">=</span> <span class="n">termios</span><span class="o">.</span><span class="n">tcgetattr</span><span class="p">(</span><span class="n">sys</span><span class="o">.</span><span class="n">stdin</span><span class="o">.</span><span class="n">fileno</span><span class="p">())</span>
+<span class="o">...</span>
+<span class="n">thread</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">timeout</span><span class="o">=</span><span class="mi">5</span><span class="p">)</span>
+<span class="k">if</span> <span class="n">thread</span><span class="o">.</span><span class="n">is_alive</span><span class="p">():</span>
+    <span class="n">termios</span><span class="o">.</span><span class="n">tcsetattr</span><span class="p">(</span><span class="n">sys</span><span class="o">.</span><span class="n">stdin</span><span class="o">.</span><span class="n">fileno</span><span class="p">(),</span> <span class="n">termios</span><span class="o">.</span><span class="n">TCSANOW</span><span class="p">,</span> <span class="n">saved</span><span class="p">)</span>
+    <span class="n">fd</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="s2">"/dev/tty"</span><span class="p">,</span> <span class="n">os</span><span class="o">.</span><span class="n">O_WRONLY</span> <span class="o">|</span> <span class="n">os</span><span class="o">.</span><span class="n">O_NONBLOCK</span> <span class="o">|</span> <span class="n">os</span><span class="o">.</span><span class="n">O_NOCTTY</span><span class="p">)</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">os</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="n">fd</span><span class="p">,</span> <span class="n">screen</span><span class="o">.</span><span class="n">stop_sequence</span><span class="p">()</span><span class="o">.</span><span class="n">encode</span><span class="p">())</span>
+    <span class="k">except</span> <span class="ne">BlockingIOError</span><span class="p">:</span>
+        <span class="k">pass</span>  <span class="c1"># the terminal takes nothing, so it keeps the screen's modes</span>
+    <span class="k">finally</span><span class="p">:</span>
+        <span class="n">os</span><span class="o">.</span><span class="n">close</span><span class="p">(</span><span class="n">fd</span><span class="p">)</span>
+</pre></div>
+</div>
+</section>
+<section id="suspend-off-the-main-thread">
+<span id="suspend-off-main-thread"></span><h3>Suspend Off the Main Thread<a class="headerlink" href="#suspend-off-the-main-thread" title="Link to this heading">¶</a></h3>
+<p>The suspend API in this section exists on POSIX systems only.
+<a class="reference internal" href="../reference/display_modules.html#module-urwid.display.raw" title="urwid.display.raw"><code class="xref py py-mod docutils literal notranslate"><span class="pre">urwid.display.raw</span></code></a> does not export it on Windows.</p>
+<p>Only the main thread can stop the process with <code class="docutils literal notranslate"><span class="pre">SIGTSTP</span></code> safely,
+since only it can change the signal’s disposition, and only it knows whether its own work is at a point where
+the process may stop.
+A screen without its own <code class="docutils literal notranslate"><span class="pre">SIGTSTP</span></code> handler therefore hands the suspend to the application.</p>
+<p><a class="reference internal" href="../reference/display_modules.html#urwid.display.raw.Screen.request_suspend" title="urwid.display.raw.Screen.request_suspend"><code class="xref py py-meth docutils literal notranslate"><span class="pre">request_suspend()</span></code></a> asks for a suspend.
+It is safe to call from any thread and from a signal handler, and it only records the request.
+Its <a class="reference internal" href="../reference/display_modules.html#urwid.display.raw.SuspendReply" title="urwid.display.raw.SuspendReply"><code class="xref py py-class docutils literal notranslate"><span class="pre">SuspendReply</span></code></a> says what the caller may do:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">CHANGING_TERMINAL</span></code> means that the screen is setting the terminal up or restoring it,
+so the caller must not stop the process now.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">NOT_RUNNING</span></code> means that the screen does not hold the terminal.</p></li>
+</ul>
+<p>The next input read carries the request out:</p>
+<ul class="simple">
+<li><p>With the screen’s own <code class="docutils literal notranslate"><span class="pre">SIGTSTP</span></code> handler installed, the screen stops, sends <code class="docutils literal notranslate"><span class="pre">SIGTSTP</span></code> to the process with
+the disposition from before its start, and starts again.</p></li>
+<li><p>Without it, and with no <code class="docutils literal notranslate"><span class="pre">suspend_dispatch</span></code>, an input read in the main thread stops the screen, stops the
+process and starts the screen again when the process continues.
+When the stop fails, the screen stays stopped and the error leaves the read.</p></li>
+<li><p>With <code class="docutils literal notranslate"><span class="pre">suspend_dispatch</span></code>, the screen stops and calls it in the screen’s thread with a
+<a class="reference internal" href="../reference/display_modules.html#urwid.display.raw.SuspendRequest" title="urwid.display.raw.SuspendRequest"><code class="xref py py-class docutils literal notranslate"><span class="pre">SuspendRequest</span></code></a>.
+The loop then goes on without the screen: alarms and <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.call_from_thread" title="urwid.MainLoop.call_from_thread"><code class="xref py py-meth docutils literal notranslate"><span class="pre">call_from_thread()</span></code></a> run, but no input
+is read, no resize is reported and nothing is drawn.</p></li>
+<li><p>Without the handler and with no way to hand it over, such as a read in another thread without
+<code class="docutils literal notranslate"><span class="pre">suspend_dispatch</span></code>, the request is dropped with a warning.</p></li>
+</ul>
+<p>The main thread claims the request with a <code class="docutils literal notranslate"><span class="pre">with</span></code> block at a point where its own work may stop,
+puts the terminal back as the process found it, and stops the process with
+<a class="reference internal" href="../reference/display_modules.html#urwid.display.raw.SuspendRequest.stop_process" title="urwid.display.raw.SuspendRequest.stop_process"><code class="xref py py-meth docutils literal notranslate"><span class="pre">stop_process()</span></code></a>, which returns once the process is continued.
+The screen starts again once the block ends, runs the restart callbacks, and draws the whole screen.
+A block that raises, or calls <a class="reference internal" href="../reference/display_modules.html#urwid.display.raw.SuspendRequest.keep_stopped" title="urwid.display.raw.SuspendRequest.keep_stopped"><code class="xref py py-meth docutils literal notranslate"><span class="pre">keep_stopped()</span></code></a>, leaves the screen stopped,
+so it does not draw on a terminal that was not given back whole.
+The loop keeps running without input.
+The application takes the terminal back once it is whole by calling the screen’s
+<a class="reference internal" href="../reference/display_modules.html#urwid.display.raw.Screen.start" title="urwid.display.raw.Screen.start"><code class="xref py py-meth docutils literal notranslate"><span class="pre">start()</span></code></a> in the loop’s thread, for example through
+<a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.call_from_thread" title="urwid.MainLoop.call_from_thread"><code class="xref py py-meth docutils literal notranslate"><span class="pre">call_from_thread()</span></code></a>.
+A request that is not claimed within five seconds expires, and the screen takes the terminal back by itself:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">pending</span><span class="p">:</span> <span class="n">collections</span><span class="o">.</span><span class="n">deque</span><span class="p">[</span><span class="n">urwid</span><span class="o">.</span><span class="n">display</span><span class="o">.</span><span class="n">raw</span><span class="o">.</span><span class="n">SuspendRequest</span><span class="p">]</span> <span class="o">=</span> <span class="n">collections</span><span class="o">.</span><span class="n">deque</span><span class="p">()</span>
+
+<span class="n">wake_r</span><span class="p">,</span> <span class="n">wake_w</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">pipe</span><span class="p">()</span>  <span class="c1"># the main thread's blocking waits select on wake_r</span>
+<span class="n">os</span><span class="o">.</span><span class="n">set_blocking</span><span class="p">(</span><span class="n">wake_r</span><span class="p">,</span> <span class="kc">False</span><span class="p">)</span>
+<span class="n">os</span><span class="o">.</span><span class="n">set_blocking</span><span class="p">(</span><span class="n">wake_w</span><span class="p">,</span> <span class="kc">False</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">dispatch</span><span class="p">(</span><span class="n">request</span><span class="p">:</span> <span class="n">urwid</span><span class="o">.</span><span class="n">display</span><span class="o">.</span><span class="n">raw</span><span class="o">.</span><span class="n">SuspendRequest</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>  <span class="c1"># screen's thread; must not block</span>
+    <span class="n">request</span><span class="o">.</span><span class="n">add_restart_callback</span><span class="p">(</span><span class="n">apply_tty_key_policy</span><span class="p">)</span>
+    <span class="n">pending</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">request</span><span class="p">)</span>
+    <span class="k">with</span> <span class="n">contextlib</span><span class="o">.</span><span class="n">suppress</span><span class="p">(</span><span class="ne">BlockingIOError</span><span class="p">):</span>  <span class="c1"># a full pipe already holds a wake-up</span>
+        <span class="n">os</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="n">wake_w</span><span class="p">,</span> <span class="sa">b</span><span class="s2">"</span><span class="se">\0</span><span class="s2">"</span><span class="p">)</span>
+
+
+<span class="n">screen</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">display</span><span class="o">.</span><span class="n">raw</span><span class="o">.</span><span class="n">Screen</span><span class="p">(</span><span class="n">install_signal_handlers</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">suspend_dispatch</span><span class="o">=</span><span class="n">dispatch</span><span class="p">)</span>
+<span class="n">signal</span><span class="o">.</span><span class="n">signal</span><span class="p">(</span><span class="n">signal</span><span class="o">.</span><span class="n">SIGTSTP</span><span class="p">,</span> <span class="k">lambda</span> <span class="n">_signum</span><span class="p">,</span> <span class="n">_frame</span><span class="p">:</span> <span class="n">screen</span><span class="o">.</span><span class="n">request_suspend</span><span class="p">())</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">at_safe_point</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>  <span class="c1"># main thread, between operations</span>
+    <span class="k">with</span> <span class="n">contextlib</span><span class="o">.</span><span class="n">suppress</span><span class="p">(</span><span class="ne">BlockingIOError</span><span class="p">):</span>  <span class="c1"># drained before the deque is read: a later request writes again</span>
+        <span class="k">while</span> <span class="n">os</span><span class="o">.</span><span class="n">read</span><span class="p">(</span><span class="n">wake_r</span><span class="p">,</span> <span class="mi">4096</span><span class="p">):</span>
+            <span class="k">pass</span>
+    <span class="k">while</span> <span class="n">pending</span><span class="p">:</span>
+        <span class="n">request</span> <span class="o">=</span> <span class="n">pending</span><span class="o">.</span><span class="n">popleft</span><span class="p">()</span>
+        <span class="k">with</span> <span class="n">request</span> <span class="k">as</span> <span class="n">claimed</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">claimed</span><span class="p">:</span>
+                <span class="k">try</span><span class="p">:</span>
+                    <span class="n">put_descriptors_back</span><span class="p">()</span>  <span class="c1"># inside the block: a partial restore is undone too</span>
+                    <span class="n">request</span><span class="o">.</span><span class="n">stop_process</span><span class="p">()</span>
+                <span class="k">finally</span><span class="p">:</span>
+                    <span class="n">redirect_descriptors</span><span class="p">()</span>
+</pre></div>
+</div>
+<p>Nothing is claimed in a signal handler, because a handler interrupts the main thread in the middle of an
+operation.
+The example uses <code class="docutils literal notranslate"><span class="pre">collections.deque</span></code> to avoid taking a <code class="docutils literal notranslate"><span class="pre">queue.Queue</span></code> lock the interrupted thread may hold.
+A handler that only sets a flag does not end a blocking call, which Python retries, so the main thread’s blocking
+waits include the wake-up descriptor when the process has to stop promptly.
+A key binding can ask for the suspend too: with the suspend key turned off, Ctrl+Z arrives as <code class="docutils literal notranslate"><span class="pre">'ctrl</span> <span class="pre">z'</span></code>,
+and the application’s <code class="docutils literal notranslate"><span class="pre">unhandled_input</span></code> calls <a class="reference internal" href="../reference/display_modules.html#urwid.display.raw.Screen.request_suspend" title="urwid.display.raw.Screen.request_suspend"><code class="xref py py-meth docutils literal notranslate"><span class="pre">request_suspend()</span></code></a> for it.</p>
+</section>
 </section>
 <section id="other-display-modules">
 <h2>Other Display Modules<a class="headerlink" href="#other-display-modules" title="Link to this heading">¶</a></h2>
 <section id="websocket-display-module-display-websocket">
-<h3>WebSocket Display Module <code class="docutils literal notranslate"><span class="pre">display.websocket</span></code><a class="headerlink" href="#websocket-display-module-display-websocket" title="Link to this heading">¶</a></h3>
+<span id="websocket-display"></span><h3>WebSocket Display Module <code class="docutils literal notranslate"><span class="pre">display.websocket</span></code><a class="headerlink" href="#websocket-display-module-display-websocket" title="Link to this heading">¶</a></h3>
 <p>The <a class="reference internal" href="../reference/display_modules.html#module-urwid.display.websocket" title="urwid.display.websocket"><code class="xref py py-mod docutils literal notranslate"><span class="pre">urwid.display.websocket</span></code></a> module draws your application into a web
-browser page over a WebSocket. It does not depend on an HTTP or WebSocket
-library: a small adapter written for the server library you use connects one
+browser page over a WebSocket.
+It does not depend on an HTTP or WebSocket library.
+Instead, a small adapter written for the server library you use connects one
 <a class="reference internal" href="../reference/display_modules.html#urwid.display.websocket.Screen" title="urwid.display.websocket.Screen"><code class="xref py py-class docutils literal notranslate"><span class="pre">display.websocket.Screen</span></code></a> to each WebSocket connection.</p>
 <ul class="simple">
 <li><p>The adapter serves the page from <a class="reference internal" href="../reference/display_modules.html#urwid.display.websocket.html_page" title="urwid.display.websocket.html_page"><code class="xref py py-func docutils literal notranslate"><span class="pre">display.websocket.html_page()</span></code></a> and the
@@ -241,9 +608,10 @@ an X10 mouse report can address in a terminal. A page in a larger window
 uses that size and leaves the rest of the window empty. For a taller or wider
 screen, give the same <code class="docutils literal notranslate"><span class="pre">max_cols</span></code> and <code class="docutils literal notranslate"><span class="pre">max_rows</span></code> to the
 <a class="reference internal" href="../reference/display_modules.html#urwid.display.websocket.Screen" title="urwid.display.websocket.Screen"><code class="xref py py-class docutils literal notranslate"><span class="pre">display.websocket.Screen</span></code></a> and to <a class="reference internal" href="../reference/display_modules.html#urwid.display.websocket.html_page" title="urwid.display.websocket.html_page"><code class="xref py py-func docutils literal notranslate"><span class="pre">display.websocket.html_page()</span></code></a>.</p>
-<p>Every session is a live connection: there are no files, pipes or session tokens on
-the server. The screen accepts only the messages its page script sends: a known key
-name, a window size, or a mouse event, in a message of limited length.
+<p>Every session is a live connection.
+There are no files, pipes or session tokens on the server.
+The screen accepts only the messages its page script sends: a known key name, a window size, a cell size,
+a mouse event, a focus change or a color scheme, in a message of limited length.
 <a class="reference internal" href="../reference/exceptions.html#urwid.ExitMainLoop" title="urwid.ExitMainLoop"><code class="xref py py-exc docutils literal notranslate"><span class="pre">ExitMainLoop</span></code></a> raised by an input handler ends only the session it was raised in.</p>
 <p>The page reports mouse presses, releases and drags on the screen, and the scroll
 wheel, as the <a class="reference internal" href="userinput.html#mouse-input"><span class="std std-ref">mouse events</span></a> of the other screens. It takes the
@@ -251,21 +619,53 @@ mouse buttons on the screen area for the application, so text there cannot be
 selected with the mouse, and the right button does not open the browser’s menu.
 The wheel turned with <kbd class="kbd docutils literal notranslate">Ctrl</kbd> held is left to the browser, which zooms the
 page with it.</p>
-<p>The page has no inline script or style, so it works under a strict
-<code class="docutils literal notranslate"><span class="pre">Content-Security-Policy</span></code>. The screen itself does no access control: the adapter
-checks the <code class="docutils literal notranslate"><span class="pre">Origin</span></code> of each WebSocket handshake, limits the message size and the
-number of sessions, and authenticates users, also on a loopback address, which every
-user of the host can reach.</p>
+<p>The screen takes these terminal features over to the page:</p>
+<ul class="simple">
+<li><p><a class="reference internal" href="../reference/display_modules.html#urwid.display.websocket.Screen.set_title" title="urwid.display.websocket.Screen.set_title"><code class="xref py py-meth docutils literal notranslate"><span class="pre">display.websocket.Screen.set_title()</span></code></a> sets the title of the page, which the browser shows in its tab.
+The page shows its own title again when the connection closes.</p></li>
+<li><p>The cursor is drawn in the shape <a class="reference internal" href="../reference/canvas.html#urwid.Canvas.cursor_shape" title="urwid.Canvas.cursor_shape"><code class="xref py py-attr docutils literal notranslate"><span class="pre">Canvas.cursor_shape</span></code></a> or <code class="xref py py-meth docutils literal notranslate"><span class="pre">display.websocket.Screen.set_cursor_shape()</span></code>
+gives it, see <a class="reference internal" href="customwidgets.html#custom-widgets-cursor"><span class="std std-ref">the custom widgets section</span></a>.</p></li>
+<li><p>With <code class="docutils literal notranslate"><span class="pre">focus_reporting=True</span></code> the screen sends <code class="docutils literal notranslate"><span class="pre">'focus</span> <span class="pre">in'</span></code> and <code class="docutils literal notranslate"><span class="pre">'focus</span> <span class="pre">out'</span></code> when the browser window gains
+or loses the keyboard focus, as the raw display does, see <a class="reference internal" href="userinput.html#paste-and-focus"><span class="std std-ref">Bracketed Paste and Focus Reports</span></a>.</p></li>
+<li><p>With <code class="docutils literal notranslate"><span class="pre">color_scheme_reporting=True</span></code> the screen sends <code class="docutils literal notranslate"><span class="pre">('color</span> <span class="pre">scheme',</span> <span class="pre">'dark')</span></code> or
+<code class="docutils literal notranslate"><span class="pre">('color</span> <span class="pre">scheme',</span> <span class="pre">'light')</span></code> from the browser’s <code class="docutils literal notranslate"><span class="pre">prefers-color-scheme</span></code> setting when the page connects and when
+the setting changes, as the raw display does, see <a class="reference internal" href="displayattributes.html#color-scheme"><span class="std std-ref">Following the Terminal’s Color Scheme</span></a>.</p></li>
+<li><p><a class="reference internal" href="../reference/display_modules.html#urwid.display.websocket.Screen.bell" title="urwid.display.websocket.Screen.bell"><code class="xref py py-meth docutils literal notranslate"><span class="pre">display.websocket.Screen.bell()</span></code></a> flashes the screen area of the page, as a terminal’s visual bell does.</p></li>
+<li><p><a class="reference internal" href="../reference/display_modules.html#urwid.display.websocket.Screen.notify" title="urwid.display.websocket.Screen.notify"><code class="xref py py-meth docutils literal notranslate"><span class="pre">display.websocket.Screen.notify()</span></code></a> shows a desktop notification through the browser.
+The browser shows it only on a page served over HTTPS or from <code class="docutils literal notranslate"><span class="pre">localhost</span></code>, and only with the user’s
+permission, which the page asks for at the next key press or click after a notification.
+Then it shows the latest notification that waited for the permission.</p></li>
+<li><p><a class="reference internal" href="../reference/display_modules.html#urwid.display.websocket.Screen.copy_to_clipboard" title="urwid.display.websocket.Screen.copy_to_clipboard"><code class="xref py py-meth docutils literal notranslate"><span class="pre">display.websocket.Screen.copy_to_clipboard()</span></code></a> copies text to the system clipboard.
+The browser copies only on a page served over HTTPS or from <code class="docutils literal notranslate"><span class="pre">localhost</span></code>, shortly after a key press or a click.</p></li>
+<li><p><a class="reference internal" href="../reference/display_modules.html#urwid.display.websocket.Screen.set_progress" title="urwid.display.websocket.Screen.set_progress"><code class="xref py py-meth docutils literal notranslate"><span class="pre">display.websocket.Screen.set_progress()</span></code></a> shows the progress of a task as a bar in the page’s status line,
+with the states of the raw display’s progress.</p></li>
+<li><p><a class="reference internal" href="../reference/display_modules.html#urwid.display.websocket.Screen.cell_size" title="urwid.display.websocket.Screen.cell_size"><code class="xref py py-attr docutils literal notranslate"><span class="pre">display.websocket.Screen.cell_size</span></code></a> is the size of a character cell in pixels, which the page reports.
+With <code class="docutils literal notranslate"><span class="pre">mouse_pixels=True</span></code> each mouse event arrives as a <a class="reference internal" href="../reference/display_modules.html#urwid.display.PixelMouseEvent" title="urwid.display.PixelMouseEvent"><code class="xref py py-class docutils literal notranslate"><span class="pre">PixelMouseEvent</span></code></a>,
+with the position of the pointer inside its cell, see <a class="reference internal" href="userinput.html#mouse-pixels"><span class="std std-ref">Mouse Position in Pixels</span></a>.</p></li>
+</ul>
+<p>The focus and color scheme reports and the pixel offsets are off by default,
+because code written for key names and plain mouse events does not expect them.
+The <a class="reference external" href="https://github.com/urwid/urwid/blob/master/examples/websocket_tornado.py">websocket_tornado.py</a> example below uses the title, the reports, the bell, notifications, the clipboard and
+the progress.</p>
+<p>The page has no inline script or style, so it works under a strict <code class="docutils literal notranslate"><span class="pre">Content-Security-Policy</span></code>.
+The screen itself does no access control.
+The adapter checks the <code class="docutils literal notranslate"><span class="pre">Origin</span></code> of each WebSocket handshake, limits the message size and the number of sessions,
+and authenticates users.
+It does so on a loopback address as well, because every user of the host can reach that address.</p>
 <p>The <a class="reference external" href="https://github.com/urwid/urwid/blob/master/examples/websocket_tornado.py">websocket_tornado.py</a> example is such an adapter for Tornado, with these checks
 in place, a limit on failed logins, and a <a class="reference internal" href="../reference/main_loop.html#urwid.GuardedEventLoop" title="urwid.GuardedEventLoop"><code class="xref py py-class docutils literal notranslate"><span class="pre">GuardedEventLoop</span></code></a> per session.</p>
 <div class="admonition warning">
 <p class="admonition-title">Warning</p>
-<p>The example shows how to connect the screen to a server library; it is not a
-production server. Its TLS support only loads a given certificate and key, and it
-was not tested against real clients. Whoever builds a production service is
-responsible for its TLS: the certificates and their renewal, the protocol versions
-and ciphers, and usually a reverse proxy or load balancer that terminates TLS. The
-same holds for authentication beyond the single shared token of the example.</p>
+<p>The example shows how to connect the screen to a server library.
+It is not a production server.
+Its TLS support only loads a given certificate and key, and it was not tested against real clients.
+Whoever builds a production service is responsible for its TLS, which covers:</p>
+<ul class="simple">
+<li><p>the certificates and their renewal</p></li>
+<li><p>the protocol versions and ciphers</p></li>
+<li><p>usually, a reverse proxy or load balancer that terminates TLS</p></li>
+</ul>
+<p>The same holds for authentication beyond the single shared token of the example.</p>
 </div>
 </section>
 <section id="cgi-web-display-module-display-web">
@@ -274,57 +674,114 @@ same holds for authentication beyond the single shared token of the example.</p>
 script under Apache instead of running it in a terminal.</p>
 <p>This module is a proof of concept. There are security and responsiveness issues
 that need to be resolved before this module is recommended for production use.</p>
-<p>The <a class="reference external" href="https://github.com/urwid/urwid/blob/master/examples/tour.py">tour.py</a> example program demonstrates use of this module.</p>
+<p>The <a class="reference external" href="https://github.com/urwid/urwid/blob/master/examples/tour.py">tour.py</a> example program shows how to use this module.</p>
 </section>
 <section id="screenshot-display-module-html-fragment">
 <h3>Screenshot Display Module <code class="docutils literal notranslate"><span class="pre">html_fragment</span></code><a class="headerlink" href="#screenshot-display-module-html-fragment" title="Link to this heading">¶</a></h3>
-<p>Screenshots of Urwid interfaces can be rendered in plain HTML. The
-<a class="reference internal" href="../reference/display_modules.html#urwid.display.html_fragment.HtmlGenerator" title="urwid.display.html_fragment.HtmlGenerator"><code class="xref py py-class docutils literal notranslate"><span class="pre">display.html_fragment.HtmlGenerator</span></code></a> display module lets you do this by simulating user input
-and capturing the screen as fragments of HTML each time
-<a class="reference internal" href="../reference/display_modules.html#urwid.display.html_fragment.HtmlGenerator.draw_screen" title="urwid.display.html_fragment.HtmlGenerator.draw_screen"><code class="xref py py-meth docutils literal notranslate"><span class="pre">display.html_fragment.HtmlGenerator.draw_screen()</span></code></a> is
-called.</p>
-<p>These fragments may be included in HTML documents. They will be rendered
-properly by any browser that uses a monospaced font for text that appears in
-<code class="docutils literal notranslate"><span class="pre">&lt;pre&gt;</span></code> tags. HTML screenshots have text that is searchable and selectable in
-a web browser, and they will shrink and grow when a user changes their
-browser’s text size.</p>
-<p>The <a class="reference external" href="http://urwid.org/examples/index.html">example screenshots</a> are generated with this display module.</p>
+<p>Screenshots of Urwid interfaces can be rendered in plain HTML.
+The <a class="reference internal" href="../reference/display_modules.html#urwid.display.html_fragment.HtmlGenerator" title="urwid.display.html_fragment.HtmlGenerator"><code class="xref py py-class docutils literal notranslate"><span class="pre">display.html_fragment.HtmlGenerator</span></code></a> display module does this by simulating user input
+and capturing the screen as fragments of HTML each time <a class="reference internal" href="../reference/display_modules.html#urwid.display.html_fragment.HtmlGenerator.draw_screen" title="urwid.display.html_fragment.HtmlGenerator.draw_screen"><code class="xref py py-meth docutils literal notranslate"><span class="pre">display.html_fragment.HtmlGenerator.draw_screen()</span></code></a>
+is called.</p>
+<p>These fragments can be included in HTML documents.
+They render properly in any browser that uses a monospaced font for text in <code class="docutils literal notranslate"><span class="pre">&lt;pre&gt;</span></code> tags.
+The text of an HTML screenshot is searchable and selectable in a web browser,
+and the screenshot shrinks and grows when the user changes the browser’s text size.
+<a class="reference internal" href="../reference/display_modules.html#urwid.display.canvas_to_html" title="urwid.display.canvas_to_html"><code class="xref py py-func docutils literal notranslate"><span class="pre">display.canvas_to_html()</span></code></a> writes one rendered canvas the same way, without simulated input.</p>
+<p>The screenshots in this documentation are not made with this module.
+They are taken from xterm, driven by xdotool.</p>
 </section>
 <section id="lcd-display-module-display-lcd">
 <h3>LCD Display Module <code class="docutils literal notranslate"><span class="pre">display.lcd</span></code><a class="headerlink" href="#lcd-display-module-display-lcd" title="Link to this heading">¶</a></h3>
 <div class="deprecated">
 <p><span class="versionmodified deprecated">Deprecated since version 5.1.0: </span>The LCD display module will be removed in version 6.0, with no replacement.</p>
 </div>
-<p>Almost any device that displays characters in a grid can be used as a
-screen.  The <code class="xref py py-mod docutils literal notranslate"><span class="pre">display.lcd</span></code> module has some base classes for simple
-LCD character display devices and a complete implementation of a
-<a class="reference internal" href="../reference/display_modules.html#urwid.display.lcd.CF635Screen" title="urwid.display.lcd.CF635Screen"><code class="xref py py-class docutils literal notranslate"><span class="pre">display.lcd.CF635Screen</span></code></a> for Crystal Fontz 635 USB displays with
-6 buttons.</p>
-<p>The <a class="reference external" href="https://github.com/urwid/urwid/blob/master/examples/lcd_cf635.py">lcd_cf635.py</a> example program demonstrates use of this module.</p>
+<p>Almost any device that displays characters in a grid can be used as a screen.
+The <a class="reference internal" href="../reference/display_modules.html#module-urwid.display.lcd" title="urwid.display.lcd"><code class="xref py py-mod docutils literal notranslate"><span class="pre">urwid.display.lcd</span></code></a> module has some base classes for simple LCD character display devices,
+and a complete implementation, <a class="reference internal" href="../reference/display_modules.html#urwid.display.lcd.CF635Screen" title="urwid.display.lcd.CF635Screen"><code class="xref py py-class docutils literal notranslate"><span class="pre">display.lcd.CF635Screen</span></code></a>, for Crystalfontz 635 USB displays with six buttons.</p>
+<p>The <a class="reference external" href="https://github.com/urwid/urwid/blob/master/examples/lcd_cf635.py">lcd_cf635.py</a> example program shows how to use this module.</p>
 <div class="admonition seealso">
 <p class="admonition-title">See also</p>
 <p><a class="reference external" href="http://excess.org/article/2010/03/urwid-crystalfontz-635-lcd/">Urwid on a Crystalfontz 635 LCD</a></p>
 </div>
 </section>
 </section>
-<section id="setting-a-palette">
-<span id="id23"></span><h2>Setting a Palette<a class="headerlink" href="#setting-a-palette" title="Link to this heading">¶</a></h2>
-<p>The <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop" title="urwid.MainLoop"><code class="xref py py-class docutils literal notranslate"><span class="pre">MainLoop</span></code></a> constructor takes a <em>palette</em> parameter that it passes
-to the <a class="reference internal" href="../reference/display_modules.html#urwid.BaseScreen.register_palette" title="urwid.BaseScreen.register_palette"><code class="xref py py-meth docutils literal notranslate"><span class="pre">register_palette()</span></code></a> method of your display module.</p>
-<p>A palette is a list of <a class="reference internal" href="displayattributes.html#display-attributes"><span class="std std-ref">display attribute</span></a> names and foreground
-and background settings. Display modules may be run in monochrome, normal or
-high color modes and you can set different foregrounds and backgrounds for each
-mode as part of your palette. eg:</p>
-<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">loop</span> <span class="o">=</span> <span class="n">MainLoop</span><span class="p">(</span><span class="n">widget</span><span class="p">,</span> <span class="n">palette</span><span class="o">=</span><span class="p">[</span>
-    <span class="p">(</span><span class="s1">'headings'</span><span class="p">,</span> <span class="s1">'white,underline'</span><span class="p">,</span> <span class="s1">'black'</span><span class="p">,</span> <span class="s1">'bold,underline'</span><span class="p">),</span> <span class="c1"># bold text in monochrome mode</span>
-    <span class="p">(</span><span class="s1">'body_text'</span><span class="p">,</span> <span class="s1">'dark cyan'</span><span class="p">,</span> <span class="s1">'light gray'</span><span class="p">),</span>
-    <span class="p">(</span><span class="s1">'buttons'</span><span class="p">,</span> <span class="s1">'yellow'</span><span class="p">,</span> <span class="s1">'dark green'</span><span class="p">,</span> <span class="s1">'standout'</span><span class="p">),</span>
-    <span class="p">(</span><span class="s1">'section_text'</span><span class="p">,</span> <span class="s1">'body_text'</span><span class="p">),</span> <span class="c1"># alias to body_text</span>
-    <span class="p">])</span>
+<section id="writing-a-display-module">
+<span id="writing-display-modules"></span><h2>Writing a Display Module<a class="headerlink" href="#writing-a-display-module" title="Link to this heading">¶</a></h2>
+<p>A display module is a subclass of <a class="reference internal" href="../reference/display_modules.html#urwid.BaseScreen" title="urwid.BaseScreen"><code class="xref py py-class docutils literal notranslate"><span class="pre">BaseScreen</span></code></a>.
+It overrides the methods below, and <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop" title="urwid.MainLoop"><code class="xref py py-class docutils literal notranslate"><span class="pre">MainLoop</span></code></a> calls them as described for each:</p>
+<ul class="simple">
+<li><p><a class="reference internal" href="../reference/display_modules.html#urwid.BaseScreen.draw_screen" title="urwid.BaseScreen.draw_screen"><code class="xref py py-meth docutils literal notranslate"><span class="pre">draw_screen()</span></code></a> draws a canvas of the given size.
+It is the only abstract method.
+<a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop" title="urwid.MainLoop"><code class="xref py py-class docutils literal notranslate"><span class="pre">MainLoop</span></code></a> calls it with the size and the canvas of the topmost widget each time it draws.</p></li>
+<li><p><a class="reference internal" href="../reference/display_modules.html#urwid.BaseScreen.get_cols_rows" title="urwid.BaseScreen.get_cols_rows"><code class="xref py py-meth docutils literal notranslate"><span class="pre">get_cols_rows()</span></code></a> returns the screen size as <code class="docutils literal notranslate"><span class="pre">(columns,</span> <span class="pre">rows)</span></code>, 80 by 24 by default.
+<a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop" title="urwid.MainLoop"><code class="xref py py-class docutils literal notranslate"><span class="pre">MainLoop</span></code></a> calls it before the first draw and after each <code class="docutils literal notranslate"><span class="pre">'window</span> <span class="pre">resize'</span></code> in the input.
+A screen reports a resize by passing <code class="docutils literal notranslate"><span class="pre">'window</span> <span class="pre">resize'</span></code> among its keys.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">_start()</span></code> and <code class="docutils literal notranslate"><span class="pre">_stop()</span></code> set the screen up and tear it down.
+A subclass overrides these, not <a class="reference internal" href="../reference/display_modules.html#urwid.BaseScreen.start" title="urwid.BaseScreen.start"><code class="xref py py-meth docutils literal notranslate"><span class="pre">start()</span></code></a> and <a class="reference internal" href="../reference/display_modules.html#urwid.BaseScreen.stop" title="urwid.BaseScreen.stop"><code class="xref py py-meth docutils literal notranslate"><span class="pre">stop()</span></code></a>, which keep
+<a class="reference internal" href="../reference/display_modules.html#urwid.BaseScreen.started" title="urwid.BaseScreen.started"><code class="xref py py-attr docutils literal notranslate"><span class="pre">started</span></code></a> up to date and call <code class="docutils literal notranslate"><span class="pre">_stop()</span></code> when <code class="docutils literal notranslate"><span class="pre">_start()</span></code> raises.
+<a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop" title="urwid.MainLoop"><code class="xref py py-class docutils literal notranslate"><span class="pre">MainLoop</span></code></a> starts the screen when it starts, stops it when it stops, and stops and starts it around
+<a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.paused" title="urwid.MainLoop.paused"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.paused()</span></code></a>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">hook_event_loop(event_loop,</span> <span class="pre">callback)</span></code> registers watches on the event loop, which call <code class="docutils literal notranslate"><span class="pre">callback</span></code> with the
+list of keys and the list of raw input codes whenever input arrives.
+<code class="docutils literal notranslate"><span class="pre">unhook_event_loop(event_loop)</span></code> removes them.
+<a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop" title="urwid.MainLoop"><code class="xref py py-class docutils literal notranslate"><span class="pre">MainLoop</span></code></a> calls both when it starts and stops, and again each time the screen emits the
+<code class="docutils literal notranslate"><span class="pre">INPUT_DESCRIPTORS_CHANGED</span></code> signal.</p></li>
+<li><p><a class="reference internal" href="../reference/display_modules.html#urwid.BaseScreen.set_mouse_tracking" title="urwid.BaseScreen.set_mouse_tracking"><code class="xref py py-meth docutils literal notranslate"><span class="pre">set_mouse_tracking()</span></code></a> turns mouse input on or off, and does nothing by default.
+<a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop" title="urwid.MainLoop"><code class="xref py py-class docutils literal notranslate"><span class="pre">MainLoop</span></code></a> calls it after each start when <code class="docutils literal notranslate"><span class="pre">handle_mouse</span></code> is <code class="docutils literal notranslate"><span class="pre">True</span></code>.</p></li>
+<li><p><a class="reference internal" href="../reference/display_modules.html#urwid.BaseScreen.clear" title="urwid.BaseScreen.clear"><code class="xref py py-meth docutils literal notranslate"><span class="pre">clear()</span></code></a> makes the next draw repaint the whole screen, and does nothing by default.
+<a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop" title="urwid.MainLoop"><code class="xref py py-class docutils literal notranslate"><span class="pre">MainLoop</span></code></a> calls it for the <code class="docutils literal notranslate"><span class="pre">'redraw</span> <span class="pre">screen'</span></code> command and after <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.paused" title="urwid.MainLoop.paused"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.paused()</span></code></a>.</p></li>
+</ul>
+<p>The palette methods, <a class="reference internal" href="../reference/display_modules.html#urwid.BaseScreen.register_palette" title="urwid.BaseScreen.register_palette"><code class="xref py py-meth docutils literal notranslate"><span class="pre">register_palette()</span></code></a>, <a class="reference internal" href="../reference/display_modules.html#urwid.BaseScreen.register_palette_entry" title="urwid.BaseScreen.register_palette_entry"><code class="xref py py-meth docutils literal notranslate"><span class="pre">register_palette_entry()</span></code></a>
+and <a class="reference internal" href="../reference/display_modules.html#urwid.BaseScreen.remove_palette_entry" title="urwid.BaseScreen.remove_palette_entry"><code class="xref py py-meth docutils literal notranslate"><span class="pre">remove_palette_entry()</span></code></a>,
+and the attribute lookup with <a class="reference internal" href="../reference/display_modules.html#urwid.BaseScreen.resolve_attr" title="urwid.BaseScreen.resolve_attr"><code class="xref py py-meth docutils literal notranslate"><span class="pre">resolve_attr()</span></code></a> are inherited.
+<a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop" title="urwid.MainLoop"><code class="xref py py-class docutils literal notranslate"><span class="pre">MainLoop</span></code></a> passes its <code class="docutils literal notranslate"><span class="pre">palette</span></code> argument to <a class="reference internal" href="../reference/display_modules.html#urwid.BaseScreen.register_palette" title="urwid.BaseScreen.register_palette"><code class="xref py py-meth docutils literal notranslate"><span class="pre">register_palette()</span></code></a>.</p>
+<p>A screen without <code class="docutils literal notranslate"><span class="pre">hook_event_loop()</span></code> cannot share an event loop.
+<a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop" title="urwid.MainLoop"><code class="xref py py-class docutils literal notranslate"><span class="pre">MainLoop</span></code></a> then reads its input in a loop of its own, through <code class="docutils literal notranslate"><span class="pre">set_input_timeouts(max_wait)</span></code> and
+<code class="docutils literal notranslate"><span class="pre">get_input(True)</span></code>, which returns the keys and the raw codes.
+Passing <code class="docutils literal notranslate"><span class="pre">event_loop</span></code> to <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop" title="urwid.MainLoop"><code class="xref py py-class docutils literal notranslate"><span class="pre">MainLoop</span></code></a> together with such a screen raises <code class="xref py py-exc docutils literal notranslate"><span class="pre">NotImplementedError</span></code>.
+See <a class="reference internal" href="mainloop.html#screens-without-event-loop-support"><span class="std std-ref">Screens Without Event Loop Support</span></a>.
+<a class="reference internal" href="../reference/display_modules.html#urwid.display.raw.Screen.get_input_descriptors" title="urwid.display.raw.Screen.get_input_descriptors"><code class="xref py py-meth docutils literal notranslate"><span class="pre">display.raw.Screen.get_input_descriptors()</span></code></a> is a helper that the raw screen’s own
+<a class="reference internal" href="../reference/display_modules.html#urwid.display.raw.Screen.hook_event_loop" title="urwid.display.raw.Screen.hook_event_loop"><code class="xref py py-meth docutils literal notranslate"><span class="pre">hook_event_loop()</span></code></a> uses, and <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop" title="urwid.MainLoop"><code class="xref py py-class docutils literal notranslate"><span class="pre">MainLoop</span></code></a> does not call it.</p>
+<p>A screen that draws on a terminal reached in another way can subclass <a class="reference internal" href="../reference/display_modules.html#urwid.display.raw.Screen" title="urwid.display.raw.Screen"><code class="xref py py-class docutils literal notranslate"><span class="pre">display.raw.Screen</span></code></a> instead.
+The <a class="reference external" href="https://github.com/urwid/urwid/blob/master/examples/twisted_serve_ssh.py">twisted_serve_ssh.py</a> example does this for an SSH session.
+It overrides <a class="reference internal" href="../reference/display_modules.html#urwid.display.raw.Screen.get_cols_rows" title="urwid.display.raw.Screen.get_cols_rows"><code class="xref py py-meth docutils literal notranslate"><span class="pre">get_cols_rows()</span></code></a>, <a class="reference internal" href="../reference/display_modules.html#urwid.display.raw.Screen.draw_screen" title="urwid.display.raw.Screen.draw_screen"><code class="xref py py-meth docutils literal notranslate"><span class="pre">draw_screen()</span></code></a> and
+<a class="reference internal" href="../reference/display_modules.html#urwid.display.raw.Screen.hook_event_loop" title="urwid.display.raw.Screen.hook_event_loop"><code class="xref py py-meth docutils literal notranslate"><span class="pre">hook_event_loop()</span></code></a>, and passes the bytes it receives to the inherited <code class="docutils literal notranslate"><span class="pre">parse_input()</span></code>,
+which decodes them into keys.</p>
+<p>A minimal screen that keeps the text of the last canvas, with its input passed in by the caller:</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">urwid</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="k">class</span><span class="w"> </span><span class="nc">TextScreen</span><span class="p">(</span><span class="n">urwid</span><span class="o">.</span><span class="n">BaseScreen</span><span class="p">):</span>
+<span class="gp">... </span>    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">size</span><span class="p">):</span>
+<span class="gp">... </span>        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">()</span>
+<span class="gp">... </span>        <span class="bp">self</span><span class="o">.</span><span class="n">size</span> <span class="o">=</span> <span class="n">size</span>
+<span class="gp">... </span>        <span class="bp">self</span><span class="o">.</span><span class="n">lines</span> <span class="o">=</span> <span class="p">[]</span>
+<span class="gp">... </span>        <span class="bp">self</span><span class="o">.</span><span class="n">callback</span> <span class="o">=</span> <span class="kc">None</span>
+<span class="gp">...</span>
+<span class="gp">... </span>    <span class="k">def</span><span class="w"> </span><span class="nf">get_cols_rows</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<span class="gp">... </span>        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">size</span>
+<span class="gp">...</span>
+<span class="gp">... </span>    <span class="k">def</span><span class="w"> </span><span class="nf">draw_screen</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">size</span><span class="p">,</span> <span class="n">canvas</span><span class="p">):</span>
+<span class="gp">... </span>        <span class="bp">self</span><span class="o">.</span><span class="n">lines</span> <span class="o">=</span> <span class="p">[</span><span class="n">line</span><span class="o">.</span><span class="n">decode</span><span class="p">()</span> <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">canvas</span><span class="o">.</span><span class="n">text</span><span class="p">]</span>
+<span class="gp">...</span>
+<span class="gp">... </span>    <span class="k">def</span><span class="w"> </span><span class="nf">hook_event_loop</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">event_loop</span><span class="p">,</span> <span class="n">callback</span><span class="p">):</span>
+<span class="gp">... </span>        <span class="bp">self</span><span class="o">.</span><span class="n">callback</span> <span class="o">=</span> <span class="n">callback</span>
+<span class="gp">...</span>
+<span class="gp">... </span>    <span class="k">def</span><span class="w"> </span><span class="nf">unhook_event_loop</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">event_loop</span><span class="p">):</span>
+<span class="gp">... </span>        <span class="bp">self</span><span class="o">.</span><span class="n">callback</span> <span class="o">=</span> <span class="kc">None</span>
+<span class="gp">...</span>
+<span class="gp">... </span>    <span class="k">def</span><span class="w"> </span><span class="nf">feed</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">keys</span><span class="p">):</span>
+<span class="gp">... </span>        <span class="bp">self</span><span class="o">.</span><span class="n">callback</span><span class="p">(</span><span class="n">keys</span><span class="p">,</span> <span class="p">[])</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">screen</span> <span class="o">=</span> <span class="n">TextScreen</span><span class="p">((</span><span class="mi">10</span><span class="p">,</span> <span class="mi">1</span><span class="p">))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">loop</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">MainLoop</span><span class="p">(</span><span class="n">urwid</span><span class="o">.</span><span class="n">Filler</span><span class="p">(</span><span class="n">urwid</span><span class="o">.</span><span class="n">Edit</span><span class="p">(</span><span class="s2">"&gt; "</span><span class="p">)),</span> <span class="n">screen</span><span class="o">=</span><span class="n">screen</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">_</span> <span class="o">=</span> <span class="n">loop</span><span class="o">.</span><span class="n">start</span><span class="p">()</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">screen</span><span class="o">.</span><span class="n">feed</span><span class="p">([</span><span class="s2">"h"</span><span class="p">,</span> <span class="s2">"i"</span><span class="p">])</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">loop</span><span class="o">.</span><span class="n">draw_screen</span><span class="p">()</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">screen</span><span class="o">.</span><span class="n">lines</span>
+<span class="go">['&gt; hi      ']</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">loop</span><span class="o">.</span><span class="n">stop</span><span class="p">()</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">screen</span><span class="o">.</span><span class="n">started</span>
+<span class="go">False</span>
 </pre></div>
 </div>
-<p>The <a class="reference internal" href="displayattributes.html#display-attributes"><span class="std std-ref">Display Attributes</span></a> section of this manual describes all the options
-available.</p>
 </section>
 </section>
 
@@ -340,8 +797,15 @@ available.</p>
             </a></p><h3>Table of contents</h3>
     <ul><li><a href="index.html">Manual</a></li><ul>
 <li><a class="reference internal" href="#">Display Modules</a><ul>
-<li><a class="reference internal" href="#raw-and-curses-display-modules">Raw and Curses Display Modules</a></li>
-<li><a class="reference internal" href="#screens-without-event-loop-support">Screens Without Event Loop Support</a></li>
+<li><a class="reference internal" href="#raw-and-curses-display-modules">Raw and Curses Display Modules</a><ul>
+<li><a class="reference internal" href="#raw-screen-options">Raw Screen Options</a></li>
+<li><a class="reference internal" href="#the-alternate-screen-and-the-normal-buffer">The Alternate Screen and the Normal Buffer</a></li>
+<li><a class="reference internal" href="#drawing-below-the-shell-prompt">Drawing Below the Shell Prompt</a></li>
+<li><a class="reference internal" href="#the-raw-screen-on-windows">The Raw Screen on Windows</a></li>
+<li><a class="reference internal" href="#a-loop-off-the-main-thread">A Loop Off the Main Thread</a></li>
+<li><a class="reference internal" href="#suspend-off-the-main-thread">Suspend Off the Main Thread</a></li>
+</ul>
+</li>
 <li><a class="reference internal" href="#other-display-modules">Other Display Modules</a><ul>
 <li><a class="reference internal" href="#websocket-display-module-display-websocket">WebSocket Display Module <code class="docutils literal notranslate"><span class="pre">display.websocket</span></code></a></li>
 <li><a class="reference internal" href="#cgi-web-display-module-display-web">CGI Web Display Module <code class="docutils literal notranslate"><span class="pre">display.web</span></code></a></li>
@@ -349,7 +813,7 @@ available.</p>
 <li><a class="reference internal" href="#lcd-display-module-display-lcd">LCD Display Module <code class="docutils literal notranslate"><span class="pre">display.lcd</span></code></a></li>
 </ul>
 </li>
-<li><a class="reference internal" href="#setting-a-palette">Setting a Palette</a></li>
+<li><a class="reference internal" href="#writing-a-display-module">Writing a Display Module</a></li>
 </ul>
 </li>
 </ul>
@@ -398,7 +862,7 @@ available.</p>
         <li class="right" >
           <a href="mainloop.html" title="Main Loop"
              >previous</a> |</li>
-        <li class="nav-item nav-item-0"><a href="../index.html">Urwid 5.2.1</a> &#187;</li>
+        <li class="nav-item nav-item-0"><a href="../index.html">Urwid 5.3.0</a> &#187;</li>
           <li class="nav-item nav-item-1"><a href="index.html" >Urwid Manual</a> &#187;</li>
         <li class="nav-item nav-item-this"><a href="">Display Modules</a></li> 
       </ul>

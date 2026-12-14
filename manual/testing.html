@@ -5,12 +5,12 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Testing Widgets &#8212; Urwid 5.2.1</title>
+    <title>Testing Widgets &#8212; Urwid 5.3.0</title>
     <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=03e43079" />
     <link rel="stylesheet" type="text/css" href="../_static/classic.css?v=65f223dd" />
     <link rel="stylesheet" type="text/css" href="../_static/urwid_theme.css?v=de5f08c4" />
     
-    <script src="../_static/documentation_options.js?v=89a6d609"></script>
+    <script src="../_static/documentation_options.js?v=5c0b1849"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     
@@ -32,7 +32,7 @@
         <li class="right" >
           <a href="canvascache.html" title="Canvas Cache"
              accesskey="P">previous</a> |</li>
-        <li class="nav-item nav-item-0"><a href="../index.html">Urwid 5.2.1</a> &#187;</li>
+        <li class="nav-item nav-item-0"><a href="../index.html">Urwid 5.3.0</a> &#187;</li>
           <li class="nav-item nav-item-1"><a href="index.html" accesskey="U">Urwid Manual</a> &#187;</li>
         <li class="nav-item nav-item-this"><a href="">Testing Widgets</a></li> 
       </ul>
@@ -46,21 +46,22 @@
   <section id="testing-widgets">
 <span id="testing"></span><h1>Testing Widgets<a class="headerlink" href="#testing-widgets" title="Link to this heading">¶</a></h1>
 <p>A widget renders to a canvas and handles keys and mouse events through plain method calls, so a test needs no
-terminal. The <a class="reference internal" href="../reference/testing.html#module-urwid.testing" title="urwid.testing"><code class="xref py py-mod docutils literal notranslate"><span class="pre">urwid.testing</span></code></a> module collects the helpers such tests keep rewriting. It is not imported by
-<code class="xref py py-mod docutils literal notranslate"><span class="pre">urwid</span></code>, so the examples below start with:</p>
-<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">urwid.testing</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
-    <span class="n">ScriptedScreen</span><span class="p">,</span>
-    <span class="n">VirtualClockEventLoop</span><span class="p">,</span>
-    <span class="n">attrs_for_text</span><span class="p">,</span>
-    <span class="n">check_sizing</span><span class="p">,</span>
-    <span class="n">press</span><span class="p">,</span>
-    <span class="n">render_runs</span><span class="p">,</span>
-    <span class="n">render_text</span><span class="p">,</span>
-<span class="p">)</span>
+terminal.
+The <a class="reference internal" href="../reference/testing.html#module-urwid.testing" title="urwid.testing"><code class="xref py py-mod docutils literal notranslate"><span class="pre">urwid.testing</span></code></a> module collects the helpers that such tests would otherwise each write again.
+It is not imported by <code class="docutils literal notranslate"><span class="pre">urwid</span></code>, so the examples below start with:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">urwid.testing</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+<span class="gp">... </span>    <span class="n">ScriptedScreen</span><span class="p">,</span>
+<span class="gp">... </span>    <span class="n">VirtualClockEventLoop</span><span class="p">,</span>
+<span class="gp">... </span>    <span class="n">attrs_for_text</span><span class="p">,</span>
+<span class="gp">... </span>    <span class="n">check_sizing</span><span class="p">,</span>
+<span class="gp">... </span>    <span class="n">press</span><span class="p">,</span>
+<span class="gp">... </span>    <span class="n">render_runs</span><span class="p">,</span>
+<span class="gp">... </span>    <span class="n">render_text</span><span class="p">,</span>
+<span class="gp">... </span><span class="p">)</span>
 </pre></div>
 </div>
 <p>Every check raises <code class="xref py py-exc docutils literal notranslate"><span class="pre">AssertionError</span></code> with a message that names the call and the mismatch, and the module
-imports no test framework, so the helpers work with <code class="xref py py-mod docutils literal notranslate"><span class="pre">unittest</span></code>, pytest or any other runner.</p>
+imports no test framework, so the helpers work with <code class="docutils literal notranslate"><span class="pre">unittest</span></code>, pytest or any other runner.</p>
 <section id="rendering">
 <h2>Rendering<a class="headerlink" href="#rendering" title="Link to this heading">¶</a></h2>
 <p><a class="reference internal" href="../reference/testing.html#urwid.testing.render_text" title="urwid.testing.render_text"><code class="xref py py-func docutils literal notranslate"><span class="pre">render_text()</span></code></a> renders a widget and returns its rows as text, and <a class="reference internal" href="../reference/testing.html#urwid.testing.render_runs" title="urwid.testing.render_runs"><code class="xref py py-func docutils literal notranslate"><span class="pre">render_runs()</span></code></a> returns each row as
@@ -80,6 +81,10 @@ without spelling out the whole row:</p>
 </div>
 <p><a class="reference internal" href="../reference/testing.html#urwid.testing.resolve_attr" title="urwid.testing.resolve_attr"><code class="xref py py-func docutils literal notranslate"><span class="pre">resolve_attr()</span></code></a> and <a class="reference internal" href="../reference/testing.html#urwid.testing.resolve_runs" title="urwid.testing.resolve_runs"><code class="xref py py-func docutils literal notranslate"><span class="pre">resolve_runs()</span></code></a> show the colors a screen with a given palette draws those attributes
 with.</p>
+<p><a class="reference internal" href="../reference/display_modules.html#urwid.display.canvas_to_ansi" title="urwid.display.canvas_to_ansi"><code class="xref py py-func docutils literal notranslate"><span class="pre">urwid.display.canvas_to_ansi()</span></code></a> writes a rendered canvas as ANSI text in the colors a screen draws it with, with a
+<code class="docutils literal notranslate"><span class="pre">colors</span></code> argument to choose the number of colors.
+The text can be compared with what <code class="xref py py-func docutils literal notranslate"><span class="pre">urwid.ansi_parser.parse_ansi_text()</span></code> reads back, or printed in a real
+terminal to look at.</p>
 </section>
 <section id="sizing-checks">
 <h2>Sizing checks<a class="headerlink" href="#sizing-checks" title="Link to this heading">¶</a></h2>
@@ -93,8 +98,8 @@ and on, and checks that the canvas has the size the widget promised and a cursor
 </section>
 <section id="input">
 <h2>Input<a class="headerlink" href="#input" title="Link to this heading">¶</a></h2>
-<p><a class="reference internal" href="../reference/testing.html#urwid.testing.press" title="urwid.testing.press"><code class="xref py py-func docutils literal notranslate"><span class="pre">press()</span></code></a> sends keys and returns the ones the widget did not handle; <a class="reference internal" href="../reference/testing.html#urwid.testing.click" title="urwid.testing.click"><code class="xref py py-func docutils literal notranslate"><span class="pre">click()</span></code></a> sends one mouse event with
-named arguments:</p>
+<p><a class="reference internal" href="../reference/testing.html#urwid.testing.press" title="urwid.testing.press"><code class="xref py py-func docutils literal notranslate"><span class="pre">press()</span></code></a> sends keys and returns the ones the widget did not handle.
+<a class="reference internal" href="../reference/testing.html#urwid.testing.click" title="urwid.testing.click"><code class="xref py py-func docutils literal notranslate"><span class="pre">click()</span></code></a> sends one mouse event with named arguments:</p>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">urwid</span><span class="w"> </span><span class="kn">import</span> <span class="n">Edit</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">press</span><span class="p">(</span><span class="n">Edit</span><span class="p">(</span><span class="s2">"&gt; "</span><span class="p">),</span> <span class="p">(</span><span class="mi">10</span><span class="p">,),</span> <span class="s2">"a"</span><span class="p">,</span> <span class="s2">"b"</span><span class="p">,</span> <span class="s2">"esc"</span><span class="p">)</span>
 <span class="go">['esc']</span>
@@ -177,8 +182,34 @@ under <a class="reference internal" href="../reference/testing.html#urwid.testin
 <span class="go">[('done ',), ('later',)]</span>
 </pre></div>
 </div>
-<p>The clock is the loop’s own: a widget that reads <code class="xref py py-func docutils literal notranslate"><span class="pre">time.monotonic()</span></code> itself, such as <a class="reference internal" href="../reference/widget.html#urwid.Spinner" title="urwid.Spinner"><code class="xref py py-class docutils literal notranslate"><span class="pre">Spinner</span></code></a>
-choosing its frame, does not see it move.</p>
+<p>The clock belongs to the loop.
+A widget that reads <code class="docutils literal notranslate"><span class="pre">time.monotonic</span></code> itself, such as <a class="reference internal" href="../reference/widget.html#urwid.Spinner" title="urwid.Spinner"><code class="xref py py-class docutils literal notranslate"><span class="pre">Spinner</span></code></a> choosing its frame,
+does not see it move.</p>
+<p>An application that runs its <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop" title="urwid.MainLoop"><code class="xref py py-class docutils literal notranslate"><span class="pre">MainLoop</span></code></a> on <a class="reference internal" href="../reference/main_loop.html#urwid.AsyncioEventLoop" title="urwid.AsyncioEventLoop"><code class="xref py py-class docutils literal notranslate"><span class="pre">AsyncioEventLoop</span></code></a> uses
+<a class="reference internal" href="../reference/testing.html#urwid.testing.VirtualClockAsyncioLoop" title="urwid.testing.VirtualClockAsyncioLoop"><code class="xref py py-class docutils literal notranslate"><span class="pre">VirtualClockAsyncioLoop</span></code></a> instead: an <code class="xref py py-mod docutils literal notranslate"><span class="pre">asyncio</span></code> event loop whose clock jumps to the next timer, so the
+alarms, <code class="xref py py-func docutils literal notranslate"><span class="pre">asyncio.sleep()</span></code> and <code class="xref py py-func docutils literal notranslate"><span class="pre">asyncio.timeout()</span></code> run without real delays.
+Pass it as the loop factory of <code class="xref py py-class docutils literal notranslate"><span class="pre">asyncio.Runner</span></code>:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">asyncio</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">urwid.testing</span><span class="w"> </span><span class="kn">import</span> <span class="n">VirtualClockAsyncioLoop</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">urwid</span><span class="w"> </span><span class="kn">import</span> <span class="n">AsyncioEventLoop</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="gp">... </span>    <span class="n">text</span> <span class="o">=</span> <span class="n">Text</span><span class="p">(</span><span class="s2">""</span><span class="p">)</span>
+<span class="gp">... </span>    <span class="n">loop</span> <span class="o">=</span> <span class="n">MainLoop</span><span class="p">(</span><span class="n">Filler</span><span class="p">(</span><span class="n">text</span><span class="p">),</span> <span class="n">screen</span><span class="o">=</span><span class="n">ScriptedScreen</span><span class="p">(</span><span class="n">inputs</span><span class="o">=</span><span class="kc">None</span><span class="p">),</span> <span class="n">event_loop</span><span class="o">=</span><span class="n">AsyncioEventLoop</span><span class="p">())</span>
+<span class="gp">... </span>    <span class="k">with</span> <span class="n">loop</span><span class="o">.</span><span class="n">start</span><span class="p">():</span>
+<span class="gp">... </span>        <span class="n">_</span> <span class="o">=</span> <span class="n">loop</span><span class="o">.</span><span class="n">set_alarm_in</span><span class="p">(</span><span class="mi">60</span><span class="p">,</span> <span class="k">lambda</span> <span class="o">*</span><span class="n">_</span><span class="p">:</span> <span class="n">text</span><span class="o">.</span><span class="n">set_text</span><span class="p">(</span><span class="s2">"a minute later"</span><span class="p">))</span>
+<span class="gp">... </span>        <span class="k">await</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">sleep</span><span class="p">(</span><span class="mi">60</span><span class="p">)</span>
+<span class="gp">... </span>    <span class="k">return</span> <span class="n">text</span><span class="o">.</span><span class="n">text</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="k">with</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">Runner</span><span class="p">(</span><span class="n">loop_factory</span><span class="o">=</span><span class="n">VirtualClockAsyncioLoop</span><span class="p">)</span> <span class="k">as</span> <span class="n">runner</span><span class="p">:</span>
+<span class="gp">... </span>    <span class="n">runner</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="n">main</span><span class="p">())</span>
+<span class="go">'a minute later'</span>
+</pre></div>
+</div>
+<p>With no timer scheduled the loop waits for its files in real time, so a call from another thread, such as
+<code class="xref py py-func docutils literal notranslate"><span class="pre">asyncio.run_coroutine_threadsafe()</span></code> or <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.call_from_thread" title="urwid.MainLoop.call_from_thread"><code class="xref py py-meth docutils literal notranslate"><span class="pre">call_from_thread()</span></code></a>, wakes it.
+With <code class="docutils literal notranslate"><span class="pre">pause</span></code>, the loop watches its files for that many seconds of real time before each jump of the clock, so a
+thread can answer before a timer that is due later.
+Each run of the loop raises <code class="xref py py-exc docutils literal notranslate"><span class="pre">TimeoutError</span></code> after its <code class="docutils literal notranslate"><span class="pre">timeout</span></code> of real time, so a test that would wait forever
+fails instead.</p>
 <p>To keep the frames as HTML for documentation instead, use <a class="reference internal" href="../reference/display_modules.html#urwid.display.html_fragment.HtmlGenerator" title="urwid.display.html_fragment.HtmlGenerator"><code class="xref py py-class docutils literal notranslate"><span class="pre">urwid.display.html_fragment.HtmlGenerator</span></code></a>.</p>
 </section>
 </section>
@@ -249,7 +280,7 @@ choosing its frame, does not see it move.</p>
         <li class="right" >
           <a href="canvascache.html" title="Canvas Cache"
              >previous</a> |</li>
-        <li class="nav-item nav-item-0"><a href="../index.html">Urwid 5.2.1</a> &#187;</li>
+        <li class="nav-item nav-item-0"><a href="../index.html">Urwid 5.3.0</a> &#187;</li>
           <li class="nav-item nav-item-1"><a href="index.html" >Urwid Manual</a> &#187;</li>
         <li class="nav-item nav-item-this"><a href="">Testing Widgets</a></li> 
       </ul>

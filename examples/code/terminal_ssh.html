@@ -1,0 +1,835 @@
+<!DOCTYPE html>
+
+<html lang="en" data-content_root="../../">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+    <title>terminal_ssh.py &#8212; Urwid 5.3.0</title>
+    <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=03e43079" />
+    <link rel="stylesheet" type="text/css" href="../../_static/classic.css?v=65f223dd" />
+    <link rel="stylesheet" type="text/css" href="../../_static/urwid_theme.css?v=de5f08c4" />
+    
+    <script src="../../_static/documentation_options.js?v=5c0b1849"></script>
+    <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    
+    <link rel="canonical" href="https://urwid.org/examples/code/terminal_ssh.html" />
+    <link rel="index" title="Index" href="../../genindex.html" />
+    <link rel="search" title="Search" href="../../search.html" />
+    <link rel="next" title="external_editor.py" href="external_editor.html" />
+    <link rel="prev" title="terminal_tcp.py" href="terminal_tcp.html" /> 
+  </head><body>
+    <div class="related" role="navigation" aria-label="Related">
+      <h3>Navigation</h3>
+      <ul>
+        <li class="right" style="margin-right: 10px">
+          <a href="../../genindex.html" title="General Index"
+             accesskey="I">index</a></li>
+        <li class="right" >
+          <a href="external_editor.html" title="external_editor.py"
+             accesskey="N">next</a> |</li>
+        <li class="right" >
+          <a href="terminal_tcp.html" title="terminal_tcp.py"
+             accesskey="P">previous</a> |</li>
+        <li class="nav-item nav-item-0"><a href="../../index.html">Urwid 5.3.0</a> &#187;</li>
+          <li class="nav-item nav-item-1"><a href="../index.html" accesskey="U">Example Programs</a> &#187;</li>
+        <li class="nav-item nav-item-this"><a href="">terminal_ssh.py</a></li> 
+      </ul>
+    </div>  
+
+    <div class="document">
+      <div class="documentwrapper">
+        <div class="bodywrapper">
+          <div class="body" role="main">
+            
+  <section id="terminal-ssh-py">
+<h1>terminal_ssh.py<a class="headerlink" href="#terminal-ssh-py" title="Link to this heading">¶</a></h1>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="linenos">  1</span><span class="ch">#!/usr/bin/env python3</span>
+<span class="linenos">  2</span><span class="c1">#</span>
+<span class="linenos">  3</span><span class="c1"># Urwid example: a Terminal widget running a remote shell over SSH with Paramiko</span>
+<span class="linenos">  4</span><span class="c1">#</span>
+<span class="linenos">  5</span><span class="c1">#    This library is free software; you can redistribute it and/or</span>
+<span class="linenos">  6</span><span class="c1">#    modify it under the terms of the GNU Lesser General Public</span>
+<span class="linenos">  7</span><span class="c1">#    License as published by the Free Software Foundation; either</span>
+<span class="linenos">  8</span><span class="c1">#    version 2.1 of the License, or (at your option) any later version.</span>
+<span class="linenos">  9</span><span class="c1">#</span>
+<span class="linenos"> 10</span><span class="c1">#    This library is distributed in the hope that it will be useful,</span>
+<span class="linenos"> 11</span><span class="c1">#    but WITHOUT ANY WARRANTY; without even the implied warranty of</span>
+<span class="linenos"> 12</span><span class="c1">#    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU</span>
+<span class="linenos"> 13</span><span class="c1">#    Lesser General Public License for more details.</span>
+<span class="linenos"> 14</span><span class="c1">#</span>
+<span class="linenos"> 15</span><span class="c1">#    You should have received a copy of the GNU Lesser General Public</span>
+<span class="linenos"> 16</span><span class="c1">#    License along with this library; if not, write to the Free Software</span>
+<span class="linenos"> 17</span><span class="c1">#    Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA</span>
+<span class="linenos"> 18</span><span class="c1">#</span>
+<span class="linenos"> 19</span><span class="c1"># Urwid web site: https://urwid.org/</span>
+<span class="linenos"> 20</span><span class="c1">#</span>
+<span class="linenos"> 21</span><span class="c1"># /// script</span>
+<span class="linenos"> 22</span><span class="c1"># requires-python = "&gt;=3.11"</span>
+<span class="linenos"> 23</span><span class="c1"># dependencies = [</span>
+<span class="linenos"> 24</span><span class="c1">#     "paramiko&gt;=5.1.0",</span>
+<span class="linenos"> 25</span><span class="c1">#     "urwid&gt;=5.3.0",</span>
+<span class="linenos"> 26</span><span class="c1"># ]</span>
+<span class="linenos"> 27</span><span class="c1"># ///</span>
+<span class="linenos"> 28</span><span class="sd">"""Run a shell on a remote host over SSH in a Terminal widget, with Paramiko as the SSH client.</span>
+<span class="linenos"> 29</span>
+<span class="linenos"> 30</span><span class="sd">The script is a client only: it starts no SSH server, and needs a host that runs one.</span>
+<span class="linenos"> 31</span><span class="sd">It connects to ``[user@]host`` the way the ``ssh`` command would, on a worker thread while the application shows</span>
+<span class="linenos"> 32</span><span class="sd">"Connecting", and asks every question in a dialog:</span>
+<span class="linenos"> 33</span>
+<span class="linenos"> 34</span><span class="sd">- The host's entry in :file:`~/.ssh/config` supplies the host name, the port, the user and the identity files.</span>
+<span class="linenos"> 35</span><span class="sd">- The host key is checked against :file:`~/.ssh/known_hosts` and :file:`/etc/ssh/ssh_known_hosts`.</span>
+<span class="linenos"> 36</span><span class="sd">  An unknown key is shown with its fingerprint, and the connection goes on only after :guilabel:`Yes`.</span>
+<span class="linenos"> 37</span><span class="sd">  The accepted key is trusted for this run only, and is not written to :file:`~/.ssh/known_hosts`.</span>
+<span class="linenos"> 38</span><span class="sd">  A key that differs from the known one ends the connection.</span>
+<span class="linenos"> 39</span><span class="sd">- Authentication uses the methods the server offers, in the order ``ssh`` uses them:</span>
+<span class="linenos"> 40</span>
+<span class="linenos"> 41</span><span class="sd">  - the keys of the SSH agent, then the identity files of the configuration,</span>
+<span class="linenos"> 42</span><span class="sd">    or without them :file:`~/.ssh/id_rsa`, :file:`~/.ssh/id_ecdsa` and :file:`~/.ssh/id_ed25519`;</span>
+<span class="linenos"> 43</span><span class="sd">    an encrypted key asks for its passphrase;</span>
+<span class="linenos"> 44</span><span class="sd">  - keyboard-interactive, each prompt of the server in a dialog;</span>
+<span class="linenos"> 45</span><span class="sd">  - the password.</span>
+<span class="linenos"> 46</span>
+<span class="linenos"> 47</span><span class="sd">  The prompts and the password get three attempts each.</span>
+<span class="linenos"> 48</span><span class="sd">  A server that asks for a second step after a key gets it the same way.</span>
+<span class="linenos"> 49</span>
+<span class="linenos"> 50</span><span class="sd">The worker thread hands each question to the event loop with :meth:`urwid.MainLoop.call_from_thread`,</span>
+<span class="linenos"> 51</span><span class="sd">and waits for the answer.</span>
+<span class="linenos"> 52</span><span class="sd">The shell is started before the terminal is shown, so a server that refuses it gives an error dialog.</span>
+<span class="linenos"> 53</span><span class="sd">The remote pseudo-terminal follows the widget's size, in order with the input.</span>
+<span class="linenos"> 54</span><span class="sd">The end of the shell ends the application.</span>
+<span class="linenos"> 55</span><span class="sd">:kbd:`Q` ends it as well before the first question, and in the error dialog.</span>
+<span class="linenos"> 56</span>
+<span class="linenos"> 57</span><span class="sd">The script writes no files.</span>
+<span class="linenos"> 58</span><span class="sd">Like ``ssh``, it exits with the exit status of the remote shell, or with status 255 when the shell sent none,</span>
+<span class="linenos"> 59</span><span class="sd">for example when a signal ended it.</span>
+<span class="linenos"> 60</span><span class="sd">It exits with status 1 when the connection or the authentication fails, the host key is refused,</span>
+<span class="linenos"> 61</span><span class="sd">or the application ends before the shell starts, and with status 2 when an option is invalid.</span>
+<span class="linenos"> 62</span><span class="sd">"""</span>
+<span class="linenos"> 63</span>
+<span class="linenos"> 64</span><span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
+<span class="linenos"> 65</span>
+<span class="linenos"> 66</span><span class="kn">import</span><span class="w"> </span><span class="nn">argparse</span>
+<span class="linenos"> 67</span><span class="kn">import</span><span class="w"> </span><span class="nn">contextlib</span>
+<span class="linenos"> 68</span><span class="kn">import</span><span class="w"> </span><span class="nn">getpass</span>
+<span class="linenos"> 69</span><span class="kn">import</span><span class="w"> </span><span class="nn">itertools</span>
+<span class="linenos"> 70</span><span class="kn">import</span><span class="w"> </span><span class="nn">logging</span>
+<span class="linenos"> 71</span><span class="kn">import</span><span class="w"> </span><span class="nn">pathlib</span>
+<span class="linenos"> 72</span><span class="kn">import</span><span class="w"> </span><span class="nn">queue</span>
+<span class="linenos"> 73</span><span class="kn">import</span><span class="w"> </span><span class="nn">socket</span>
+<span class="linenos"> 74</span><span class="kn">import</span><span class="w"> </span><span class="nn">sys</span>
+<span class="linenos"> 75</span><span class="kn">import</span><span class="w"> </span><span class="nn">threading</span>
+<span class="linenos"> 76</span><span class="kn">import</span><span class="w"> </span><span class="nn">typing</span>
+<span class="linenos"> 77</span>
+<span class="linenos"> 78</span><span class="kn">import</span><span class="w"> </span><span class="nn">paramiko</span>
+<span class="linenos"> 79</span><span class="kn">import</span><span class="w"> </span><span class="nn">paramiko.auth_strategy</span>
+<span class="linenos"> 80</span>
+<span class="linenos"> 81</span><span class="kn">import</span><span class="w"> </span><span class="nn">urwid</span>
+<span class="linenos"> 82</span><span class="kn">import</span><span class="w"> </span><span class="nn">urwid.vterm</span>
+<span class="linenos"> 83</span>
+<span class="linenos"> 84</span><span class="k">if</span> <span class="n">typing</span><span class="o">.</span><span class="n">TYPE_CHECKING</span><span class="p">:</span>
+<span class="linenos"> 85</span>    <span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Generator</span><span class="p">,</span> <span class="n">Iterator</span><span class="p">,</span> <span class="n">Sequence</span>
+<span class="linenos"> 86</span>
+<span class="linenos"> 87</span><span class="n">LOG</span><span class="p">:</span> <span class="n">typing</span><span class="o">.</span><span class="n">Final</span> <span class="o">=</span> <span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="s2">"terminal_ssh"</span><span class="p">)</span>
+<span class="linenos"> 88</span>
+<span class="linenos"> 89</span><span class="n">TITLE</span><span class="p">:</span> <span class="n">typing</span><span class="o">.</span><span class="n">Final</span> <span class="o">=</span> <span class="s2">"SSH"</span>
+<span class="linenos"> 90</span><span class="c1"># the terminal type the remote programs see, and the one the widget emulates</span>
+<span class="linenos"> 91</span><span class="n">TERM_TYPE</span><span class="p">:</span> <span class="n">typing</span><span class="o">.</span><span class="n">Final</span> <span class="o">=</span> <span class="s2">"xterm-256color"</span>
+<span class="linenos"> 92</span><span class="c1"># the size the shell starts with; the terminal sends its own size right after it starts</span>
+<span class="linenos"> 93</span><span class="n">START_COLUMNS</span><span class="p">:</span> <span class="n">typing</span><span class="o">.</span><span class="n">Final</span> <span class="o">=</span> <span class="mi">80</span>
+<span class="linenos"> 94</span><span class="n">START_ROWS</span><span class="p">:</span> <span class="n">typing</span><span class="o">.</span><span class="n">Final</span> <span class="o">=</span> <span class="mi">24</span>
+<span class="linenos"> 95</span><span class="n">SSH_PORT</span><span class="p">:</span> <span class="n">typing</span><span class="o">.</span><span class="n">Final</span> <span class="o">=</span> <span class="mi">22</span>
+<span class="linenos"> 96</span><span class="n">MAX_PORT</span><span class="p">:</span> <span class="n">typing</span><span class="o">.</span><span class="n">Final</span> <span class="o">=</span> <span class="mi">65535</span>
+<span class="linenos"> 97</span><span class="c1"># the exit status when the remote shell reported none, as ssh uses it</span>
+<span class="linenos"> 98</span><span class="n">NO_STATUS</span><span class="p">:</span> <span class="n">typing</span><span class="o">.</span><span class="n">Final</span> <span class="o">=</span> <span class="mi">255</span>
+<span class="linenos"> 99</span><span class="c1"># the exit status when no shell ran</span>
+<span class="linenos">100</span><span class="n">FAILED</span><span class="p">:</span> <span class="n">typing</span><span class="o">.</span><span class="n">Final</span> <span class="o">=</span> <span class="mi">1</span>
+<span class="linenos">101</span><span class="c1"># how long the connection may take to answer, in seconds</span>
+<span class="linenos">102</span><span class="n">CONNECT_TIMEOUT</span><span class="p">:</span> <span class="n">typing</span><span class="o">.</span><span class="n">Final</span> <span class="o">=</span> <span class="mf">15.0</span>
+<span class="linenos">103</span><span class="c1"># how long one step of the authentication may take, a dialog included; the server's own limit usually comes first</span>
+<span class="linenos">104</span><span class="n">AUTH_TIMEOUT</span><span class="p">:</span> <span class="n">typing</span><span class="o">.</span><span class="n">Final</span> <span class="o">=</span> <span class="mf">300.0</span>
+<span class="linenos">105</span><span class="c1"># how many answers to the prompts, or passwords, are tried before the connection fails, as ssh does</span>
+<span class="linenos">106</span><span class="n">ATTEMPTS</span><span class="p">:</span> <span class="n">typing</span><span class="o">.</span><span class="n">Final</span> <span class="o">=</span> <span class="mi">3</span>
+<span class="linenos">107</span><span class="c1"># the most bytes taken from the channel at once</span>
+<span class="linenos">108</span><span class="n">CHUNK</span><span class="p">:</span> <span class="n">typing</span><span class="o">.</span><span class="n">Final</span> <span class="o">=</span> <span class="mi">4096</span>
+<span class="linenos">109</span><span class="c1"># the width of the dialogs, in percent of the window</span>
+<span class="linenos">110</span><span class="n">DIALOG_WIDTH</span><span class="p">:</span> <span class="n">typing</span><span class="o">.</span><span class="n">Final</span> <span class="o">=</span> <span class="mi">70</span>
+<span class="linenos">111</span><span class="n">BUTTON_WIDTH</span><span class="p">:</span> <span class="n">typing</span><span class="o">.</span><span class="n">Final</span> <span class="o">=</span> <span class="mi">10</span>
+<span class="linenos">112</span><span class="n">USER_CONFIG</span><span class="p">:</span> <span class="n">typing</span><span class="o">.</span><span class="n">Final</span> <span class="o">=</span> <span class="n">pathlib</span><span class="o">.</span><span class="n">Path</span><span class="p">(</span><span class="s2">"~/.ssh/config"</span><span class="p">)</span>
+<span class="linenos">113</span><span class="n">KNOWN_HOSTS</span><span class="p">:</span> <span class="n">typing</span><span class="o">.</span><span class="n">Final</span> <span class="o">=</span> <span class="p">(</span><span class="n">pathlib</span><span class="o">.</span><span class="n">Path</span><span class="p">(</span><span class="s2">"~/.ssh/known_hosts"</span><span class="p">),</span> <span class="n">pathlib</span><span class="o">.</span><span class="n">Path</span><span class="p">(</span><span class="s2">"/etc/ssh/ssh_known_hosts"</span><span class="p">))</span>
+<span class="linenos">114</span><span class="c1"># the keys ssh tries when the configuration names none, in its order, limited to the types Paramiko reads</span>
+<span class="linenos">115</span><span class="n">DEFAULT_KEYS</span><span class="p">:</span> <span class="n">typing</span><span class="o">.</span><span class="n">Final</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">pathlib</span><span class="o">.</span><span class="n">Path</span><span class="p">(</span><span class="s2">"~/.ssh"</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"id_rsa"</span><span class="p">,</span> <span class="s2">"id_ecdsa"</span><span class="p">,</span> <span class="s2">"id_ed25519"</span><span class="p">))</span>
+<span class="linenos">116</span>
+<span class="linenos">117</span><span class="c1"># a dialog builder: takes the function that answers the question, and returns the dialog</span>
+<span class="linenos">118</span><span class="n">DialogBuilder</span><span class="p">:</span> <span class="n">typing</span><span class="o">.</span><span class="n">TypeAlias</span> <span class="o">=</span> <span class="s2">"Callable[[Callable[[str | None], None]], urwid.Widget]"</span>
+<span class="linenos">119</span>
+<span class="linenos">120</span>
+<span class="linenos">121</span><span class="k">class</span><span class="w"> </span><span class="nc">HostKeyRefusedError</span><span class="p">(</span><span class="n">paramiko</span><span class="o">.</span><span class="n">SSHException</span><span class="p">):</span>
+<span class="linenos">122</span><span class="w">    </span><span class="sd">"""The user did not accept an unknown host key."""</span>
+<span class="linenos">123</span>
+<span class="linenos">124</span>
+<span class="linenos">125</span><span class="k">class</span><span class="w"> </span><span class="nc">SubmitEdit</span><span class="p">(</span><span class="n">urwid</span><span class="o">.</span><span class="n">Edit</span><span class="p">):</span>
+<span class="linenos">126</span><span class="w">    </span><span class="sd">"""An edit field that hands its text on when :kbd:`Enter` is pressed."""</span>
+<span class="linenos">127</span>
+<span class="linenos">128</span>    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">caption</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">masked</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span> <span class="n">on_submit</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">],</span> <span class="kc">None</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="linenos">129</span><span class="w">        </span><span class="sd">"""Show *caption* before the field, hide the text when *masked*, and call *on_submit* on :kbd:`Enter`."""</span>
+<span class="linenos">130</span>        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">caption</span><span class="p">,</span> <span class="n">mask</span><span class="o">=</span><span class="s2">"*"</span> <span class="k">if</span> <span class="n">masked</span> <span class="k">else</span> <span class="kc">None</span><span class="p">)</span>
+<span class="linenos">131</span>        <span class="bp">self</span><span class="o">.</span><span class="n">on_submit</span> <span class="o">=</span> <span class="n">on_submit</span>
+<span class="linenos">132</span>
+<span class="linenos">133</span>    <span class="k">def</span><span class="w"> </span><span class="nf">keypress</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">size</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">],</span> <span class="n">key</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>  <span class="c1"># type: ignore[override]</span>
+<span class="linenos">134</span><span class="w">        </span><span class="sd">"""Submit the text on :kbd:`Enter`, and edit it on any other key."""</span>
+<span class="linenos">135</span>        <span class="k">if</span> <span class="n">key</span> <span class="o">==</span> <span class="s2">"enter"</span><span class="p">:</span>
+<span class="linenos">136</span>            <span class="bp">self</span><span class="o">.</span><span class="n">on_submit</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">edit_text</span><span class="p">)</span>
+<span class="linenos">137</span>            <span class="k">return</span> <span class="kc">None</span>
+<span class="linenos">138</span>        <span class="k">return</span> <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">keypress</span><span class="p">(</span><span class="n">size</span><span class="p">,</span> <span class="n">key</span><span class="p">)</span>
+<span class="linenos">139</span>
+<span class="linenos">140</span>
+<span class="linenos">141</span><span class="k">def</span><span class="w"> </span><span class="nf">buttons</span><span class="p">(</span><span class="o">*</span><span class="n">labels</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">urwid</span><span class="o">.</span><span class="n">Button</span><span class="p">],</span> <span class="kc">None</span><span class="p">]],</span> <span class="n">focus</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">urwid</span><span class="o">.</span><span class="n">GridFlow</span><span class="p">:</span>
+<span class="linenos">142</span><span class="w">    </span><span class="sd">"""Return a centred row of buttons, each a label and the function its press calls."""</span>
+<span class="linenos">143</span>    <span class="k">return</span> <span class="n">urwid</span><span class="o">.</span><span class="n">GridFlow</span><span class="p">(</span>
+<span class="linenos">144</span>        <span class="nb">list</span><span class="p">(</span><span class="n">itertools</span><span class="o">.</span><span class="n">starmap</span><span class="p">(</span><span class="n">urwid</span><span class="o">.</span><span class="n">Button</span><span class="p">,</span> <span class="n">labels</span><span class="p">)),</span>
+<span class="linenos">145</span>        <span class="n">BUTTON_WIDTH</span><span class="p">,</span>
+<span class="linenos">146</span>        <span class="mi">2</span><span class="p">,</span>
+<span class="linenos">147</span>        <span class="mi">0</span><span class="p">,</span>
+<span class="linenos">148</span>        <span class="n">urwid</span><span class="o">.</span><span class="n">CENTER</span><span class="p">,</span>
+<span class="linenos">149</span>        <span class="n">focus</span><span class="o">=</span><span class="n">focus</span><span class="p">,</span>
+<span class="linenos">150</span>    <span class="p">)</span>
+<span class="linenos">151</span>
+<span class="linenos">152</span>
+<span class="linenos">153</span><span class="k">def</span><span class="w"> </span><span class="nf">host_key_dialog</span><span class="p">(</span><span class="n">hostname</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">key</span><span class="p">:</span> <span class="n">paramiko</span><span class="o">.</span><span class="n">PKey</span><span class="p">,</span> <span class="n">answer</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">],</span> <span class="kc">None</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">urwid</span><span class="o">.</span><span class="n">Widget</span><span class="p">:</span>
+<span class="linenos">154</span><span class="w">    </span><span class="sd">"""Return the dialog asking whether to trust *key* of *hostname*.</span>
+<span class="linenos">155</span>
+<span class="linenos">156</span><span class="sd">    :guilabel:`No` has the focus.</span>
+<span class="linenos">157</span><span class="sd">    """</span>
+<span class="linenos">158</span>    <span class="k">return</span> <span class="n">urwid</span><span class="o">.</span><span class="n">Pile</span><span class="p">(</span>
+<span class="linenos">159</span>        <span class="p">[</span>
+<span class="linenos">160</span>            <span class="n">urwid</span><span class="o">.</span><span class="n">Text</span><span class="p">(</span>
+<span class="linenos">161</span>                <span class="sa">f</span><span class="s2">"The authenticity of host </span><span class="si">{</span><span class="n">hostname</span><span class="si">!r}</span><span class="s2"> can't be established.</span><span class="se">\n</span><span class="s2">"</span>
+<span class="linenos">162</span>                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">key</span><span class="o">.</span><span class="n">get_name</span><span class="p">()</span><span class="si">}</span><span class="s2"> key fingerprint is </span><span class="si">{</span><span class="n">key</span><span class="o">.</span><span class="n">fingerprint</span><span class="si">}</span><span class="s2">.</span><span class="se">\n\n</span><span class="s2">"</span>
+<span class="linenos">163</span>                <span class="s2">"Are you sure you want to continue connecting?"</span>
+<span class="linenos">164</span>            <span class="p">),</span>
+<span class="linenos">165</span>            <span class="n">urwid</span><span class="o">.</span><span class="n">Divider</span><span class="p">(),</span>
+<span class="linenos">166</span>            <span class="n">buttons</span><span class="p">((</span><span class="s2">"Yes"</span><span class="p">,</span> <span class="k">lambda</span> <span class="n">_button</span><span class="p">:</span> <span class="n">answer</span><span class="p">(</span><span class="s2">"yes"</span><span class="p">)),</span> <span class="p">(</span><span class="s2">"No"</span><span class="p">,</span> <span class="k">lambda</span> <span class="n">_button</span><span class="p">:</span> <span class="n">answer</span><span class="p">(</span><span class="kc">None</span><span class="p">)),</span> <span class="n">focus</span><span class="o">=</span><span class="mi">1</span><span class="p">),</span>
+<span class="linenos">167</span>        <span class="p">]</span>
+<span class="linenos">168</span>    <span class="p">)</span>
+<span class="linenos">169</span>
+<span class="linenos">170</span>
+<span class="linenos">171</span><span class="k">def</span><span class="w"> </span><span class="nf">text_dialog</span><span class="p">(</span><span class="n">prompt</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">answer</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">],</span> <span class="kc">None</span><span class="p">],</span> <span class="o">*</span><span class="p">,</span> <span class="n">masked</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span> <span class="n">note</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">urwid</span><span class="o">.</span><span class="n">Widget</span><span class="p">:</span>
+<span class="linenos">172</span><span class="w">    </span><span class="sd">"""Return the dialog asking for a text, with *note* above the field and *prompt* before it."""</span>
+<span class="linenos">173</span>    <span class="n">field</span> <span class="o">=</span> <span class="n">SubmitEdit</span><span class="p">(</span><span class="n">prompt</span><span class="p">,</span> <span class="n">masked</span><span class="o">=</span><span class="n">masked</span><span class="p">,</span> <span class="n">on_submit</span><span class="o">=</span><span class="n">answer</span><span class="p">)</span>
+<span class="linenos">174</span>    <span class="k">return</span> <span class="n">urwid</span><span class="o">.</span><span class="n">Pile</span><span class="p">(</span>
+<span class="linenos">175</span>        <span class="p">[</span>
+<span class="linenos">176</span>            <span class="o">*</span><span class="p">([</span><span class="n">urwid</span><span class="o">.</span><span class="n">Text</span><span class="p">(</span><span class="n">note</span><span class="p">),</span> <span class="n">urwid</span><span class="o">.</span><span class="n">Divider</span><span class="p">()]</span> <span class="k">if</span> <span class="n">note</span> <span class="k">else</span> <span class="p">[]),</span>
+<span class="linenos">177</span>            <span class="n">field</span><span class="p">,</span>
+<span class="linenos">178</span>            <span class="n">urwid</span><span class="o">.</span><span class="n">Divider</span><span class="p">(),</span>
+<span class="linenos">179</span>            <span class="n">buttons</span><span class="p">((</span><span class="s2">"OK"</span><span class="p">,</span> <span class="k">lambda</span> <span class="n">_button</span><span class="p">:</span> <span class="n">answer</span><span class="p">(</span><span class="n">field</span><span class="o">.</span><span class="n">edit_text</span><span class="p">)),</span> <span class="p">(</span><span class="s2">"Cancel"</span><span class="p">,</span> <span class="k">lambda</span> <span class="n">_button</span><span class="p">:</span> <span class="n">answer</span><span class="p">(</span><span class="kc">None</span><span class="p">))),</span>
+<span class="linenos">180</span>        <span class="p">]</span>
+<span class="linenos">181</span>    <span class="p">)</span>
+<span class="linenos">182</span>
+<span class="linenos">183</span>
+<span class="linenos">184</span><span class="k">class</span><span class="w"> </span><span class="nc">Session</span><span class="p">:</span>
+<span class="linenos">185</span><span class="w">    </span><span class="sd">"""The application: the "Connecting" screen, the dialogs, and the terminal once the shell runs.</span>
+<span class="linenos">186</span>
+<span class="linenos">187</span><span class="sd">    The worker thread calls :meth:`connect`; it and Paramiko's own thread call :meth:`ask` and :meth:`ask_text`.</span>
+<span class="linenos">188</span><span class="sd">    Every other method runs on the event loop thread.</span>
+<span class="linenos">189</span><span class="sd">    """</span>
+<span class="linenos">190</span>
+<span class="linenos">191</span>    <span class="vm">__slots__</span> <span class="o">=</span> <span class="p">(</span>
+<span class="linenos">192</span>        <span class="s2">"__weakref__"</span><span class="p">,</span>
+<span class="linenos">193</span>        <span class="s2">"_answers"</span><span class="p">,</span>
+<span class="linenos">194</span>        <span class="s2">"_cancelled"</span><span class="p">,</span>
+<span class="linenos">195</span>        <span class="s2">"_lock"</span><span class="p">,</span>
+<span class="linenos">196</span>        <span class="s2">"base"</span><span class="p">,</span>
+<span class="linenos">197</span>        <span class="s2">"body"</span><span class="p">,</span>
+<span class="linenos">198</span>        <span class="s2">"client"</span><span class="p">,</span>
+<span class="linenos">199</span>        <span class="s2">"destination"</span><span class="p">,</span>
+<span class="linenos">200</span>        <span class="s2">"loop"</span><span class="p">,</span>
+<span class="linenos">201</span>        <span class="s2">"quit_on_q"</span><span class="p">,</span>
+<span class="linenos">202</span>        <span class="s2">"status"</span><span class="p">,</span>
+<span class="linenos">203</span>        <span class="s2">"term"</span><span class="p">,</span>
+<span class="linenos">204</span>    <span class="p">)</span>
+<span class="linenos">205</span>
+<span class="linenos">206</span>    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">destination</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="linenos">207</span><span class="w">        </span><span class="sd">"""Show "Connecting" to *destination* until the shell starts."""</span>
+<span class="linenos">208</span>        <span class="bp">self</span><span class="o">.</span><span class="n">destination</span> <span class="o">=</span> <span class="n">destination</span>
+<span class="linenos">209</span>        <span class="bp">self</span><span class="o">.</span><span class="n">base</span><span class="p">:</span> <span class="n">urwid</span><span class="o">.</span><span class="n">Widget</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">Filler</span><span class="p">(</span><span class="n">urwid</span><span class="o">.</span><span class="n">Text</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Connecting to </span><span class="si">{</span><span class="n">destination</span><span class="si">}</span><span class="s2">..."</span><span class="p">,</span> <span class="n">align</span><span class="o">=</span><span class="n">urwid</span><span class="o">.</span><span class="n">CENTER</span><span class="p">))</span>
+<span class="linenos">210</span>        <span class="bp">self</span><span class="o">.</span><span class="n">body</span><span class="p">:</span> <span class="n">urwid</span><span class="o">.</span><span class="n">WidgetPlaceholder</span><span class="p">[</span><span class="n">urwid</span><span class="o">.</span><span class="n">Widget</span><span class="p">]</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">WidgetPlaceholder</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">base</span><span class="p">)</span>
+<span class="linenos">211</span>        <span class="bp">self</span><span class="o">.</span><span class="n">loop</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">MainLoop</span><span class="p">(</span><span class="n">urwid</span><span class="o">.</span><span class="n">LineBox</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">body</span><span class="p">,</span> <span class="n">title</span><span class="o">=</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">TITLE</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">destination</span><span class="si">}</span><span class="s2">"</span><span class="p">),</span> <span class="n">unhandled_input</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">quit</span><span class="p">)</span>
+<span class="linenos">212</span>        <span class="c1"># the process exit status, set when the application ends</span>
+<span class="linenos">213</span>        <span class="bp">self</span><span class="o">.</span><span class="n">status</span> <span class="o">=</span> <span class="n">FAILED</span>
+<span class="linenos">214</span>        <span class="bp">self</span><span class="o">.</span><span class="n">term</span><span class="p">:</span> <span class="n">urwid</span><span class="o">.</span><span class="n">Terminal</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+<span class="linenos">215</span>        <span class="c1"># set by the worker thread once the shell runs, and closed by main() after the loop</span>
+<span class="linenos">216</span>        <span class="bp">self</span><span class="o">.</span><span class="n">client</span><span class="p">:</span> <span class="n">paramiko</span><span class="o">.</span><span class="n">SSHClient</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+<span class="linenos">217</span>        <span class="c1"># Q ends the application only where it cannot be a typed-ahead character of an answer</span>
+<span class="linenos">218</span>        <span class="bp">self</span><span class="o">.</span><span class="n">quit_on_q</span> <span class="o">=</span> <span class="kc">True</span>
+<span class="linenos">219</span>        <span class="c1"># the answer to the open question; None for no answer or cancelled</span>
+<span class="linenos">220</span>        <span class="bp">self</span><span class="o">.</span><span class="n">_answers</span><span class="p">:</span> <span class="n">queue</span><span class="o">.</span><span class="n">SimpleQueue</span><span class="p">[</span><span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]</span> <span class="o">=</span> <span class="n">queue</span><span class="o">.</span><span class="n">SimpleQueue</span><span class="p">()</span>
+<span class="linenos">221</span>        <span class="bp">self</span><span class="o">.</span><span class="n">_cancelled</span> <span class="o">=</span> <span class="kc">False</span>
+<span class="linenos">222</span>        <span class="bp">self</span><span class="o">.</span><span class="n">_lock</span> <span class="o">=</span> <span class="n">threading</span><span class="o">.</span><span class="n">Lock</span><span class="p">()</span>
+<span class="linenos">223</span>
+<span class="linenos">224</span>    <span class="k">def</span><span class="w"> </span><span class="nf">connect</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">port</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="linenos">225</span><span class="w">        </span><span class="sd">"""Connect, authenticate and start the shell, asking the user through dialogs.</span>
+<span class="linenos">226</span>
+<span class="linenos">227</span><span class="sd">        The terminal, or the error dialog, is shown afterwards.</span>
+<span class="linenos">228</span><span class="sd">        """</span>
+<span class="linenos">229</span>        <span class="n">client</span><span class="p">:</span> <span class="n">paramiko</span><span class="o">.</span><span class="n">SSHClient</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+<span class="linenos">230</span>        <span class="k">try</span><span class="p">:</span>
+<span class="linenos">231</span>            <span class="n">client</span> <span class="o">=</span> <span class="n">open_client</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">destination</span><span class="p">,</span> <span class="n">port</span><span class="o">=</span><span class="n">port</span><span class="p">,</span> <span class="n">session</span><span class="o">=</span><span class="bp">self</span><span class="p">)</span>
+<span class="linenos">232</span>            <span class="n">channel</span> <span class="o">=</span> <span class="n">open_shell</span><span class="p">(</span><span class="n">client</span><span class="p">)</span>
+<span class="linenos">233</span>        <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>  <span class="c1"># noqa: BLE001  # shown to the user: Paramiko also raises bare Exception subclasses</span>
+<span class="linenos">234</span>            <span class="k">if</span> <span class="n">client</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+<span class="linenos">235</span>                <span class="n">client</span><span class="o">.</span><span class="n">close</span><span class="p">()</span>
+<span class="linenos">236</span>            <span class="bp">self</span><span class="o">.</span><span class="n">post</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">show_error</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"Cannot connect to </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">destination</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">exc</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+<span class="linenos">237</span>            <span class="k">return</span>
+<span class="linenos">238</span>        <span class="k">with</span> <span class="bp">self</span><span class="o">.</span><span class="n">_lock</span><span class="p">:</span>
+<span class="linenos">239</span>            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_cancelled</span><span class="p">:</span>
+<span class="linenos">240</span>                <span class="n">client</span><span class="o">.</span><span class="n">close</span><span class="p">()</span>
+<span class="linenos">241</span>                <span class="k">return</span>
+<span class="linenos">242</span>            <span class="bp">self</span><span class="o">.</span><span class="n">client</span> <span class="o">=</span> <span class="n">client</span>
+<span class="linenos">243</span>        <span class="bp">self</span><span class="o">.</span><span class="n">post</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">show_terminal</span><span class="p">,</span> <span class="n">channel</span><span class="p">)</span>
+<span class="linenos">244</span>
+<span class="linenos">245</span>    <span class="k">def</span><span class="w"> </span><span class="nf">post</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">callback</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="nb">object</span><span class="p">],</span> <span class="o">*</span><span class="n">args</span><span class="p">:</span> <span class="nb">object</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="linenos">246</span><span class="w">        </span><span class="sd">"""Run *callback* on the loop thread; nothing happens when the application has ended."""</span>
+<span class="linenos">247</span>        <span class="k">with</span> <span class="n">contextlib</span><span class="o">.</span><span class="n">suppress</span><span class="p">(</span><span class="ne">RuntimeError</span><span class="p">):</span>
+<span class="linenos">248</span>            <span class="bp">self</span><span class="o">.</span><span class="n">loop</span><span class="o">.</span><span class="n">call_from_thread</span><span class="p">(</span><span class="n">callback</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">)</span>
+<span class="linenos">249</span>
+<span class="linenos">250</span>    <span class="k">def</span><span class="w"> </span><span class="nf">ask</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">build</span><span class="p">:</span> <span class="n">DialogBuilder</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="linenos">251</span><span class="w">        </span><span class="sd">"""Show the dialog *build* makes, and return its answer.</span>
+<span class="linenos">252</span>
+<span class="linenos">253</span><span class="sd">        :returns: the answer, or ``None`` when the user gave none or the application has ended.</span>
+<span class="linenos">254</span><span class="sd">        """</span>
+<span class="linenos">255</span>        <span class="k">with</span> <span class="bp">self</span><span class="o">.</span><span class="n">_lock</span><span class="p">:</span>
+<span class="linenos">256</span>            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_cancelled</span><span class="p">:</span>
+<span class="linenos">257</span>                <span class="k">return</span> <span class="kc">None</span>
+<span class="linenos">258</span>        <span class="k">try</span><span class="p">:</span>
+<span class="linenos">259</span>            <span class="bp">self</span><span class="o">.</span><span class="n">loop</span><span class="o">.</span><span class="n">call_from_thread</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">open_dialog</span><span class="p">,</span> <span class="n">build</span><span class="p">)</span>
+<span class="linenos">260</span>        <span class="k">except</span> <span class="ne">RuntimeError</span><span class="p">:</span>
+<span class="linenos">261</span>            <span class="k">return</span> <span class="kc">None</span>
+<span class="linenos">262</span>        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_answers</span><span class="o">.</span><span class="n">get</span><span class="p">()</span>
+<span class="linenos">263</span>
+<span class="linenos">264</span>    <span class="k">def</span><span class="w"> </span><span class="nf">ask_text</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">prompt</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">masked</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span> <span class="n">note</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="linenos">265</span><span class="w">        </span><span class="sd">"""Ask for a text with *prompt*.</span>
+<span class="linenos">266</span>
+<span class="linenos">267</span><span class="sd">        :returns: the text, or ``None`` when the user cancelled or the application has ended.</span>
+<span class="linenos">268</span><span class="sd">        """</span>
+<span class="linenos">269</span>        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">ask</span><span class="p">(</span><span class="k">lambda</span> <span class="n">answer</span><span class="p">:</span> <span class="n">text_dialog</span><span class="p">(</span><span class="n">prompt</span><span class="p">,</span> <span class="n">answer</span><span class="p">,</span> <span class="n">masked</span><span class="o">=</span><span class="n">masked</span><span class="p">,</span> <span class="n">note</span><span class="o">=</span><span class="n">note</span><span class="p">))</span>
+<span class="linenos">270</span>
+<span class="linenos">271</span>    <span class="k">def</span><span class="w"> </span><span class="nf">cancel</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="linenos">272</span><span class="w">        </span><span class="sd">"""Answer an open question with ``None`` and refuse the next ones, once the application has ended."""</span>
+<span class="linenos">273</span>        <span class="k">with</span> <span class="bp">self</span><span class="o">.</span><span class="n">_lock</span><span class="p">:</span>
+<span class="linenos">274</span>            <span class="bp">self</span><span class="o">.</span><span class="n">_cancelled</span> <span class="o">=</span> <span class="kc">True</span>
+<span class="linenos">275</span>        <span class="bp">self</span><span class="o">.</span><span class="n">_answers</span><span class="o">.</span><span class="n">put</span><span class="p">(</span><span class="kc">None</span><span class="p">)</span>
+<span class="linenos">276</span>
+<span class="linenos">277</span>    <span class="k">def</span><span class="w"> </span><span class="nf">open_dialog</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">build</span><span class="p">:</span> <span class="n">DialogBuilder</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="linenos">278</span><span class="w">        </span><span class="sd">"""Show the dialog *build* makes over the current screen."""</span>
+<span class="linenos">279</span>        <span class="bp">self</span><span class="o">.</span><span class="n">quit_on_q</span> <span class="o">=</span> <span class="kc">False</span>
+<span class="linenos">280</span>        <span class="bp">self</span><span class="o">.</span><span class="n">body</span><span class="o">.</span><span class="n">original_widget</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">Overlay</span><span class="p">(</span>
+<span class="linenos">281</span>            <span class="n">urwid</span><span class="o">.</span><span class="n">LineBox</span><span class="p">(</span><span class="n">build</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">answer</span><span class="p">)),</span>
+<span class="linenos">282</span>            <span class="bp">self</span><span class="o">.</span><span class="n">base</span><span class="p">,</span>
+<span class="linenos">283</span>            <span class="n">align</span><span class="o">=</span><span class="n">urwid</span><span class="o">.</span><span class="n">CENTER</span><span class="p">,</span>
+<span class="linenos">284</span>            <span class="n">width</span><span class="o">=</span><span class="p">(</span><span class="n">urwid</span><span class="o">.</span><span class="n">RELATIVE</span><span class="p">,</span> <span class="n">DIALOG_WIDTH</span><span class="p">),</span>
+<span class="linenos">285</span>            <span class="n">valign</span><span class="o">=</span><span class="n">urwid</span><span class="o">.</span><span class="n">MIDDLE</span><span class="p">,</span>
+<span class="linenos">286</span>            <span class="n">height</span><span class="o">=</span><span class="n">urwid</span><span class="o">.</span><span class="n">PACK</span><span class="p">,</span>
+<span class="linenos">287</span>        <span class="p">)</span>
+<span class="linenos">288</span>
+<span class="linenos">289</span>    <span class="k">def</span><span class="w"> </span><span class="nf">answer</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">value</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="linenos">290</span><span class="w">        </span><span class="sd">"""Close the dialog and hand *value* to the waiting thread."""</span>
+<span class="linenos">291</span>        <span class="bp">self</span><span class="o">.</span><span class="n">body</span><span class="o">.</span><span class="n">original_widget</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">base</span>
+<span class="linenos">292</span>        <span class="bp">self</span><span class="o">.</span><span class="n">_answers</span><span class="o">.</span><span class="n">put</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
+<span class="linenos">293</span>
+<span class="linenos">294</span>    <span class="k">def</span><span class="w"> </span><span class="nf">show_error</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">message</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="linenos">295</span><span class="w">        </span><span class="sd">"""Show *message* in a dialog.</span>
+<span class="linenos">296</span>
+<span class="linenos">297</span><span class="sd">        :guilabel:`OK` ends the application.</span>
+<span class="linenos">298</span><span class="sd">        """</span>
+<span class="linenos">299</span>
+<span class="linenos">300</span>        <span class="k">def</span><span class="w"> </span><span class="nf">end</span><span class="p">(</span><span class="n">_button</span><span class="p">:</span> <span class="n">urwid</span><span class="o">.</span><span class="n">Button</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">typing</span><span class="o">.</span><span class="n">NoReturn</span><span class="p">:</span>
+<span class="linenos">301</span>            <span class="k">raise</span> <span class="n">urwid</span><span class="o">.</span><span class="n">ExitMainLoop</span>
+<span class="linenos">302</span>
+<span class="linenos">303</span>        <span class="bp">self</span><span class="o">.</span><span class="n">open_dialog</span><span class="p">(</span><span class="k">lambda</span> <span class="n">_answer</span><span class="p">:</span> <span class="n">urwid</span><span class="o">.</span><span class="n">Pile</span><span class="p">([</span><span class="n">urwid</span><span class="o">.</span><span class="n">Text</span><span class="p">(</span><span class="n">message</span><span class="p">),</span> <span class="n">urwid</span><span class="o">.</span><span class="n">Divider</span><span class="p">(),</span> <span class="n">buttons</span><span class="p">((</span><span class="s2">"OK"</span><span class="p">,</span> <span class="n">end</span><span class="p">))]))</span>
+<span class="linenos">304</span>        <span class="bp">self</span><span class="o">.</span><span class="n">quit_on_q</span> <span class="o">=</span> <span class="kc">True</span>
+<span class="linenos">305</span>
+<span class="linenos">306</span>    <span class="k">def</span><span class="w"> </span><span class="nf">show_terminal</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">channel</span><span class="p">:</span> <span class="n">paramiko</span><span class="o">.</span><span class="n">Channel</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="linenos">307</span><span class="w">        </span><span class="sd">"""Replace the "Connecting" screen with a terminal showing the shell on *channel*."""</span>
+<span class="linenos">308</span>        <span class="n">term</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">Terminal</span><span class="p">(</span><span class="n">transport</span><span class="o">=</span><span class="n">SshTransport</span><span class="p">(</span><span class="n">channel</span><span class="p">),</span> <span class="n">main_loop</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">loop</span><span class="p">,</span> <span class="n">term</span><span class="o">=</span><span class="n">TERM_TYPE</span><span class="p">)</span>
+<span class="linenos">309</span>        <span class="n">urwid</span><span class="o">.</span><span class="n">connect_signal</span><span class="p">(</span><span class="n">term</span><span class="p">,</span> <span class="s2">"title"</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">show_title</span><span class="p">)</span>
+<span class="linenos">310</span>        <span class="n">urwid</span><span class="o">.</span><span class="n">connect_signal</span><span class="p">(</span><span class="n">term</span><span class="p">,</span> <span class="s2">"closed"</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">end</span><span class="p">)</span>
+<span class="linenos">311</span>        <span class="bp">self</span><span class="o">.</span><span class="n">quit_on_q</span> <span class="o">=</span> <span class="kc">False</span>
+<span class="linenos">312</span>        <span class="bp">self</span><span class="o">.</span><span class="n">term</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">base</span> <span class="o">=</span> <span class="n">term</span>
+<span class="linenos">313</span>        <span class="bp">self</span><span class="o">.</span><span class="n">body</span><span class="o">.</span><span class="n">original_widget</span> <span class="o">=</span> <span class="n">term</span>
+<span class="linenos">314</span>
+<span class="linenos">315</span>    <span class="k">def</span><span class="w"> </span><span class="nf">show_title</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">_widget</span><span class="p">:</span> <span class="n">urwid</span><span class="o">.</span><span class="n">Terminal</span><span class="p">,</span> <span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="linenos">316</span><span class="w">        </span><span class="sd">"""Show the title the remote shell set on the frame."""</span>
+<span class="linenos">317</span>        <span class="n">frame</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">loop</span><span class="o">.</span><span class="n">widget</span>
+<span class="linenos">318</span>        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">frame</span><span class="p">,</span> <span class="n">urwid</span><span class="o">.</span><span class="n">LineBox</span><span class="p">):</span>
+<span class="linenos">319</span>            <span class="n">frame</span><span class="o">.</span><span class="n">set_title</span><span class="p">(</span><span class="n">text</span><span class="p">)</span>
+<span class="linenos">320</span>
+<span class="linenos">321</span>    <span class="k">def</span><span class="w"> </span><span class="nf">end</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">term</span><span class="p">:</span> <span class="n">urwid</span><span class="o">.</span><span class="n">Terminal</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">typing</span><span class="o">.</span><span class="n">NoReturn</span><span class="p">:</span>
+<span class="linenos">322</span><span class="w">        </span><span class="sd">"""End the application with the exit status of the shell in *term*."""</span>
+<span class="linenos">323</span>        <span class="bp">self</span><span class="o">.</span><span class="n">status</span> <span class="o">=</span> <span class="n">NO_STATUS</span> <span class="k">if</span> <span class="n">term</span><span class="o">.</span><span class="n">exit_status</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">term</span><span class="o">.</span><span class="n">exit_status</span>
+<span class="linenos">324</span>        <span class="k">raise</span> <span class="n">urwid</span><span class="o">.</span><span class="n">ExitMainLoop</span>
+<span class="linenos">325</span>
+<span class="linenos">326</span>    <span class="k">def</span><span class="w"> </span><span class="nf">quit</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">key</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="linenos">327</span><span class="w">        </span><span class="sd">"""End the application on :kbd:`Q` that no widget took, before the first question and in the error dialog."""</span>
+<span class="linenos">328</span>        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">quit_on_q</span> <span class="ow">and</span> <span class="n">key</span> <span class="ow">in</span> <span class="p">{</span><span class="s2">"q"</span><span class="p">,</span> <span class="s2">"Q"</span><span class="p">}:</span>
+<span class="linenos">329</span>            <span class="k">raise</span> <span class="n">urwid</span><span class="o">.</span><span class="n">ExitMainLoop</span>
+<span class="linenos">330</span>
+<span class="linenos">331</span>
+<span class="linenos">332</span><span class="k">class</span><span class="w"> </span><span class="nc">DialogPolicy</span><span class="p">(</span><span class="n">paramiko</span><span class="o">.</span><span class="n">MissingHostKeyPolicy</span><span class="p">):</span>
+<span class="linenos">333</span><span class="w">    </span><span class="sd">"""Ask the user in a dialog whether to trust a host key that no known hosts file lists."""</span>
+<span class="linenos">334</span>
+<span class="linenos">335</span>    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">session</span><span class="p">:</span> <span class="n">Session</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="linenos">336</span><span class="w">        </span><span class="sd">"""Ask through *session*."""</span>
+<span class="linenos">337</span>        <span class="bp">self</span><span class="o">.</span><span class="n">session</span> <span class="o">=</span> <span class="n">session</span>
+<span class="linenos">338</span>
+<span class="linenos">339</span>    <span class="k">def</span><span class="w"> </span><span class="nf">missing_host_key</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">client</span><span class="p">:</span> <span class="n">paramiko</span><span class="o">.</span><span class="n">SSHClient</span><span class="p">,</span> <span class="n">hostname</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">key</span><span class="p">:</span> <span class="n">paramiko</span><span class="o">.</span><span class="n">PKey</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="linenos">340</span><span class="w">        </span><span class="sd">"""Trust *key* for *hostname* for this run after :guilabel:`Yes`.</span>
+<span class="linenos">341</span>
+<span class="linenos">342</span><span class="sd">        :raises HostKeyRefusedError: the user did not choose :guilabel:`Yes`.</span>
+<span class="linenos">343</span><span class="sd">        """</span>
+<span class="linenos">344</span>        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">session</span><span class="o">.</span><span class="n">ask</span><span class="p">(</span><span class="k">lambda</span> <span class="n">answer</span><span class="p">:</span> <span class="n">host_key_dialog</span><span class="p">(</span><span class="n">hostname</span><span class="p">,</span> <span class="n">key</span><span class="p">,</span> <span class="n">answer</span><span class="p">))</span> <span class="o">!=</span> <span class="s2">"yes"</span><span class="p">:</span>
+<span class="linenos">345</span>            <span class="k">raise</span> <span class="n">HostKeyRefusedError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Host key verification failed for </span><span class="si">{</span><span class="n">hostname</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+<span class="linenos">346</span>        <span class="n">client</span><span class="o">.</span><span class="n">get_host_keys</span><span class="p">()</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">hostname</span><span class="p">,</span> <span class="n">key</span><span class="o">.</span><span class="n">get_name</span><span class="p">(),</span> <span class="n">key</span><span class="p">)</span>
+<span class="linenos">347</span>
+<span class="linenos">348</span>
+<span class="linenos">349</span><span class="k">class</span><span class="w"> </span><span class="nc">DialogAuthStrategy</span><span class="p">(</span><span class="n">paramiko</span><span class="o">.</span><span class="n">auth_strategy</span><span class="o">.</span><span class="n">AuthStrategy</span><span class="p">):</span>
+<span class="linenos">350</span><span class="w">    </span><span class="sd">"""Authenticate with the methods the server offers, in the order ssh uses, asking the user in dialogs.</span>
+<span class="linenos">351</span>
+<span class="linenos">352</span><span class="sd">    :meth:`authenticate` runs on the worker thread, and the keyboard-interactive prompts on Paramiko's own thread.</span>
+<span class="linenos">353</span><span class="sd">    """</span>
+<span class="linenos">354</span>
+<span class="linenos">355</span>    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
+<span class="linenos">356</span>        <span class="bp">self</span><span class="p">,</span>
+<span class="linenos">357</span>        <span class="n">ssh_config</span><span class="p">:</span> <span class="n">paramiko</span><span class="o">.</span><span class="n">SSHConfig</span><span class="p">,</span>
+<span class="linenos">358</span>        <span class="o">*</span><span class="p">,</span>
+<span class="linenos">359</span>        <span class="n">username</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+<span class="linenos">360</span>        <span class="n">hostname</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+<span class="linenos">361</span>        <span class="n">identity_files</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">pathlib</span><span class="o">.</span><span class="n">Path</span><span class="p">],</span>
+<span class="linenos">362</span>        <span class="n">session</span><span class="p">:</span> <span class="n">Session</span><span class="p">,</span>
+<span class="linenos">363</span>    <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="linenos">364</span><span class="w">        </span><span class="sd">"""Authenticate *username* at *hostname*, trying *identity_files* after the agent's keys."""</span>
+<span class="linenos">365</span>        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">ssh_config</span><span class="p">)</span>
+<span class="linenos">366</span>        <span class="bp">self</span><span class="o">.</span><span class="n">username</span> <span class="o">=</span> <span class="n">username</span>
+<span class="linenos">367</span>        <span class="bp">self</span><span class="o">.</span><span class="n">hostname</span> <span class="o">=</span> <span class="n">hostname</span>
+<span class="linenos">368</span>        <span class="bp">self</span><span class="o">.</span><span class="n">identity_files</span> <span class="o">=</span> <span class="n">identity_files</span>
+<span class="linenos">369</span>        <span class="bp">self</span><span class="o">.</span><span class="n">session</span> <span class="o">=</span> <span class="n">session</span>
+<span class="linenos">370</span>        <span class="c1"># set by the prompt handler when the user cancelled, so the refused answers are not tried again</span>
+<span class="linenos">371</span>        <span class="bp">self</span><span class="o">.</span><span class="n">no_answer</span> <span class="o">=</span> <span class="kc">False</span>
+<span class="linenos">372</span>        <span class="c1"># set while the prompt handler waits for the user, on Paramiko's thread</span>
+<span class="linenos">373</span>        <span class="bp">self</span><span class="o">.</span><span class="n">prompting</span> <span class="o">=</span> <span class="kc">False</span>
+<span class="linenos">374</span>
+<span class="linenos">375</span>    <span class="k">def</span><span class="w"> </span><span class="nf">get_sources</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Generator</span><span class="p">[</span><span class="n">paramiko</span><span class="o">.</span><span class="n">auth_strategy</span><span class="o">.</span><span class="n">AuthSource</span><span class="p">]:</span>
+<span class="linenos">376</span><span class="w">        </span><span class="sd">"""Yield the agent's keys, then the identity files that can be read, asking for a passphrase where needed."""</span>
+<span class="linenos">377</span>        <span class="n">agent</span><span class="p">:</span> <span class="n">paramiko</span><span class="o">.</span><span class="n">Agent</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+<span class="linenos">378</span>        <span class="k">try</span><span class="p">:</span>
+<span class="linenos">379</span>            <span class="k">try</span><span class="p">:</span>
+<span class="linenos">380</span>                <span class="n">agent</span> <span class="o">=</span> <span class="n">paramiko</span><span class="o">.</span><span class="n">Agent</span><span class="p">()</span>
+<span class="linenos">381</span>                <span class="n">agent_keys</span> <span class="o">=</span> <span class="n">agent</span><span class="o">.</span><span class="n">get_keys</span><span class="p">()</span>
+<span class="linenos">382</span>            <span class="k">except</span> <span class="p">(</span><span class="ne">OSError</span><span class="p">,</span> <span class="n">paramiko</span><span class="o">.</span><span class="n">SSHException</span><span class="p">):</span>
+<span class="linenos">383</span>                <span class="c1"># a stale agent socket, or on Windows an agent pipe that cannot be listed:</span>
+<span class="linenos">384</span>                <span class="c1"># ssh goes on without the agent as well</span>
+<span class="linenos">385</span>                <span class="n">LOG</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="s2">"The SSH agent cannot be used"</span><span class="p">,</span> <span class="n">exc_info</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="linenos">386</span>                <span class="n">agent_keys</span> <span class="o">=</span> <span class="p">()</span>
+<span class="linenos">387</span>            <span class="k">for</span> <span class="n">agent_key</span> <span class="ow">in</span> <span class="n">agent_keys</span><span class="p">:</span>
+<span class="linenos">388</span>                <span class="k">yield</span> <span class="n">paramiko</span><span class="o">.</span><span class="n">auth_strategy</span><span class="o">.</span><span class="n">InMemoryPrivateKey</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">username</span><span class="p">,</span> <span class="n">agent_key</span><span class="p">)</span>
+<span class="linenos">389</span>            <span class="k">for</span> <span class="n">path</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">identity_files</span><span class="p">:</span>
+<span class="linenos">390</span>                <span class="k">if</span> <span class="n">path</span><span class="o">.</span><span class="n">is_file</span><span class="p">()</span> <span class="ow">and</span> <span class="p">(</span><span class="n">key</span> <span class="o">:=</span> <span class="bp">self</span><span class="o">.</span><span class="n">read_identity</span><span class="p">(</span><span class="n">path</span><span class="p">))</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+<span class="linenos">391</span>                    <span class="k">yield</span> <span class="n">paramiko</span><span class="o">.</span><span class="n">auth_strategy</span><span class="o">.</span><span class="n">InMemoryPrivateKey</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">username</span><span class="p">,</span> <span class="n">key</span><span class="p">)</span>
+<span class="linenos">392</span>        <span class="k">finally</span><span class="p">:</span>
+<span class="linenos">393</span>            <span class="k">if</span> <span class="n">agent</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+<span class="linenos">394</span>                <span class="n">agent</span><span class="o">.</span><span class="n">close</span><span class="p">()</span>
+<span class="linenos">395</span>
+<span class="linenos">396</span>    <span class="k">def</span><span class="w"> </span><span class="nf">read_identity</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">path</span><span class="p">:</span> <span class="n">pathlib</span><span class="o">.</span><span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">paramiko</span><span class="o">.</span><span class="n">PKey</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="linenos">397</span><span class="w">        </span><span class="sd">"""Return the private key in *path*, asking for its passphrase up to :data:`ATTEMPTS` times.</span>
+<span class="linenos">398</span>
+<span class="linenos">399</span><span class="sd">        :returns: the key, or ``None`` when Paramiko cannot read it or the user gave no right passphrase.</span>
+<span class="linenos">400</span><span class="sd">        """</span>
+<span class="linenos">401</span>        <span class="k">try</span><span class="p">:</span>
+<span class="linenos">402</span>            <span class="k">return</span> <span class="n">load_key</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+<span class="linenos">403</span>        <span class="k">except</span> <span class="n">paramiko</span><span class="o">.</span><span class="n">PasswordRequiredException</span><span class="p">:</span>
+<span class="linenos">404</span>            <span class="k">pass</span>
+<span class="linenos">405</span>        <span class="n">note</span> <span class="o">=</span> <span class="s2">""</span>
+<span class="linenos">406</span>        <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">ATTEMPTS</span><span class="p">):</span>
+<span class="linenos">407</span>            <span class="n">passphrase</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">session</span><span class="o">.</span><span class="n">ask_text</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Passphrase for key </span><span class="si">{</span><span class="n">path</span><span class="si">}</span><span class="s2">: "</span><span class="p">,</span> <span class="n">note</span><span class="o">=</span><span class="n">note</span><span class="p">)</span>
+<span class="linenos">408</span>            <span class="k">if</span> <span class="n">passphrase</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+<span class="linenos">409</span>                <span class="k">return</span> <span class="kc">None</span>
+<span class="linenos">410</span>            <span class="k">if</span> <span class="p">(</span><span class="n">key</span> <span class="o">:=</span> <span class="n">load_key</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">passphrase</span><span class="p">))</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+<span class="linenos">411</span>                <span class="k">return</span> <span class="n">key</span>
+<span class="linenos">412</span>            <span class="n">note</span> <span class="o">=</span> <span class="s2">"Bad passphrase, try again."</span>
+<span class="linenos">413</span>        <span class="k">return</span> <span class="kc">None</span>
+<span class="linenos">414</span>
+<span class="linenos">415</span>    <span class="k">def</span><span class="w"> </span><span class="nf">authenticate</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">transport</span><span class="p">:</span> <span class="n">paramiko</span><span class="o">.</span><span class="n">Transport</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">paramiko</span><span class="o">.</span><span class="n">auth_strategy</span><span class="o">.</span><span class="n">SourceResult</span><span class="p">]:</span>
+<span class="linenos">416</span><span class="w">        </span><span class="sd">"""Authenticate on *transport*, one method at a time, until the server needs no further step.</span>
+<span class="linenos">417</span>
+<span class="linenos">418</span><span class="sd">        :returns: an empty list; what was tried is not recorded.</span>
+<span class="linenos">419</span><span class="sd">        :raises paramiko.AuthenticationException: no method the server offers succeeded,</span>
+<span class="linenos">420</span><span class="sd">            or the user gave no answer.</span>
+<span class="linenos">421</span><span class="sd">        """</span>
+<span class="linenos">422</span>        <span class="k">try</span><span class="p">:</span>
+<span class="linenos">423</span>            <span class="c1"># refused with the list of the methods the server offers; accepted by a server that needs none</span>
+<span class="linenos">424</span>            <span class="n">allowed</span> <span class="o">=</span> <span class="n">transport</span><span class="o">.</span><span class="n">auth_none</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">username</span><span class="p">)</span>
+<span class="linenos">425</span>        <span class="k">except</span> <span class="n">paramiko</span><span class="o">.</span><span class="n">BadAuthenticationType</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+<span class="linenos">426</span>            <span class="n">allowed</span> <span class="o">=</span> <span class="n">exc</span><span class="o">.</span><span class="n">allowed_types</span>
+<span class="linenos">427</span>        <span class="k">with</span> <span class="n">contextlib</span><span class="o">.</span><span class="n">closing</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">get_sources</span><span class="p">())</span> <span class="k">as</span> <span class="n">keys</span><span class="p">:</span>
+<span class="linenos">428</span>            <span class="k">while</span> <span class="n">allowed</span><span class="p">:</span>
+<span class="linenos">429</span>                <span class="k">if</span> <span class="s2">"publickey"</span> <span class="ow">in</span> <span class="n">allowed</span> <span class="ow">and</span> <span class="p">(</span><span class="n">remaining</span> <span class="o">:=</span> <span class="n">try_keys</span><span class="p">(</span><span class="n">transport</span><span class="p">,</span> <span class="n">keys</span><span class="p">))</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+<span class="linenos">430</span>                    <span class="n">allowed</span> <span class="o">=</span> <span class="n">remaining</span>
+<span class="linenos">431</span>                <span class="k">elif</span> <span class="s2">"keyboard-interactive"</span> <span class="ow">in</span> <span class="n">allowed</span><span class="p">:</span>
+<span class="linenos">432</span>                    <span class="n">allowed</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">answer_prompts</span><span class="p">(</span><span class="n">transport</span><span class="p">)</span>
+<span class="linenos">433</span>                <span class="k">elif</span> <span class="s2">"password"</span> <span class="ow">in</span> <span class="n">allowed</span><span class="p">:</span>
+<span class="linenos">434</span>                    <span class="n">allowed</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">send_password</span><span class="p">(</span><span class="n">transport</span><span class="p">)</span>
+<span class="linenos">435</span>                <span class="k">else</span><span class="p">:</span>
+<span class="linenos">436</span>                    <span class="k">raise</span> <span class="n">paramiko</span><span class="o">.</span><span class="n">AuthenticationException</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Permission denied (</span><span class="si">{</span><span class="s1">','</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">allowed</span><span class="p">)</span><span class="si">}</span><span class="s2">)"</span><span class="p">)</span>
+<span class="linenos">437</span>        <span class="k">return</span> <span class="n">paramiko</span><span class="o">.</span><span class="n">auth_strategy</span><span class="o">.</span><span class="n">AuthResult</span><span class="p">(</span><span class="n">strategy</span><span class="o">=</span><span class="bp">self</span><span class="p">)</span>
+<span class="linenos">438</span>
+<span class="linenos">439</span>    <span class="k">def</span><span class="w"> </span><span class="nf">answer_prompts</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">transport</span><span class="p">:</span> <span class="n">paramiko</span><span class="o">.</span><span class="n">Transport</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+<span class="linenos">440</span><span class="w">        </span><span class="sd">"""Answer the server's keyboard-interactive prompts in dialogs.</span>
+<span class="linenos">441</span>
+<span class="linenos">442</span><span class="sd">        :returns: the methods the server still needs, empty when authenticated.</span>
+<span class="linenos">443</span><span class="sd">        :raises paramiko.AuthenticationException: the user gave no answer, the time ran out with a dialog open,</span>
+<span class="linenos">444</span><span class="sd">            the connection closed, or :data:`ATTEMPTS` were refused.</span>
+<span class="linenos">445</span><span class="sd">        """</span>
+<span class="linenos">446</span>        <span class="n">refused</span><span class="p">:</span> <span class="n">paramiko</span><span class="o">.</span><span class="n">AuthenticationException</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+<span class="linenos">447</span>        <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">ATTEMPTS</span><span class="p">):</span>
+<span class="linenos">448</span>            <span class="bp">self</span><span class="o">.</span><span class="n">no_answer</span> <span class="o">=</span> <span class="kc">False</span>
+<span class="linenos">449</span>            <span class="k">try</span><span class="p">:</span>
+<span class="linenos">450</span>                <span class="n">remaining</span> <span class="o">=</span> <span class="n">transport</span><span class="o">.</span><span class="n">auth_interactive</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">username</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">prompt</span><span class="p">)</span>
+<span class="linenos">451</span>            <span class="k">except</span> <span class="n">paramiko</span><span class="o">.</span><span class="n">BadAuthenticationType</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+<span class="linenos">452</span>                <span class="c1"># the server no longer offers keyboard-interactive</span>
+<span class="linenos">453</span>                <span class="k">return</span> <span class="n">exc</span><span class="o">.</span><span class="n">allowed_types</span>
+<span class="linenos">454</span>            <span class="k">except</span> <span class="n">paramiko</span><span class="o">.</span><span class="n">AuthenticationException</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+<span class="linenos">455</span>                <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">no_answer</span><span class="p">:</span>
+<span class="linenos">456</span>                    <span class="k">raise</span> <span class="n">paramiko</span><span class="o">.</span><span class="n">AuthenticationException</span><span class="p">(</span><span class="s2">"No answer given"</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">exc</span>
+<span class="linenos">457</span>                <span class="c1"># a new request while a dialog of the last one is open would get that dialog's answer</span>
+<span class="linenos">458</span>                <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">prompting</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">transport</span><span class="o">.</span><span class="n">is_active</span><span class="p">():</span>
+<span class="linenos">459</span>                    <span class="k">raise</span>
+<span class="linenos">460</span>                <span class="n">refused</span> <span class="o">=</span> <span class="n">exc</span>
+<span class="linenos">461</span>                <span class="k">continue</span>
+<span class="linenos">462</span>            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">no_answer</span><span class="p">:</span>
+<span class="linenos">463</span>                <span class="c1"># a server that takes empty answers must not log in a user who cancelled</span>
+<span class="linenos">464</span>                <span class="k">raise</span> <span class="n">paramiko</span><span class="o">.</span><span class="n">AuthenticationException</span><span class="p">(</span><span class="s2">"No answer given"</span><span class="p">)</span>
+<span class="linenos">465</span>            <span class="k">return</span> <span class="n">remaining</span>
+<span class="linenos">466</span>        <span class="k">raise</span> <span class="n">paramiko</span><span class="o">.</span><span class="n">AuthenticationException</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Permission denied after </span><span class="si">{</span><span class="n">ATTEMPTS</span><span class="si">}</span><span class="s2"> attempts"</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">refused</span>
+<span class="linenos">467</span>
+<span class="linenos">468</span>    <span class="k">def</span><span class="w"> </span><span class="nf">prompt</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">title</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">instructions</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">prompts</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">bool</span><span class="p">]])</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+<span class="linenos">469</span><span class="w">        </span><span class="sd">"""Ask each of *prompts*, a text and whether the answer is shown, with *title* and *instructions* above it.</span>
+<span class="linenos">470</span>
+<span class="linenos">471</span><span class="sd">        A cancelled prompt answers it and the rest with empty texts, which the server refuses.</span>
+<span class="linenos">472</span><span class="sd">        """</span>
+<span class="linenos">473</span>        <span class="n">note</span> <span class="o">=</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">part</span> <span class="k">for</span> <span class="n">part</span> <span class="ow">in</span> <span class="p">(</span><span class="n">title</span><span class="p">,</span> <span class="n">instructions</span><span class="p">)</span> <span class="k">if</span> <span class="n">part</span><span class="p">)</span>
+<span class="linenos">474</span>        <span class="n">answers</span> <span class="o">=</span> <span class="p">[]</span>
+<span class="linenos">475</span>        <span class="bp">self</span><span class="o">.</span><span class="n">prompting</span> <span class="o">=</span> <span class="kc">True</span>
+<span class="linenos">476</span>        <span class="k">try</span><span class="p">:</span>
+<span class="linenos">477</span>            <span class="k">for</span> <span class="n">text</span><span class="p">,</span> <span class="n">shown</span> <span class="ow">in</span> <span class="n">prompts</span><span class="p">:</span>
+<span class="linenos">478</span>                <span class="n">answer</span> <span class="o">=</span> <span class="kc">None</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">no_answer</span> <span class="k">else</span> <span class="bp">self</span><span class="o">.</span><span class="n">session</span><span class="o">.</span><span class="n">ask_text</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="n">masked</span><span class="o">=</span><span class="ow">not</span> <span class="n">shown</span><span class="p">,</span> <span class="n">note</span><span class="o">=</span><span class="n">note</span><span class="p">)</span>
+<span class="linenos">479</span>                <span class="k">if</span> <span class="n">answer</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+<span class="linenos">480</span>                    <span class="bp">self</span><span class="o">.</span><span class="n">no_answer</span> <span class="o">=</span> <span class="kc">True</span>
+<span class="linenos">481</span>                <span class="n">answers</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">answer</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
+<span class="linenos">482</span>        <span class="k">finally</span><span class="p">:</span>
+<span class="linenos">483</span>            <span class="bp">self</span><span class="o">.</span><span class="n">prompting</span> <span class="o">=</span> <span class="kc">False</span>
+<span class="linenos">484</span>        <span class="k">return</span> <span class="n">answers</span>
+<span class="linenos">485</span>
+<span class="linenos">486</span>    <span class="k">def</span><span class="w"> </span><span class="nf">send_password</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">transport</span><span class="p">:</span> <span class="n">paramiko</span><span class="o">.</span><span class="n">Transport</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+<span class="linenos">487</span><span class="w">        </span><span class="sd">"""Send the password the user types in a dialog.</span>
+<span class="linenos">488</span>
+<span class="linenos">489</span><span class="sd">        :returns: the methods the server still needs, empty when authenticated.</span>
+<span class="linenos">490</span><span class="sd">        :raises paramiko.AuthenticationException: the user gave no password, the connection closed,</span>
+<span class="linenos">491</span><span class="sd">            or :data:`ATTEMPTS` were refused.</span>
+<span class="linenos">492</span><span class="sd">        """</span>
+<span class="linenos">493</span>        <span class="n">refused</span><span class="p">:</span> <span class="n">paramiko</span><span class="o">.</span><span class="n">AuthenticationException</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+<span class="linenos">494</span>        <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">ATTEMPTS</span><span class="p">):</span>
+<span class="linenos">495</span>            <span class="n">password</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">session</span><span class="o">.</span><span class="n">ask_text</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">username</span><span class="si">}</span><span class="s2">@</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">hostname</span><span class="si">}</span><span class="s2">'s password: "</span><span class="p">)</span>
+<span class="linenos">496</span>            <span class="k">if</span> <span class="n">password</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+<span class="linenos">497</span>                <span class="k">raise</span> <span class="n">paramiko</span><span class="o">.</span><span class="n">AuthenticationException</span><span class="p">(</span><span class="s2">"No password given"</span><span class="p">)</span>
+<span class="linenos">498</span>            <span class="k">try</span><span class="p">:</span>
+<span class="linenos">499</span>                <span class="c1"># keyboard-interactive is tried on its own before this, when the server offers it</span>
+<span class="linenos">500</span>                <span class="k">return</span> <span class="n">transport</span><span class="o">.</span><span class="n">auth_password</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">username</span><span class="p">,</span> <span class="n">password</span><span class="p">,</span> <span class="n">fallback</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+<span class="linenos">501</span>            <span class="k">except</span> <span class="n">paramiko</span><span class="o">.</span><span class="n">BadAuthenticationType</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+<span class="linenos">502</span>                <span class="c1"># the server no longer offers the password</span>
+<span class="linenos">503</span>                <span class="k">return</span> <span class="n">exc</span><span class="o">.</span><span class="n">allowed_types</span>
+<span class="linenos">504</span>            <span class="k">except</span> <span class="n">paramiko</span><span class="o">.</span><span class="n">AuthenticationException</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+<span class="linenos">505</span>                <span class="k">if</span> <span class="ow">not</span> <span class="n">transport</span><span class="o">.</span><span class="n">is_active</span><span class="p">():</span>
+<span class="linenos">506</span>                    <span class="k">raise</span>
+<span class="linenos">507</span>                <span class="n">refused</span> <span class="o">=</span> <span class="n">exc</span>
+<span class="linenos">508</span>        <span class="k">raise</span> <span class="n">paramiko</span><span class="o">.</span><span class="n">AuthenticationException</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Permission denied after </span><span class="si">{</span><span class="n">ATTEMPTS</span><span class="si">}</span><span class="s2"> passwords"</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">refused</span>
+<span class="linenos">509</span>
+<span class="linenos">510</span>
+<span class="linenos">511</span><span class="k">def</span><span class="w"> </span><span class="nf">load_key</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="n">pathlib</span><span class="o">.</span><span class="n">Path</span><span class="p">,</span> <span class="n">passphrase</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">paramiko</span><span class="o">.</span><span class="n">PKey</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="linenos">512</span><span class="w">    </span><span class="sd">"""Return the private key in *path*, decrypted with *passphrase*.</span>
+<span class="linenos">513</span>
+<span class="linenos">514</span><span class="sd">    Each key type is tried in turn, as Paramiko's own client does:</span>
+<span class="linenos">515</span><span class="sd">    :meth:`paramiko.PKey.from_path` raises :exc:`TypeError` for an encrypted key in the PEM format.</span>
+<span class="linenos">516</span>
+<span class="linenos">517</span><span class="sd">    :returns: the key, or ``None`` when Paramiko cannot read it or *passphrase* does not decrypt it.</span>
+<span class="linenos">518</span><span class="sd">    :raises paramiko.PasswordRequiredException: the key is encrypted and *passphrase* is ``None``.</span>
+<span class="linenos">519</span><span class="sd">    """</span>
+<span class="linenos">520</span>    <span class="k">for</span> <span class="n">key_type</span> <span class="ow">in</span> <span class="p">(</span><span class="n">paramiko</span><span class="o">.</span><span class="n">RSAKey</span><span class="p">,</span> <span class="n">paramiko</span><span class="o">.</span><span class="n">ECDSAKey</span><span class="p">,</span> <span class="n">paramiko</span><span class="o">.</span><span class="n">Ed25519Key</span><span class="p">):</span>
+<span class="linenos">521</span>        <span class="k">try</span><span class="p">:</span>
+<span class="linenos">522</span>            <span class="k">return</span> <span class="n">key_type</span><span class="o">.</span><span class="n">from_private_key_file</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">path</span><span class="p">),</span> <span class="n">passphrase</span><span class="p">)</span>
+<span class="linenos">523</span>        <span class="k">except</span> <span class="n">paramiko</span><span class="o">.</span><span class="n">PasswordRequiredException</span><span class="p">:</span>
+<span class="linenos">524</span>            <span class="k">raise</span>
+<span class="linenos">525</span>        <span class="k">except</span> <span class="p">(</span><span class="ne">OSError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">,</span> <span class="n">paramiko</span><span class="o">.</span><span class="n">SSHException</span><span class="p">):</span>
+<span class="linenos">526</span>            <span class="c1"># not a key of this type</span>
+<span class="linenos">527</span>            <span class="k">continue</span>
+<span class="linenos">528</span>    <span class="k">return</span> <span class="kc">None</span>
+<span class="linenos">529</span>
+<span class="linenos">530</span>
+<span class="linenos">531</span><span class="k">def</span><span class="w"> </span><span class="nf">try_keys</span><span class="p">(</span><span class="n">transport</span><span class="p">:</span> <span class="n">paramiko</span><span class="o">.</span><span class="n">Transport</span><span class="p">,</span> <span class="n">keys</span><span class="p">:</span> <span class="n">Iterator</span><span class="p">[</span><span class="n">paramiko</span><span class="o">.</span><span class="n">auth_strategy</span><span class="o">.</span><span class="n">AuthSource</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="linenos">532</span><span class="w">    </span><span class="sd">"""Try the next of *keys* on *transport* until one is accepted.</span>
+<span class="linenos">533</span>
+<span class="linenos">534</span><span class="sd">    :returns: the methods the server still needs after the accepted key, empty when authenticated,</span>
+<span class="linenos">535</span><span class="sd">        or ``None`` when no key is left.</span>
+<span class="linenos">536</span><span class="sd">    :raises paramiko.SSHException: the connection closed.</span>
+<span class="linenos">537</span><span class="sd">    """</span>
+<span class="linenos">538</span>    <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">keys</span><span class="p">:</span>
+<span class="linenos">539</span>        <span class="k">try</span><span class="p">:</span>
+<span class="linenos">540</span>            <span class="k">return</span> <span class="n">key</span><span class="o">.</span><span class="n">authenticate</span><span class="p">(</span><span class="n">transport</span><span class="p">)</span>
+<span class="linenos">541</span>        <span class="k">except</span> <span class="n">paramiko</span><span class="o">.</span><span class="n">SSHException</span><span class="p">:</span>
+<span class="linenos">542</span>            <span class="k">if</span> <span class="ow">not</span> <span class="n">transport</span><span class="o">.</span><span class="n">is_active</span><span class="p">():</span>
+<span class="linenos">543</span>                <span class="k">raise</span>
+<span class="linenos">544</span>    <span class="k">return</span> <span class="kc">None</span>
+<span class="linenos">545</span>
+<span class="linenos">546</span>
+<span class="linenos">547</span><span class="k">class</span><span class="w"> </span><span class="nc">SshTransport</span><span class="p">(</span><span class="n">urwid</span><span class="o">.</span><span class="n">ThreadedTransport</span><span class="p">):</span>
+<span class="linenos">548</span><span class="w">    </span><span class="sd">"""Show a shell that already runs on a channel of an authenticated SSH connection.</span>
+<span class="linenos">549</span>
+<span class="linenos">550</span><span class="sd">    The terminal's size reaches the remote pseudo-terminal through :meth:`send_size` on the writer thread,</span>
+<span class="linenos">551</span><span class="sd">    in order with the input, so a size request that waits for a key exchange does not hold up the event loop.</span>
+<span class="linenos">552</span><span class="sd">    """</span>
+<span class="linenos">553</span>
+<span class="linenos">554</span>    <span class="vm">__slots__</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"channel"</span><span class="p">,</span> <span class="s2">"exit_status"</span><span class="p">)</span>
+<span class="linenos">555</span>
+<span class="linenos">556</span>    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">channel</span><span class="p">:</span> <span class="n">paramiko</span><span class="o">.</span><span class="n">Channel</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="linenos">557</span><span class="w">        </span><span class="sd">"""Show the shell on *channel*, which has a pseudo-terminal."""</span>
+<span class="linenos">558</span>        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">()</span>
+<span class="linenos">559</span>        <span class="bp">self</span><span class="o">.</span><span class="n">channel</span> <span class="o">=</span> <span class="n">channel</span>
+<span class="linenos">560</span>        <span class="bp">self</span><span class="o">.</span><span class="n">exit_status</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+<span class="linenos">561</span>
+<span class="linenos">562</span>    <span class="k">def</span><span class="w"> </span><span class="nf">receive</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bytes</span><span class="p">:</span>
+<span class="linenos">563</span><span class="w">        </span><span class="sd">"""Return the next output of the shell, or ``b""`` when it ended."""</span>
+<span class="linenos">564</span>        <span class="n">data</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">channel</span><span class="o">.</span><span class="n">recv</span><span class="p">(</span><span class="n">CHUNK</span><span class="p">)</span>
+<span class="linenos">565</span>        <span class="k">if</span> <span class="ow">not</span> <span class="n">data</span><span class="p">:</span>
+<span class="linenos">566</span>            <span class="c1"># the status can follow the end of file; a closed channel ends the wait, and -1 means none was sent</span>
+<span class="linenos">567</span>            <span class="n">status</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">channel</span><span class="o">.</span><span class="n">recv_exit_status</span><span class="p">()</span>
+<span class="linenos">568</span>            <span class="bp">self</span><span class="o">.</span><span class="n">exit_status</span> <span class="o">=</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">status</span> <span class="o">&lt;</span> <span class="mi">0</span> <span class="k">else</span> <span class="n">status</span>
+<span class="linenos">569</span>        <span class="k">return</span> <span class="n">data</span>
+<span class="linenos">570</span>
+<span class="linenos">571</span>    <span class="k">def</span><span class="w"> </span><span class="nf">send</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">data</span><span class="p">:</span> <span class="nb">bytes</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="linenos">572</span><span class="w">        </span><span class="sd">"""Send all of *data* to the shell.</span>
+<span class="linenos">573</span>
+<span class="linenos">574</span><span class="sd">        :raises InputClosedError: the channel or the connection is closed;</span>
+<span class="linenos">575</span><span class="sd">            the output that arrived before it is still read to the end.</span>
+<span class="linenos">576</span><span class="sd">        :raises SessionClosedError: the connection failed with the channel still open, as on a key-exchange timeout.</span>
+<span class="linenos">577</span><span class="sd">        """</span>
+<span class="linenos">578</span>        <span class="k">try</span><span class="p">:</span>
+<span class="linenos">579</span>            <span class="bp">self</span><span class="o">.</span><span class="n">channel</span><span class="o">.</span><span class="n">sendall</span><span class="p">(</span><span class="n">data</span><span class="p">)</span>
+<span class="linenos">580</span>        <span class="c1"># Paramiko raises EOFError for a socket error its own thread has not seen yet</span>
+<span class="linenos">581</span>        <span class="k">except</span> <span class="p">(</span><span class="ne">EOFError</span><span class="p">,</span> <span class="ne">OSError</span><span class="p">)</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+<span class="linenos">582</span>            <span class="k">raise</span> <span class="n">urwid</span><span class="o">.</span><span class="n">vterm</span><span class="o">.</span><span class="n">InputClosedError</span> <span class="kn">from</span><span class="w"> </span><span class="nn">exc</span>
+<span class="linenos">583</span>        <span class="k">except</span> <span class="n">paramiko</span><span class="o">.</span><span class="n">SSHException</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+<span class="linenos">584</span>            <span class="k">raise</span> <span class="n">urwid</span><span class="o">.</span><span class="n">vterm</span><span class="o">.</span><span class="n">SessionClosedError</span> <span class="kn">from</span><span class="w"> </span><span class="nn">exc</span>
+<span class="linenos">585</span>
+<span class="linenos">586</span>    <span class="k">def</span><span class="w"> </span><span class="nf">send_size</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">width</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">height</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="linenos">587</span><span class="w">        </span><span class="sd">"""Change the size of the remote pseudo-terminal."""</span>
+<span class="linenos">588</span>        <span class="c1"># Paramiko refuses a size once the shell's end of file arrived, before the reader passed on the output</span>
+<span class="linenos">589</span>        <span class="c1"># ahead of it, and after a key-exchange timeout; the reader or the next input then ends the session</span>
+<span class="linenos">590</span>        <span class="k">with</span> <span class="n">contextlib</span><span class="o">.</span><span class="n">suppress</span><span class="p">(</span><span class="ne">EOFError</span><span class="p">,</span> <span class="ne">OSError</span><span class="p">,</span> <span class="n">paramiko</span><span class="o">.</span><span class="n">SSHException</span><span class="p">):</span>
+<span class="linenos">591</span>            <span class="bp">self</span><span class="o">.</span><span class="n">channel</span><span class="o">.</span><span class="n">resize_pty</span><span class="p">(</span><span class="n">width</span><span class="o">=</span><span class="n">width</span><span class="p">,</span> <span class="n">height</span><span class="o">=</span><span class="n">height</span><span class="p">)</span>
+<span class="linenos">592</span>
+<span class="linenos">593</span>    <span class="k">def</span><span class="w"> </span><span class="nf">disconnect</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="linenos">594</span><span class="w">        </span><span class="sd">"""Shut the connection's socket down, which wakes both threads and Paramiko's own.</span>
+<span class="linenos">595</span>
+<span class="linenos">596</span><span class="sd">        Closing the channel instead would wait for Paramiko's send lock, which a writer blocked in a send holds,</span>
+<span class="linenos">597</span><span class="sd">        and this runs on the event loop thread.</span>
+<span class="linenos">598</span><span class="sd">        The session is over, so the connection ends with it; the caller still closes the client.</span>
+<span class="linenos">599</span><span class="sd">        """</span>
+<span class="linenos">600</span>        <span class="c1"># open_client() connects without a proxy, so the connection runs on a socket</span>
+<span class="linenos">601</span>        <span class="n">sock</span> <span class="o">=</span> <span class="n">typing</span><span class="o">.</span><span class="n">cast</span><span class="p">(</span><span class="s2">"socket.socket"</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">channel</span><span class="o">.</span><span class="n">get_transport</span><span class="p">()</span><span class="o">.</span><span class="n">sock</span><span class="p">)</span>
+<span class="linenos">602</span>        <span class="c1"># a connection that already failed has nothing left to shut down</span>
+<span class="linenos">603</span>        <span class="k">with</span> <span class="n">contextlib</span><span class="o">.</span><span class="n">suppress</span><span class="p">(</span><span class="ne">OSError</span><span class="p">):</span>
+<span class="linenos">604</span>            <span class="n">sock</span><span class="o">.</span><span class="n">shutdown</span><span class="p">(</span><span class="n">socket</span><span class="o">.</span><span class="n">SHUT_RDWR</span><span class="p">)</span>
+<span class="linenos">605</span>
+<span class="linenos">606</span>
+<span class="linenos">607</span><span class="k">def</span><span class="w"> </span><span class="nf">port_number</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+<span class="linenos">608</span><span class="w">    </span><span class="sd">"""Return *text* as a TCP port number.</span>
+<span class="linenos">609</span>
+<span class="linenos">610</span><span class="sd">    :raises argparse.ArgumentTypeError: *text* is not a number from 1 to 65535.</span>
+<span class="linenos">611</span><span class="sd">    """</span>
+<span class="linenos">612</span>    <span class="k">try</span><span class="p">:</span>
+<span class="linenos">613</span>        <span class="n">number</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">text</span><span class="p">)</span>
+<span class="linenos">614</span>    <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
+<span class="linenos">615</span>        <span class="n">number</span> <span class="o">=</span> <span class="mi">0</span>
+<span class="linenos">616</span>    <span class="k">if</span> <span class="ow">not</span> <span class="mi">0</span> <span class="o">&lt;</span> <span class="n">number</span> <span class="o">&lt;=</span> <span class="n">MAX_PORT</span><span class="p">:</span>
+<span class="linenos">617</span>        <span class="k">raise</span> <span class="n">argparse</span><span class="o">.</span><span class="n">ArgumentTypeError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"not a port number from 1 to </span><span class="si">{</span><span class="n">MAX_PORT</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">text</span><span class="si">!r}</span><span class="s2">"</span><span class="p">)</span>
+<span class="linenos">618</span>    <span class="k">return</span> <span class="n">number</span>
+<span class="linenos">619</span>
+<span class="linenos">620</span>
+<span class="linenos">621</span><span class="k">def</span><span class="w"> </span><span class="nf">parse_args</span><span class="p">(</span><span class="n">argv</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">argparse</span><span class="o">.</span><span class="n">Namespace</span><span class="p">:</span>
+<span class="linenos">622</span><span class="w">    </span><span class="sd">"""Parse the command line, exiting with status 2 when it is invalid."""</span>
+<span class="linenos">623</span>    <span class="n">parser</span> <span class="o">=</span> <span class="n">argparse</span><span class="o">.</span><span class="n">ArgumentParser</span><span class="p">(</span><span class="n">description</span><span class="o">=</span><span class="vm">__doc__</span><span class="o">.</span><span class="n">partition</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)[</span><span class="mi">0</span><span class="p">])</span>
+<span class="linenos">624</span>    <span class="n">parser</span><span class="o">.</span><span class="n">add_argument</span><span class="p">(</span>
+<span class="linenos">625</span>        <span class="s2">"destination"</span><span class="p">,</span>
+<span class="linenos">626</span>        <span class="n">help</span><span class="o">=</span><span class="s2">"[user@]host, or a Host entry of ~/.ssh/config"</span><span class="p">,</span>
+<span class="linenos">627</span>    <span class="p">)</span>
+<span class="linenos">628</span>    <span class="n">parser</span><span class="o">.</span><span class="n">add_argument</span><span class="p">(</span>
+<span class="linenos">629</span>        <span class="s2">"-p"</span><span class="p">,</span>
+<span class="linenos">630</span>        <span class="s2">"--port"</span><span class="p">,</span>
+<span class="linenos">631</span>        <span class="nb">type</span><span class="o">=</span><span class="n">port_number</span><span class="p">,</span>
+<span class="linenos">632</span>        <span class="n">help</span><span class="o">=</span><span class="s2">"port to connect to (default: from ~/.ssh/config, or 22)"</span><span class="p">,</span>
+<span class="linenos">633</span>    <span class="p">)</span>
+<span class="linenos">634</span>    <span class="k">return</span> <span class="n">parser</span><span class="o">.</span><span class="n">parse_args</span><span class="p">(</span><span class="n">argv</span><span class="p">)</span>
+<span class="linenos">635</span>
+<span class="linenos">636</span>
+<span class="linenos">637</span><span class="k">def</span><span class="w"> </span><span class="nf">open_client</span><span class="p">(</span><span class="n">destination</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">port</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="n">session</span><span class="p">:</span> <span class="n">Session</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">paramiko</span><span class="o">.</span><span class="n">SSHClient</span><span class="p">:</span>
+<span class="linenos">638</span><span class="w">    </span><span class="sd">"""Return a client connected to *destination* and authenticated, set up from the user's SSH configuration.</span>
+<span class="linenos">639</span>
+<span class="linenos">640</span><span class="sd">    :param destination: ``[user@]host``, where *host* may name a ``Host`` entry of :file:`~/.ssh/config`.</span>
+<span class="linenos">641</span><span class="sd">    :param port: the port, overriding the configuration.</span>
+<span class="linenos">642</span><span class="sd">    :param session: the application that asks the user about the host key and the authentication.</span>
+<span class="linenos">643</span><span class="sd">    :raises paramiko.SSHException: the host key was refused, or the authentication failed.</span>
+<span class="linenos">644</span><span class="sd">    :raises OSError: the host cannot be reached.</span>
+<span class="linenos">645</span><span class="sd">    :raises ValueError: the port in :file:`~/.ssh/config` is not a number.</span>
+<span class="linenos">646</span><span class="sd">    """</span>
+<span class="linenos">647</span>    <span class="n">user</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">host</span> <span class="o">=</span> <span class="n">destination</span><span class="o">.</span><span class="n">rpartition</span><span class="p">(</span><span class="s2">"@"</span><span class="p">)</span>
+<span class="linenos">648</span>    <span class="n">config_path</span> <span class="o">=</span> <span class="n">USER_CONFIG</span><span class="o">.</span><span class="n">expanduser</span><span class="p">()</span>
+<span class="linenos">649</span>    <span class="n">config</span> <span class="o">=</span> <span class="n">paramiko</span><span class="o">.</span><span class="n">SSHConfig</span><span class="o">.</span><span class="n">from_path</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">config_path</span><span class="p">))</span> <span class="k">if</span> <span class="n">config_path</span><span class="o">.</span><span class="n">is_file</span><span class="p">()</span> <span class="k">else</span> <span class="n">paramiko</span><span class="o">.</span><span class="n">SSHConfig</span><span class="p">()</span>
+<span class="linenos">650</span>    <span class="n">options</span> <span class="o">=</span> <span class="n">config</span><span class="o">.</span><span class="n">lookup</span><span class="p">(</span><span class="n">host</span><span class="p">)</span>
+<span class="linenos">651</span>    <span class="n">hostname</span> <span class="o">=</span> <span class="n">options</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"hostname"</span><span class="p">,</span> <span class="n">host</span><span class="p">)</span>
+<span class="linenos">652</span>    <span class="n">username</span> <span class="o">=</span> <span class="n">user</span> <span class="ow">or</span> <span class="n">options</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"user"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">getpass</span><span class="o">.</span><span class="n">getuser</span><span class="p">()</span>
+<span class="linenos">653</span>    <span class="n">identity_files</span> <span class="o">=</span> <span class="p">[</span><span class="n">pathlib</span><span class="o">.</span><span class="n">Path</span><span class="p">(</span><span class="n">name</span><span class="p">)</span><span class="o">.</span><span class="n">expanduser</span><span class="p">()</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">options</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"identityfile"</span><span class="p">,</span> <span class="p">[])]</span>
+<span class="linenos">654</span>    <span class="n">strategy</span> <span class="o">=</span> <span class="n">DialogAuthStrategy</span><span class="p">(</span>
+<span class="linenos">655</span>        <span class="n">config</span><span class="p">,</span>
+<span class="linenos">656</span>        <span class="n">username</span><span class="o">=</span><span class="n">username</span><span class="p">,</span>
+<span class="linenos">657</span>        <span class="n">hostname</span><span class="o">=</span><span class="n">hostname</span><span class="p">,</span>
+<span class="linenos">658</span>        <span class="n">identity_files</span><span class="o">=</span><span class="n">identity_files</span> <span class="ow">or</span> <span class="p">[</span><span class="n">path</span><span class="o">.</span><span class="n">expanduser</span><span class="p">()</span> <span class="k">for</span> <span class="n">path</span> <span class="ow">in</span> <span class="n">DEFAULT_KEYS</span><span class="p">],</span>
+<span class="linenos">659</span>        <span class="n">session</span><span class="o">=</span><span class="n">session</span><span class="p">,</span>
+<span class="linenos">660</span>    <span class="p">)</span>
+<span class="linenos">661</span>
+<span class="linenos">662</span>    <span class="n">client</span> <span class="o">=</span> <span class="n">paramiko</span><span class="o">.</span><span class="n">SSHClient</span><span class="p">()</span>
+<span class="linenos">663</span>    <span class="k">with</span> <span class="n">contextlib</span><span class="o">.</span><span class="n">ExitStack</span><span class="p">()</span> <span class="k">as</span> <span class="n">undo</span><span class="p">:</span>
+<span class="linenos">664</span>        <span class="n">undo</span><span class="o">.</span><span class="n">callback</span><span class="p">(</span><span class="n">client</span><span class="o">.</span><span class="n">close</span><span class="p">)</span>
+<span class="linenos">665</span>        <span class="k">for</span> <span class="n">known_hosts</span> <span class="ow">in</span> <span class="n">KNOWN_HOSTS</span><span class="p">:</span>
+<span class="linenos">666</span>            <span class="k">if</span> <span class="n">known_hosts</span><span class="o">.</span><span class="n">expanduser</span><span class="p">()</span><span class="o">.</span><span class="n">is_file</span><span class="p">():</span>
+<span class="linenos">667</span>                <span class="n">client</span><span class="o">.</span><span class="n">load_system_host_keys</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">known_hosts</span><span class="o">.</span><span class="n">expanduser</span><span class="p">()))</span>
+<span class="linenos">668</span>        <span class="n">client</span><span class="o">.</span><span class="n">set_missing_host_key_policy</span><span class="p">(</span><span class="n">DialogPolicy</span><span class="p">(</span><span class="n">session</span><span class="p">))</span>
+<span class="linenos">669</span>        <span class="n">client</span><span class="o">.</span><span class="n">connect</span><span class="p">(</span>
+<span class="linenos">670</span>            <span class="n">hostname</span><span class="p">,</span>
+<span class="linenos">671</span>            <span class="n">port</span><span class="o">=</span><span class="n">port</span> <span class="k">if</span> <span class="n">port</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="nb">int</span><span class="p">(</span><span class="n">options</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"port"</span><span class="p">,</span> <span class="n">SSH_PORT</span><span class="p">)),</span>
+<span class="linenos">672</span>            <span class="n">username</span><span class="o">=</span><span class="n">username</span><span class="p">,</span>
+<span class="linenos">673</span>            <span class="n">timeout</span><span class="o">=</span><span class="n">CONNECT_TIMEOUT</span><span class="p">,</span>
+<span class="linenos">674</span>            <span class="n">auth_timeout</span><span class="o">=</span><span class="n">AUTH_TIMEOUT</span><span class="p">,</span>
+<span class="linenos">675</span>            <span class="n">auth_strategy</span><span class="o">=</span><span class="n">strategy</span><span class="p">,</span>
+<span class="linenos">676</span>        <span class="p">)</span>
+<span class="linenos">677</span>        <span class="n">undo</span><span class="o">.</span><span class="n">pop_all</span><span class="p">()</span>
+<span class="linenos">678</span>    <span class="k">return</span> <span class="n">client</span>
+<span class="linenos">679</span>
+<span class="linenos">680</span>
+<span class="linenos">681</span><span class="k">def</span><span class="w"> </span><span class="nf">open_shell</span><span class="p">(</span><span class="n">client</span><span class="p">:</span> <span class="n">paramiko</span><span class="o">.</span><span class="n">SSHClient</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">paramiko</span><span class="o">.</span><span class="n">Channel</span><span class="p">:</span>
+<span class="linenos">682</span><span class="w">    </span><span class="sd">"""Start a shell on a remote pseudo-terminal of *client*, and return its channel.</span>
+<span class="linenos">683</span>
+<span class="linenos">684</span><span class="sd">    :raises paramiko.SSHException: the connection closed, or the server refused the session or the shell.</span>
+<span class="linenos">685</span><span class="sd">    """</span>
+<span class="linenos">686</span>    <span class="n">transport</span> <span class="o">=</span> <span class="n">client</span><span class="o">.</span><span class="n">get_transport</span><span class="p">()</span>
+<span class="linenos">687</span>    <span class="k">if</span> <span class="n">transport</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+<span class="linenos">688</span>        <span class="k">raise</span> <span class="n">paramiko</span><span class="o">.</span><span class="n">SSHException</span><span class="p">(</span><span class="s2">"The SSH connection is closed"</span><span class="p">)</span>
+<span class="linenos">689</span>    <span class="n">channel</span> <span class="o">=</span> <span class="n">transport</span><span class="o">.</span><span class="n">open_session</span><span class="p">()</span>
+<span class="linenos">690</span>    <span class="k">with</span> <span class="n">contextlib</span><span class="o">.</span><span class="n">ExitStack</span><span class="p">()</span> <span class="k">as</span> <span class="n">undo</span><span class="p">:</span>
+<span class="linenos">691</span>        <span class="n">undo</span><span class="o">.</span><span class="n">callback</span><span class="p">(</span><span class="n">channel</span><span class="o">.</span><span class="n">close</span><span class="p">)</span>
+<span class="linenos">692</span>        <span class="n">channel</span><span class="o">.</span><span class="n">get_pty</span><span class="p">(</span><span class="n">term</span><span class="o">=</span><span class="n">TERM_TYPE</span><span class="p">,</span> <span class="n">width</span><span class="o">=</span><span class="n">START_COLUMNS</span><span class="p">,</span> <span class="n">height</span><span class="o">=</span><span class="n">START_ROWS</span><span class="p">)</span>
+<span class="linenos">693</span>        <span class="n">channel</span><span class="o">.</span><span class="n">invoke_shell</span><span class="p">()</span>
+<span class="linenos">694</span>        <span class="n">undo</span><span class="o">.</span><span class="n">pop_all</span><span class="p">()</span>
+<span class="linenos">695</span>    <span class="k">return</span> <span class="n">channel</span>
+<span class="linenos">696</span>
+<span class="linenos">697</span>
+<span class="linenos">698</span><span class="k">def</span><span class="w"> </span><span class="nf">main</span><span class="p">(</span><span class="n">argv</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+<span class="linenos">699</span><span class="w">    </span><span class="sd">"""Run the application, and return the exit status of the remote shell."""</span>
+<span class="linenos">700</span>    <span class="n">args</span> <span class="o">=</span> <span class="n">parse_args</span><span class="p">(</span><span class="n">argv</span><span class="p">)</span>
+<span class="linenos">701</span>    <span class="c1"># Paramiko logs from its own thread, and without a handler Python prints its records over the screen;</span>
+<span class="linenos">702</span>    <span class="c1"># on Windows it logs an error for the socket disconnect() shut down. Its failures reach the user as exceptions.</span>
+<span class="linenos">703</span>    <span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="s2">"paramiko"</span><span class="p">)</span><span class="o">.</span><span class="n">addHandler</span><span class="p">(</span><span class="n">logging</span><span class="o">.</span><span class="n">NullHandler</span><span class="p">())</span>
+<span class="linenos">704</span>    <span class="n">session</span> <span class="o">=</span> <span class="n">Session</span><span class="p">(</span><span class="n">args</span><span class="o">.</span><span class="n">destination</span><span class="p">)</span>
+<span class="linenos">705</span>    <span class="n">worker</span> <span class="o">=</span> <span class="n">threading</span><span class="o">.</span><span class="n">Thread</span><span class="p">(</span><span class="n">target</span><span class="o">=</span><span class="n">session</span><span class="o">.</span><span class="n">connect</span><span class="p">,</span> <span class="n">args</span><span class="o">=</span><span class="p">(</span><span class="n">args</span><span class="o">.</span><span class="n">port</span><span class="p">,),</span> <span class="n">name</span><span class="o">=</span><span class="s2">"SSH connection"</span><span class="p">,</span> <span class="n">daemon</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="linenos">706</span>    <span class="c1"># started once the loop runs, since call_from_thread() takes no calls before</span>
+<span class="linenos">707</span>    <span class="n">session</span><span class="o">.</span><span class="n">loop</span><span class="o">.</span><span class="n">set_alarm_in</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="k">lambda</span> <span class="n">_loop</span><span class="p">,</span> <span class="n">_data</span><span class="p">:</span> <span class="n">worker</span><span class="o">.</span><span class="n">start</span><span class="p">())</span>
+<span class="linenos">708</span>    <span class="k">try</span><span class="p">:</span>
+<span class="linenos">709</span>        <span class="n">session</span><span class="o">.</span><span class="n">loop</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
+<span class="linenos">710</span>    <span class="k">finally</span><span class="p">:</span>
+<span class="linenos">711</span>        <span class="n">session</span><span class="o">.</span><span class="n">cancel</span><span class="p">()</span>
+<span class="linenos">712</span>        <span class="k">if</span> <span class="n">session</span><span class="o">.</span><span class="n">term</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+<span class="linenos">713</span>            <span class="n">session</span><span class="o">.</span><span class="n">term</span><span class="o">.</span><span class="n">terminate</span><span class="p">()</span>
+<span class="linenos">714</span>        <span class="k">if</span> <span class="n">session</span><span class="o">.</span><span class="n">client</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+<span class="linenos">715</span>            <span class="n">session</span><span class="o">.</span><span class="n">client</span><span class="o">.</span><span class="n">close</span><span class="p">()</span>
+<span class="linenos">716</span>    <span class="k">return</span> <span class="n">session</span><span class="o">.</span><span class="n">status</span>
+<span class="linenos">717</span>
+<span class="linenos">718</span>
+<span class="linenos">719</span><span class="k">if</span> <span class="vm">__name__</span> <span class="o">==</span> <span class="s2">"__main__"</span><span class="p">:</span>
+<span class="linenos">720</span>    <span class="n">sys</span><span class="o">.</span><span class="n">exit</span><span class="p">(</span><span class="n">main</span><span class="p">())</span>
+</pre></div>
+</div>
+</section>
+
+
+            <div class="clearer"></div>
+          </div>
+        </div>
+      </div>
+      <div class="sphinxsidebar" role="navigation" aria-label="Main">
+        <div class="sphinxsidebarwrapper">
+            <p class="logo"><a href="../../index.html">
+              <img class="logo" src="../../_static/urwid-logo.png" alt="Logo of Urwid"/>
+            </a></p>
+  <div>
+    <h4>Previous topic</h4>
+    <p class="topless"><a href="terminal_tcp.html"
+                          title="previous chapter">terminal_tcp.py</a></p>
+  </div>
+  <div>
+    <h4>Next topic</h4>
+    <p class="topless"><a href="external_editor.html"
+                          title="next chapter">external_editor.py</a></p>
+  </div>
+  <div role="note" aria-label="source link">
+    <h3>This Page</h3>
+    <ul class="this-page-menu">
+      <li><a href="../../_sources/examples/code/terminal_ssh.rst.txt"
+            rel="nofollow">Show Source</a></li>
+    </ul>
+   </div>
+<search id="searchbox" style="display: none" role="search">
+  <h3 id="searchlabel">Quick search</h3>
+    <div class="searchformwrapper">
+    <form class="search" action="../../search.html" method="get">
+      <input type="text" name="q" aria-labelledby="searchlabel" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"/>
+      <input type="submit" value="Go" />
+    </form>
+    </div>
+</search>
+<script>document.getElementById('searchbox').style.display = "block"</script>
+        </div>
+      </div>
+      <div class="clearer"></div>
+    </div>
+    <div class="related" role="navigation" aria-label="Related">
+      <h3>Navigation</h3>
+      <ul>
+        <li class="right" style="margin-right: 10px">
+          <a href="../../genindex.html" title="General Index"
+             >index</a></li>
+        <li class="right" >
+          <a href="external_editor.html" title="external_editor.py"
+             >next</a> |</li>
+        <li class="right" >
+          <a href="terminal_tcp.html" title="terminal_tcp.py"
+             >previous</a> |</li>
+        <li class="nav-item nav-item-0"><a href="../../index.html">Urwid 5.3.0</a> &#187;</li>
+          <li class="nav-item nav-item-1"><a href="../index.html" >Example Programs</a> &#187;</li>
+        <li class="nav-item nav-item-this"><a href="">terminal_ssh.py</a></li> 
+      </ul>
+    </div>
+    <div class="footer" role="contentinfo">
+    &#169; Copyright 2014, Ian Ward et al.
+      Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0.
+    </div>
+  </body>
+</html>

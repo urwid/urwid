@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+
+<html lang="en" data-content_root="../">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+    <title>Architecture &#8212; Urwid 5.3.0</title>
+    <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=03e43079" />
+    <link rel="stylesheet" type="text/css" href="../_static/classic.css?v=65f223dd" />
+    <link rel="stylesheet" type="text/css" href="../_static/urwid_theme.css?v=de5f08c4" />
+    
+    <script src="../_static/documentation_options.js?v=5c0b1849"></script>
+    <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    
+    <link rel="canonical" href="https://urwid.org/manual/architecture.html" />
+    <link rel="index" title="Index" href="../genindex.html" />
+    <link rel="search" title="Search" href="../search.html" />
+    <link rel="next" title="Main Loop" href="mainloop.html" />
+    <link rel="prev" title="Library Overview" href="overview.html" /> 
+  </head><body>
+    <div class="related" role="navigation" aria-label="Related">
+      <h3>Navigation</h3>
+      <ul>
+        <li class="right" style="margin-right: 10px">
+          <a href="../genindex.html" title="General Index"
+             accesskey="I">index</a></li>
+        <li class="right" >
+          <a href="mainloop.html" title="Main Loop"
+             accesskey="N">next</a> |</li>
+        <li class="right" >
+          <a href="overview.html" title="Library Overview"
+             accesskey="P">previous</a> |</li>
+        <li class="nav-item nav-item-0"><a href="../index.html">Urwid 5.3.0</a> &#187;</li>
+          <li class="nav-item nav-item-1"><a href="index.html" accesskey="U">Urwid Manual</a> &#187;</li>
+        <li class="nav-item nav-item-this"><a href="">Architecture</a></li> 
+      </ul>
+    </div>  
+
+    <div class="document">
+      <div class="documentwrapper">
+        <div class="bodywrapper">
+          <div class="body" role="main">
+            
+  <section id="architecture">
+<span id="id1"></span><h1>Architecture<a class="headerlink" href="#architecture" title="Link to this heading">¶</a></h1>
+<p>This chapter shows how the parts of Urwid work together:
+how a key the user presses reaches a widget, and how a change to a widget reaches the screen.
+The chapters after it describe each part in detail.</p>
+<section id="components">
+<h2>Components<a class="headerlink" href="#components" title="Link to this heading">¶</a></h2>
+<img alt="Architecture diagram. The terminal sends input bytes to the display module. The display module sends key names and mouse events to the main loop. The main loop calls keypress(size, key), mouse_event(...) and render(size, focus) on the topmost widget of the widget tree. The widget tree returns an unhandled key, or a rendered canvas, to the main loop. The widgets keep their canvases in the canvas cache, by widget, size and focus, until _invalidate(). The main loop calls draw_screen(size, canvas) on the display module, and the display module writes escape sequences to the terminal. The event loop tells the display module that input is ready. It runs the main loop's alarms, watched files and calls from other threads, and tells the main loop when it goes idle." src="../_images/architecture.png" />
+<p>The <a class="reference internal" href="displaymodules.html#display-modules"><span class="std std-ref">display module</span></a> owns the terminal.
+It sets the terminal up, turns the bytes it reads into key names and mouse events,
+and turns a rendered canvas into the escape sequences that draw it.
+It also holds the palette, which says how each display attribute name is drawn.</p>
+<p>The <a class="reference internal" href="mainloop.html#event-loops"><span class="std std-ref">event loop</span></a> waits for something to do:
+input on the screen’s descriptors, an alarm, a watched file, or a call handed over from another thread.
+Urwid has its own <a class="reference internal" href="../reference/main_loop.html#urwid.SelectEventLoop" title="urwid.SelectEventLoop"><code class="xref py py-class docutils literal notranslate"><span class="pre">SelectEventLoop</span></code></a> and wraps asyncio, Trio, Twisted, Tornado, ZMQ and the deprecated GLib loop,
+so an application can run Urwid next to other work on the same loop.</p>
+<p>The <a class="reference internal" href="mainloop.html#main-loop"><span class="std std-ref">main loop</span></a> connects the two to the widgets.
+It hands input to the topmost widget, calls <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.unhandled_input" title="urwid.MainLoop.unhandled_input"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.unhandled_input()</span></code></a> with what the widgets did not handle,
+and draws the screen when the event loop goes idle and the screen is started.</p>
+<p>The <a class="reference internal" href="widgets.html"><span class="doc">widgets</span></a> form a tree.
+The main loop knows only the topmost widget.
+Each container widget knows its children and passes input and sizes down to them.</p>
+</section>
+<section id="one-pass-through-the-loop">
+<h2>One Pass Through the Loop<a class="headerlink" href="#one-pass-through-the-loop" title="Link to this heading">¶</a></h2>
+<p>Each time the screen has input, the main loop does the following, in the event loop’s thread:</p>
+<ol class="arabic simple">
+<li><p>The screen reads the available bytes and decodes them into a list of keys:
+key names such as <code class="docutils literal notranslate"><span class="pre">'a'</span></code>, <code class="docutils literal notranslate"><span class="pre">'ctrl</span> <span class="pre">x'</span></code> or <code class="docutils literal notranslate"><span class="pre">'page</span> <span class="pre">down'</span></code>, and mouse events such as
+<code class="docutils literal notranslate"><span class="pre">('mouse</span> <span class="pre">press',</span> <span class="pre">1,</span> <span class="pre">10,</span> <span class="pre">3)</span></code> (see <a class="reference internal" href="userinput.html#user-input"><span class="std std-ref">User Input</span></a>).
+A change of the terminal size arrives as the key <code class="docutils literal notranslate"><span class="pre">'window</span> <span class="pre">resize'</span></code>.</p></li>
+<li><p><a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.input_filter" title="urwid.MainLoop.input_filter"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.input_filter()</span></code></a> gets the whole list and returns the list to process.</p></li>
+<li><p><a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.process_input" title="urwid.MainLoop.process_input"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.process_input()</span></code></a> handles each key in turn:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">'window</span> <span class="pre">resize'</span></code> makes the loop read the screen size again before the next key.</p></li>
+<li><p>A key name goes to <code class="docutils literal notranslate"><span class="pre">keypress(size,</span> <span class="pre">key)</span></code> of the topmost widget, if that widget is selectable.</p></li>
+<li><p>A mouse event goes to <code class="docutils literal notranslate"><span class="pre">mouse_event(size,</span> <span class="pre">event,</span> <span class="pre">button,</span> <span class="pre">col,</span> <span class="pre">row,</span> <span class="pre">focus=True)</span></code> of the topmost widget.</p></li>
+<li><p>Unhandled input goes to <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.unhandled_input" title="urwid.MainLoop.unhandled_input"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.unhandled_input()</span></code></a>.
+An unhandled <kbd class="kbd docutils literal notranslate">Ctrl</kbd>+<kbd class="kbd docutils literal notranslate">L</kbd> is the default exception.
+It clears the screen so the next draw repaints it.</p></li>
+<li><p>Cursor position reports are skipped here.
+An input filter can read them before dispatch.</p></li>
+</ul>
+</li>
+<li><p>When the event loop is about to wait again, it calls <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.entering_idle" title="urwid.MainLoop.entering_idle"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.entering_idle()</span></code></a>,
+which calls <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.draw_screen" title="urwid.MainLoop.draw_screen"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.draw_screen()</span></code></a>:
+the topmost widget renders a canvas with <code class="docutils literal notranslate"><span class="pre">render(size,</span> <span class="pre">focus=True)</span></code>,
+and the screen draws it with <code class="docutils literal notranslate"><span class="pre">draw_screen(size,</span> <span class="pre">canvas)</span></code>.</p></li>
+</ol>
+<p>The same draw follows an alarm, a watched file and a <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.call_from_thread" title="urwid.MainLoop.call_from_thread"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.call_from_thread()</span></code></a> call,
+so a callback changes widgets and does not draw anything itself.
+A change made from code that the event loop does not run as one of these callbacks,
+such as an asyncio task, calls <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.request_redraw" title="urwid.MainLoop.request_redraw"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.request_redraw()</span></code></a> to be drawn.</p>
+<p>The widgets can reuse their previous canvases (see <a class="reference internal" href="#canvases-and-the-cache">Canvases and the Cache</a> below).
+The raw display skips a draw when it receives the same canvas at the same size, with no pending update.
+When it receives a new canvas, it can skip rows that match the previous frame.</p>
+</section>
+<section id="sizes">
+<h2>Sizes<a class="headerlink" href="#sizes" title="Link to this heading">¶</a></h2>
+<p>A widget does not store its size.
+Its parent passes the size to every call that needs it: <code class="docutils literal notranslate"><span class="pre">render()</span></code>, <code class="docutils literal notranslate"><span class="pre">keypress()</span></code>, <code class="docutils literal notranslate"><span class="pre">mouse_event()</span></code> and
+<code class="docutils literal notranslate"><span class="pre">rows()</span></code>.
+The same widget can therefore be shown at two sizes at once, and a resize needs no notification.</p>
+<p>A size has one of three forms, and each widget supports one or more of them (<a class="reference internal" href="../reference/widget.html#urwid.Widget.sizing" title="urwid.Widget.sizing"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Widget.sizing()</span></code></a>):</p>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Sizing</p></th>
+<th class="head"><p>Size given</p></th>
+<th class="head"><p>Who chooses the size</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>Box</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">(maxcol,</span> <span class="pre">maxrow)</span></code></p></td>
+<td><p>The parent chooses the width and height.</p></td>
+</tr>
+<tr class="row-odd"><td><p>Flow</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">(maxcol,)</span></code></p></td>
+<td><p>The parent chooses the width. The widget returns
+the height from <code class="docutils literal notranslate"><span class="pre">rows((maxcol,))</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p>Fixed</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">()</span></code></p></td>
+<td><p>The widget returns both dimensions from <code class="docutils literal notranslate"><span class="pre">pack(())</span></code>.</p></td>
+</tr>
+</tbody>
+</table>
+<p>The screen size is a box size, so the topmost widget must support box sizing.
+Containers turn the size they get into sizes for their children:
+<a class="reference internal" href="../reference/widget.html#urwid.Pile" title="urwid.Pile"><code class="xref py py-class docutils literal notranslate"><span class="pre">Pile</span></code></a> gives each flow child the full width and asks how many rows it takes,
+and shares the rows that are left between its weighted children.
+<a class="reference internal" href="../reference/widget.html#urwid.Columns" title="urwid.Columns"><code class="xref py py-class docutils literal notranslate"><span class="pre">Columns</span></code></a> divides the available width among its children.
+<a class="reference internal" href="../reference/widget.html#urwid.Filler" title="urwid.Filler"><code class="xref py py-class docutils literal notranslate"><span class="pre">Filler</span></code></a> lets a flow widget fill a box size,
+and <a class="reference internal" href="../reference/widget.html#urwid.BoxAdapter" title="urwid.BoxAdapter"><code class="xref py py-class docutils literal notranslate"><span class="pre">BoxAdapter</span></code></a> lets a box widget take a flow size with a fixed height.
+A widget given a size of a form it does not support raises <a class="reference internal" href="../reference/exceptions.html#urwid.WidgetSizingError" title="urwid.WidgetSizingError"><code class="xref py py-exc docutils literal notranslate"><span class="pre">WidgetSizingError</span></code></a>.
+<a class="reference internal" href="widgets.html#widget-layout"><span class="std std-ref">Widget Layout</span></a> lists the sizing of every widget.</p>
+</section>
+<section id="input-goes-down-the-focus-chain">
+<h2>Input Goes Down the Focus Chain<a class="headerlink" href="#input-goes-down-the-focus-chain" title="Link to this heading">¶</a></h2>
+<p>Each container has a focus position, and the chain of focused children from the topmost widget down
+leads to the widget that gets the keys.</p>
+<p><code class="docutils literal notranslate"><span class="pre">keypress(size,</span> <span class="pre">key)</span></code> returns <code class="docutils literal notranslate"><span class="pre">None</span></code> when the widget handled the key, and the key otherwise.
+A container first passes the key to its focused child,
+and acts on the key only when the child returns it.
+For example, <a class="reference internal" href="../reference/widget.html#urwid.Pile" title="urwid.Pile"><code class="xref py py-class docutils literal notranslate"><span class="pre">Pile</span></code></a> moves the focus on an unhandled <kbd class="kbd docutils literal notranslate">Down</kbd>.
+A key that comes back from the topmost widget goes to <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.unhandled_input" title="urwid.MainLoop.unhandled_input"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.unhandled_input()</span></code></a>.
+Keys are compared through the <a class="reference internal" href="../reference/command_map.html#urwid.CommandMap" title="urwid.CommandMap"><code class="xref py py-class docutils literal notranslate"><span class="pre">CommandMap</span></code></a>, so that a widget asks for the command <code class="docutils literal notranslate"><span class="pre">'cursor</span> <span class="pre">down'</span></code>
+rather than for one key name.</p>
+<p>A mouse event is routed by its position rather than by the focus.
+A container passes it to the child under the pointer, with the coordinates relative to that child.
+An <a class="reference internal" href="../reference/widget.html#urwid.Overlay" title="urwid.Overlay"><code class="xref py py-class docutils literal notranslate"><span class="pre">Overlay</span></code></a> passes it only to its top widget,
+and turns a press outside that widget into the <code class="docutils literal notranslate"><span class="pre">'click</span> <span class="pre">outside'</span></code> signal.
+<code class="docutils literal notranslate"><span class="pre">mouse_event()</span></code> returns <code class="docutils literal notranslate"><span class="pre">True</span></code> when the event was handled.</p>
+<p>Keys reach the topmost widget only if its <a class="reference internal" href="../reference/widget.html#urwid.Widget.selectable" title="urwid.Widget.selectable"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Widget.selectable()</span></code></a> returns <code class="docutils literal notranslate"><span class="pre">True</span></code>,
+and containers move the focus by keys or by a click only to selectable children.
+A <a class="reference internal" href="../reference/widget.html#urwid.Pile" title="urwid.Pile"><code class="xref py py-class docutils literal notranslate"><span class="pre">Pile</span></code></a> or a <a class="reference internal" href="../reference/widget.html#urwid.Columns" title="urwid.Columns"><code class="xref py py-class docutils literal notranslate"><span class="pre">Columns</span></code></a> is selectable when any of its children is.</p>
+</section>
+<section id="canvases-and-the-cache">
+<h2>Canvases and the Cache<a class="headerlink" href="#canvases-and-the-cache" title="Link to this heading">¶</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">render(size,</span> <span class="pre">focus)</span></code> returns a canvas:
+the text of each row, and for each part of a row the display attribute it is drawn with.
+A container builds its canvas from its children’s canvases, which it references rather than copies.</p>
+<p>By default, the <a class="reference internal" href="canvascache.html#canvas-cache"><span class="std std-ref">canvas cache</span></a> stores rendered canvases by widget, size and focus.
+The cache holds weak references, so a canvas stays there while the canvas the screen shows still contains it.
+A widget renders again when it calls <code class="docutils literal notranslate"><span class="pre">self._invalidate()</span></code>, which removes its canvas
+and every canvas built from it, up to the topmost widget.
+It also renders again when no cached canvas exists for that size and focus.
+A widget whose content changes calls <code class="docutils literal notranslate"><span class="pre">_invalidate()</span></code>.
+The widgets Urwid provides do so in their setters.
+Other widgets can reuse their cached canvases if their size and focus stay the same.</p>
+</section>
+<section id="display-attributes-and-the-palette">
+<h2>Display Attributes and the Palette<a class="headerlink" href="#display-attributes-and-the-palette" title="Link to this heading">¶</a></h2>
+<p>A canvas usually carries attribute names, not colors.
+<a class="reference internal" href="../reference/widget.html#urwid.Text" title="urwid.Text"><code class="xref py py-class docutils literal notranslate"><span class="pre">Text</span></code></a> markup such as <code class="docutils literal notranslate"><span class="pre">(&quot;error&quot;,</span> <span class="pre">&quot;File</span> <span class="pre">not</span> <span class="pre">found&quot;)</span></code> puts the name <code class="docutils literal notranslate"><span class="pre">'error'</span></code> on that text,
+and <a class="reference internal" href="../reference/widget.html#urwid.AttrMap" title="urwid.AttrMap"><code class="xref py py-class docutils literal notranslate"><span class="pre">AttrMap</span></code></a> replaces names, for example to draw the focused widget differently.</p>
+<p>The screen looks each name up in its palette,
+given as the <code class="docutils literal notranslate"><span class="pre">palette</span></code> argument of <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop" title="urwid.MainLoop"><code class="xref py py-class docutils literal notranslate"><span class="pre">MainLoop</span></code></a> or registered with <a class="reference internal" href="../reference/display_modules.html#urwid.BaseScreen.register_palette" title="urwid.BaseScreen.register_palette"><code class="xref py py-meth docutils literal notranslate"><span class="pre">BaseScreen.register_palette()</span></code></a>.
+A palette entry gives the name an <a class="reference internal" href="../reference/attrspec.html#urwid.AttrSpec" title="urwid.AttrSpec"><code class="xref py py-class docutils literal notranslate"><span class="pre">AttrSpec</span></code></a> for each number of colors the terminal may have
+(monochrome, 16, 88, 256 and 24-bit),
+and the screen uses the one for the terminal it draws on and writes its escape sequence.
+A <a class="reference internal" href="displayattributes.html#themes"><span class="std std-ref">theme</span></a> builds palette entries from color roles, so that an application can switch themes.
+<a class="reference internal" href="displayattributes.html#display-attributes"><span class="std std-ref">Display Attributes</span></a> describes the palette entries and the color forms.</p>
+</section>
+<section id="signals">
+<h2>Signals<a class="headerlink" href="#signals" title="Link to this heading">¶</a></h2>
+<p>Widgets report events through <a class="reference internal" href="../reference/signals.html"><span class="doc">signals</span></a> rather than by calling the application directly.
+For example, a <a class="reference internal" href="../reference/widget.html#urwid.Button" title="urwid.Button"><code class="xref py py-class docutils literal notranslate"><span class="pre">Button</span></code></a> emits <code class="docutils literal notranslate"><span class="pre">'click'</span></code>, and an <a class="reference internal" href="../reference/widget.html#urwid.Edit" title="urwid.Edit"><code class="xref py py-class docutils literal notranslate"><span class="pre">Edit</span></code></a> emits <code class="docutils literal notranslate"><span class="pre">'change'</span></code>.
+The application connects a callback with <a class="reference internal" href="../reference/signals.html#urwid.connect_signal" title="urwid.connect_signal"><code class="xref py py-func docutils literal notranslate"><span class="pre">connect_signal()</span></code></a>.
+A callback runs in the middle of input handling, so it changes widgets and leaves the drawing to the loop.</p>
+</section>
+<section id="threads">
+<h2>Threads<a class="headerlink" href="#threads" title="Link to this heading">¶</a></h2>
+<p>Widgets and the screen belong to the thread that runs the event loop,
+and they are not safe to use from any other thread.
+Another thread hands its work over with <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.call_from_thread" title="urwid.MainLoop.call_from_thread"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.call_from_thread()</span></code></a>,
+which runs the call in the loop’s thread and draws the screen after it.
+<a class="reference internal" href="mainloop.html#main-loop"><span class="std std-ref">Main Loop</span></a> describes the threading API and running Urwid inside another event loop.</p>
+</section>
+</section>
+
+
+            <div class="clearer"></div>
+          </div>
+        </div>
+      </div>
+      <div class="sphinxsidebar" role="navigation" aria-label="Main">
+        <div class="sphinxsidebarwrapper">
+            <p class="logo"><a href="../index.html">
+              <img class="logo" src="../_static/urwid-logo.png" alt="Logo of Urwid"/>
+            </a></p><h3>Table of contents</h3>
+    <ul><li><a href="index.html">Manual</a></li><ul>
+<li><a class="reference internal" href="#">Architecture</a><ul>
+<li><a class="reference internal" href="#components">Components</a></li>
+<li><a class="reference internal" href="#one-pass-through-the-loop">One Pass Through the Loop</a></li>
+<li><a class="reference internal" href="#sizes">Sizes</a></li>
+<li><a class="reference internal" href="#input-goes-down-the-focus-chain">Input Goes Down the Focus Chain</a></li>
+<li><a class="reference internal" href="#canvases-and-the-cache">Canvases and the Cache</a></li>
+<li><a class="reference internal" href="#display-attributes-and-the-palette">Display Attributes and the Palette</a></li>
+<li><a class="reference internal" href="#signals">Signals</a></li>
+<li><a class="reference internal" href="#threads">Threads</a></li>
+</ul>
+</li>
+</ul>
+
+    </ul>
+  <div>
+    <h4>Previous topic</h4>
+    <p class="topless"><a href="overview.html"
+                          title="previous chapter">Library Overview</a></p>
+  </div>
+  <div>
+    <h4>Next topic</h4>
+    <p class="topless"><a href="mainloop.html"
+                          title="next chapter">Main Loop</a></p>
+  </div>
+  <div role="note" aria-label="source link">
+    <h3>This Page</h3>
+    <ul class="this-page-menu">
+      <li><a href="../_sources/manual/architecture.rst.txt"
+            rel="nofollow">Show Source</a></li>
+    </ul>
+   </div>
+<search id="searchbox" style="display: none" role="search">
+  <h3 id="searchlabel">Quick search</h3>
+    <div class="searchformwrapper">
+    <form class="search" action="../search.html" method="get">
+      <input type="text" name="q" aria-labelledby="searchlabel" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"/>
+      <input type="submit" value="Go" />
+    </form>
+    </div>
+</search>
+<script>document.getElementById('searchbox').style.display = "block"</script>
+        </div>
+      </div>
+      <div class="clearer"></div>
+    </div>
+    <div class="related" role="navigation" aria-label="Related">
+      <h3>Navigation</h3>
+      <ul>
+        <li class="right" style="margin-right: 10px">
+          <a href="../genindex.html" title="General Index"
+             >index</a></li>
+        <li class="right" >
+          <a href="mainloop.html" title="Main Loop"
+             >next</a> |</li>
+        <li class="right" >
+          <a href="overview.html" title="Library Overview"
+             >previous</a> |</li>
+        <li class="nav-item nav-item-0"><a href="../index.html">Urwid 5.3.0</a> &#187;</li>
+          <li class="nav-item nav-item-1"><a href="index.html" >Urwid Manual</a> &#187;</li>
+        <li class="nav-item nav-item-this"><a href="">Architecture</a></li> 
+      </ul>
+    </div>
+    <div class="footer" role="contentinfo">
+    &#169; Copyright 2014, Ian Ward et al.
+      Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0.
+    </div>
+  </body>
+</html>
