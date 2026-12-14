@@ -56,6 +56,9 @@ class _InputScreen(_ModesScreen):
 
     __slots__ = ()
 
+    # the platform screen's get_cols_rows(), whose reads clear _resize_unhandled
+    _own_get_cols_rows: typing.ClassVar[Callable[..., tuple[int, int]] | None] = None
+
     @typing.overload
     def get_input(self, raw_keys: Literal[False]) -> _DecodedInput: ...
 
@@ -123,6 +126,9 @@ class _InputScreen(_ModesScreen):
             # A pending resize is left to the parse after the read, which knows whether input came before it.
             self._partial_codes = []
             keys, _consumed = self._decode_codes(partial, wait_for_more=False)
+            if keys:
+                # these keys come before the input parse_input() returns now
+                self._resize_unhandled = keys[-1] == "window resize"
             raw = partial
             partial = []
             wait = 0.0
@@ -322,6 +328,11 @@ class _InputScreen(_ModesScreen):
 
         A resize the screen is told of while such a resize waits is reported again, after the input read with it.
 
+        A resize first in the codes is dropped when the input returned last ended with one,
+        and the application has neither read the size nor drawn a frame since:
+        it reads the size for its next frame either way.
+        A screen whose ``get_cols_rows()`` is replaced, as by a subclass, gets every resize.
+
         Where a pending resize goes::
 
             no resize pending ............................................ the keys as decoded
@@ -331,6 +342,7 @@ class _InputScreen(_ModesScreen):
             made while stopped, no request ................................ first
             otherwise ..................................................... last
             and a second resize told of while it waited ................... again, last
+            first, after a resize the application has not read or drawn ... dropped
 
         `codes` is a list of keycodes: the integer values of the input bytes, or curses key codes.
         """
@@ -410,6 +422,20 @@ class _InputScreen(_ModesScreen):
             if after_input and output_codes[-1:] != ["window resize"]:
                 output_codes.append("window resize")
             logger.debug('Added "window resize" to the codes')
+
+        size_read = self.get_cols_rows
+        if (
+            self._resize_unhandled
+            and output_codes[:1] == ["window resize"]
+            # only the reads of this screen's own get_cols_rows() are known to clear the flag
+            and type(self)._own_get_cols_rows is not None
+            and getattr(size_read, "__func__", None) is type(self)._own_get_cols_rows
+            and getattr(size_read, "__self__", None) is self
+        ):
+            del output_codes[0]
+            logger.debug('Dropped a "window resize" that follows one the application has not handled')
+        if output_codes:
+            self._resize_unhandled = output_codes[-1] == "window resize"
 
         if callback is not None:
             callback(output_codes, raw_codes)
