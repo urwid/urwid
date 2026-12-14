@@ -30,6 +30,6 @@ from urwid.display.themes import _basic, _syntax
 THEME: typing.Final = theming.Theme(
     name="Linux",
     colors=None,
-    basic=_syntax.with_syntax_roles(_basic.DARK, _syntax.MONOKAI),
+    basic=_basic.DARK,
     syntax_roles=_syntax.MONOKAI,
 )

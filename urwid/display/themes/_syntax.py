@@ -23,8 +23,6 @@ import typing
 if typing.TYPE_CHECKING:
     from collections.abc import Mapping
 
-_T = typing.TypeVar("_T")
-
 #: Color role of each syntax role in the Monokai color scheme, also used by the 16-color theme.
 MONOKAI: typing.Final[Mapping[str, str]] = {
     "keyword": "red",
@@ -59,12 +57,3 @@ CATPPUCCIN: typing.Final[Mapping[str, str]] = {
     "label": "text",
     "preprocessor": "pink",
 }
-
-
-def with_syntax_roles(table: Mapping[str, _T], syntax_roles: Mapping[str, str]) -> dict[str, _T]:
-    """Return *table* with each syntax role added, with the value of the color role *syntax_roles* gives it.
-
-    :param table: value of each color role, such as the colors or the 16-color table of a theme.
-    :param syntax_roles: color role of each syntax role.
-    """
-    return {**table, **{role: table[color_role] for role, color_role in syntax_roles.items()}}
