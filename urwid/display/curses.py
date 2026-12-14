@@ -600,6 +600,9 @@ class Screen(BaseScreen, RealTerminal):
             left_tenths = max(0, math.ceil((partial_deadline - now) * 10))
             wait_tenths = left_tenths if wait_tenths is None else min(wait_tenths, left_tenths)
         keys, raw = self._get_input(wait_tenths)
+        if expired_keys[-1:] == keys[:1] == ["window resize"]:
+            # adjacent resizes are one: the application reads the size once for both
+            del keys[0]
         keys = [*expired_keys, *keys]
         raw = [*expired_raw, *raw]
 

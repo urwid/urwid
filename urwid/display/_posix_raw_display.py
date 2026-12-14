@@ -1171,7 +1171,10 @@ class Screen(_raw_display_base.Screen):
         """
         x, y = self._last_cols_rows = self._read_cols_rows()
         self.maxrow = y
+        self._resize_unhandled = False
         return x, y
+
+    _own_get_cols_rows = get_cols_rows
 
     def _read_cols_rows(self) -> tuple[int, int]:
         """Return the size :meth:`get_cols_rows` returns, without recording it as the size the application read."""

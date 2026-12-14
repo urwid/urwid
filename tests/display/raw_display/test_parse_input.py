@@ -6,6 +6,7 @@ import unittest
 from unittest import mock
 
 import urwid
+from tests.display.raw_display.util import draw
 from urwid.display import _raw_display_base, escape
 
 
@@ -524,6 +525,53 @@ class TestParseInput(unittest.TestCase):
 
                 self.assertEqual(expected, keys)
                 self.assertTrue(s._resized)
+
+    def test_resize_after_one_the_application_has_not_handled_is_dropped(self) -> None:
+        """Drop a resize that follows a reported one with no input, no size read and no draw between them.
+
+        A SIGWINCH held for the next pass, after a window size report the held pass gave, is such a second resize.
+        A screen whose get_cols_rows() is replaced, by a subclass or on the screen, gets both,
+        since its reads of the size are not seen.
+        """
+
+        class OwnSize(urwid.display.raw.Screen):
+            """A screen that reads its size its own way, without the platform screen's get_cols_rows()."""
+
+            def get_cols_rows(self) -> tuple[int, int]:
+                """Return the size of the last window size report."""
+                return self._reported_cols_rows or (80, 24)
+
+        for label, screen_class, codes, handle, expected in (
+            ("nothing between", urwid.display.raw.Screen, [], None, []),
+            ("a key between", urwid.display.raw.Screen, [ord("a")], None, ["a", "window resize"]),
+            ("the size read between", urwid.display.raw.Screen, [], "read", ["window resize"]),
+            ("a frame drawn between", urwid.display.raw.Screen, [], "draw", ["window resize"]),
+            ("its own size read between", OwnSize, [], "read", ["window resize"]),
+            ("a replaced size read between", urwid.display.raw.Screen, [], "replaced read", ["window resize"]),
+        ):
+            with self.subTest(label):
+                s = screen_class()
+                s._in_band_resize = True
+                s._resized = True
+                s._hold_resize = True
+
+                with mock.patch.object(s, "_cols_rows_before_report", return_value=(80, 24)):
+                    first, _raw = s.parse_input(None, None, list(escape.window_size_report(100, 30).encode()))
+                if handle == "read":
+                    s.get_cols_rows()
+                elif handle == "draw":
+                    draw(s, urwid.SolidCanvas(" ", 100, 30))
+                s._hold_resize = False
+                if handle == "replaced read":
+                    with mock.patch.object(s, "get_cols_rows", return_value=(100, 30)) as replaced:
+                        replaced()
+                        second, _raw = s.parse_input(None, None, codes)
+                else:
+                    second, _raw = s.parse_input(None, None, codes)
+
+                self.assertEqual(["window resize"], first)
+                self.assertEqual(expected, second)
+                self.assertFalse(s._resized)
 
     def test_resize_is_held_for_a_limited_number_of_passes(self) -> None:
         """Report a resize after a bounded number of passes, however long input keeps arriving."""

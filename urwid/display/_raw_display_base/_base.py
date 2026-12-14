@@ -305,6 +305,7 @@ class _ScreenBase(BaseScreen, RealTerminal):
         "_resize_held_passes",
         "_resize_pipe_rd",
         "_resize_pipe_wr",
+        "_resize_unhandled",
         "_resized",
         "_rows_used",
         "_screen_buf_canvas",
@@ -565,6 +566,9 @@ class _ScreenBase(BaseScreen, RealTerminal):
         # the size get_cols_rows() last returned, which the application lays out at
         self._last_cols_rows: tuple[int, int] | None = None
         self._resize_held_passes = 0
+        # the input returned last ended with a "window resize", and the application has neither read the size
+        # nor drawn a frame since, so it reads the size for its next frame without another one
+        self._resize_unhandled = False
         self.maxrow: int | None = None
         # the last _start() finished, so a stop moves the cursor below the frames to maxrow
         self._start_complete = False

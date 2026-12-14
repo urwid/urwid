@@ -330,6 +330,23 @@ class FeedTest(unittest.TestCase):
         event_loop.run_pending()
         self.assertEqual([["a", "window resize"], ["b", "window resize"]], batches)
 
+    def test_adjacent_resizes_are_one_at_the_newer_size(self) -> None:
+        """Merge a resize into the one before it while the main loop has not been handed that one.
+
+        Input between them keeps both.
+        """
+        event_loop = FakeEventLoop()
+        batches: list[tuple[list[str | tuple[str, int, int, int]], tuple[int, int]]] = []
+        self.screen.hook_event_loop(event_loop, lambda keys, _raw: batches.append((keys, self.screen.get_cols_rows())))
+        self.screen.feed(resize(100, 40))
+        self.screen.feed(resize(90, 30))
+        self.screen.feed(key("a"))
+        self.screen.feed(resize(70, 20))
+        self.screen.feed(resize(60, 20))
+        event_loop.run_pending()
+        self.assertEqual([(["window resize"], (80, 24)), (["a", "window resize"], (90, 30))], batches)
+        self.assertEqual((60, 20), self.screen.get_cols_rows())
+
     def test_each_batch_is_laid_out_at_the_size_it_arrived_at(self) -> None:
         """Input that arrived between two resizes is handed over while the screen reports the size between them."""
         event_loop = FakeEventLoop()
