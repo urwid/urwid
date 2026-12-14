@@ -33,6 +33,8 @@ script. On Windows it is ``COMSPEC``, started on a pseudoconsole.
 The window shows the terminal, its size, and an edit field to move the focus to.
 The title the shell sets is shown on the frame, and on the terminal window with the ``raw`` display.
 :kbd:`Q` outside the terminal, or the end of the shell, ends the application.
+With the ``raw`` display, :kbd:`Ctrl+C` and :kbd:`Ctrl+Backslash` outside the terminal end it too,
+and :kbd:`Ctrl+Z` suspends it on POSIX systems, also where a keyboard protocol sends them as keys.
 
 The terminal type the shell's programs see is chosen with ``--term``: ``linux``, the default, or ``xterm-256color``;
 on Windows ``conpty``, the default, or ``xterm-256color``.
@@ -44,6 +46,8 @@ The display is chosen with ``--display``:
 - ``raw``, the default, and ``curses`` run in the terminal.
   The ``raw`` display passes pasted text on to the shell's programs that ask for it,
   and the focus changes of the terminal window while the terminal widget has the focus.
+  It also passes on the keys that only a keyboard protocol tells apart,
+  such as :kbd:`Shift+Enter` and :kbd:`Ctrl+Backspace`, where the terminal it runs in supports one.
 - ``websocket`` serves the application to a browser on this host, with a shell of its own for each page.
   It is offered when Tornado is installed; the other displays run without it.
   Each page is a shell on this host, so it is a local demonstration, not a server:
@@ -187,9 +191,20 @@ def build_loop(
         raise urwid.ExitMainLoop
 
     def handle_key(key: str | tuple[str, int, int, int]) -> None:
-        """End the application on :kbd:`Q` that no widget took."""
+        """Handle the keys no widget took.
+
+        - :kbd:`Q` ends the application.
+        - With the ``raw`` display, :kbd:`Ctrl+C` and :kbd:`Ctrl+Backslash` end it, and :kbd:`Ctrl+Z` suspends it on
+          POSIX systems. With ``extended_keys``, a terminal that has a keyboard protocol sends them as keys rather
+          than signals.
+        """
         if key in {"q", "Q"}:
             end()
+        if isinstance(screen, urwid.display.raw.Screen):
+            if key in {"ctrl c", "ctrl \\"}:
+                end()
+            if key == "ctrl z" and sys.platform != "win32":
+                screen.request_suspend()
 
     urwid.connect_signal(term, "title", show_title)
     urwid.connect_signal(term, "resize", show_size)
@@ -204,7 +219,7 @@ def run_in_terminal(display: str, term_type: TermType) -> None:
 
         screen: urwid.display.raw.Screen | curses.Screen = curses.Screen()
     else:
-        screen = urwid.display.raw.Screen(bracketed_paste_mode=True, focus_reporting=True)
+        screen = urwid.display.raw.Screen(bracketed_paste_mode=True, focus_reporting=True, extended_keys=True)
     loop, term = build_loop(screen, term_type=term_type)
 
     def ring(_widget: urwid.Terminal) -> None:
