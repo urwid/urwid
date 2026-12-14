@@ -424,6 +424,7 @@ class Screen(BrowserScreen):
           after the modifiers ``"shift "``, ``"meta "`` and ``"ctrl "`` in that order.
         - ``{"type": "resize", "cols": <int>, "rows": <int>}`` with both sizes at least 1.
           A size above the screen's *max_cols* or *max_rows* is reduced to that limit.
+          A resize right after one that still waits for the main loop replaces it.
         - ``{"type": "cell size", "width": <int>, "height": <int>}`` with both at least 1,
           sent when the page connects and when the size of a character cell changes; it sets :attr:`cell_size`.
         - ``{"type": "mouse", "event": <name>, "button": <int>, "col": <int>, "row": <int>}``,
@@ -474,10 +475,15 @@ class Screen(BrowserScreen):
                 # bool is a subclass of int, and JSON true is no size
                 if isinstance(cols, bool) or isinstance(rows, bool) or cols < 1 or rows < 1:
                     raise InvalidMessageError("screen size must be positive integers")
-                self._queue("window resize")
                 max_cols, max_rows = self._max_size
-                self._size = (min(cols, max_cols), min(rows, max_rows))
-                self._resize_sizes.append(self._size)
+                size = (min(cols, max_cols), min(rows, max_rows))
+                if self._pending[-1:] == ["window resize"]:
+                    # adjacent resizes the main loop has not seen are one, at the newer size
+                    self._resize_sizes[-1] = size
+                else:
+                    self._queue("window resize")
+                    self._resize_sizes.append(size)
+                self._size = size
             case {"type": "cell size", "width": int() as width, "height": int() as height} if len(data) == 3:
                 if isinstance(width, bool) or isinstance(height, bool) or width < 1 or height < 1:
                     raise InvalidMessageError("cell size must be positive integers")
