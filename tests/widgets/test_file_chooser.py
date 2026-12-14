@@ -19,6 +19,9 @@ import urwid.testing
 from urwid.testing import check_sizing, click, press, render_text
 from urwid.widget import DirectoryReader, FileEntry
 
+if typing.TYPE_CHECKING:
+    from collections.abc import Iterable
+
 SEP = os.sep
 SIZE = (60, 12)
 HAS_SYMLINKS = hasattr(os, "symlink") and sys.platform != "win32"
@@ -479,6 +482,99 @@ class TestKeys(ChooserTestCase):
                 self.assertEqual(FIELD, chooser._w.focus_position)
                 chooser.enter_selectable(reverse=True)
                 self.assertEqual(FIELD, chooser._w.focus_position)
+
+
+class RootsReader(DirectoryReader):
+    """A reader whose roots are given, standing in for the drive roots of Windows."""
+
+    __slots__ = ("_given_roots",)
+
+    def __init__(self, roots: Iterable[str], *, root_dir: str | None = None) -> None:
+        """Create the reader; *root_dir* hides the ``..`` row there, as a drive root has none."""
+        super().__init__(root_dir=root_dir)
+        self._given_roots = tuple(roots)
+
+    def roots(self) -> tuple[str, ...]:
+        """Return the given roots."""
+        return self._given_roots
+
+
+class TestRoots(ChooserTestCase):
+    """The rows of the other roots, such as the other drives at a Windows drive root."""
+
+    def roots_chooser(self, start: str, **kwargs: typing.Any) -> urwid.FileChooser:
+        """Create a chooser at *start* whose roots are the directories ``a``, ``b`` and ``c``."""
+        self.make("a/sub/", "a/file.txt", "b/in_b.txt", "c/")
+        reader = RootsReader((self.path("a"), self.path("b"), self.path("c")))
+        return self.chooser(start, reader=reader, **kwargs)
+
+    def test_other_roots_come_first_at_a_root_only(self) -> None:
+        """The other roots follow ``..`` and come before ``.``, and only at a root."""
+        chooser = self.roots_chooser("a", select=FileKind.DIRECTORY | FileKind.FILE)
+        self.assertEqual(["..", self.path("b"), self.path("c"), ".", "sub", "file.txt"], self.names(chooser))
+        self.assertEqual("..", self.focused(chooser))
+        self.assertEqual((os.path.join(self.path("a"), ""), len(self.path("a")) + 1), self.field(chooser))
+        self.assertIn(self.path("b") + SEP, render_text(chooser, (100, 12), strip=True)[4])
+        chooser = self.roots_chooser(os.path.join("a", "sub"))
+        self.assertEqual(["..", None], self.names(chooser))
+
+    def test_focus_starts_after_the_roots(self) -> None:
+        """A new listing focuses the first row after the root rows."""
+        self.make("top/", "other/")
+        reader = RootsReader((str(self.root), self.path("other")), root_dir=str(self.root))
+        for select, focused in ((FileKind.FILE, "other"), (FileKind.DIRECTORY, ".")):
+            with self.subTest(select=select):
+                chooser = self.chooser(reader=reader, select=select)
+                self.assertEqual(self.path("other"), self.names(chooser)[0])
+                self.assertEqual(focused, self.focused(chooser))
+
+    def test_root_row_writes_its_path_and_is_entered(self) -> None:
+        """A focused root row writes its path into the field, and enter or right enters it."""
+        for key in ("enter", "right"):
+            with self.subTest(key=key):
+                chooser = self.roots_chooser("a")
+                changes: list[str] = []
+                urwid.connect_signal(
+                    chooser,
+                    "directory changed",
+                    lambda _chooser, _old, new, record=changes: record.append(new),
+                )
+                self.focus_list(chooser, self.path("b"))
+                self.assertEqual(self.path("b"), self.field(chooser)[0])
+                self.assertEqual([], press(chooser, SIZE, key))
+                self.assertEqual([self.path("b")], changes)
+                self.assertEqual(["..", self.path("a"), self.path("c"), "in_b.txt"], self.names(chooser))
+                self.assertEqual([], self.accepted)
+
+    def test_enter_in_the_field_naming_a_root_enters_it(self) -> None:
+        """Accepting a field that names a root row enters that root."""
+        chooser = self.roots_chooser("a")
+        self.focus_list(chooser, self.path("c"))
+        chooser._w.focus_position = FIELD
+        self.assertFalse(chooser.accept())
+        self.assertEqual(self.path("c"), chooser.current_dir)
+
+    @unittest.skipUnless(HAS_SYMLINKS, "symbolic links are needed")
+    def test_root_is_resolved_when_entered(self) -> None:
+        """A root that leads elsewhere, as a mapped drive does, is shown by its resolved path."""
+        self.make("a/", "target/")
+        os.symlink(self.path("target"), self.path("link"))
+        for key in ("enter", "right"):
+            with self.subTest(key=key):
+                chooser = self.chooser("a", reader=RootsReader((self.path("a"), self.path("link"))))
+                self.focus_list(chooser, self.path("link"))
+                press(chooser, SIZE, key)
+                self.assertEqual(self.path("target"), chooser.current_dir)
+
+    def test_root_rows_are_not_marked(self) -> None:
+        """Neither marking a root row nor selecting all marks a root."""
+        chooser = self.roots_chooser("a", multiple=True, select=FileKind.DIRECTORY | FileKind.FILE)
+        self.focus_list(chooser, self.path("b"))
+        self.assertFalse(chooser.toggle_mark())
+        chooser.select_all()
+        self.assertEqual(
+            (pathlib.Path(self.path("a", "sub")), pathlib.Path(self.path("a", "file.txt"))), chooser.selection
+        )
 
 
 class TestAccept(ChooserTestCase):

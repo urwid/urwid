@@ -50,7 +50,7 @@ if typing.TYPE_CHECKING:
 __all__ = ("FileChooser",)
 
 # row groups, in display order whatever the sort direction
-_PARENT, _SHOWN, _STATUS, _DIRECTORY, _FILE = range(5)
+_PARENT, _ROOT, _SHOWN, _STATUS, _DIRECTORY, _FILE = range(6)
 _COMPLETION_COMMANDS: typing.Final = frozenset((Command.COMPLETE_NEXT, Command.COMPLETE_PREVIOUS))
 _REMEMBERED_LIMIT: typing.Final = 64  # directories whose focused name is kept for coming back to them
 _KIBI: typing.Final = 1024
@@ -114,6 +114,7 @@ class FileChooser(WidgetWrap[Pile]):
     Relative text is taken from the directory the chooser last wrote into the field.
     :kbd:`tab` completes the field with :class:`PathCompleter`, and gives the focus to the list when nothing
     completes. :kbd:`enter` on a directory row, or :kbd:`right`, enters it; :kbd:`left` goes to the parent.
+    At one of the :meth:`DirectoryReader.roots`, such as a Windows drive root, the other roots are listed first.
 
     :meth:`accept` (:kbd:`enter` in the field, or an OK button of the dialog) and the activation of a file row
     validate the candidates and send ``"accept"`` with the chooser and a tuple of :class:`pathlib.Path`.
@@ -366,11 +367,12 @@ class FileChooser(WidgetWrap[Pile]):
         directory: str,
         *,
         focus: Sequence[str],
-        fallback: int = 0,
+        fallback: int | None = None,
         entries: list[FileEntry] | None = None,
     ) -> None:
         """Show the resolved *directory* and focus the first row named in *focus*, else the row at *fallback*.
 
+        :param fallback: the row position to focus; ``None`` is the first row after the rows of the other roots
         :param entries: the entries already read, ``None`` to read them
         """
         self._error = None
@@ -385,6 +387,15 @@ class FileChooser(WidgetWrap[Pile]):
         parent = os.path.dirname(directory)
         if directory not in {parent, self._reader.root_dir}:
             rows.append(self._row(FileEntry("..", parent, parent, FileKind.DIRECTORY), _PARENT))
+        roots = self._reader.roots()
+        # a top directory as well, as a mapped drive resolves to its network share
+        if parent == directory or os.path.normcase(directory) in {os.path.normcase(root) for root in roots}:
+            # built without reading the drive, so a drive without a medium does not delay the listing
+            rows.extend(
+                self._row(FileEntry(root.rstrip(_SEPARATORS) or root, root, root, FileKind.DIRECTORY), _ROOT)
+                for root in roots
+                if os.path.normcase(root) != os.path.normcase(directory) and self._reader.contains(root)
+            )
         if self._allows(FileEntry(".", directory, directory, FileKind.DIRECTORY)):
             rows.append(self._row(FileEntry(".", directory, directory, FileKind.DIRECTORY), _SHOWN))
         if self._error is not None or not entries:
@@ -398,6 +409,9 @@ class FileChooser(WidgetWrap[Pile]):
             self._apply_sort()
             names = [row.data.name if row.data is not None else None for row in self.table.body]
             if (position := next((names.index(name) for name in focus if name in names), None)) is None:
+                if fallback is None:
+                    groups = [typing.cast("_ChooserRow", row).group for row in self.table.body]
+                    fallback = next((index for index, group in enumerate(groups) if group != _ROOT), 0)
                 position = min(max(fallback, 0), len(names) - 1)
             self._focus_row(position)
         finally:
@@ -470,8 +484,11 @@ class FileChooser(WidgetWrap[Pile]):
     def _write_row(self, row: TableRow) -> None:
         """Write the path of *row* into the field."""
         entry: FileEntry | None = row.data
-        if entry is None or typing.cast("_ChooserRow", row).group in {_PARENT, _SHOWN}:
+        group = typing.cast("_ChooserRow", row).group
+        if entry is None or group in {_PARENT, _SHOWN}:
             self._write_field(os.path.join(self._current_dir, ""), None)
+        elif group == _ROOT:
+            self._write_field(entry.path, entry)
         else:
             self._write_field(os.path.join(self._current_dir, entry.display_name), entry)
 
@@ -561,6 +578,13 @@ class FileChooser(WidgetWrap[Pile]):
         self._enter(os.path.dirname(self._current_dir))
         return True
 
+    def _resolved_root(self, root: str) -> str:
+        """Return the resolved *root*, or *root* as it is when it does not resolve, so that entering shows why."""
+        try:
+            return self._reader.resolve(root)
+        except OSError:
+            return root
+
     def _enterable(self, entry: FileEntry | None) -> bool:
         """Return whether *entry* is a directory row the list enters."""
         return entry is not None and entry.kind == FileKind.DIRECTORY and not entry.outside_root
@@ -574,6 +598,8 @@ class FileChooser(WidgetWrap[Pile]):
             self._enter_parent()
         elif row.group == _SHOWN:
             self._accept_paths([entry.path for entry in self._marks.values()] or [self._current_dir])
+        elif row.group == _ROOT:
+            self._enter(self._resolved_root(row.data.path))
         elif self._enterable(row.data) and row.data.resolved is not None:
             self._enter(row.data.resolved)
         else:
@@ -736,6 +762,9 @@ class FileChooser(WidgetWrap[Pile]):
             if command == Command.LEFT and self._enter_parent():
                 return None
             row = self.table.focus
+            if command == Command.RIGHT and row is not None and typing.cast("_ChooserRow", row).group == _ROOT:
+                self._enter(self._resolved_root(typing.cast("FileEntry", row.data).path))
+                return None
             if (
                 command == Command.RIGHT
                 and row is not None

@@ -1025,6 +1025,8 @@ Typing focuses the row that matches, and shows a directory typed with its separa
 :kbd:`tab` completes the field, and gives the focus to the list when nothing completes.
 In the list, :kbd:`enter` or :kbd:`right` enters a directory, :kbd:`left` goes to the parent,
 and a printable key goes back to the field.
+On Windows, a drive root lists the other drives first, so :kbd:`enter` on ``D:\`` changes the drive.
+A drive or a network share can also be typed into the field, such as ``D:\`` or ``\\server\share\``.
 A line separates the field from the list, and ``field_attr`` gives the field the look of an input box.
 ``divider=None`` leaves the line out.
 

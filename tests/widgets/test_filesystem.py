@@ -142,6 +142,24 @@ class TestDirectoryReader(TreeTestCase):
         with mock.patch("os.path.commonpath", side_effect=ValueError("different drives")):
             self.assertFalse(reader.contains("D:\\elsewhere"))
 
+    def test_roots(self) -> None:
+        """The drive roots on Windows without a root directory, and none otherwise; simulated on other systems."""
+        kernel32 = mock.Mock(spec=["GetLogicalDrives"])
+        kernel32.GetLogicalDrives.return_value = 0b10100  # C and E
+        windll = mock.Mock(spec=["kernel32"], kernel32=kernel32)
+        for version, drives in (((3, 11), ("C:\\", "E:\\")), ((3, 12), ("C:\\", "D:\\"))):
+            with (
+                self.subTest(version=version),
+                mock.patch.object(sys, "platform", "win32"),
+                mock.patch.object(sys, "version_info", version),
+                mock.patch.object(os, "listdrives", create=True, return_value=["C:\\", "D:\\"]),
+                mock.patch("ctypes.windll", windll, create=True),
+            ):
+                self.assertEqual(drives, DirectoryReader().roots())
+                self.assertEqual((), DirectoryReader(root_dir=self.root).roots())
+        with mock.patch.object(sys, "platform", "linux"):
+            self.assertEqual((), DirectoryReader().roots())
+
     def test_entry_missing(self) -> None:
         self.make("dir/")
         entry = DirectoryReader().entry(self.path("dir", "new.txt"))
