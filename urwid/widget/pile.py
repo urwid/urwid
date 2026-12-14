@@ -586,31 +586,25 @@ class Pile(
 
     @property
     def focus(self) -> AbstractWidget | None:
-        """The child widget in focus or None when Pile is empty."""
+        """The child widget in focus or None when Pile is empty.
+
+        Setting it to a child widget or its position focuses that child.
+
+        :raises ValueError: on assignment, the widget is not in the contents.
+        :raises IndexError: on assignment, the position is past the contents.
+        """
         if not self.contents:
             return None
         return self.contents[self.focus_position][0]
 
     @focus.setter
     def focus(self, item: AbstractWidget | int) -> None:
-        """
-        Set the item in focus, for backwards compatibility.
+        """Focus *item*, a child widget or its position.
 
-        .. note:: only for backwards compatibility. You should use the new
-            standard container property :attr:`focus_position`.
-            to set the position by integer index instead.
-
-        :param item: element to focus
         :raises ValueError: *item* is a widget that is not in the contents.
+        :raises IndexError: *item* is a position past the contents.
         """
-        if isinstance(item, int):
-            self.focus_position = item
-            return
-        for i, (w, _options) in enumerate(self.contents):
-            if item == w:
-                self.focus_position = i
-                return
-        raise ValueError(f"Widget not found in Pile contents: {item!r}")
+        self._set_focus(item)
 
     def get_pref_col(
         self,

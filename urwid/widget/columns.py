@@ -729,10 +729,25 @@ class Columns(
 
     @property
     def focus(self) -> AbstractWidget | None:
-        """The child widget in focus or None when Columns is empty."""
+        """The child widget in focus or None when Columns is empty.
+
+        Setting it to a child widget or its position focuses that child.
+
+        :raises ValueError: on assignment, the widget is not in the contents.
+        :raises IndexError: on assignment, the position is past the contents.
+        """
         if not self.contents:
             return None
         return self.contents[self.focus_position][0]
+
+    @focus.setter
+    def focus(self, item: AbstractWidget | int) -> None:
+        """Focus *item*, a child widget or its position.
+
+        :raises ValueError: *item* is a widget that is not in the contents.
+        :raises IndexError: *item* is a position past the contents.
+        """
+        self._set_focus(item)
 
     def column_widths(self, size: tuple[int] | tuple[int, int], focus: bool = False) -> list[int]:
         """

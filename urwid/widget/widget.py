@@ -903,8 +903,7 @@ class Widget(AbstractWidget, metaclass=WidgetMeta):
 
     @property
     def focus(self) -> AbstractWidget | None:
-        """
-        Read-only property returning the child widget in focus for container widgets.
+        """The child widget in focus for container widgets.
 
         This default implementation always returns ``None``, indicating that this widget has no children.
         """

@@ -279,7 +279,7 @@ class WidgetContainerMixin(WidgetContainerMixinProto[_KT_contra]):
     @property
     @abc.abstractmethod
     def focus(self) -> AbstractWidget | None:
-        """Read-only property returning the child widget in focus for container widgets.
+        """The child widget in focus for container widgets; a container may also take one to focus.
 
         This default implementation always returns ``None``, indicating that this widget has no children.
         """
@@ -328,6 +328,21 @@ class _FocusListContainer(  # pylint: disable=abstract-method
 
     It gives the container its :attr:`focus_position` and the item count in its repr.
     """
+
+    def _set_focus(self, item: AbstractWidget | int) -> None:
+        """Focus *item*, a child widget or its position, for the ``focus`` setter of the container.
+
+        :raises ValueError: *item* is a widget that is not in the contents.
+        :raises IndexError: *item* is a position past the contents.
+        """
+        if isinstance(item, int):
+            self.focus_position = item
+            return
+        for position, (widget, _options) in enumerate(self.contents):
+            if widget == item:
+                self.focus_position = position
+                return
+        raise ValueError(f"Widget not found in {type(self).__name__} contents: {item!r}")
 
     if typing.TYPE_CHECKING:
         # Each container defines its own contents property, with its own item type.
