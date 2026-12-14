@@ -494,7 +494,8 @@ class CursesGetInputTest(unittest.TestCase):
     def test_sequence_kept_past_its_deadline_comes_before_later_keys(self) -> None:
         """Decode a sequence whose deadline passed before the call alone, ahead of what was read after it.
 
-        A resize read while the sequence was kept is reported after it as well.
+        A resize read while the sequence was kept is reported after it as well,
+        and is one resize with a resize the next read starts with.
         """
         # clock: each call's start, and the deadline set by the first call
         for label, getch, nodelay, first, second in (
@@ -503,6 +504,13 @@ class CursesGetInputTest(unittest.TestCase):
                 "a resize read with the sequence",
                 [27, -1],
                 [curses_display.KEY_RESIZE, -1],
+                [],
+                ["esc", "window resize"],
+            ),
+            (
+                "a resize read after a held resize",
+                [27, curses_display.KEY_RESIZE],
+                [curses_display.KEY_RESIZE, -1, -1],
                 [],
                 ["esc", "window resize"],
             ),
