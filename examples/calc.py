@@ -680,6 +680,10 @@ class BarMenu(urwid.ActionMenu):
 
     def __init__(self, name: str, items: Sequence[urwid.MenuItem | None]) -> None:
         """Make the menu *name*, whose first letter is its Alt shortcut, with the list *items*."""
+        #: The name of the menu on the bar.
+        self.name = name
+        #: The key that opens the menu: :kbd:`meta` with the first letter of its name.
+        self.shortcut = f"meta {name[0].lower()}"
         super().__init__(
             [" ", ("menu key", name[0]), name[1:] + " "],
             items,
@@ -699,7 +703,7 @@ class MenuBar(urwid.WidgetWrap[urwid.Columns]):
     :kbd:`left` and :kbd:`right` in an open list move to the neighbouring menu and open it.
     """
 
-    def __init__(self, menus: Sequence[urwid.ActionMenu]) -> None:
+    def __init__(self, menus: Sequence[BarMenu]) -> None:
         """Lay out *menus* left to right."""
         self.menus = tuple(menus)
         #: The launcher whose list is open, or ``None``.
@@ -718,12 +722,15 @@ class MenuBar(urwid.WidgetWrap[urwid.Columns]):
         if self.open_owner is menu:
             self.open_owner = None
 
-    def open_menu(self, index: int) -> None:
-        """Focus the menu at *index* and open its list, closing any other open list first."""
-        menu = self.menus[index]
+    def menu_for(self, key: str) -> BarMenu | None:
+        """Return the menu whose shortcut is *key*, or ``None``."""
+        return next((menu for menu in self.menus if menu.shortcut == key), None)
+
+    def open_menu(self, menu: BarMenu) -> None:
+        """Focus *menu* and open its list, closing any other open list first."""
         if self.open_owner is not None and self.open_owner is not menu:
             self.open_owner.close_pop_up()
-        self._w.focus_position = index
+        self._w.focus = menu
         menu.open_pop_up()
 
     def keypress(self, size: tuple[int], key: str) -> str | None:  # type: ignore[override]
@@ -783,6 +790,8 @@ class CalculatorApp:
         "header",
         "help_dialog",
         "menu_bar",
+        "menu_keys",
+        "menu_row",
         "panes",
         "stack",
         "tabs",
@@ -812,11 +821,13 @@ class CalculatorApp:
         for menu in menus:
             urwid.connect_signal(menu, "action", self.on_action)
         self.menu_bar = MenuBar(menus)
+        #: Keys other than a menu's own shortcut that open a menu.
+        self.menu_keys: dict[str, BarMenu] = {"f10": menus[0], "f2": self.themes.menu}
         self.header = urwid.Columns([self.menu_bar, (urwid.PACK, urwid.Text("Calculator "))])
-        self.body = urwid.Pile(
-            [(urwid.PACK, urwid.AttrMap(self.header, "menu")), (urwid.PACK, self.display), self.tabs]
-        )
-        self.body.focus_position = 2
+        #: The row of the menu bar, above the display and the tabs.
+        self.menu_row = urwid.AttrMap(self.header, "menu")
+        self.body = urwid.Pile([(urwid.PACK, self.menu_row), (urwid.PACK, self.display), self.tabs])
+        self.body.focus = self.tabs
 
         keys = (("F1", "help"), ("F2", "theme"), ("F10", "menu"), ("F8", "exit"), ("Esc", "clear"), ("Alt+←/→", "tabs"))
         footer = urwid.Text([part for key, action in keys for part in (("key", f" {key}"), f" {action} ")])
@@ -860,11 +871,10 @@ class CalculatorApp:
         """Close the help dialog."""
         self.stack.close()
 
-    def open_menu(self, index: int) -> None:
-        """Focus the menu bar and open the menu at *index*."""
-        self.body.focus_position = 0
-        self.header.focus_position = 0
-        self.menu_bar.open_menu(index)
+    def open_menu(self, menu: BarMenu) -> None:
+        """Focus the menu bar and open *menu*."""
+        self.body.focus = self.menu_row  # the menu bar is the only selectable widget of the row
+        self.menu_bar.open_menu(menu)
 
     def on_action(self, _menu: urwid.ActionMenu, item: urwid.MenuItem) -> None:
         """Give the focus back to the calculator, then run the menu action *item*.
@@ -872,7 +882,7 @@ class CalculatorApp:
         :raises urwid.ExitMainLoop: the action is :menuselection:`File --> Exit`.
         :raises ValueError: *item* is not an item of the window's menus.
         """
-        self.body.focus_position = 2
+        self.body.focus = self.tabs
         match item.value:
             case "exit":
                 raise urwid.ExitMainLoop
@@ -897,14 +907,10 @@ class CalculatorApp:
         match key:
             case "f1":
                 self.show_help()
-            case "meta f" | "f10":
-                self.open_menu(0)
-            case "meta t" | "f2":
-                self.open_menu(1)
-            case "meta h":
-                self.open_menu(2)
-            case "esc" if self.body.focus_position == 0 and self.menu_bar.open_owner is None:
-                self.body.focus_position = 2
+            case _ if (menu := self.menu_bar.menu_for(key) or self.menu_keys.get(key)) is not None:
+                self.open_menu(menu)
+            case "esc" if self.body.focus is self.menu_row and self.menu_bar.open_owner is None:
+                self.body.focus = self.tabs
             # the keys the tab bar and the menu bar leave unhandled go to the calculator of the selected tab
             case _ if isinstance(self.tabs.focus, CalculatorPane):
                 self.tabs.focus.press(key)

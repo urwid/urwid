@@ -151,7 +151,7 @@ class TestMenuRouting(unittest.TestCase):
         self.app = edit.EditorApp(screen=mock.Mock(spec=urwid.display.raw.Screen))
         self.top = urwid.PopUpTarget(self.app.stack)
         self.top.render(SIZE, focus=True)
-        self.file_menu, self.edit_menu, self.theme_menu = self.app.menu_bar.menus
+        self.file_menu, self.edit_menu, self.theme_menu, self.help_menu = self.app.menu_bar.menus
 
     def send(self, key: str) -> None:
         """Send *key* as MainLoop does: to the top widget, then what comes back to unhandled_input."""
@@ -169,11 +169,13 @@ class TestMenuRouting(unittest.TestCase):
         self.assertEqual([] if owner is None else [owner], self.open_menus())
 
     def test_alt_shortcuts_and_f10(self) -> None:
-        """Meta f, meta e, meta t and f10 open their menu, and esc closes it."""
+        """Meta f, meta e, meta t, meta h and f10 open their menu, and esc closes it."""
         self.send("meta e")
         self.check(self.edit_menu)
         self.send("meta t")
         self.check(self.theme_menu)
+        self.send("meta h")
+        self.check(self.help_menu)
         self.send("meta f")
         self.check(self.file_menu)
         self.send("esc")
@@ -375,7 +377,7 @@ class TestSelection(unittest.TestCase):
         self.app.edit.undo_limit = 10
         self.top = urwid.PopUpTarget(self.app.stack)
         self.top.render(SIZE, focus=True)
-        _file_menu, self.edit_menu, _theme_menu = self.app.menu_bar.menus
+        _file_menu, self.edit_menu, _theme_menu, _help_menu = self.app.menu_bar.menus
 
     def send(self, *keys: str) -> None:
         """Send *keys* as MainLoop does: to the top widget, then what comes back to unhandled_input."""
@@ -392,16 +394,22 @@ class TestSelection(unittest.TestCase):
 
     def enabled(self) -> dict[str, bool]:
         """Return whether Cut and Copy are enabled."""
-        return {item.value: item.enabled for item in self.edit_menu.items if item and item.value in {"cut", "copy"}}
+        return {
+            item.value: item.enabled
+            for item in self.edit_menu.items
+            if item and item.value in {"cut", "copy", "delete"}
+        }
 
     def test_cut_and_copy_follow_the_selection(self) -> None:
         """Cut and Copy are enabled and the status counts the characters while text is selected."""
-        self.assertEqual(self.enabled(), {"cut": False, "copy": False})
+        self.assertEqual(self.enabled(), {"cut": False, "copy": False, "delete": False})
         self.select()
-        self.assertEqual((self.app.edit.selected_text, self.enabled()), ("llo w", {"cut": True, "copy": True}))
+        self.assertEqual(
+            (self.app.edit.selected_text, self.enabled()), ("llo w", {"cut": True, "copy": True, "delete": True})
+        )
         self.assertTrue(self.app.status.text.endswith("5 selected"))
         self.app.edit.set_edit_pos(0)
-        self.assertEqual(self.enabled(), {"cut": False, "copy": False})
+        self.assertEqual(self.enabled(), {"cut": False, "copy": False, "delete": False})
         self.assertFalse(self.app.status.text.endswith("selected"))
 
     def test_copy(self) -> None:
@@ -416,11 +424,67 @@ class TestSelection(unittest.TestCase):
         self.select()
         self.send("meta e", "t")
         self.screen.copy_to_clipboard.assert_called_once_with("llo w")
-        self.assertEqual((self.app.edit.edit_text, self.enabled()), ("heorld", {"cut": False, "copy": False}))
+        self.assertEqual(
+            (self.app.edit.edit_text, self.enabled()), ("heorld", {"cut": False, "copy": False, "delete": False})
+        )
         self.send("meta e", "u")
         self.assertEqual(self.app.edit.edit_text, "hello world")
         self.send("meta e", "r")
         self.assertEqual(self.app.edit.edit_text, "heorld")
+
+    def test_delete_is_one_undo_step_and_leaves_the_clipboard(self) -> None:
+        """Delete removes the selected text without copying it, as one step that Undo takes back."""
+        self.select()
+        self.send("meta e", "d")
+        self.screen.copy_to_clipboard.assert_not_called()
+        self.assertEqual((self.app.edit.edit_text, self.enabled()["delete"]), ("heorld", False))
+        self.send("meta e", "u")
+        self.assertEqual(self.app.edit.edit_text, "hello world")
+
+
+class TestEditingKeys(unittest.TestCase):
+    """The text has the readline editing keys, words on Ctrl with the arrows, and Meta+F still opens File."""
+
+    def test_editing_keys(self) -> None:
+        """Ctrl+W, Ctrl+K and Ctrl+Y edit the text, Ctrl+Left moves by a word, and Meta+F opens the File menu."""
+        app = edit.EditorApp(screen=mock.Mock(spec=urwid.display.raw.Screen))
+        top = urwid.PopUpTarget(app.stack)
+        app.edit.set_edit_text("one two three")
+        app.edit.set_edit_pos(len(app.edit.edit_text))
+        top.render(SIZE, focus=True)
+        for key in ("ctrl w", "ctrl left", "ctrl k", "ctrl a", "ctrl y"):
+            self.assertIsNone(top.keypress(SIZE, key), key)
+        self.assertEqual("two one ", app.edit.edit_text)
+        self.assertIsNotNone(top.keypress(SIZE, "meta f"))
+        app.unhandled_input("meta f")
+        self.assertIs(app.menu_bar.menus[0], app.menu_bar.open_owner)
+
+    def test_keys_dialog_lists_the_bound_keys(self) -> None:
+        """Help, Keys lists the keys of the text's command map and the program's own, and OK closes it."""
+        app = edit.EditorApp(screen=mock.Mock(spec=urwid.display.raw.Screen))
+        top = urwid.PopUpTarget(app.stack)
+        top.render(SIZE, focus=True)
+        app.unhandled_input("meta h")
+        top.render(SIZE, focus=True)
+        top.keypress(SIZE, "k")
+        screen = "\n".join(line.decode() for line in top.render(SIZE, focus=True).text)
+        for row in (
+            r"ctrl w +delete back to the previous space",
+            r"insert +switch between inserting and overwriting",
+            r"ctrl left +a word left",
+            r"meta f, f10 +open the File menu",
+            r"meta h +open the Help menu",
+            r"page up, page down +move the cursor by a page",
+        ):
+            with self.subTest(row):
+                self.assertRegex(screen, row)
+        self.assertEqual(1, app.stack.depth)
+        self.assertNotIn("\N{FULL BLOCK}", screen, "the list fits: no scroll bar")
+        small = "\n".join(line.decode() for line in top.render((60, 14), focus=True).text)
+        self.assertIn("\N{FULL BLOCK}", small, "a list taller than the dialog gets a scroll bar")
+        for key in ("tab", "enter"):  # the list of keys has the focus first, so it scrolls
+            top.keypress(SIZE, key)
+        self.assertEqual(0, app.stack.depth)
 
 
 class TestOverwrite(unittest.TestCase):
@@ -435,7 +499,7 @@ class TestOverwrite(unittest.TestCase):
         canvas = top.render(SIZE, focus=True)
         self.assertEqual(("bar", False), (canvas.cursor_shape, "OVR" in app.status.text))
 
-        app.unhandled_input("insert")
+        self.assertIsNone(top.keypress(SIZE, "insert"))
         canvas = top.render(SIZE, focus=True)
         self.assertEqual(("block", True), (canvas.cursor_shape, "OVR" in app.status.text))
         for key in "XYZ":
@@ -454,7 +518,7 @@ class TestOverwrite(unittest.TestCase):
             top.keypress(SIZE, key)
             self.assertEqual(expected, app.edit.edit_text)
 
-        app.unhandled_input("insert")
+        self.assertIsNone(top.keypress(SIZE, "insert"))
         app.edit.set_edit_text("abc\nd")
         app.edit.set_edit_pos(1)
         top.keypress(SIZE, "Q")
