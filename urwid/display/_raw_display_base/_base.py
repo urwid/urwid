@@ -302,6 +302,7 @@ class _ScreenBase(BaseScreen, RealTerminal):
         "_resize_at_status_reply",
         "_resize_before_input",
         "_resize_held_passes",
+        "_resize_held_since",
         "_resize_pipe_rd",
         "_resize_pipe_wr",
         "_resize_unhandled",
@@ -564,6 +565,8 @@ class _ScreenBase(BaseScreen, RealTerminal):
         # the size get_cols_rows() last returned, which the application lays out at
         self._last_cols_rows: tuple[int, int] | None = None
         self._resize_held_passes = 0
+        # when a plain resize started waiting behind codes kept for a later pass, or None while none waits so
+        self._resize_held_since: float | None = None
         # the input returned last ended with a "window resize", and the application has neither read the size
         # nor drawn a frame since, so it reads the size for its next frame without another one
         self._resize_unhandled = False

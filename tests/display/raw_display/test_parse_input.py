@@ -132,7 +132,7 @@ class TestParseInput(unittest.TestCase):
                 with (
                     mock.patch.object(s, "_wait_for_input_ready", return_value=[]) as wait,
                     mock.patch.object(s, "get_available_raw_input", return_value=[]),
-                    mock.patch.object(s, "parse_input", return_value=(["window resize"], [])),
+                    mock.patch.object(s, "_parse_input", return_value=(["window resize"], [])),
                     mock.patch.object(time, "monotonic", side_effect=clock),
                 ):
                     self.assertEqual(["window resize"], s.get_input())
@@ -239,7 +239,7 @@ class TestParseInput(unittest.TestCase):
         with (
             mock.patch.object(s, "_wait_for_input_ready", return_value=[]) as wait,
             mock.patch.object(s, "get_available_raw_input", return_value=[27]),
-            mock.patch.object(s, "parse_input", return_value=(["window resize"], [])),
+            mock.patch.object(s, "_parse_input", return_value=(["window resize"], [])),
         ):
             self.assertEqual(["window resize"], s.get_input())
         wait.assert_called_once()
@@ -282,6 +282,75 @@ class TestParseInput(unittest.TestCase):
                     mock.patch.object(s, "_get_input_codes", return_value=codes),
                 ):
                     self.assertEqual(expected, s.get_input())
+
+    def test_resize_after_a_kept_esc_goes_after_it_on_an_event_loop(self) -> None:
+        """Report a resize after an Esc typed before it, in the pass the alarm at the Esc's deadline starts."""
+        s = urwid.display.raw.Screen()
+        s._resized = True
+        event_loop = mock.Mock()
+        self.addCleanup(event_loop.reset_mock)  # it keeps the alarm's pass, which keeps the screen
+        callback = mock.Mock()
+
+        s.parse_input(event_loop, callback, [ord("a"), 27])
+        self.assertTrue(s._resized)
+        _delay, decode_kept = event_loop.alarm.call_args.args
+        decode_kept()
+
+        self.assertEqual([["a"], ["esc", "window resize"]], [call.args[0] for call in callback.call_args_list])
+        self.assertFalse(s._resized)
+
+    def test_resize_behind_a_kept_esc_waits_no_longer_than_complete_wait(self) -> None:
+        """Report the resize once it waited complete_wait, also when wake-ups keep setting the Esc's alarm again."""
+        s = urwid.display.raw.Screen()
+        s._resized = True
+        event_loop = mock.Mock()
+        self.addCleanup(event_loop.reset_mock)  # it keeps the alarm's pass, which keeps the screen
+        callback = mock.Mock()
+        now = [100.0]
+        with mock.patch.object(time, "monotonic", side_effect=lambda: now[0]):
+            for _ in range(3):
+                # the Esc, then the same Esc kept by the pass before: a wake-up from a notification reads no input
+                s.parse_input(event_loop, callback, [27])
+                now[0] += s.complete_wait * 0.6
+
+        self.assertEqual([[], [], ["window resize"]], [call.args[0] for call in callback.call_args_list])
+        self.assertEqual([27], s._partial_codes)
+
+    def test_resize_after_a_kept_esc_is_not_held_without_a_callback(self) -> None:
+        """Return the resize at once without a callback, as the alarm's pass then gives its keys to nothing."""
+        s = urwid.display.raw.Screen()
+        s._resized = True
+        event_loop = mock.Mock()
+        self.addCleanup(event_loop.reset_mock)  # it keeps the alarm's pass, which keeps the screen
+
+        keys, _raw = s.parse_input(event_loop, None, [27])
+
+        self.assertEqual(["window resize"], keys)
+
+    def test_resize_after_a_kept_esc_goes_after_it_in_get_input(self) -> None:
+        """Report a resize after an Esc typed before it, in the get_input() call that decodes the Esc."""
+        s = urwid.display.raw.Screen()
+        s._started = True
+        s._resized = True
+        with (
+            mock.patch.object(s, "_wait_for_input_ready", return_value=[]),
+            mock.patch.object(s, "_get_input_codes", side_effect=[[ord("a"), 27], []]),
+        ):
+            first = s.get_input()
+            s._partial_read_time = 0.0  # the Esc's deadline is over by the next call
+            second = s.get_input()
+
+        self.assertEqual((["a"], ["esc", "window resize"]), (first, second))
+
+    def test_resize_after_a_kept_esc_is_not_held_without_a_later_pass(self) -> None:
+        """Report the resize at once when no event loop decodes the kept Esc later, as it may never be decoded."""
+        s = urwid.display.raw.Screen()
+        s._resized = True
+
+        keys, _raw = s.parse_input(None, None, [ord("a"), 27])
+
+        self.assertEqual(["a", "window resize"], keys)
+        self.assertEqual([27], s._partial_codes)
 
     def test_resize_waits_for_the_input_typed_before_it(self) -> None:
         """Hold a resize back while input typed before it can still wait, and wake the input loop to read it."""
@@ -507,7 +576,8 @@ class TestParseInput(unittest.TestCase):
             return len(counted)
 
         notify_code = screen_class.notify_resize.__code__
-        parse_code = screen_class.parse_input.__code__
+        # the pass itself: parse_input() only hands its arguments to it
+        parse_code = screen_class._parse_input.__code__
         # each subtest closes its own screen's sockets: the subtests make hundreds of screens
         sockets = contextlib.ExitStack()
         self.addCleanup(sockets.close)

@@ -954,7 +954,7 @@ class Screen(_raw_display_base.Screen):
         """Start the screen again in the read that stopped it, with a full redraw after this read's keys."""
         self.start()
         # This resize is the redraw after the resume and is set after this pass's read,
-        # so no input typed before it can still be waiting, and it is not held back.
+        # so no input typed before it can still be waiting: it waits only for a sequence this pass keeps.
         # It goes after this pass's keys, also when the terminal was resized during the suspend.
         self._resized = True
         self._resize_before_input = self._resize_at_status_reply = False
