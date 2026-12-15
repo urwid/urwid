@@ -10,6 +10,7 @@ import unittest
 from unittest import mock
 
 import urwid
+from tests.util import interleave
 from tests.vterm.test_threaded_transport import WAIT, Channel
 from tests.vterm.util import IS_WINDOWS, forbidden
 
@@ -504,6 +505,33 @@ class TransportResizeOrderTest(TransportTestBase):
 
 
 class TerminateRequestTest(TransportTestBase):
+    def test_terminate_on_two_threads_closes_the_transport_once(self) -> None:
+        """Close the transport once when two threads terminate the widget at the same time."""
+
+        class PausedFlagTerminal(urwid.Terminal):
+            """Terminal that runs ``hook`` once, right after the next read of :attr:`terminated`."""
+
+            hook: typing.ClassVar[typing.Callable[[], object] | None] = None
+
+            @property
+            def terminated(self) -> bool:
+                value = self.__dict__["_terminated"]
+                hook, PausedFlagTerminal.hook = PausedFlagTerminal.hook, None
+                if hook is not None:
+                    hook()
+                return value
+
+            @terminated.setter
+            def terminated(self, value: bool) -> None:
+                self.__dict__["_terminated"] = value
+
+        term = self.make(PausedFlagTerminal)
+        patcher = mock.patch.object(self.transport, "close", wraps=self.transport.close)
+        close = patcher.start()
+        self.addCleanup(patcher.stop)
+        interleave(term.terminate, term.terminate, lambda pause: setattr(PausedFlagTerminal, "hook", pause))
+        close.assert_called_once_with()
+
     def test_request_without_a_loop_waits_for_the_next_render(self) -> None:
         """Do nothing at the request with no loop running, and end the session at the next render."""
         self.term.render(self.size)

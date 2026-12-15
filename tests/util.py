@@ -369,6 +369,74 @@ def raised_in_copied_context(loop: urwid.MainLoop, function: Callable[[], object
     return raised[0]
 
 
+class GetHook(dict):  # type: ignore[type-arg]  # holds whatever the dict it stands in for holds
+    """Dict that calls ``hook`` once, right after the next ``get()`` lookup."""
+
+    def __init__(self, *args: typing.Any, **kwargs: typing.Any) -> None:
+        """Start with the items of ``dict(*args, **kwargs)`` and no hook set."""
+        super().__init__(*args, **kwargs)
+        self.hook: Callable[[], object] | None = None
+
+    def get(self, *args: typing.Any) -> typing.Any:
+        result = super().get(*args)
+        hook, self.hook = self.hook, None
+        if hook is not None:
+            hook()
+        return result
+
+
+def interleave(
+    first: Callable[[], object],
+    second: Callable[[], object],
+    arm: Callable[[Callable[[], None]], object],
+) -> None:
+    """Run *first* on a thread until it pauses, run *second* on another thread meanwhile, then let *first* go on.
+
+    *arm* receives the pause and installs it where *first* reaches it once.
+    *second* gets 0.2 seconds while *first* waits, or waits itself for a lock *first* holds.
+    On a machine too slow to reach the race in that time the race is missed, and the test passes; it never fails then.
+    Each thread is given 5 seconds, so a deadlock fails the test instead of hanging it.
+    The threads are daemon threads, so one left waiting does not keep the test run from exiting.
+
+    :raises AssertionError: *first* never paused, and raised nothing, or a thread did not end.
+    :raises BaseException: what *first* or *second* raised, the one of *first* when both did.
+    """
+    paused, resume = threading.Event(), threading.Event()
+
+    def pause() -> None:
+        paused.set()
+        resume.wait(5)
+
+    arm(pause)
+    raised: dict[str, BaseException] = {}
+
+    def run(name: str, function: Callable[[], object]) -> None:
+        try:
+            function()
+        except BaseException as exc:  # noqa: BLE001  # re-raised on the test's thread below
+            raised[name] = exc
+
+    threads = [
+        threading.Thread(target=run, args=("first", first), daemon=True),
+        threading.Thread(target=run, args=("second", second), daemon=True),
+    ]
+    threads[0].start()
+    if not paused.wait(5):
+        if "first" in raised:
+            raise raised["first"]
+        raise AssertionError("the first call never reached its pause")
+    threads[1].start()
+    threads[1].join(0.2)
+    resume.set()
+    for thread in threads:
+        thread.join(5)
+    if any(thread.is_alive() for thread in threads):
+        raise AssertionError("a call did not end: the two threads wait for each other")
+    for name in ("first", "second"):
+        if name in raised:
+            raise raised[name]
+
+
 class StartRecordingScreen(urwid.testing.ScriptedScreen):
     """Unscripted screen that records the arguments of each :meth:`_start` and can fail the next one."""
 

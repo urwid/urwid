@@ -3,11 +3,11 @@ from __future__ import annotations
 import gc
 import sys
 import sysconfig
-import typing
 import unittest
 import weakref
 from unittest.mock import Mock
 
+from tests.util import GetHook, interleave
 from urwid import (
     Edit,
     MetaSignals,
@@ -20,9 +20,6 @@ from urwid import (
     emit_signal,
     register_signal,
 )
-
-if typing.TYPE_CHECKING:
-    from collections.abc import Callable
 
 
 class SiglnalsTest(unittest.TestCase):
@@ -140,22 +137,6 @@ class RegistryLeakTest(unittest.TestCase):
                     connect_signal(obj, "change", handler)
 
 
-class _GetHook(dict):
-    """Handler storage that calls ``hook`` once, right after the next lookup of a signal's handlers."""
-
-    def __init__(self) -> None:
-        """Start with no hook set."""
-        super().__init__()
-        self.hook: Callable[[], object] | None = None
-
-    def get(self, *args: typing.Any) -> typing.Any:
-        result = super().get(*args)
-        hook, self.hook = self.hook, None
-        if hook is not None:
-            hook()
-        return result
-
-
 @unittest.skipUnless(sys.implementation.name == "cpython", "relies on reference counting to free the weak argument")
 class WeakCallbackRaceTest(unittest.TestCase):
     """A handler removed by its weak argument's callback stays removed when the callback interrupts an update."""
@@ -169,7 +150,7 @@ class WeakCallbackRaceTest(unittest.TestCase):
     def setUp(self) -> None:
         """Connect a handler whose weak argument is held only by ``self.holder``."""
         self.emitter = self.EmClass()
-        self.signals = _GetHook()
+        self.signals = GetHook()
         setattr(self.emitter, Signals._signal_attr, self.signals)
         self.holder = [Mock(name="weak")]
         connect_signal(self.emitter, "test", Mock(name="doomed"), weak_args=self.holder)
@@ -196,3 +177,33 @@ class WeakCallbackRaceTest(unittest.TestCase):
         connect_signal(emitter, "modified", Mock(name="doomed"), weak_args=holder)
         holder.clear()
         self.assertEqual((), getattr(emitter, Signals._signal_attr)["modified"])
+
+
+class ThreadRaceTest(unittest.TestCase):
+    """A handler connected on one thread survives a disconnect running on another."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        """Register an emitter class of this test's own, so the test runs without the other classes of the module."""
+        cls.EmClass = type("EmClass", (object,), {})
+        register_signal(cls.EmClass, ["test"])
+
+    def setUp(self) -> None:
+        """Make an emitter whose handlers are kept in a dict a test can pause."""
+        self.emitter = self.EmClass()
+        self.signals = GetHook()
+        setattr(self.emitter, Signals._signal_attr, self.signals)
+        self.survivor = Mock(name="survivor")
+
+    def test_disconnect_on_another_thread_keeps_a_handler_connected_meanwhile(self) -> None:
+        """A handler connected while another thread removes one, as a weak argument's callback does, stays connected."""
+        removed = Mock(name="removed")
+        key = connect_signal(self.emitter, "test", removed)
+        interleave(
+            lambda: disconnect_signal_by_key(self.emitter, "test", key),
+            lambda: connect_signal(self.emitter, "test", self.survivor),
+            lambda pause: setattr(self.signals, "hook", pause),
+        )
+        handlers = [h[1] for h in self.signals["test"]]
+        self.assertIn(self.survivor, handlers)
+        self.assertNotIn(removed, handlers)
