@@ -466,9 +466,12 @@ question and force the mode on or off, pass ``in_band_resize``::
 
 ``'window resize'`` and ``get_cols_rows()`` are the same for the application in
 either case. A notification of the size the screen already has is not reported
-again. After a notification, ``get_cols_rows()`` returns the size it carried
-until the next ``SIGWINCH``, which makes the size of the terminal device current
-again. The mode is turned off when the screen stops.
+again. Successive resizes with no input between them are one ``'window resize'``,
+also over several reads, while the application has neither read the size nor
+drawn a frame since the first. A screen whose ``get_cols_rows()`` is replaced,
+as by a subclass, gets every resize. After a notification, ``get_cols_rows()``
+returns the size it carried until the next ``SIGWINCH``, which makes the size of
+the terminal device current again. The mode is turned off when the screen stops.
 
 The curses display turns the mode on only when it is created with
 ``in_band_resize=True``, without asking the terminal.

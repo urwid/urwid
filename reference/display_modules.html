@@ -5,12 +5,12 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Display Modules &#8212; Urwid 5.3.0</title>
+    <title>Display Modules &#8212; Urwid 5.3.1</title>
     <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=03e43079" />
     <link rel="stylesheet" type="text/css" href="../_static/classic.css?v=65f223dd" />
     <link rel="stylesheet" type="text/css" href="../_static/urwid_theme.css?v=de5f08c4" />
     
-    <script src="../_static/documentation_options.js?v=5c0b1849"></script>
+    <script src="../_static/documentation_options.js?v=f8739c50"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     
@@ -32,7 +32,7 @@
         <li class="right" >
           <a href="widget.html" title="Widget Classes"
              accesskey="P">previous</a> |</li>
-        <li class="nav-item nav-item-0"><a href="../index.html">Urwid 5.3.0</a> &#187;</li>
+        <li class="nav-item nav-item-0"><a href="../index.html">Urwid 5.3.1</a> &#187;</li>
           <li class="nav-item nav-item-1"><a href="index.html" accesskey="U">Urwid Reference</a> &#187;</li>
         <li class="nav-item nav-item-this"><a href="">Display Modules</a></li> 
       </ul>
@@ -1431,7 +1431,8 @@ Otherwise nothing is copied.</p>
 a named key such as <code class="docutils literal notranslate"><span class="pre">&quot;page</span> <span class="pre">up&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">&quot;f5&quot;</span></code>, or one character that is not a control character,
 after the modifiers <code class="docutils literal notranslate"><span class="pre">&quot;shift</span> <span class="pre">&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;meta</span> <span class="pre">&quot;</span></code> and <code class="docutils literal notranslate"><span class="pre">&quot;ctrl</span> <span class="pre">&quot;</span></code> in that order.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">{&quot;type&quot;:</span> <span class="pre">&quot;resize&quot;,</span> <span class="pre">&quot;cols&quot;:</span> <span class="pre">&lt;int&gt;,</span> <span class="pre">&quot;rows&quot;:</span> <span class="pre">&lt;int&gt;}</span></code> with both sizes at least 1.
-A size above the screen’s <em>max_cols</em> or <em>max_rows</em> is reduced to that limit.</p></li>
+A size above the screen’s <em>max_cols</em> or <em>max_rows</em> is reduced to that limit.
+A resize right after one that still waits for the main loop replaces it.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">{&quot;type&quot;:</span> <span class="pre">&quot;cell</span> <span class="pre">size&quot;,</span> <span class="pre">&quot;width&quot;:</span> <span class="pre">&lt;int&gt;,</span> <span class="pre">&quot;height&quot;:</span> <span class="pre">&lt;int&gt;}</span></code> with both at least 1,
 sent when the page connects and when the size of a character cell changes; it sets <a class="reference internal" href="#urwid.display.websocket.Screen.cell_size" title="urwid.display.websocket.Screen.cell_size"><code class="xref py py-attr docutils literal notranslate"><span class="pre">cell_size</span></code></a>.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">{&quot;type&quot;:</span> <span class="pre">&quot;mouse&quot;,</span> <span class="pre">&quot;event&quot;:</span> <span class="pre">&lt;name&gt;,</span> <span class="pre">&quot;button&quot;:</span> <span class="pre">&lt;int&gt;,</span> <span class="pre">&quot;col&quot;:</span> <span class="pre">&lt;int&gt;,</span> <span class="pre">&quot;row&quot;:</span> <span class="pre">&lt;int&gt;}</span></code>,
@@ -2993,7 +2994,7 @@ A program with roles of its own adds them with <code class="xref py py-meth docu
         <li class="right" >
           <a href="widget.html" title="Widget Classes"
              >previous</a> |</li>
-        <li class="nav-item nav-item-0"><a href="../index.html">Urwid 5.3.0</a> &#187;</li>
+        <li class="nav-item nav-item-0"><a href="../index.html">Urwid 5.3.1</a> &#187;</li>
           <li class="nav-item nav-item-1"><a href="index.html" >Urwid Reference</a> &#187;</li>
         <li class="nav-item nav-item-this"><a href="">Display Modules</a></li> 
       </ul>

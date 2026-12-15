@@ -5,12 +5,12 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Widgets &#8212; Urwid 5.3.0</title>
+    <title>Widgets &#8212; Urwid 5.3.1</title>
     <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=03e43079" />
     <link rel="stylesheet" type="text/css" href="../_static/classic.css?v=65f223dd" />
     <link rel="stylesheet" type="text/css" href="../_static/urwid_theme.css?v=de5f08c4" />
     
-    <script src="../_static/documentation_options.js?v=5c0b1849"></script>
+    <script src="../_static/documentation_options.js?v=f8739c50"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     
@@ -32,7 +32,7 @@
         <li class="right" >
           <a href="displaymodules.html" title="Display Modules"
              accesskey="P">previous</a> |</li>
-        <li class="nav-item nav-item-0"><a href="../index.html">Urwid 5.3.0</a> &#187;</li>
+        <li class="nav-item nav-item-0"><a href="../index.html">Urwid 5.3.1</a> &#187;</li>
           <li class="nav-item nav-item-1"><a href="index.html" accesskey="U">Urwid Manual</a> &#187;</li>
         <li class="nav-item nav-item-this"><a href="">Widgets</a></li> 
       </ul>
@@ -429,7 +429,8 @@ The default is 5 seconds, unless the widget or the <a class="reference internal"
 </pre></div>
 </div>
 <p>The alarm that dismisses a message is set on the <code class="docutils literal notranslate"><span class="pre">loop</span></code> given to the widget,
-or else on the loop running when <a class="reference internal" href="../reference/widget.html#urwid.Notifications.notify" title="urwid.Notifications.notify"><code class="xref py py-meth docutils literal notranslate"><span class="pre">notify()</span></code></a> is called (see <a class="reference internal" href="../reference/main_loop.html#urwid.get_running_loop" title="urwid.get_running_loop"><code class="xref py py-func docutils literal notranslate"><span class="pre">get_running_loop()</span></code></a>).
+or else on the loop the calling thread runs when <a class="reference internal" href="../reference/widget.html#urwid.Notifications.notify" title="urwid.Notifications.notify"><code class="xref py py-meth docutils literal notranslate"><span class="pre">notify()</span></code></a> is called.
+A thread that only copied the loop’s context, such as one from <code class="docutils literal notranslate"><span class="pre">asyncio.to_thread</span></code>, does not count.
 A message with a timeout posted before the loop runs needs <code class="docutils literal notranslate"><span class="pre">loop=</span></code>.
 Call the widget only from the thread running the loop.
 Another thread hands its message over with <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.call_from_thread" title="urwid.MainLoop.call_from_thread"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.call_from_thread()</span></code></a>.
@@ -449,7 +450,8 @@ It shows only the frame, so a label goes into its own <a class="reference intern
 </div>
 <p><a class="reference internal" href="../reference/widget.html#urwid.Spinner.start" title="urwid.Spinner.start"><code class="xref py py-meth docutils literal notranslate"><span class="pre">start()</span></code></a> sets an alarm that shows the next frame every <code class="docutils literal notranslate"><span class="pre">interval</span></code> seconds.
 The alarm is set on the <code class="docutils literal notranslate"><span class="pre">loop</span></code> given to the widget,
-or else on the loop running when <a class="reference internal" href="../reference/widget.html#urwid.Spinner.start" title="urwid.Spinner.start"><code class="xref py py-meth docutils literal notranslate"><span class="pre">start()</span></code></a> is called (see <a class="reference internal" href="../reference/main_loop.html#urwid.get_running_loop" title="urwid.get_running_loop"><code class="xref py py-func docutils literal notranslate"><span class="pre">get_running_loop()</span></code></a>).
+or else on the loop the calling thread runs when <a class="reference internal" href="../reference/widget.html#urwid.Spinner.start" title="urwid.Spinner.start"><code class="xref py py-meth docutils literal notranslate"><span class="pre">start()</span></code></a> is called.
+A thread that only copied the loop’s context, such as one from <code class="docutils literal notranslate"><span class="pre">asyncio.to_thread</span></code>, does not count.
 The frame is chosen from the time elapsed since the start,
 so a late alarm skips frames instead of slowing the spinner down.
 <a class="reference internal" href="../reference/widget.html#urwid.Spinner.stop" title="urwid.Spinner.stop"><code class="xref py py-meth docutils literal notranslate"><span class="pre">stop()</span></code></a> removes the alarm and shows the <code class="docutils literal notranslate"><span class="pre">idle</span></code> text.
@@ -1351,7 +1353,7 @@ It is useful for an interface with several pages, or for showing and hiding a me
         <li class="right" >
           <a href="displaymodules.html" title="Display Modules"
              >previous</a> |</li>
-        <li class="nav-item nav-item-0"><a href="../index.html">Urwid 5.3.0</a> &#187;</li>
+        <li class="nav-item nav-item-0"><a href="../index.html">Urwid 5.3.1</a> &#187;</li>
           <li class="nav-item nav-item-1"><a href="index.html" >Urwid Manual</a> &#187;</li>
         <li class="nav-item nav-item-this"><a href="">Widgets</a></li> 
       </ul>

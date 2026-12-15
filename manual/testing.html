@@ -5,12 +5,12 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Testing Widgets &#8212; Urwid 5.3.0</title>
+    <title>Testing Widgets &#8212; Urwid 5.3.1</title>
     <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=03e43079" />
     <link rel="stylesheet" type="text/css" href="../_static/classic.css?v=65f223dd" />
     <link rel="stylesheet" type="text/css" href="../_static/urwid_theme.css?v=de5f08c4" />
     
-    <script src="../_static/documentation_options.js?v=5c0b1849"></script>
+    <script src="../_static/documentation_options.js?v=f8739c50"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     
@@ -32,7 +32,7 @@
         <li class="right" >
           <a href="canvascache.html" title="Canvas Cache"
              accesskey="P">previous</a> |</li>
-        <li class="nav-item nav-item-0"><a href="../index.html">Urwid 5.3.0</a> &#187;</li>
+        <li class="nav-item nav-item-0"><a href="../index.html">Urwid 5.3.1</a> &#187;</li>
           <li class="nav-item nav-item-1"><a href="index.html" accesskey="U">Urwid Manual</a> &#187;</li>
         <li class="nav-item nav-item-this"><a href="">Testing Widgets</a></li> 
       </ul>
@@ -53,7 +53,10 @@ It is not imported by <code class="docutils literal notranslate"><span class="pr
 <span class="gp">... </span>    <span class="n">ScriptedScreen</span><span class="p">,</span>
 <span class="gp">... </span>    <span class="n">VirtualClockEventLoop</span><span class="p">,</span>
 <span class="gp">... </span>    <span class="n">attrs_for_text</span><span class="p">,</span>
+<span class="gp">... </span>    <span class="n">check_attribute_redraw</span><span class="p">,</span>
+<span class="gp">... </span>    <span class="n">check_redraw</span><span class="p">,</span>
 <span class="gp">... </span>    <span class="n">check_sizing</span><span class="p">,</span>
+<span class="gp">... </span>    <span class="n">collect_and_count_alive</span><span class="p">,</span>
 <span class="gp">... </span>    <span class="n">press</span><span class="p">,</span>
 <span class="gp">... </span>    <span class="n">render_runs</span><span class="p">,</span>
 <span class="gp">... </span>    <span class="n">render_text</span><span class="p">,</span>
@@ -95,6 +98,41 @@ and on, and checks that the canvas has the size the widget promised and a cursor
 </pre></div>
 </div>
 <p>The checks empty the canvas cache before every case, so they belong in tests, not in a running application.</p>
+</section>
+<section id="redraw-checks">
+<h2>Redraw checks<a class="headerlink" href="#redraw-checks" title="Link to this heading">¶</a></h2>
+<p>A widget’s canvas stays in the canvas cache until the widget calls <code class="docutils literal notranslate"><span class="pre">_invalidate()</span></code>, so a change that forgets the
+call leaves the old canvas on the screen.
+<a class="reference internal" href="../reference/testing.html#urwid.testing.check_redraw" title="urwid.testing.check_redraw"><code class="xref py py-func docutils literal notranslate"><span class="pre">check_redraw()</span></code></a> renders a widget, makes a change, and checks that the cached canvas is gone and the next render
+shows the expected rows.
+The change may be to the widget itself or to one of its children, which reaches a container through the cache’s
+dependencies:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">text</span> <span class="o">=</span> <span class="n">Text</span><span class="p">(</span><span class="s2">"a"</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">check_redraw</span><span class="p">(</span><span class="n">Pile</span><span class="p">([</span><span class="n">text</span><span class="p">]),</span> <span class="p">(</span><span class="mi">3</span><span class="p">,),</span> <span class="k">lambda</span><span class="p">:</span> <span class="n">text</span><span class="o">.</span><span class="n">set_text</span><span class="p">(</span><span class="s2">"b"</span><span class="p">),</span> <span class="p">[</span><span class="s2">"b  "</span><span class="p">])</span>
+</pre></div>
+</div>
+<p><a class="reference internal" href="../reference/testing.html#urwid.testing.check_attribute_redraw" title="urwid.testing.check_attribute_redraw"><code class="xref py py-func docutils literal notranslate"><span class="pre">check_attribute_redraw()</span></code></a> sets one attribute of a rendered widget and checks that it then draws, and for a flow
+size measures, as a widget built with that value.
+It returns the widget, for checks of its own state:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">urwid</span><span class="w"> </span><span class="kn">import</span> <span class="n">SolidFill</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">check_attribute_redraw</span><span class="p">(</span><span class="n">SolidFill</span><span class="p">,</span> <span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span> <span class="s2">"fill_char"</span><span class="p">,</span> <span class="s2">"y"</span><span class="p">)</span><span class="o">.</span><span class="n">fill_char</span>
+<span class="go">'y'</span>
+</pre></div>
+</div>
+<p>Both empty the canvas cache before and after the check, so they belong in tests as well.</p>
+</section>
+<section id="leak-checks">
+<h2>Leak checks<a class="headerlink" href="#leak-checks" title="Link to this heading">¶</a></h2>
+<p>A widget connected to signals or callbacks can be kept alive by them after the application drops it.
+<a class="reference internal" href="../reference/testing.html#urwid.testing.collect_and_count_alive" title="urwid.testing.collect_and_count_alive"><code class="xref py py-func docutils literal notranslate"><span class="pre">collect_and_count_alive()</span></code></a> collects garbage until a pass frees nothing more, and counts the objects behind a
+list of weak references that are still alive.
+It repeats the collection because PyPy frees an object a weak reference callback released only in a later pass:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">weakref</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">refs</span> <span class="o">=</span> <span class="p">[</span><span class="n">weakref</span><span class="o">.</span><span class="n">ref</span><span class="p">(</span><span class="n">Text</span><span class="p">(</span><span class="s2">"dropped"</span><span class="p">))]</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">collect_and_count_alive</span><span class="p">(</span><span class="n">refs</span><span class="p">)</span>
+<span class="go">0</span>
+</pre></div>
+</div>
 </section>
 <section id="input">
 <h2>Input<a class="headerlink" href="#input" title="Link to this heading">¶</a></h2>
@@ -228,6 +266,8 @@ fails instead.</p>
 <li><a class="reference internal" href="#">Testing Widgets</a><ul>
 <li><a class="reference internal" href="#rendering">Rendering</a></li>
 <li><a class="reference internal" href="#sizing-checks">Sizing checks</a></li>
+<li><a class="reference internal" href="#redraw-checks">Redraw checks</a></li>
+<li><a class="reference internal" href="#leak-checks">Leak checks</a></li>
 <li><a class="reference internal" href="#input">Input</a></li>
 <li><a class="reference internal" href="#pop-ups">Pop-ups</a></li>
 <li><a class="reference internal" href="#whole-applications">Whole applications</a></li>
@@ -280,7 +320,7 @@ fails instead.</p>
         <li class="right" >
           <a href="canvascache.html" title="Canvas Cache"
              >previous</a> |</li>
-        <li class="nav-item nav-item-0"><a href="../index.html">Urwid 5.3.0</a> &#187;</li>
+        <li class="nav-item nav-item-0"><a href="../index.html">Urwid 5.3.1</a> &#187;</li>
           <li class="nav-item nav-item-1"><a href="index.html" >Urwid Manual</a> &#187;</li>
         <li class="nav-item nav-item-this"><a href="">Testing Widgets</a></li> 
       </ul>
