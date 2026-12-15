@@ -443,7 +443,8 @@ The default is 5 seconds, unless the widget or the :meth:`~Notifications.notify`
     status = urwid.Notifications(max_count=1, default="q: quit")
 
 The alarm that dismisses a message is set on the ``loop`` given to the widget,
-or else on the loop running when :meth:`~Notifications.notify` is called (see :func:`get_running_loop`).
+or else on the loop the calling thread runs when :meth:`~Notifications.notify` is called.
+A thread that only copied the loop's context, such as one from ``asyncio.to_thread``, does not count.
 A message with a timeout posted before the loop runs needs ``loop=``.
 Call the widget only from the thread running the loop.
 Another thread hands its message over with :meth:`MainLoop.call_from_thread`.
@@ -465,7 +466,8 @@ It shows only the frame, so a label goes into its own :class:`Text` next to it::
 
 :meth:`~Spinner.start` sets an alarm that shows the next frame every ``interval`` seconds.
 The alarm is set on the ``loop`` given to the widget,
-or else on the loop running when :meth:`~Spinner.start` is called (see :func:`get_running_loop`).
+or else on the loop the calling thread runs when :meth:`~Spinner.start` is called.
+A thread that only copied the loop's context, such as one from ``asyncio.to_thread``, does not count.
 The frame is chosen from the time elapsed since the start,
 so a late alarm skips frames instead of slowing the spinner down.
 :meth:`~Spinner.stop` removes the alarm and shows the ``idle`` text.

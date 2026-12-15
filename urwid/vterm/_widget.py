@@ -26,6 +26,7 @@ from __future__ import annotations
 import codecs
 import os
 import sys
+import threading
 import typing
 
 from urwid import _deprecation, event_loop
@@ -256,3 +257,4 @@ class Terminal(_TerminalInput):
         # the signal keys from before the first focused Terminal took them, see _SignalKeys
         self.old_tios: tuple[bytes, bytes, bytes, bytes, bytes] | None = None
         self.terminated = False
+        self._terminate_lock = threading.Lock()

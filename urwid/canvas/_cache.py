@@ -25,6 +25,8 @@ from __future__ import annotations
 import typing
 import weakref
 
+from urwid import _callback_lock
+
 if typing.TYPE_CHECKING:
     from urwid.canvas._base import Canvas
     from urwid.widget import AbstractWidget
@@ -62,6 +64,12 @@ class CanvasCache:
     _children is the reverse of _deps.
     It removes a dependent widget from _deps once that widget has no cached canvas left.
     Widgets are not guaranteed to be weak-referenceable, so neither index can use weak references.
+
+    Several threads render at once when each runs its own widget tree,
+    and every tree shares the class-level widgets such as ``Button.button_left``.
+    _lock keeps the four indexes consistent with each other across those threads.
+    fetch() reads without it: one lookup in one dict is safe, and a miss only costs a render.
+    The hits and fetches counters are approximate while several threads render.
     """
 
     _widgets: typing.ClassVar[
@@ -84,6 +92,8 @@ class CanvasCache:
     hits = 0
     fetches = 0
     cleanups = 0
+    # Re-entrant, as cleanup() may run on the thread that holds it inside store(); shared with the signal handlers.
+    _lock: typing.ClassVar = _callback_lock.LOCK
 
     @classmethod
     def store(cls, wcls: type[AbstractWidget], canvas: Canvas) -> None:
@@ -106,34 +116,35 @@ class CanvasCache:
         depends_on = getattr(canvas, "depends_on", None)
         if depends_on is None and hasattr(canvas, "children"):
             depends_on = _walk_depends(canvas)
-        widgets = cls._widgets
-        if depends_on:
+        with cls._lock:
+            widgets = cls._widgets
+            if depends_on:
+                for w in depends_on:
+                    if w not in widgets:
+                        return
+
+            # cleanup() is a weakref callback and can run between any two lines below.
+            # It drops a widget's dependencies once its sizes are empty,
+            # so they are added only after the live canvas keeps the sizes non-empty.
+            key = (wcls, size, focus)
+            ref = weakref.ref(canvas, cls.cleanup)
+            cls._refs[ref] = (widget, wcls, size, focus)
+            sizes = widgets.get(widget)
+            if sizes is None:
+                sizes = widgets[widget] = {key: ref}
+            else:
+                sizes[key] = ref
+            if not depends_on or widgets.get(widget) is not sizes:
+                # A cleanup dropped the emptied sizes before ref was added to them: the canvas is not cached.
+                return
+
+            cls._children.setdefault(widget, set()).update(depends_on)
+            deps = cls._deps
             for w in depends_on:
-                if w not in widgets:
-                    return
-
-        # cleanup() is a weakref callback and can run between any two lines below.
-        # It drops a widget's dependencies once its sizes are empty,
-        # so they are added only after the live canvas keeps the sizes non-empty.
-        key = (wcls, size, focus)
-        ref = weakref.ref(canvas, cls.cleanup)
-        cls._refs[ref] = (widget, wcls, size, focus)
-        sizes = widgets.get(widget)
-        if sizes is None:
-            sizes = widgets[widget] = {key: ref}
-        else:
-            sizes[key] = ref
-        if not depends_on or widgets.get(widget) is not sizes:
-            # A cleanup dropped the emptied sizes before ref was added to them: the canvas is not cached.
-            return
-
-        cls._children.setdefault(widget, set()).update(depends_on)
-        deps = cls._deps
-        for w in depends_on:
-            deps.setdefault(w, set()).add(widget)
-            if widget not in deps.get(w, ()):
-                # A cleanup emptied and dropped the set between the lookup and the add.
-                deps[w] = {widget}
+                deps.setdefault(w, set()).add(widget)
+                if widget not in deps.get(w, ()):
+                    # A cleanup emptied and dropped the set between the lookup and the add.
+                    deps[w] = {widget}
 
     @classmethod
     def fetch(
@@ -171,72 +182,77 @@ class CanvasCache:
         :param widget: the widget whose canvases are looked up
         :returns: ``(cols, rows)``, or ``None`` when no canvas of *widget* is alive in the cache.
         """
-        for ref in reversed(list(cls._widgets.get(widget, {}).values())):
-            if (canv := ref()) is not None:
-                return canv.cols(), canv.rows()
-        return None
+        with cls._lock:
+            for ref in reversed(list(cls._widgets.get(widget, {}).values())):
+                if (canv := ref()) is not None:
+                    return canv.cols(), canv.rows()
+            return None
 
     @classmethod
     def invalidate(cls, widget: AbstractWidget) -> None:
         """Remove all canvases cached for widget."""
-        sizes = cls._widgets.pop(widget, None)
-        if sizes:
-            refs = cls._refs
-            for ref in sizes.values():
-                refs.pop(ref, None)
-        cls._forget(widget)
+        with cls._lock:
+            sizes = cls._widgets.pop(widget, None)
+            if sizes:
+                refs = cls._refs
+                for ref in sizes.values():
+                    refs.pop(ref, None)
+            cls._forget(widget)
 
-        # The popped set is out of reach of every other frame, so the recursion cannot change it.
-        dependants = cls._deps.pop(widget, None)
-        if not dependants:
-            return
-        for w in dependants:
-            cls.invalidate(w)
+            # The popped set is out of reach of every other frame, so the recursion cannot change it.
+            dependants = cls._deps.pop(widget, None)
+            if not dependants:
+                return
+            for w in dependants:
+                cls.invalidate(w)
 
     @classmethod
     def cleanup(cls, ref: weakref.ReferenceType[Canvas]) -> None:
         """Drop the cache entry for a canvas weakref once the canvas it points to has been garbage collected."""
-        cls.cleanups += 1  # collect stats
+        with cls._lock:
+            cls.cleanups += 1  # collect stats
 
-        w = cls._refs.pop(ref, None)
-        if not w:
-            return
-        widget, wcls, size, focus = w
-        key = (wcls, size, focus)
-        sizes = cls._widgets.get(widget, None)
-        # A later store() for the same key replaced ref: that entry belongs to a live canvas.
-        if not sizes or sizes.get(key) is not ref:
-            return
-        sizes.pop(key, None)
-        if not sizes:
-            cls._widgets.pop(widget, None)
-            # Dependants still cached under another key must not keep this widget alive through _children.
-            children = cls._children
-            for dependant in cls._deps.pop(widget, ()):
-                siblings = children.get(dependant)
-                if siblings is not None:
-                    siblings.discard(widget)
-            cls._forget(widget)
+            w = cls._refs.pop(ref, None)
+            if not w:
+                return
+            widget, wcls, size, focus = w
+            key = (wcls, size, focus)
+            sizes = cls._widgets.get(widget, None)
+            # A later store() for the same key replaced ref: that entry belongs to a live canvas.
+            if not sizes or sizes.get(key) is not ref:
+                return
+            sizes.pop(key, None)
+            if not sizes:
+                cls._widgets.pop(widget, None)
+                # Dependants still cached under another key must not keep this widget alive through _children.
+                children = cls._children
+                for dependant in cls._deps.pop(widget, ()):
+                    siblings = children.get(dependant)
+                    if siblings is not None:
+                        siblings.discard(widget)
+                cls._forget(widget)
 
     @classmethod
     def _forget(cls, widget: AbstractWidget) -> None:
         """Remove *widget* from the dependants of every widget its cached canvases depended on."""
-        # Iterate the popped set: no other frame can reach it, so a nested cleanup() cannot change it.
-        children = cls._children.pop(widget, None)
-        if not children:
-            return
-        deps = cls._deps
-        for child in children:
-            dependants = deps.get(child)
-            if dependants is not None:
-                dependants.discard(widget)
-                if not dependants:
-                    deps.pop(child, None)
+        with cls._lock:
+            # Iterate the popped set: no other frame can reach it, so a nested cleanup() cannot change it.
+            children = cls._children.pop(widget, None)
+            if not children:
+                return
+            deps = cls._deps
+            for child in children:
+                dependants = deps.get(child)
+                if dependants is not None:
+                    dependants.discard(widget)
+                    if not dependants:
+                        deps.pop(child, None)
 
     @classmethod
     def clear(cls) -> None:
         """Empty the cache."""
-        cls._widgets = {}
-        cls._refs = {}
-        cls._deps = {}
-        cls._children = {}
+        with cls._lock:
+            cls._widgets = {}
+            cls._refs = {}
+            cls._deps = {}
+            cls._children = {}

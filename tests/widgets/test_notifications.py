@@ -10,7 +10,7 @@ import unittest.mock
 import weakref
 
 import urwid
-from tests.util import collect_and_count_alive, external_loop, fire, mock_loop
+from tests.util import collect_and_count_alive, external_loop, fire, mock_loop, raised_in_copied_context
 from urwid.testing import VirtualClockEventLoop, check_sizing, render_runs, render_text
 
 if typing.TYPE_CHECKING:
@@ -450,6 +450,12 @@ class NotificationsRunningLoopTest(unittest.TestCase):
             widget.notify("saved")
         widget.notify("sticky", timeout=None)
         self.assertEqual(["sticky"], texts(widget))
+
+    def test_thread_with_a_copy_of_the_loop_context(self) -> None:
+        """A timed message posted on a thread that only copied the running loop's context raises RuntimeError."""
+        widget = urwid.Notifications()
+        self.assertIsInstance(raised_in_copied_context(external_loop(), lambda: widget.notify("saved")), RuntimeError)
+        self.assertEqual([], texts(widget))
 
     def test_given_loop_wins(self) -> None:
         """The loop given to the widget gets the alarm even while another loop is running."""

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import locale
+import threading
 import unittest
 
 import urwid
@@ -35,6 +36,32 @@ class CalcWidthTest(unittest.TestCase):
         self.wtest("narrow", "hello", 5)
         self.wtest("wide", "\xa1\xa1\xa1\xa1", 4)
         self.wtest("invalid", "\xa1", 1)
+
+
+class SetEncodingThreadTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.old_encoding = util.get_encoding()
+
+    def tearDown(self) -> None:
+        urwid.set_encoding(self.old_encoding)
+
+    def test_setting_the_same_encoding_while_another_thread_renders(self) -> None:
+        """Setting the encoding in use again changes nothing another thread renders meanwhile."""
+        urwid.set_encoding("utf-8")
+        done = threading.Event()
+
+        def set_again() -> None:
+            while not done.is_set():
+                urwid.set_encoding("utf-8")
+
+        setter = threading.Thread(target=set_again)
+        setter.start()
+        try:
+            rendered = {urwid.Text("\xe9\u2500x").render((3,)).text[0] for _ in range(5000)}
+        finally:
+            done.set()
+            setter.join(5)
+        self.assertEqual({"\xe9\u2500x".encode()}, rendered)
 
 
 class ConvertDecSpecialTest(unittest.TestCase):

@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import contextlib
 import errno
+import logging
 import os
 import signal
 import struct
@@ -49,12 +50,16 @@ if sys.platform != "win32":
     from urwid.vterm import _ctty
 
 if typing.TYPE_CHECKING:
-    from collections.abc import Callable, Sequence
+    from collections.abc import Callable, Generator, Sequence
 
 #: The helper the child runs to take the pty as its controlling terminal, see :mod:`urwid.vterm._ctty`.
 _CTTY_HELPER: typing.Final = os.path.join(os.path.dirname(__file__), "_ctty.py")
 #: Seconds after the start from which input no longer waits for the child's pipe to reach end of file.
 _HOLD_LIMIT: typing.Final = 2.0
+#: Seconds close() waits for a read, write or resize of the master on another thread to end.
+_CLOSE_WAIT: typing.Final = 1.0
+
+_LOGGER = logging.getLogger(__package__)
 
 
 def start_child(
@@ -364,11 +369,14 @@ class PtyTransport(TerminalTransport):
     """
 
     __slots__ = (
+        "_close_lock",
         "_closed",
         "_eof",
         "_hold",
+        "_idle",
         "_poll",
         "_size",
+        "_users",
         "command",
         "env",
         "exit_status",
@@ -395,6 +403,12 @@ class PtyTransport(TerminalTransport):
         self._size: tuple[int, int] | None = None
         self._eof = False
         self._closed = False
+        # Makes close() run once, also when two threads call it: a second os.close() could hit a reused number.
+        self._close_lock = threading.Lock()
+        # The read(), write() and resize() calls using the master now; close() closes it once none is left,
+        # so none of them reaches a closed descriptor, or a number another thread opened since.
+        self._users = 0
+        self._idle = threading.Condition(self._close_lock)
         # The read end of start_child()'s pipe, and the time.monotonic() deadline of the wait on it.
         # None once input goes to the pty.
         self._hold: tuple[int, float] | None = None
@@ -434,14 +448,38 @@ class PtyTransport(TerminalTransport):
         """Return the pty master."""
         return typing.cast("int", self.master)
 
+    @contextlib.contextmanager
+    def _using(self) -> Generator[bool]:
+        """Count the block as a call that uses the master, unless :meth:`close` was called.
+
+        A :meth:`close` waiting for the last counted block is woken when it ends.
+
+        :returns: whether the block may use the master; it is not counted when it may not.
+        """
+        with self._close_lock:
+            usable = not self._closed
+            if usable:
+                self._users += 1
+        try:
+            yield usable
+        finally:
+            if usable:
+                with self._close_lock:
+                    self._users -= 1
+                    if not self._users:
+                        self._idle.notify_all()
+
     def read(self) -> bytes | None:
-        """Return the child's output, see :func:`read`; ``b""`` again on every call after the end.
+        """Return the child's output, see :func:`read`; ``b""`` again on every call after the end or :meth:`close`.
 
         :raises OSError: as :func:`read`.
         """
         if self._eof:
             return b""
-        data = read(typing.cast("int", self.master))
+        with self._using() as usable:
+            if not usable:
+                return b""
+            data = read(typing.cast("int", self.master))
         self._eof = data == b""
         return data
 
@@ -455,41 +493,60 @@ class PtyTransport(TerminalTransport):
         A write ``_HOLD_LIMIT`` seconds or more after the start is no longer held, as the child may never signal.
 
         :returns: the number of leading bytes of *data* written, 0 while the input is held or the pty takes none.
-        :raises SessionClosedError: the child side of the pty is closed.
+        :raises SessionClosedError: the child side of the pty is closed, or :meth:`close` was called.
         :raises OSError: as :func:`write`.
         """
-        if self._hold is not None:
-            pipe, limit = self._hold
-            try:
-                os.read(pipe, 1)
-            except BlockingIOError:
-                # the child has not closed its end of the pipe yet
-                if time.monotonic() < limit:
-                    return 0
-            # cleared first, so a failed close cannot leave a number that may already name another descriptor
-            self._hold = None
-            os.close(pipe)
-        return write(typing.cast("int", self.master), data)
+        with self._using() as usable:
+            if not usable:
+                raise SessionClosedError("the transport is closed")
+            if self._hold is not None:
+                # Under the lock as well, as a close() that stopped waiting for this call takes the pipe.
+                # Both calls are non-blocking.
+                with self._close_lock:
+                    if self._hold is not None:
+                        pipe, limit = self._hold
+                        try:
+                            os.read(pipe, 1)
+                        except BlockingIOError:
+                            # the child has not closed its end of the pipe yet
+                            if time.monotonic() < limit:
+                                return 0
+                        # cleared first, so a failed close cannot leave a number that may name another descriptor
+                        self._hold = None
+                        os.close(pipe)
+            return write(typing.cast("int", self.master), data)
 
     def resize(self, width: int, height: int) -> None:
-        """Set the pty's size, unless it has that size already.
+        """Set the pty's size, unless it has that size already; after :meth:`close`, do nothing.
 
         :raises OSError: as :func:`set_size`.
         """
         if self._size == (width, height):
             return
-        set_size(typing.cast("int", self.master), width, height)
+        with self._using() as usable:
+            if not usable:
+                return
+            set_size(typing.cast("int", self.master), width, height)
         self._size = (width, height)
 
     def close(self) -> None:
         """End the child and close the master, see :func:`end_child`; :attr:`exit_status` keeps how it ended.
 
+        A :meth:`read`, :meth:`write` or :meth:`resize` running on another thread ends first.
+        Each is one non-blocking call, so the wait is bounded by ``_CLOSE_WAIT`` only against a defect.
+        Calls made afterwards do not use the master.
+
         :raises OSError: as :func:`end_child`.
         """
-        if self._closed:
-            return
-        self._closed = True
-        hold, self._hold = self._hold, None
+        with self._close_lock:
+            if self._closed:
+                return
+            self._closed = True
+            idle = self._idle.wait_for(lambda: not self._users, _CLOSE_WAIT)
+            hold, self._hold = self._hold, None
+        if not idle:
+            # closing the master anyway is what hangs up the child
+            _LOGGER.warning("A call on the pty master did not end within %s seconds; closing it anyway", _CLOSE_WAIT)
         try:
             if self.pid is None or self.pid <= 0:
                 return

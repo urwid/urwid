@@ -108,9 +108,9 @@ class _PressTracker:
             self.on_bar, self.on_marker = on_bar, on_marker
             self.press = press = object()
             # urwid.event_loop imports urwid.widget, so it cannot be imported at module scope here
-            from urwid.event_loop import get_running_loop_or_none
+            from urwid.event_loop.main_loop import _get_running_loop_of_this_thread
 
-            if (loop := get_running_loop_or_none()) is not None:
+            if (loop := _get_running_loop_of_this_thread()) is not None:
                 loop.subscribe_mouse_release(self._end_press, press)
         elif "drag" in event or "release" in event:
             on_bar, on_marker, follows_press = bool(self.on_bar), self.on_marker, True

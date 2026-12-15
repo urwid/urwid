@@ -83,8 +83,9 @@ class Spinner(Text):
     so put a label in its own :class:`Text` next to the spinner, for example in a :class:`Columns`.
     Every frame and the default idle text have one width, so a ``"pack"`` cell keeps its width.
 
-    The alarm is set on :attr:`loop`, or, without one, on the :class:`MainLoop` running when :meth:`start` is called
-    (see :func:`~urwid.get_running_loop`).
+    The alarm is set on :attr:`loop`, or, without one, on the :class:`MainLoop` that the calling thread runs
+    when :meth:`start` is called.
+    A thread that only copied the loop's context, such as one from ``asyncio.to_thread``, does not count.
     The pending alarm keeps a running spinner alive: stop a spinner that leaves the screen.
 
     .. important::
@@ -297,7 +298,7 @@ class Spinner(Text):
         A running spinner is left as it is.
         A call that raises leaves the spinner as it was.
 
-        :raises RuntimeError: there is no :attr:`loop` and no loop is running.
+        :raises RuntimeError: there is no :attr:`loop` and the calling thread runs no loop.
             Pass ``loop=`` to start a spinner before the loop runs.
         """
         if self._run is not None:
@@ -305,9 +306,12 @@ class Spinner(Text):
         loop = self._loop
         if loop is None:
             # urwid.event_loop imports urwid.widget, so it cannot be imported at module scope here
-            from urwid.event_loop import get_running_loop
+            from urwid.event_loop.main_loop import _get_running_loop_of_this_thread
 
-            loop = get_running_loop()
+            if (loop := _get_running_loop_of_this_thread()) is None:
+                raise RuntimeError(
+                    "no urwid MainLoop runs in this thread: pass loop= or call start() in the thread that runs the loop"
+                )
         started = time.monotonic()
         handle = loop.set_alarm_in(self._interval, self._tick)
         self._run = (started, loop, handle)
