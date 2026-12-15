@@ -1,5 +1,10 @@
 from __future__ import annotations
 
+import contextlib
+import functools
+import itertools
+import sys
+import threading
 import time
 import typing
 import unittest
@@ -8,6 +13,10 @@ from unittest import mock
 import urwid
 from tests.display.raw_display.util import draw
 from urwid.display import _raw_display_base, escape
+
+if typing.TYPE_CHECKING:
+    import types
+    from collections.abc import Callable
 
 
 class CopyCountingList(list[int]):
@@ -305,7 +314,7 @@ class TestParseInput(unittest.TestCase):
             with self.subTest(label):
                 s = urwid.display.raw.Screen()
                 s._in_band_resize = in_band_resize
-                s._resized = s._resize_before_input = True
+                s._resize_before_input = True
                 s._hold_resize = True
 
                 with mock.patch.object(s, "_cols_rows_before_report", return_value=(80, 24)):
@@ -332,7 +341,7 @@ class TestParseInput(unittest.TestCase):
             with self.subTest(label):
                 s = urwid.display.raw.Screen()
                 s._in_band_resize = True
-                s._resized = s._resize_at_status_reply = True
+                s._resize_at_status_reply = True
                 s._status_requests = [time.monotonic()]
 
                 with mock.patch.object(s, "_cols_rows_before_report", return_value=(80, 24)):
@@ -346,7 +355,7 @@ class TestParseInput(unittest.TestCase):
     def test_resize_made_while_stopped_waits_for_the_status_reply(self) -> None:
         """Hold the resize while the reply has not come, with a wake-up at the end of its wait on an event loop."""
         s = urwid.display.raw.Screen()
-        s._resized = s._resize_at_status_reply = True
+        s._resize_at_status_reply = True
         s._status_requests = [time.monotonic()]
         event_loop = mock.Mock()
 
@@ -354,7 +363,7 @@ class TestParseInput(unittest.TestCase):
         keys2, _raw = s.parse_input(event_loop, None, [ord("b")])
 
         self.assertEqual((["a"], ["b"]), (keys, keys2))
-        self.assertTrue(s._resized)
+        self.assertTrue(s._resize_at_status_reply)
         event_loop.alarm.assert_called_once()
         delay, callback = event_loop.alarm.call_args.args
         self.assertLessEqual(delay, _raw_display_base._STATUS_REPLY_TIMEOUT)
@@ -375,7 +384,7 @@ class TestParseInput(unittest.TestCase):
         A status report after the reply was given up on for good is the application's own, and is passed on.
         """
         s = urwid.display.raw.Screen()
-        s._resized = s._resize_at_status_reply = True
+        s._resize_at_status_reply = True
         now = [100.0]
         s._status_requests = [now[0]]
         with mock.patch("time.monotonic", side_effect=lambda: now[0]):
@@ -392,7 +401,7 @@ class TestParseInput(unittest.TestCase):
         The reply a second request still has coming is taken off the input as well.
         """
         s = urwid.display.raw.Screen()
-        s._resized = s._resize_at_status_reply = True
+        s._resize_at_status_reply = True
         now = time.monotonic()
         s._status_requests = [now - 1.0, now - 0.2]
 
@@ -403,9 +412,9 @@ class TestParseInput(unittest.TestCase):
         self.assertEqual([], s._status_requests)
 
     def test_resize_told_of_while_the_waiting_one_is_reported_is_not_lost(self) -> None:
-        """A resize the screen is told of while it reports the waiting one goes after the input, or to the next pass."""
+        """A resize the screen is told of after the pass read the flag goes to the next pass."""
         s = urwid.display.raw.Screen()
-        s._resized = s._resize_at_status_reply = True
+        s._resize_at_status_reply = True
         s._status_requests = [time.monotonic()]
         take_replies = s._take_status_replies
 
@@ -417,13 +426,143 @@ class TestParseInput(unittest.TestCase):
 
         with mock.patch.object(s, "_take_status_replies", side_effect=take_replies_then_resize):
             keys, _raw = s.parse_input(None, None, [ord("a"), *b"\x1b[0nb"])
+        keys2, _raw = s.parse_input(None, None, [])
 
-        self.assertEqual(["a", "window resize", "b", "window resize"], keys)
+        self.assertEqual((["a", "window resize", "b"], ["window resize"]), (keys, keys2))
+
+    def test_notification_interleaved_with_a_pass_is_reported_as_in_one_of_the_sequential_orders(self) -> None:
+        """Report a notification that runs between two lines of a pass as if it ran before the pass or after it.
+
+        A thread that notifies is paused before each line of notify_resize() in turn, and resumed before each line
+        of the pass. Resuming it before its first line also stands for a signal handler that runs at that line.
+        """
+        codes_with_reply = [ord("a"), *b"\x1b[0n", ord("b")]
+        states = (
+            ("plain", {}, codes_with_reply),
+            ("plain, input may wait", {"_hold_resize": True}, codes_with_reply),
+            ("made while stopped, first", {"_resize_before_input": True}, codes_with_reply),
+            ("made while stopped, at the reply", {"_resize_at_status_reply": True}, codes_with_reply),
+            ("made while stopped, reply not come", {"_resize_at_status_reply": True}, [ord("a")]),
+        )
+        screen_class = urwid.display.raw.Screen
+
+        def make_screen(flags: dict[str, bool], sockets: contextlib.ExitStack) -> urwid.display.raw.Screen:
+            """Make a screen with a resize pending in the state *flags* set, whose sockets *sockets* closes."""
+            s = screen_class()
+            sockets.callback(s._resize_pipe_rd.close)
+            sockets.callback(s._resize_pipe_wr.close)
+            for name, value in flags.items():
+                setattr(s, name, value)
+            if flags.get("_resize_at_status_reply"):
+                s._status_requests = [time.monotonic()]
+            return s
+
+        def traced(code: types.CodeType, on_line: Callable[[int], None]) -> Callable[..., typing.Any]:
+            """Return a trace function that calls *on_line* with the count of lines of *code* run before the line."""
+            lines = [0]
+
+            def tracer(frame: types.FrameType, event: str, _arg: object) -> Callable[..., typing.Any] | None:
+                if frame.f_code is not code:
+                    return None
+                if event == "line":
+                    on_line(lines[0])
+                    lines[0] += 1
+                return tracer
+
+            return tracer
+
+        def run_passes(
+            s: urwid.display.raw.Screen,
+            codes: list[int],
+            *,
+            tracer: Callable[..., typing.Any] | None = None,
+            after_first: Callable[[], None] | None = None,
+        ) -> tuple[typing.Any, ...]:
+            """Run a pass over *codes* and two empty passes, and return their keys and the resize flags left."""
+            previous = sys.gettrace()
+            sys.settrace(tracer)
+            try:
+                first = s.parse_input(None, None, codes)[0]
+            finally:
+                sys.settrace(previous)
+            if after_first is not None:
+                after_first()
+            s._hold_resize = False  # a read that starts with a resize pending sets no hold
+            later = []
+            for _ in range(2):
+                s._resize_unhandled = False  # a main loop draws after each batch of input
+                later.append(s.parse_input(None, None, [])[0])
+            second, third = later
+            return (first, second, third, s._resized, s._resize_before_input, s._resize_at_status_reply)
+
+        def count_lines(code: types.CodeType, call: Callable[[], object]) -> int:
+            """Return the number of lines of *code* that run while *call* runs."""
+            counted: list[int] = []
+            previous = sys.gettrace()
+            sys.settrace(traced(code, counted.append))
+            try:
+                call()
+            finally:
+                sys.settrace(previous)
+            return len(counted)
+
+        notify_code = screen_class.notify_resize.__code__
+        parse_code = screen_class.parse_input.__code__
+        # each subtest closes its own screen's sockets: the subtests make hundreds of screens
+        sockets = contextlib.ExitStack()
+        self.addCleanup(sockets.close)
+        notify_lines = count_lines(notify_code, make_screen({}, sockets).notify_resize)
+        for label, flags, codes in states:
+            before = make_screen(flags, sockets)
+            before.notify_resize()
+            after = make_screen(flags, sockets)
+            sequential = [run_passes(before, codes), run_passes(after, codes, after_first=after.notify_resize)]
+            counted = make_screen(flags, sockets)
+            pass_lines = count_lines(parse_code, functools.partial(counted.parse_input, None, None, codes))
+            for paused_at, resumed_at in itertools.product(range(notify_lines), range(pass_lines + 1)):
+                with self.subTest(label, paused_at=paused_at, resumed_at=resumed_at), contextlib.ExitStack() as own:
+                    s = make_screen(flags, own)
+                    paused, resume = threading.Event(), threading.Event()
+                    self.addCleanup(resume.set)
+
+                    def pause(line: int, paused: threading.Event = paused, resume: threading.Event = resume) -> None:
+                        if line == paused_at:
+                            paused.set()
+                            resume.wait(5)
+
+                    def notify(s: urwid.display.raw.Screen = s, pause: Callable[[int], None] = pause) -> None:
+                        sys.settrace(traced(notify_code, pause))
+                        s.notify_resize()
+
+                    notifier = threading.Thread(target=notify, daemon=True)
+                    notifier.start()
+                    self.assertTrue(paused.wait(5))
+
+                    def finish_notifier(
+                        resume: threading.Event = resume, notifier: threading.Thread = notifier
+                    ) -> None:
+                        resume.set()
+                        notifier.join(5)
+
+                    def resume_at(line: int, finish: Callable[[], None] = finish_notifier) -> None:
+                        if line == resumed_at:
+                            finish()
+
+                    result = run_passes(
+                        s,
+                        codes,
+                        tracer=traced(parse_code, resume_at),
+                        # also when this pass runs fewer lines than the one counted
+                        after_first=finish_notifier,
+                    )
+
+                    self.assertFalse(notifier.is_alive())
+                    self.assertIn(result, sequential)
 
     def test_unhook_removes_the_status_reply_alarm(self) -> None:
         """An event loop that ends takes the alarm of the wait with it, and the next loop gets its own."""
         s = urwid.display.raw.Screen()
-        s._resized = s._resize_at_status_reply = True
+        s._resize_at_status_reply = True
         s._status_requests = [time.monotonic()]
         first, second = mock.Mock(), mock.Mock()
         s.parse_input(first, None, [ord("a")])
@@ -439,7 +578,7 @@ class TestParseInput(unittest.TestCase):
         s = urwid.display.raw.Screen()
         s._started = True
         s.max_wait = None
-        s._resized = s._resize_at_status_reply = True
+        s._resize_at_status_reply = True
         # a fixed clock keeps the expected wait exact: with real clock values, sent + 2.0 - now can round above 2.0
         s._status_requests = [99.5]
         with (
@@ -463,7 +602,6 @@ class TestParseInput(unittest.TestCase):
         ):
             with self.subTest(label):
                 s = urwid.display.raw.Screen()
-                s._resized = True
                 s._resize_before_input = not at_reply
                 s._resize_at_status_reply = at_reply
                 s._status_requests = [time.monotonic()] if at_reply else []
@@ -473,7 +611,7 @@ class TestParseInput(unittest.TestCase):
 
                 self.assertEqual(expected, keys)
                 self.assertFalse(s._resized)
-                self.assertFalse(s._resize_after_input)
+                self.assertFalse(s._resize_before_input or s._resize_at_status_reply)
 
     def test_window_size_report_is_a_resize_where_the_screen_sends_it(self) -> None:
         """Report a window size report as a resize in its place among the keys, on a screen that sends it.

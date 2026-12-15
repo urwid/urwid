@@ -828,7 +828,7 @@ class _ModesScreen(_AttributesScreen):  # pylint: disable=abstract-method  # a p
         last_row = self._rows_used
         if last_row is None and not self._origin_requests:
             return codes
-        if self._resized:
+        if self._resized or self._resize_before_input or self._resize_at_status_reply:
             self._forget_frame_origin()
         logger = self.logger.getChild("frame_origin")
         result: _DecodedInput = []

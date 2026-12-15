@@ -697,7 +697,9 @@ class TestScreenInput(unittest.TestCase):
                 ):
                     s._start_input_thread()
 
-                self.assertEqual(resized, s._resized)
+                self.assertEqual(resized, s._resized or s._resize_before_input)
+                # a resize with its own place in the input is not also a plain one, which would report it twice
+                self.assertEqual(resized and not first, s._resized)
                 self.assertEqual(first, s._resize_before_input)
                 self.assertEqual(window_size, reader_class.call_args.kwargs["window_size"])
                 self.assertEqual(window, reader_class.call_args.kwargs["start_window_size"])
