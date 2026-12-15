@@ -400,6 +400,13 @@ class _InputScreen(_ModesScreen):
         if self._input_timeout is not None and event_loop is not None:
             event_loop.remove_alarm(self._input_timeout)
             self._input_timeout = None
+        kept_before, self._partial_alarm = self._partial_alarm, None
+        # A pass that read no new input, such as one a resize woke, gets back only the codes the alarm was for:
+        # their wait counts from the read that brought them.
+        read_time = kept_before[1] if kept_before is not None and kept_before[0] == tuple(codes) else None
+        if read_time is not None and time.monotonic() - read_time >= self.complete_wait:
+            # their wait is over: they are decoded as they are, ahead of any input read after them
+            wait_for_more = False
 
         output_codes, consumed = self._decode_codes(codes, wait_for_more=wait_for_more)
         raw_codes = codes[:consumed]
@@ -413,7 +420,12 @@ class _InputScreen(_ModesScreen):
                 self.parse_input(event_loop, callback, partial_codes, wait_for_more=False)
 
             if event_loop is not None:
-                self._input_timeout = event_loop.alarm(self.complete_wait, _parse_incomplete_input)
+                now = time.monotonic()
+                if read_time is None:
+                    read_time = now
+                self._partial_alarm = (tuple(partial_codes), read_time)
+                left = read_time + self.complete_wait - now
+                self._input_timeout = event_loop.alarm(max(0.0, left), _parse_incomplete_input)
 
         # formats the whole input burst, so it is skipped unless the record is emitted
         if logger.isEnabledFor(logging.DEBUG):
@@ -433,7 +445,7 @@ class _InputScreen(_ModesScreen):
             bool(partial_codes)
             and kept_codes_decoded_later
             and self._resize_held_passes < _RESIZE_HOLD_PASSES
-            # a pass without new input sets the kept codes' alarm again, so the hold has a deadline of its own
+            # new input that leaves a sequence kept gives it a full complete_wait again, so the hold has its own
             and (held_since is None or time.monotonic() - held_since < self.complete_wait)
         )
         if at_reply and reply_at is None and waiting:

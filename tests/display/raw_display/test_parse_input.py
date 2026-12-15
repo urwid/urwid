@@ -299,8 +299,38 @@ class TestParseInput(unittest.TestCase):
         self.assertEqual([["a"], ["esc", "window resize"]], [call.args[0] for call in callback.call_args_list])
         self.assertFalse(s._resized)
 
+    def test_pass_without_new_input_keeps_the_deadline_of_the_kept_codes(self) -> None:
+        """Decode a kept Esc complete_wait after the read that brought it.
+
+        Wake-ups that give it back without new input do not move that time.
+        A pass that reads more input gives the codes it keeps a full complete_wait again.
+        """
+        s = urwid.display.raw.Screen()
+        event_loop = mock.Mock()
+        self.addCleanup(event_loop.reset_mock)  # it keeps the alarm's pass, which keeps the screen
+        now = [100.0]
+        with mock.patch.object(time, "monotonic", side_effect=lambda: now[0]):
+            s.parse_input(event_loop, mock.Mock(), [27])
+            for _ in range(2):
+                now[0] += s.complete_wait / 4
+                # a wake-up, such as from a resize, reads no input: the pass gets back only the kept Esc
+                s.parse_input(event_loop, mock.Mock(), [*s._partial_codes])
+            waits_without_input = [call.args[0] for call in event_loop.alarm.call_args_list]
+            s.parse_input(event_loop, mock.Mock(), [*s._partial_codes, ord("[")])
+
+        complete_wait = s.complete_wait
+        self.assertEqual(3, len(waits_without_input))
+        for wanted, waited in zip(
+            (complete_wait, complete_wait * 3 / 4, complete_wait / 2), waits_without_input, strict=True
+        ):
+            self.assertAlmostEqual(wanted, waited)
+        self.assertAlmostEqual(complete_wait, event_loop.alarm.call_args.args[0])
+
     def test_resize_behind_a_kept_esc_waits_no_longer_than_complete_wait(self) -> None:
-        """Report the resize once it waited complete_wait, also when wake-ups keep setting the Esc's alarm again."""
+        """Report a resize held behind a kept Esc after the Esc, once the Esc's wait is over.
+
+        Wake-ups that read no input do not move that time.
+        """
         s = urwid.display.raw.Screen()
         s._resized = True
         event_loop = mock.Mock()
@@ -313,8 +343,8 @@ class TestParseInput(unittest.TestCase):
                 s.parse_input(event_loop, callback, [27])
                 now[0] += s.complete_wait * 0.6
 
-        self.assertEqual([[], [], ["window resize"]], [call.args[0] for call in callback.call_args_list])
-        self.assertEqual([27], s._partial_codes)
+        self.assertEqual([[], [], ["esc", "window resize"]], [call.args[0] for call in callback.call_args_list])
+        self.assertEqual([], s._partial_codes)
 
     def test_resize_after_a_kept_esc_is_not_held_without_a_callback(self) -> None:
         """Return the resize at once without a callback, as the alarm's pass then gives its keys to nothing."""

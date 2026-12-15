@@ -291,6 +291,7 @@ class _ScreenBase(BaseScreen, RealTerminal):
         "_origin_requests_lost",
         "_origin_requests_sent",
         "_pal_escape",
+        "_partial_alarm",
         "_partial_codes",
         "_partial_read_time",
         "_progress",
@@ -462,6 +463,9 @@ class _ScreenBase(BaseScreen, RealTerminal):
         # time.monotonic() of the read that left a sequence cut short:
         # get_input() decodes it as it is once no more of it arrived for complete_wait after that read
         self._partial_read_time = 0.0
+        # the codes the event loop's alarm decodes, and time.monotonic() of the read that brought them:
+        # a pass that gets only them back read no new input, and their wait counts from that read
+        self._partial_alarm: tuple[tuple[int, ...], float] | None = None
         self.modes = TermModes(
             bracketed_paste=bracketed_paste_mode,
             focus_reporting=focus_reporting,
