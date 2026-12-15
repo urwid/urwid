@@ -7,7 +7,7 @@ import weakref
 from unittest import mock
 
 import urwid
-from tests.util import collect_and_count_alive
+from tests.util import GetHook, collect_and_count_alive, interleave
 
 
 class CanvasCacheTest(unittest.TestCase):
@@ -271,6 +271,22 @@ class CanvasCacheDependencyLeakTest(unittest.TestCase):
 
         self.assertIs(new_canv, urwid.CanvasCache.fetch(parent, urwid.Widget, (10, 1), False))
         self.assertEqual({parent}, urwid.CanvasCache._deps[child])
+
+    def test_cleanup_on_another_thread_keeps_a_canvas_stored_meanwhile(self):
+        """A canvas stored under the same key while another thread cleans up the old one stays cached."""
+        widget = urwid.Text("")
+        self.store(widget)
+        old_ref = urwid.CanvasCache._widgets[widget][urwid.Widget, (10, 1), False]
+        # cleanup() pauses right after it looked the ref up, and before it removes the entry
+        sizes = urwid.CanvasCache._widgets[widget] = GetHook(urwid.CanvasCache._widgets[widget])
+        stored = []
+        interleave(
+            lambda: urwid.CanvasCache.cleanup(old_ref),
+            lambda: stored.append(self.store(widget)),
+            lambda pause: setattr(sizes, "hook", pause),
+        )
+
+        self.assertIs(stored[0], urwid.CanvasCache.fetch(widget, urwid.Widget, (10, 1), False))
 
     def test_cleanup_between_dependency_lookup_and_add_in_store(self):
         """A cleanup that drops a now-empty dependants set while store() holds it must not lose the new link."""

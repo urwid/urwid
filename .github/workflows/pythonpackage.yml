@@ -33,8 +33,12 @@ concurrency:
 env:
   # Tests that need no extra and no thread or interpreter-specific coverage: the Widgets job runs them on the oldest
   # and newest CPython only. The Test job runs every other test, so a new test directory gets the full matrix unless
-  # it is listed here.
+  # it is listed here or in THREAD_TESTS.
   WIDGET_TESTS: "tests/widgets tests/canvas"
+  # Tests that drive several threads at once and find races only on a free-threaded build. The Test job runs them there
+  # alone, in one process without coverage: next to the pytest-xdist workers and under coverage's tracer they compete
+  # for the runner's CPUs and take several times as long.
+  THREAD_TESTS: "tests/test_threads.py"
   # Progress as one line per test file instead of per test and subtest: the -vvvv of addopts, doubled by the
   # pytest-xdist worker lines, made a test job log about ten thousand lines. Assertion output keeps the -vvvv detail.
   PYTEST_ADDOPTS: "-o verbosity_test_cases=0"
@@ -181,9 +185,15 @@ jobs:
         shell: bash
         # One pytest-xdist worker per runner CPU.
         run: |
-          read -ra widget_tests <<< "$WIDGET_TESTS"
+          read -ra skipped_tests <<< "$WIDGET_TESTS $THREAD_TESTS"
           if [[ "$MEASURE_COVERAGE" == true ]]; then coverage=(--cov-report=xml); else coverage=(--no-cov); fi
-          uv run --no-project python -m pytest -n auto "${coverage[@]}" "${widget_tests[@]/#/--ignore=}"
+          uv run --no-project python -m pytest -n auto "${coverage[@]}" "${skipped_tests[@]/#/--ignore=}"
+      - name: Test threads
+        if: endsWith(matrix.python-version, 't')
+        shell: bash
+        run: |
+          read -ra thread_tests <<< "$THREAD_TESTS"
+          uv run --no-project python -m pytest --no-cov "${thread_tests[@]}"
       - name: Coveralls Parallel
         if: env.MEASURE_COVERAGE == 'true'
         uses: coverallsapp/github-action@8d6379e14d29928660c4ba802d8e85393440b329  # v2.3.8
