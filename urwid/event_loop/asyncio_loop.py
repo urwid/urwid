@@ -27,6 +27,7 @@ import asyncio
 import functools
 import inspect
 import logging
+import threading
 import typing
 import weakref
 
@@ -67,6 +68,8 @@ class AsyncioEventLoop(EventLoop):
         self.logger = logging.getLogger(__name__).getChild(self.__class__.__name__)
 
         self._runner: asyncio.Runner | None = None
+        # the thread that ran the loop last, or built it: Runner.close() runs the loop there, and only there
+        self._thread = weakref.ref(threading.current_thread())
 
         if loop:
             self._loop: asyncio.AbstractEventLoop = loop
@@ -90,18 +93,22 @@ class AsyncioEventLoop(EventLoop):
     def __del__(self) -> None:
         """Close the runner created for a loop that was neither given nor running.
 
-        A cycle collection can run this while another asyncio loop runs in the thread.
-        ``Runner.close()`` has to run the owned loop and fails then, so only the owned loop is closed.
+        ``Runner.close()`` runs the owned loop to cancel its tasks and waits for its executor's jobs.
+        It does so only in the thread that ran the loop last, with no other asyncio loop running there.
+        Elsewhere, such as in a cycle collection on another thread, only the owned loop is closed, without waiting.
+        Its pending tasks are then not cancelled, and asyncio logs them as destroyed while pending,
+        and its async generators are not finalized.
         """
         # In a reference cycle the loop's own finalizer can run first and close the loop already.
         if self._runner is None or self._loop.is_closed():
             return
-        try:
-            asyncio.get_running_loop()
-        except RuntimeError:
-            self._runner.close()
-        else:
-            self._loop.close()
+        if self._thread() is threading.current_thread():
+            try:
+                asyncio.get_running_loop()
+            except RuntimeError:
+                self._runner.close()
+                return
+        self._loop.close()
 
     def _also_call_idle(self, callback: Callable[_Spec, _T]) -> Callable[_Spec, _T | None]:
         """Wrap the callback to also call _entering_idle."""
@@ -275,6 +282,7 @@ class AsyncioEventLoop(EventLoop):
         # The handler stops the loop on any exception, so it must not stay on a loop shared with other code.
         previous_handler = self._loop.get_exception_handler()
         self._loop.set_exception_handler(self._exception_handler)
+        self._thread = weakref.ref(threading.current_thread())
         try:
             self._loop.run_forever()
         finally:

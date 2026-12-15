@@ -5,6 +5,7 @@ import contextlib
 import errno
 import gc
 import sys
+import threading
 import typing
 import unittest
 import weakref
@@ -258,6 +259,43 @@ class AsyncioEventLoopTest(unittest.TestCase, EventLoopTestMixin, MainLoopTestMi
 
         self.assertTrue(evl._loop.is_closed())  # pylint: disable=protected-access
         unraisablehook.assert_not_called()
+
+    def test_finalizer_on_another_thread_does_not_wait_for_the_executor(self) -> None:
+        """The finalizer on another thread closes the owned loop without waiting for the jobs of its executor."""
+        evl = urwid.AsyncioEventLoop()
+        release = threading.Event()
+        self.addCleanup(release.set)
+        evl.run_in_executor(None, release.wait, 5)
+        # A direct call fixes the finalizer order a cycle collection is free to pick.
+        finalizer = threading.Thread(target=evl.__del__, daemon=True)
+
+        finalizer.start()
+        finalizer.join(1)
+
+        self.assertFalse(finalizer.is_alive())
+        self.assertTrue(evl._loop.is_closed())  # pylint: disable=protected-access
+
+    def test_finalizer_on_the_thread_that_ran_the_loop_closes_the_runner(self) -> None:
+        """The finalizer closes the runner on the thread that ran the loop, also when another thread built it."""
+        evl = urwid.AsyncioEventLoop()
+        runner = evl._runner  # pylint: disable=protected-access
+        assert runner is not None
+
+        def run_and_finalize() -> None:
+            def stop() -> typing.NoReturn:
+                raise urwid.ExitMainLoop
+
+            evl.alarm(0, stop)
+            evl.run()
+            evl.__del__()  # pylint: disable=unnecessary-dunder-call
+
+        thread = threading.Thread(target=run_and_finalize, daemon=True)
+        thread.start()
+        thread.join(5)
+
+        self.assertFalse(thread.is_alive())
+        with self.assertRaisesRegex(RuntimeError, "closed"):
+            runner.get_loop()
 
     def test_finalizer_tolerates_a_failed_loop_creation(self):
         """The finalizer of an instance whose loop could not be created reports nothing."""
