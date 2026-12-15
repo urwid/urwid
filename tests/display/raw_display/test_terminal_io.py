@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import errno
+import gc
 import io
 import os
 import selectors
@@ -532,6 +533,7 @@ class TestRawDisplayTerminalIO(unittest.TestCase):
 
     def test_input_refused_by_the_default_selector_is_reported_ready(self):
         """Input the default selector refuses with EINVAL, as kqueue on macOS refuses /dev/tty, is still waited for."""
+        gc.collect()  # see TtyRefusingSelector
         s = urwid.display.raw.Screen()
         rd, wr = socket.socketpair()
         self.addCleanup(rd.close)

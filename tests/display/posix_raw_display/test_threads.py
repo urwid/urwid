@@ -5,7 +5,7 @@ from __future__ import annotations
 import collections
 import contextlib
 import os
-import select
+import selectors
 import signal
 import threading
 import typing
@@ -258,7 +258,9 @@ class _FakeEngine:
 
     def wait_and_claim(self) -> None:
         """Wait for a wake-up as a blocking wait of the engine does, then claim at the safe point."""
-        ready, _w, _x = select.select([self.wake_r], [], [], _TIMEOUT)
+        with selectors.DefaultSelector() as selector:
+            selector.register(self.wake_r, selectors.EVENT_READ)
+            ready = selector.select(_TIMEOUT)
         if not ready:
             raise AssertionError("no suspend was dispatched")
         with contextlib.suppress(BlockingIOError):

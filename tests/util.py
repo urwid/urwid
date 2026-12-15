@@ -223,7 +223,12 @@ class CountingIndex:
 
 
 class TtyRefusingSelector(selectors.SelectSelector):
-    """Stand-in for ``KqueueSelector`` on macOS, which refuses to register a descriptor opened from ``/dev/tty``."""
+    """Stand-in for ``KqueueSelector`` on macOS, which refuses to register a descriptor opened from ``/dev/tty``.
+
+    The fallback it leads to is :func:`select.select`, which takes descriptors below ``FD_SETSIZE`` only.
+    On PyPy the sockets earlier tests dropped stay open until a collection and can push a new one past that limit,
+    so a test that uses this selector runs :func:`gc.collect` before it opens its descriptors.
+    """
 
     def register(self, fileobj: typing.Any, events: int, data: typing.Any = None) -> selectors.SelectorKey:
         """Refuse *fileobj* with ``EINVAL``."""
