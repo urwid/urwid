@@ -253,18 +253,26 @@ class TestParseInput(unittest.TestCase):
         """Report a pending resize after the keys read in the same call, also when a kept sequence expired first.
 
         Whether input came before the resize is known only after this call's read, not from the previous one.
+        The expired sequence's keys count as input after a resize the application has not handled yet,
+        so the pending resize is not merged into that earlier one.
         """
-        s = urwid.display.raw.Screen()
-        s._started = True
-        s._partial_codes = [27]
-        s._partial_read_time = 0.0
-        s._resized = True
-        s._hold_resize = False  # left by the previous call's read
-        with (
-            mock.patch.object(s, "_wait_for_input_ready", return_value=[]),
-            mock.patch.object(s, "_get_input_codes", return_value=[ord("a")]),
+        for label, codes, expected in (
+            ("a key read after it", [ord("a")], ["esc", "a", "window resize"]),
+            ("nothing read after it", [], ["esc", "window resize"]),
         ):
-            self.assertEqual(["esc", "a", "window resize"], s.get_input())
+            with self.subTest(label):
+                s = urwid.display.raw.Screen()
+                s._started = True
+                s._partial_codes = [27]
+                s._partial_read_time = 0.0
+                s._resized = True
+                s._hold_resize = False  # left by the previous call's read
+                s._resize_unhandled = True  # the previous call returned a resize last
+                with (
+                    mock.patch.object(s, "_wait_for_input_ready", return_value=[]),
+                    mock.patch.object(s, "_get_input_codes", return_value=codes),
+                ):
+                    self.assertEqual(expected, s.get_input())
 
     def test_resize_waits_for_the_input_typed_before_it(self) -> None:
         """Hold a resize back while input typed before it can still wait, and wake the input loop to read it."""

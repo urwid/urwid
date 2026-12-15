@@ -826,6 +826,20 @@ class TestGetColsRows(unittest.TestCase):
         self.assertEqual(30, s.maxrow)
         self.assertEqual((100, 30), s._last_cols_rows)
 
+    def test_reading_the_size_handles_the_resize_reported_last(self) -> None:
+        """Report a resize that follows one the application handled by reading the size, with no input between."""
+        s = _win32_raw_display.Screen()
+        s._resized = True
+        first, _raw = s.parse_input(None, None, [])
+
+        with mock.patch.object(s, "_term_output_file", mock.Mock()):
+            s.get_cols_rows()
+        s._resized = True
+        second, _raw = s.parse_input(None, None, [])
+
+        self.assertEqual(["window resize"], first)
+        self.assertEqual(["window resize"], second)
+
 
 @unittest.skipUnless(IS_WINDOWS, "_win32_raw_display needs the Windows console API")
 class TestTitle(unittest.TestCase):
