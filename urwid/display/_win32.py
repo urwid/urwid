@@ -227,6 +227,11 @@ ReadConsoleInputW = windll.kernel32.ReadConsoleInputW
 ReadConsoleInputW.argtypes = [HANDLE, POINTER(INPUT_RECORD), DWORD, LPDWORD]
 ReadConsoleInputW.restype = BOOL
 
+# https://learn.microsoft.com/en-us/windows/console/getnumberofconsoleinputevents
+GetNumberOfConsoleInputEvents = windll.kernel32.GetNumberOfConsoleInputEvents
+GetNumberOfConsoleInputEvents.argtypes = [HANDLE, LPDWORD]
+GetNumberOfConsoleInputEvents.restype = BOOL
+
 # https://learn.microsoft.com/en-us/windows/win32/api/synchapi/nf-synchapi-waitforsingleobject
 WAIT_OBJECT_0 = 0x00000000
 WAIT_TIMEOUT = 0x00000102

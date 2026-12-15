@@ -98,6 +98,7 @@ class TestReadInputThread(unittest.TestCase):
         sent: list[typing.Any] | None = None,
         send: typing.Callable[[bytes], int] | None = None,
         high_surrogate: str = "",
+        waiting: int | tuple[int, ...] | None = None,
     ) -> list[typing.Any]:
         """Run the reader over console reads returning *batches*, and return what it sent.
 
@@ -105,6 +106,8 @@ class TestReadInputThread(unittest.TestCase):
         The window size reported to the reader goes through *window_sizes*, then stays at the last one.
         What is sent is appended to *sent*, a new list by default, unless *send* stands in for the socket's send.
         The reader starts with *high_surrogate*, and is kept in ``self.reader`` for the test to inspect.
+        With *waiting*, the number of console records waiting at the start, it is asked for a status reply;
+        a tuple gives the count each time the reader asks, then stays at the last one.
         """
         sent = [] if sent is None else sent
         sizes = iter(window_sizes)
@@ -114,6 +117,7 @@ class TestReadInputThread(unittest.TestCase):
             window_size=lambda: next(sizes, window_sizes[-1]),
             start_window_size=start_window_size,
             high_surrogate=high_surrogate,
+            status_reply=waiting is not None,
         )
         self.reader = thread
         pending = list(batches)
@@ -135,14 +139,58 @@ class TestReadInputThread(unittest.TestCase):
             read_count.value = len(batch)
             return read_succeeds
 
+        counts = waiting if isinstance(waiting, tuple) else (waiting or 0,)
+        next_counts = iter(counts)
+
+        def count_waiting(_handle: int, count: typing.Any) -> bool:
+            count.value = next(next_counts, counts[-1])
+            return True
+
         with (
             mock.patch.object(_win32_raw_display, "byref", side_effect=lambda value: value),
+            mock.patch.object(_win32, "GetNumberOfConsoleInputEvents", side_effect=count_waiting),
             mock.patch.object(_win32, "GetStdHandle", return_value=1),
             mock.patch.object(_win32, "WaitForSingleObject", side_effect=wait),
             mock.patch.object(_win32, "ReadConsoleInputW", side_effect=read_console),
         ):
             thread.run()
         return sent
+
+    def test_status_reply_follows_the_input_waiting_at_the_start(self) -> None:
+        """Send the console input that waits at the start, then the status reply, then the input read later."""
+        for label, waiting, batches, expected in (
+            ("keys waiting", 2, (["a", "b"], None, ["c"]), [b"ab", b"\x1b[0n", b"c"]),
+            ("nothing waiting", 0, (["c"],), [b"\x1b[0n", b"c"]),
+            (
+                "a resize waiting",
+                2,
+                (["a", _resize_record()], ["c"]),
+                [b"a", escape.window_size_report(100, 30).encode(), b"\x1b[0n", b"c"],
+            ),
+        ):
+            with self.subTest(label):
+                sent = self._run_reads(*batches, waiting=waiting, window_sizes=((100, 30),))
+
+                self.assertEqual(expected, sent)
+
+    def test_status_reply_reads_no_more_records_than_wait(self) -> None:
+        """Read only the records still waiting, so a read does not block on records another reader took."""
+        # 3 records were counted at the start; another reader took 2 of them before the second read
+        sent = self._run_reads(["a"], ["b"], None, ["c"], waiting=(3, 1, 0))
+
+        self.assertEqual([b"a", b"b", b"\x1b[0n", b"c"], sent)
+
+    def test_status_reply_is_not_left_for_a_later_run(self) -> None:
+        """Leave no status reply unsent when told to stop, as the next reader would send it to a later run."""
+        thread = _win32_raw_display.ReadInputThread(mock.Mock(), mock.Mock(), status_reply=True)
+        thread.should_exit = True
+        with (
+            mock.patch.object(_win32, "GetStdHandle", return_value=1),
+            mock.patch.object(_win32, "GetNumberOfConsoleInputEvents", return_value=0),
+        ):
+            thread.run()
+
+        self.assertEqual(b"", bytes(thread.unsent))
 
     def test_closed_socket_ends_the_reader(self):
         """End the reader quietly when the screen closed the input socket under it."""
@@ -664,14 +712,15 @@ class TestScreenInput(unittest.TestCase):
     def test_start_reports_a_window_resized_while_stopped(self) -> None:
         """Starting the reader reports a window whose size differs from the last drawn size, before the next draw.
 
-        The report goes before the input read with it, unless input from before the stop still waits.
+        The report goes where the reader's status reply is, after the console input that waits at the start,
+        unless the rest of a sequence read before the stop is kept, which it goes after.
         """
-        for label, last_size, window, waiting, resized, first in (
+        for label, last_size, window, waiting, resized, at_reply in (
             ("resized while stopped", (80, 24), (100, 30), None, True, True),
-            ("unsent bytes from before the stop", (80, 24), (100, 30), "unsent", True, False),
-            ("half of a UTF-16 pair from before the stop", (80, 24), (100, 30), "surrogate", True, False),
+            ("unsent bytes from before the stop", (80, 24), (100, 30), "unsent", True, True),
+            ("half of a UTF-16 pair from before the stop", (80, 24), (100, 30), "surrogate", True, True),
             ("rest of a sequence from before the stop", (80, 24), (100, 30), "partial", True, False),
-            ("bytes in the input socket", (80, 24), (100, 30), "socket", True, False),
+            ("bytes in the input socket", (80, 24), (100, 30), "socket", True, True),
             ("unchanged", (100, 30), (100, 30), None, False, False),
             ("never drawn", None, (100, 30), None, False, False),
             ("no console window", (80, 24), None, None, False, False),
@@ -697,10 +746,12 @@ class TestScreenInput(unittest.TestCase):
                 ):
                     s._start_input_thread()
 
-                self.assertEqual(resized, s._resized or s._resize_before_input)
+                self.assertEqual(resized, s._resized or s._resize_at_status_reply)
                 # a resize with its own place in the input is not also a plain one, which would report it twice
-                self.assertEqual(resized and not first, s._resized)
-                self.assertEqual(first, s._resize_before_input)
+                self.assertEqual(resized and not at_reply, s._resized)
+                self.assertEqual(at_reply, s._resize_at_status_reply)
+                self.assertEqual(at_reply, bool(s._status_requests))
+                self.assertEqual(at_reply, reader_class.call_args.kwargs["status_reply"])
                 self.assertEqual(window_size, reader_class.call_args.kwargs["window_size"])
                 self.assertEqual(window, reader_class.call_args.kwargs["start_window_size"])
 

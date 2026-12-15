@@ -301,7 +301,6 @@ class _ScreenBase(BaseScreen, RealTerminal):
         "_reported_cell_size",
         "_reported_cols_rows",
         "_resize_at_status_reply",
-        "_resize_before_input",
         "_resize_held_passes",
         "_resize_held_since",
         "_resize_pipe_rd",
@@ -549,9 +548,6 @@ class _ScreenBase(BaseScreen, RealTerminal):
         self._screen_buf_canvas: Canvas | None = None
         # the screen was told of a resize it has not reported yet: the one flag other threads and signal handlers write
         self._resized = False
-        # the pending resize was made while the screen was stopped, with no input from before the stop still waiting,
-        # so it comes before all input read with it
-        self._resize_before_input = False
         # the pending resize was made while the screen was stopped, and goes where the reply to the last status request
         # is in the input: input before the reply was sent before the start
         self._resize_at_status_reply = False

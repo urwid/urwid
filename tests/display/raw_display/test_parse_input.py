@@ -400,29 +400,6 @@ class TestParseInput(unittest.TestCase):
         self.assertEqual(["b", "window resize"], keys)
         self.assertFalse(s._resized)
 
-    def test_resize_made_while_stopped_comes_before_the_keys(self) -> None:
-        """Report a resize made while the screen was stopped before the keys read with it.
-
-        It is not held back. A report of the same resize from a terminal with mode 2048 is already first and is not doubled.
-        """
-        report = [*escape.window_size_report(100, 30).encode()]
-        for label, in_band_resize, codes in (
-            ("key only", False, [ord("a")]),
-            ("terminal report first", True, [*report, ord("a")]),
-        ):
-            with self.subTest(label):
-                s = urwid.display.raw.Screen()
-                s._in_band_resize = in_band_resize
-                s._resize_before_input = True
-                s._hold_resize = True
-
-                with mock.patch.object(s, "_cols_rows_before_report", return_value=(80, 24)):
-                    keys, _raw = s.parse_input(None, None, codes)
-
-                self.assertEqual(["window resize", "a"], keys)
-                self.assertFalse(s._resized)
-                self.assertFalse(s._resize_before_input)
-
     def test_resize_made_while_stopped_goes_where_the_status_reply_is(self) -> None:
         """Report a resize made while the screen was stopped where the reply to the start's status request is.
 
@@ -436,6 +413,7 @@ class TestParseInput(unittest.TestCase):
             ("click before the reply", [*click, *reply, ord("a")], [("mouse press", 1, 2, 1), "window resize", "a"]),
             ("reply first", [*reply, *click], ["window resize", ("mouse press", 1, 2, 1)]),
             ("window size report first", [*report, *reply, ord("a")], ["window resize", "a"]),
+            ("an Esc right before the reply", [27, *reply, ord("a")], ["esc", "window resize", "a"]),
         ):
             with self.subTest(label):
                 s = urwid.display.raw.Screen()
@@ -539,7 +517,6 @@ class TestParseInput(unittest.TestCase):
         states = (
             ("plain", {}, codes_with_reply),
             ("plain, input may wait", {"_hold_resize": True}, codes_with_reply),
-            ("made while stopped, first", {"_resize_before_input": True}, codes_with_reply),
             ("made while stopped, at the reply", {"_resize_at_status_reply": True}, codes_with_reply),
             ("made while stopped, reply not come", {"_resize_at_status_reply": True}, [ord("a")]),
         )
@@ -592,7 +569,7 @@ class TestParseInput(unittest.TestCase):
                 s._resize_unhandled = False  # a main loop draws after each batch of input
                 later.append(s.parse_input(None, None, [])[0])
             second, third = later
-            return (first, second, third, s._resized, s._resize_before_input, s._resize_at_status_reply)
+            return (first, second, third, s._resized, s._resize_at_status_reply)
 
         def count_lines(code: types.CodeType, call: Callable[[], object]) -> int:
             """Return the number of lines of *code* that run while *call* runs."""
@@ -696,22 +673,16 @@ class TestParseInput(unittest.TestCase):
 
         The application then lays the keys out at the size between the two.
         """
-        for label, at_reply, codes, expected in (
-            ("before the keys", False, [ord("a")], ["window resize", "a", "window resize"]),
-            ("at the status reply", True, [ord("a"), *b"\x1b[0nb"], ["a", "window resize", "b", "window resize"]),
-        ):
-            with self.subTest(label):
-                s = urwid.display.raw.Screen()
-                s._resize_before_input = not at_reply
-                s._resize_at_status_reply = at_reply
-                s._status_requests = [time.monotonic()] if at_reply else []
+        s = urwid.display.raw.Screen()
+        s._resize_at_status_reply = True
+        s._status_requests = [time.monotonic()]
 
-                s.notify_resize()
-                keys, _raw = s.parse_input(None, None, codes)
+        s.notify_resize()
+        keys, _raw = s.parse_input(None, None, [ord("a"), *b"\x1b[0nb"])
 
-                self.assertEqual(expected, keys)
-                self.assertFalse(s._resized)
-                self.assertFalse(s._resize_before_input or s._resize_at_status_reply)
+        self.assertEqual(["a", "window resize", "b", "window resize"], keys)
+        self.assertFalse(s._resized)
+        self.assertFalse(s._resize_at_status_reply)
 
     def test_window_size_report_is_a_resize_where_the_screen_sends_it(self) -> None:
         """Report a window size report as a resize in its place among the keys, on a screen that sends it.
