@@ -799,7 +799,7 @@ class TestGetColsRows(unittest.TestCase):
         s.get_cols_rows()
         s.start()
         self.addCleanup(s.stop)
-        s._resized = s._resize_at_status_reply = True
+        s._resize_at_status_reply = True
         s._status_requests = [time.monotonic()]
         s.stop()
         with contextlib.suppress(BlockingIOError):

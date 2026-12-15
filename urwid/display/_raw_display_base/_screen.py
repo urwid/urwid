@@ -205,7 +205,7 @@ class Screen(_InputScreen):  # pylint: disable=abstract-method  # a platform scr
 
         self._setup_G1()
 
-        if self._resized:
+        if self._resized or self._resize_before_input or self._resize_at_status_reply:
             # handle resize before trying to draw screen
             logger.debug("Not drawing screen: screen resized and resize was not handled")
             return
@@ -375,7 +375,7 @@ class Screen(_InputScreen):  # pylint: disable=abstract-method  # a platform scr
             # a cursor on a blank row below the text keeps that row in the frame
             last_row = max(last_row, y)
 
-        if self._resized:
+        if self._resized or self._resize_before_input or self._resize_at_status_reply:
             # handle resize before trying to draw screen
             return
         if request_column is not None:

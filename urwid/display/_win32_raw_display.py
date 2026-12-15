@@ -560,9 +560,9 @@ class Screen(_raw_display_base.Screen):
                 or self._partial_codes
                 or (fd is not None and select.select((fd,), (), (), 0)[0])
             )
-            self._sigwinch_handler()
-            # an unreported resize of an earlier run is not a second one
-            self._resize_after_input = False
+            # An unreported resize of an earlier run is this resize, not a second one after the input.
+            self._resized = not self._resize_before_input
+            self._wake_input_loop()
         # Console events are only translated for the input socket owned by this screen. signum is
         # left at its default (_raw_display_base._SIGWINCH): this class runs on Windows only,
         # which has no real SIGWINCH to report here anyway.
@@ -599,7 +599,7 @@ class Screen(_raw_display_base.Screen):
         A read stops once `_INPUT_READ_LIMIT` bytes are in, exceeding it by less than one chunk.
         The rest stays in the input socket for the next pass.
         `_hold_resize` is set when a resize can have input typed before it still waiting:
-        the resize was not pending when the read started, or input is still readable after it.
+        no notified resize was pending when the read started, or input is still readable after it.
 
         :raises InputClosedError: the input socket has been closed.
         """

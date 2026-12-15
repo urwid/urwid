@@ -299,7 +299,6 @@ class _ScreenBase(BaseScreen, RealTerminal):
         "_rendition",
         "_reported_cell_size",
         "_reported_cols_rows",
-        "_resize_after_input",
         "_resize_at_status_reply",
         "_resize_before_input",
         "_resize_held_passes",
@@ -543,6 +542,7 @@ class _ScreenBase(BaseScreen, RealTerminal):
         # so a palette change redraws only the rows it changes
         self._drawn_rows: list[list[tuple[str, Literal["0", "U"] | None, bytes]]] = []
         self._screen_buf_canvas: Canvas | None = None
+        # the screen was told of a resize it has not reported yet: the one flag other threads and signal handlers write
         self._resized = False
         # the pending resize was made while the screen was stopped, with no input from before the stop still waiting,
         # so it comes before all input read with it
@@ -550,8 +550,6 @@ class _ScreenBase(BaseScreen, RealTerminal):
         # the pending resize was made while the screen was stopped, and goes where the reply to the last status request
         # is in the input: input before the reply was sent before the start
         self._resize_at_status_reply = False
-        # the screen was told of a resize again while one made while it was stopped waited, so it goes after the input
-        self._resize_after_input = False
         # the times the screen's own status requests were sent, oldest first, until their replies come
         self._status_requests: list[float] = []
         # the event loop and the alarm that wakes the input loop when the wait for the status reply ends
@@ -642,9 +640,8 @@ class _ScreenBase(BaseScreen, RealTerminal):
         An application that made the screen with ``install_signal_handlers=False`` calls it from its own ``SIGWINCH``
         handler.
         """
-        if self._resized and (self._resize_before_input or self._resize_at_status_reply):
-            # the waiting resize has its own place in the input, which is not where this one goes
-            self._resize_after_input = True
+        # One store of a constant: parse_input() reads the flag once and clears it only when it read it set,
+        # so a notification is reported in that pass or left for the next one.
         self._resized = True
         self._wake_input_loop()
 
