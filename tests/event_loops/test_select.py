@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import errno
+import gc
 import selectors
 import unittest
 from unittest import mock
@@ -48,6 +49,7 @@ class SelectEventLoopTest(
 
         The refused selector is closed, so the fallback on every pass leaks no descriptor.
         """
+        gc.collect()  # see TtyRefusingSelector
         called = []
         with (
             ClosingSocketPair() as (rd, wr),
