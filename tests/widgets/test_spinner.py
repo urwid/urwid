@@ -10,7 +10,7 @@ import unittest.mock
 import weakref
 
 import urwid
-from tests.util import collect_and_count_alive, external_loop, fire, mock_loop
+from tests.util import collect_and_count_alive, external_loop, fire, mock_loop, raised_in_copied_context
 from urwid.testing import check_sizing, render_text
 
 LINE = ("-", "\\", "|", "/")
@@ -361,6 +361,12 @@ class SpinnerRunningLoopTest(unittest.TestCase):
             spinner.start()
         self.assertFalse(spinner.running)
         self.assertEqual(" ", spinner.text)
+
+    def test_thread_with_a_copy_of_the_loop_context(self) -> None:
+        """start() on a thread that only copied the running loop's context raises RuntimeError and sets no alarm."""
+        spinner = urwid.Spinner()
+        self.assertIsInstance(raised_in_copied_context(external_loop(), spinner.start), RuntimeError)
+        self.assertFalse(spinner.running)
 
     def test_ticks_on_running_loop(self) -> None:
         """A spinner started inside an alarm uses the running loop, re-arms from its tick, and stop() removes it."""

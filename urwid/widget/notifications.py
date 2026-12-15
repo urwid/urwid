@@ -96,8 +96,8 @@ class Notifications(WidgetWrap[Pile]):
     While no message is showing, the :attr:`default` text is shown, or nothing, in zero rows.
 
     A message with a timeout sets an alarm on :attr:`loop`,
-    or, without one, on the :class:`MainLoop` running when :meth:`notify` is called
-    (see :func:`~urwid.get_running_loop`).
+    or, without one, on the :class:`MainLoop` that the calling thread runs when :meth:`notify` is called.
+    A thread that only copied the loop's context, such as one from ``asyncio.to_thread``, does not count.
     The loop redraws the screen after the alarm, so an expired message disappears with no further call.
 
     Sends ``"change"`` once per :meth:`notify`, :meth:`dismiss`, :meth:`clear`, expiry,
@@ -364,7 +364,7 @@ class Notifications(WidgetWrap[Pile]):
         :raises TypeError: *severity* is not a :class:`Severity`, or *timeout* is not a number or ``None``.
         :raises ValueError: *timeout* is not finite and > 0.
         :raises TagMarkupException: *markup* is not valid text markup.
-        :raises RuntimeError: the message has a timeout, there is no :attr:`loop`, and no loop is running.
+        :raises RuntimeError: the message has a timeout, there is no :attr:`loop`, and the calling thread runs no loop.
             Pass ``loop=`` to post a message before the loop runs.
         """
         if not isinstance(severity, Severity):
@@ -375,9 +375,13 @@ class Notifications(WidgetWrap[Pile]):
             loop = self._loop
             if loop is None:
                 # urwid.event_loop imports urwid.widget, so it cannot be imported at module scope here
-                from urwid.event_loop import get_running_loop
+                from urwid.event_loop.main_loop import _get_running_loop_of_this_thread
 
-                loop = get_running_loop()
+                if (loop := _get_running_loop_of_this_thread()) is None:
+                    raise RuntimeError(
+                        "no urwid MainLoop runs in this thread: "
+                        "pass loop= or call notify() in the thread that runs the loop"
+                    )
             self._alarms[notification] = (
                 loop,
                 loop.set_alarm_in(timeout, functools.partial(self._expire, notification)),

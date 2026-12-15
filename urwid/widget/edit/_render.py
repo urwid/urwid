@@ -206,9 +206,9 @@ class _EditRender(_EditUndo):
             self._select_anchor = self._edit_pos
             self._select_drag = drag = object()
             # urwid.event_loop imports urwid.widget, so it cannot be imported at module scope here
-            from urwid.event_loop import get_running_loop_or_none
+            from urwid.event_loop.main_loop import _get_running_loop_of_this_thread
 
-            if (loop := get_running_loop_or_none()) is not None:
+            if (loop := _get_running_loop_of_this_thread()) is not None:
                 loop.subscribe_mouse_release(self._end_select_drag, drag)
             return True
         if self._select_anchor is None or not (

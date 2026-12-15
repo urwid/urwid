@@ -1,11 +1,13 @@
 from __future__ import annotations
 
 import contextlib
+import contextvars
 import errno
 import gc
 import itertools
 import os
 import selectors
+import threading
 import typing
 import unittest.mock
 
@@ -339,6 +341,32 @@ def external_loop(
         handle_mouse=False,
         **kwargs,
     )
+
+
+def raised_in_copied_context(loop: urwid.MainLoop, function: Callable[[], object]) -> BaseException | None:
+    """Run *function* on a new thread in a copy of an alarm's context, while *loop* runs; return what it raised.
+
+    A free-threaded build starts every thread in such a copy, so the thread sees *loop* as the running loop.
+    """
+    raised: list[BaseException | None] = []
+
+    def worker(context: contextvars.Context) -> None:
+        try:
+            context.run(function)
+        except BaseException as exc:  # noqa: BLE001  # the caller asserts on what was raised
+            raised.append(exc)
+        else:
+            raised.append(None)
+
+    def alarm(_loop: urwid.MainLoop, _data: object) -> typing.NoReturn:
+        thread = threading.Thread(target=worker, args=(contextvars.copy_context(),))
+        thread.start()
+        thread.join(5)
+        raise urwid.ExitMainLoop
+
+    loop.set_alarm_in(0, alarm)
+    loop.run()
+    return raised[0]
 
 
 class StartRecordingScreen(urwid.testing.ScriptedScreen):
