@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import gc
 import socket
 import time
 import typing
@@ -66,6 +67,8 @@ class CF635ScreenTest(unittest.TestCase):
         The key repeat helper warns only when an application builds it, not when the screen does.
         """
         suffix = "Deprecated since urwid 5.1.0, will be removed in version 6.0."
+        # objects other tests left in reference cycles warn when collected, which must not happen while recording
+        gc.collect()
         with (
             mock.patch.object(serial, "Serial"),
             warnings.catch_warnings(record=True) as caught,

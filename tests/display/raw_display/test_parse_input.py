@@ -288,6 +288,7 @@ class TestParseInput(unittest.TestCase):
         s = urwid.display.raw.Screen()
         s._resized = True
         event_loop = mock.Mock()
+        self.addCleanup(event_loop.reset_mock)  # it keeps the alarm's pass, which keeps the screen
         callback = mock.Mock()
 
         s.parse_input(event_loop, callback, [ord("a"), 27])
@@ -303,6 +304,7 @@ class TestParseInput(unittest.TestCase):
         s = urwid.display.raw.Screen()
         s._resized = True
         event_loop = mock.Mock()
+        self.addCleanup(event_loop.reset_mock)  # it keeps the alarm's pass, which keeps the screen
         callback = mock.Mock()
         now = [100.0]
         with mock.patch.object(time, "monotonic", side_effect=lambda: now[0]):
@@ -318,8 +320,10 @@ class TestParseInput(unittest.TestCase):
         """Return the resize at once without a callback, as the alarm's pass then gives its keys to nothing."""
         s = urwid.display.raw.Screen()
         s._resized = True
+        event_loop = mock.Mock()
+        self.addCleanup(event_loop.reset_mock)  # it keeps the alarm's pass, which keeps the screen
 
-        keys, _raw = s.parse_input(mock.Mock(), None, [27])
+        keys, _raw = s.parse_input(event_loop, None, [27])
 
         self.assertEqual(["window resize"], keys)
 
