@@ -27,6 +27,18 @@ Sizing checks
 
 .. autofunction:: check_fixed_sizing
 
+Redraw checks
+-------------
+
+.. autofunction:: check_redraw
+
+.. autofunction:: check_attribute_redraw
+
+Leak checks
+-----------
+
+.. autofunction:: collect_and_count_alive
+
 Input
 -----
 

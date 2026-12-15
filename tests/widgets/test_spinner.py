@@ -10,8 +10,8 @@ import unittest.mock
 import weakref
 
 import urwid
-from tests.util import collect_and_count_alive, external_loop, fire, mock_loop, raised_in_copied_context
-from urwid.testing import check_sizing, render_text
+from tests.util import external_loop, fire, mock_loop, raised_in_copied_context
+from urwid.testing import check_sizing, collect_and_count_alive, render_text
 
 LINE = ("-", "\\", "|", "/")
 # Exact in binary floating point, so the frame boundaries computed from the clock below are exact too.

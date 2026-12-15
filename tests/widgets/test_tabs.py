@@ -7,13 +7,18 @@ import unittest
 import weakref
 
 import urwid
-from tests.util import (
-    SelectableText,
-    assert_redraws_after_child_change,
-    collect_and_count_alive,
-)
+from tests.util import SelectableText
 from urwid.command_map import Command
-from urwid.testing import ScriptedScreen, check_sizing, click, press, render_runs, render_text
+from urwid.testing import (
+    ScriptedScreen,
+    check_redraw,
+    check_sizing,
+    click,
+    collect_and_count_alive,
+    press,
+    render_runs,
+    render_text,
+)
 from urwid.util import LayeredAttr
 
 
@@ -303,9 +308,9 @@ class TabsRenderTest(unittest.TestCase):
         """Changes to a body or a label redraw the cached canvas."""
         edit = urwid.Edit("", "ab")
         tabs = urwid.Tabs([("e", edit), ("t", urwid.Text("x"))])
-        assert_redraws_after_child_change(self, tabs, (5,), lambda: edit.insert_text("c"), (b"e t  ", b"abc  "))
+        check_redraw(tabs, (5,), lambda: edit.insert_text("c"), ("e t  ", "abc  "))
         label = tabs.contents[1][1]
-        assert_redraws_after_child_change(self, tabs, (5,), lambda: label.set_text("T"), (b"e T  ", b"abc  "))
+        check_redraw(tabs, (5,), lambda: label.set_text("T"), ("e T  ", "abc  "))
 
     def test_option_setters_redraw(self) -> None:
         """Each option setter redraws the widget."""

@@ -9,9 +9,9 @@ import warnings
 import weakref
 
 import urwid
-from tests.util import FocusHeightWidget, assert_redraws_after_child_change, collect_and_count_alive
+from tests.util import FocusHeightWidget
 from urwid import util
-from urwid.testing import check_sizing, click, press, render_text
+from urwid.testing import check_redraw, check_sizing, click, collect_and_count_alive, press, render_text
 
 TRIANGLES = (urwid.CollapsibleTitle.Symbols.TRIANGLE_RIGHT, urwid.CollapsibleTitle.Symbols.TRIANGLE_DOWN)
 
@@ -189,11 +189,11 @@ class CollapsibleTitleTest(unittest.TestCase):
         """Each setter invalidates the canvas."""
         title = urwid.CollapsibleTitle("ab")
         for change, expected in (
-            (lambda: setattr(title, "indicators", ("<", "v")), (b"< ab",)),
-            (lambda: setattr(title, "title", "cd"), (b"< cd",)),
-            (title.toggle, (b"v cd",)),
+            (lambda: setattr(title, "indicators", ("<", "v")), ("< ab",)),
+            (lambda: setattr(title, "title", "cd"), ("< cd",)),
+            (title.toggle, ("v cd",)),
         ):
-            assert_redraws_after_child_change(self, title, (4,), change, expected)
+            check_redraw(title, (4,), change, expected)
 
     def test_ascii_target_encoding(self) -> None:
         """``+`` and ``-`` stay as they are; the triangles go through the ASCII fallback table."""
@@ -606,15 +606,14 @@ class CollapsibleParentsTest(unittest.TestCase):
         """A change of the body or of the title content redraws the container."""
         body = urwid.Text("one")
         c = urwid.Collapsible("T", body, expanded=True)
-        assert_redraws_after_child_change(self, c, (5,), lambda: body.set_text("two"), (b"- T  ", b"two  "))
-        assert_redraws_after_child_change(
-            self,
+        check_redraw(c, (5,), lambda: body.set_text("two"), ("- T  ", "two  "))
+        check_redraw(
             c,
             (5,),
             lambda: c.title.set_text("U"),  # type: ignore[attr-defined]
-            (b"- U  ", b"two  "),
+            ("- U  ", "two  "),
         )
-        assert_redraws_after_child_change(self, c, (5,), c.toggle, (b"+ U  ",))
+        check_redraw(c, (5,), c.toggle, ("+ U  ",))
 
 
 @unittest.skipUnless(sys.implementation.name == "cpython", "relies on reference counting")

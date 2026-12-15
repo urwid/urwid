@@ -7,7 +7,8 @@ import weakref
 from unittest import mock
 
 import urwid
-from tests.util import GetHook, collect_and_count_alive, interleave
+from tests.util import GetHook, interleave
+from urwid.testing import collect_and_count_alive
 
 
 class CanvasCacheTest(unittest.TestCase):

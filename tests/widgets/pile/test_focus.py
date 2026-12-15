@@ -6,7 +6,7 @@ import warnings
 
 import urwid
 import urwid.testing
-from tests.util import SelectableText, assert_redraws_after_child_change
+from tests.util import SelectableText
 from tests.widgets.pile.util import PileTestBase
 
 
@@ -190,7 +190,7 @@ class PileFocusAndWeightsTest(PileTestBase):
                 urwid.Pile([urwid.Text("top"), flow_adapter]),
                 (5,),
                 lambda: setattr(flow_adapter, "height", 2),
-                (b"top  ", b"#####", b"#####"),
+                ("top  ", "#####", "#####"),
                 False,
             ),
             (
@@ -198,7 +198,7 @@ class PileFocusAndWeightsTest(PileTestBase):
                 urwid.Pile([(urwid.PACK, urwid.Text("top")), (urwid.PACK, box_adapter), urwid.SolidFill(".")]),
                 (5, 4),
                 lambda: setattr(box_adapter, "height", 2),
-                (b"top  ", b"#####", b"#####", b"....."),
+                ("top  ", "#####", "#####", "....."),
                 False,
             ),
             (
@@ -206,7 +206,7 @@ class PileFocusAndWeightsTest(PileTestBase):
                 urwid.Pile([(urwid.PACK, urwid.Text("top")), (urwid.PACK, nested)]),
                 (),
                 lambda: nested.contents.append((urwid.Text("new"), nested.options())),
-                (b"top", b"new"),
+                ("top", "new"),
                 False,
             ),
             (
@@ -214,7 +214,7 @@ class PileFocusAndWeightsTest(PileTestBase):
                 urwid.Pile([(urwid.PACK, urwid.Text("top")), (urwid.WEIGHT, 1, weighted_nested)]),
                 (),
                 lambda: weighted_nested.contents.append((urwid.Text("new"), weighted_nested.options())),
-                (b"top", b"new"),
+                ("top", "new"),
                 False,
             ),
             (
@@ -222,7 +222,7 @@ class PileFocusAndWeightsTest(PileTestBase):
                 urwid.Pile([(urwid.PACK, shrinking), urwid.ListBox([urwid.Button("x")])], focus_item=1),
                 (5, 3),
                 lambda: shrinking.set_text("a"),
-                (b"a    ", b"< x >", b"     "),
+                ("a    ", "< x >", "     "),
                 True,
             ),
             (
@@ -230,12 +230,12 @@ class PileFocusAndWeightsTest(PileTestBase):
                 urwid.Pile([(urwid.PACK, only_adapter)]),
                 (5, 2),
                 lambda: setattr(only_adapter, "height", 1),
-                (b"#####", b"     "),
+                ("#####", "     "),
                 False,
             ),
         ):
             with self.subTest(name):
-                assert_redraws_after_child_change(self, pile, size, change, expected, focus=focus)
+                urwid.testing.check_redraw(pile, size, change, expected, focus=focus)
 
     def test_mouse_event_in_empty_pile(self):
         p = urwid.Pile([])
