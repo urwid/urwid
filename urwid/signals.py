@@ -27,6 +27,8 @@ import itertools
 import typing
 import weakref
 
+from urwid import _callback_lock
+
 if typing.TYPE_CHECKING:
     from collections.abc import Callable, Collection, Container, Hashable, Iterable
 
@@ -89,6 +91,9 @@ class Signals:
         """Initialize with no signal-emitting classes registered yet."""
         # Weak keys, so that a class created at run time is not kept alive by having signals.
         self._supported: weakref.WeakKeyDictionary[MetaSignals, Container[Hashable]] = weakref.WeakKeyDictionary()
+        # Guards each read-modify-write of a sender's handlers.
+        # A weak argument's callback disconnects on whichever thread collects the argument, also inside connect().
+        self._lock = _callback_lock.LOCK
 
     def register(self, sig_cls: MetaSignals, signals: Container[Hashable]) -> None:
         """Register the signals `sig_cls` objects may send.
@@ -185,8 +190,6 @@ class Signals:
         # Just generate an arbitrary (but unique) key
         key = Key()
 
-        signals: _SignalStore = setdefaultattr(obj, self._signal_attr, {})
-
         # Remove the signal handler when any of the weakref'd arguments
         # are garbage collected. Note that this can happen _at any time_,
         # including while ``emit`` is iterating another handler's tuple for
@@ -204,8 +207,10 @@ class Signals:
                 self.disconnect_by_key(o, name, key)
 
         user_args = self._prepare_user_args(weak_args, user_args, weakref_callback)
-        signals[name] = (*signals.get(name, ()), (key, callback, user_arg, user_args))
-        self._drop_dead_handlers(signals, name)
+        with self._lock:
+            signals: _SignalStore = setdefaultattr(obj, self._signal_attr, {})
+            signals[name] = (*signals.get(name, ()), (key, callback, user_arg, user_args))
+            self._drop_dead_handlers(signals, name)
 
         return key
 
@@ -243,7 +248,8 @@ class Signals:
         :param weak_args: the weak_args parameter passed to connect_signal
         :param user_args: the user_args parameter passed to connect_signal
         """
-        signals: _SignalStore = setdefaultattr(obj, self._signal_attr, {})
+        with self._lock:
+            signals: _SignalStore = setdefaultattr(obj, self._signal_attr, {})
         if name not in signals:
             return None
 
@@ -271,10 +277,11 @@ class Signals:
         :param key: the key for this signal handler, as returned by
                     connect_signal().
         """
-        signals: _SignalStore = setdefaultattr(obj, self._signal_attr, {})
-        handlers = signals.get(name, ())
-        signals[name] = tuple(h for h in handlers if h[0] is not key)
-        self._drop_dead_handlers(signals, name)
+        with self._lock:
+            signals: _SignalStore = setdefaultattr(obj, self._signal_attr, {})
+            handlers = signals.get(name, ())
+            signals[name] = tuple(h for h in handlers if h[0] is not key)
+            self._drop_dead_handlers(signals, name)
 
     def _drop_dead_handlers(self, signals: _SignalStore, name: Hashable) -> None:
         """Remove the handlers of `name` that have a garbage-collected weak argument.
