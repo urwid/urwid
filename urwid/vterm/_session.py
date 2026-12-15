@@ -293,6 +293,7 @@ class _TerminalSession(Widget):  # pylint: disable=abstract-method  # _TerminalV
     height: int | None
     term: TermCanvas | None
     terminated: bool
+    _terminate_lock: threading.Lock
 
     # Upper bound on the bytes drained in one feed() call while term_modes.synchronized_output is set,
     # so a child that opens a synchronized-output block (CSI ?2026h) and never closes it --
@@ -500,10 +501,11 @@ class _TerminalSession(Widget):  # pylint: disable=abstract-method  # _TerminalV
         The transport is closed, the child is reaped or left to that thread,
         and the outer terminal's signal keys are restored also when an earlier step raises.
         """
-        if self.terminated:
-            return
-
-        self.terminated = True
+        # The atexit handler and a loop on another thread can both get here; only one may close the pty master.
+        with self._terminate_lock:
+            if self.terminated:
+                return
+            self.terminated = True
         atexit.unregister(self.terminate)
         try:
             self._unsent.clear()

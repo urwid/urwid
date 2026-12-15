@@ -364,6 +364,7 @@ class PtyTransport(TerminalTransport):
     """
 
     __slots__ = (
+        "_close_lock",
         "_closed",
         "_eof",
         "_hold",
@@ -395,6 +396,8 @@ class PtyTransport(TerminalTransport):
         self._size: tuple[int, int] | None = None
         self._eof = False
         self._closed = False
+        # Makes close() run once, also when two threads call it: a second os.close() could hit a reused number.
+        self._close_lock = threading.Lock()
         # The read end of start_child()'s pipe, and the time.monotonic() deadline of the wait on it.
         # None once input goes to the pty.
         self._hold: tuple[int, float] | None = None
@@ -459,16 +462,20 @@ class PtyTransport(TerminalTransport):
         :raises OSError: as :func:`write`.
         """
         if self._hold is not None:
-            pipe, limit = self._hold
-            try:
-                os.read(pipe, 1)
-            except BlockingIOError:
-                # the child has not closed its end of the pipe yet
-                if time.monotonic() < limit:
-                    return 0
-            # cleared first, so a failed close cannot leave a number that may already name another descriptor
-            self._hold = None
-            os.close(pipe)
+            # Under the lock, so a close() on another thread cannot close the pipe while it is read here.
+            # Both calls are non-blocking.
+            with self._close_lock:
+                if self._hold is not None:
+                    pipe, limit = self._hold
+                    try:
+                        os.read(pipe, 1)
+                    except BlockingIOError:
+                        # the child has not closed its end of the pipe yet
+                        if time.monotonic() < limit:
+                            return 0
+                    # cleared first, so a failed close cannot leave a number that may already name another descriptor
+                    self._hold = None
+                    os.close(pipe)
         return write(typing.cast("int", self.master), data)
 
     def resize(self, width: int, height: int) -> None:
@@ -486,10 +493,11 @@ class PtyTransport(TerminalTransport):
 
         :raises OSError: as :func:`end_child`.
         """
-        if self._closed:
-            return
-        self._closed = True
-        hold, self._hold = self._hold, None
+        with self._close_lock:
+            if self._closed:
+                return
+            self._closed = True
+            hold, self._hold = self._hold, None
         try:
             if self.pid is None or self.pid <= 0:
                 return
