@@ -285,5 +285,44 @@ class FloatEditDecimalSeparatorInputTest(unittest.TestCase):
                 self.assertEqual(Decimal("1.2"), edit.value())
 
 
+class PartialNumberValueTest(unittest.TestCase):
+    """A sign or decimal separator typed before any digit holds no number yet, like empty text."""
+
+    def test_integer_sign_only(self):
+        for base in (2, 10, 16):
+            with self.subTest(base=base):
+                edit = IntegerEdit(base=base, allow_negative=True)
+                edit.keypress((10,), "-")
+                self.assertEqual("-", edit.edit_text)
+                self.assertIsNone(edit.value())
+                self.assertEqual(0, int(edit))
+                edit.keypress((10,), "1")
+                self.assertEqual(Decimal(-1), edit.value())
+                self.assertEqual(-1, int(edit))
+
+    def test_float_sign_or_separator_only(self):
+        cases = (
+            (FloatEdit(allow_negative=True), "-"),
+            (FloatEdit(), "."),
+            (FloatEdit(allow_negative=True), "-."),
+            (FloatEdit(decimal_separator=","), ","),
+            (FloatEdit(decimal_separator=",", allow_negative=True), "-,"),
+        )
+        for edit, keys in cases:
+            with self.subTest(keys=keys):
+                for key in keys:
+                    edit.keypress((10,), key)
+                self.assertEqual(keys, edit.edit_text)
+                self.assertIsNone(edit.value())
+                self.assertEqual(0.0, float(edit))
+
+    def test_float_partial_then_digit(self):
+        edit = FloatEdit(allow_negative=True)
+        for key in "-.5":
+            edit.keypress((10,), key)
+        self.assertEqual(Decimal("-0.5"), edit.value())
+        self.assertEqual(-0.5, float(edit))
+
+
 if __name__ == "__main__":
     unittest.main()
