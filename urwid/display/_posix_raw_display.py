@@ -575,7 +575,6 @@ class Screen(_raw_display_base.Screen):
                 # can still be on its way, such as a click over a slow connection.
                 # The terminal answers a status request after it, so the resize goes where the reply is.
                 # The rest of a sequence already read is from before the stop, and keeps the resize after the input.
-                self._resize_before_input = False
                 self._resize_at_status_reply = not self._partial_codes and self._is_real_terminal()
                 # An unreported resize of an earlier run is this resize, not a second one after the input.
                 self._resized = not self._resize_at_status_reply
@@ -583,7 +582,7 @@ class Screen(_raw_display_base.Screen):
                     self.write(escape.REPORT_STATUS)
                     self.flush()
                     self._status_requests.append(time.monotonic())
-        if self._resized or self._resize_before_input or self._resize_at_status_reply:
+        if self._resized or self._resize_at_status_reply:
             # A resize of an earlier run can still wait, and the alarm that ended its wait went with that run's loop.
             # The next pass reports it, or waits for the reply again.
             self._wake_input_loop()
@@ -957,7 +956,7 @@ class Screen(_raw_display_base.Screen):
         # so no input typed before it can still be waiting: it waits only for a sequence this pass keeps.
         # It goes after this pass's keys, also when the terminal was resized during the suspend.
         self._resized = True
-        self._resize_before_input = self._resize_at_status_reply = False
+        self._resize_at_status_reply = False
         self._hold_resize = False
 
     def _on_control_watch(self) -> None:
@@ -1031,7 +1030,7 @@ class Screen(_raw_display_base.Screen):
         self._lifecycle = _Lifecycle(_State.ACTIVE, _Run())
         signals.emit_signal(self, INPUT_DESCRIPTORS_CHANGED)
         self._resized = True
-        self._resize_before_input = self._resize_at_status_reply = False
+        self._resize_at_status_reply = False
         self._hold_resize = False
         self._wake_input_loop()
 

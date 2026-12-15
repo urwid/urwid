@@ -338,7 +338,7 @@ class _InputScreen(_ModesScreen):
 
         - where the reply to the status request of the start is, when the start sent one;
           it is held until the reply is read, and goes before the input once the reply is overdue;
-        - otherwise before all the input read with it, unless input from before the stop was still waiting.
+        - otherwise after the input read with it, as a plain resize goes.
 
         A resize the screen is told of while such a resize waits is reported again, after the input read with it.
 
@@ -354,7 +354,6 @@ class _InputScreen(_ModesScreen):
             input typed before it can still wait, passes left ............. held; the input loop is woken
             a sequence kept for a later call, passes left ................. held until it is decoded
             made while stopped, the start sent a status request ........... at the reply, or first when overdue
-            made while stopped, no request ................................ first
             otherwise ..................................................... last
             and a second resize told of while it waited ................... again, last
             first, after a resize the application has not read or drawn ... dropped
@@ -433,8 +432,7 @@ class _InputScreen(_ModesScreen):
 
         # read once: a notification after this read stays set for the next pass
         notified = self._resized
-        # written only in this thread: a resize made while the screen was stopped, with its own place in the input
-        before_input = self._resize_before_input
+        # written only in this thread: a resize made while the screen was stopped, placed at the start's status reply
         at_reply = self._resize_at_status_reply
         reply_at = self._take_status_replies(output_codes)
         waiting = bool(self._status_requests) and (
@@ -453,27 +451,22 @@ class _InputScreen(_ModesScreen):
             if event_loop is not None and self._status_reply_alarm is None:
                 left = _STATUS_REPLY_TIMEOUT - (time.monotonic() - self._status_requests[-1])
                 self._status_reply_alarm = (event_loop, event_loop.alarm(max(0.0, left), self._on_status_reply_alarm))
-        elif (
-            notified
-            and self._hold_resize
-            and not (before_input or at_reply)
-            and self._resize_held_passes < _RESIZE_HOLD_PASSES
-        ):
+        elif notified and self._hold_resize and not at_reply and self._resize_held_passes < _RESIZE_HOLD_PASSES:
             # Input typed before the resize can still wait: report the resize after it, in a pass this wake-up starts.
             self._resize_held_passes += 1
             self._wake_input_loop()
-        elif notified and can_wait_for_kept_codes and not (before_input or at_reply):
+        elif notified and can_wait_for_kept_codes and not at_reply:
             # The kept codes were typed before the resize: the pass that decodes them reports the resize after them.
             self._resize_held_passes += 1
             if self._resize_held_since is None:
                 self._resize_held_since = time.monotonic()
             logger.debug('Holding "window resize" until the codes kept are decoded')
-        elif notified or before_input or at_reply:
+        elif notified or at_reply:
             self._resize_held_passes = 0
             self._resize_held_since = None
             if notified:
                 self._resized = False
-            self._resize_before_input = self._resize_at_status_reply = False
+            self._resize_at_status_reply = False
             self._cancel_status_reply_alarm()
             # The system's size is the newer one now: a terminal without mode 2048, such as one a multiplexer session
             # was attached to, reports its size this way only.
@@ -486,9 +479,6 @@ class _InputScreen(_ModesScreen):
                 position = reply_at or 0
                 if "window resize" not in output_codes[: position + 1]:
                     output_codes.insert(position, "window resize")
-            elif before_input and output_codes[:1] != ["window resize"]:
-                # A report from the terminal can already be first. A report after the keys gives a second resize.
-                output_codes.insert(0, "window resize")
             # a resize told of while one made while stopped waited goes after the input, as a plain one does
             if notified and output_codes[-1:] != ["window resize"]:
                 output_codes.append("window resize")
@@ -517,6 +507,7 @@ class _InputScreen(_ModesScreen):
         puts the resize only earlier.
         A request is given up on once it waited longer than :data:`_STATUS_REPLY_KEPT`,
         so a status report after that is the application's own and stays.
+        An Esc typed right before a reply decodes with it as ``"meta status ok"``: the Esc stays, the reply is taken.
 
         :returns: the place in *codes* where the first reply was, or None when none is among them.
         """
@@ -527,13 +518,18 @@ class _InputScreen(_ModesScreen):
         first_reply_at = None
         index = 0
         while self._status_requests and index < len(codes):
-            if codes[index] == "status ok":
-                del codes[index]
-                self._status_requests.pop(0)
-                if first_reply_at is None:
-                    first_reply_at = index
-            else:
-                index += 1
+            match codes[index]:
+                case "status ok":
+                    del codes[index]
+                case "meta status ok":
+                    codes[index] = "esc"
+                    index += 1
+                case _:
+                    index += 1
+                    continue
+            self._status_requests.pop(0)
+            if first_reply_at is None:
+                first_reply_at = index
         return first_reply_at
 
     def _cancel_status_reply_alarm(self) -> None:
