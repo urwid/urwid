@@ -285,8 +285,9 @@ def set_ascii_fallbacks(fallbacks: Mapping[str, str]) -> None:
             raise ValueError(f"Fallback value {value!r} for {key!r} is neither printable ASCII nor a DEC character")
         new_fallbacks[key] = value
 
-    _ascii_fallbacks = MappingProxyType(new_fallbacks)
+    # the table first: a render between the two sees the old fallbacks returned and draws again once they change
     _ascii_fallback_table = new_table
+    _ascii_fallbacks = MappingProxyType(new_fallbacks)
 
 
 def get_ascii_fallbacks() -> Mapping[str, str]:

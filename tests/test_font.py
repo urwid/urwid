@@ -1,10 +1,20 @@
 from __future__ import annotations
 
+import copy
+import pickle
 import string
 import unittest
 
 import urwid
 from urwid.util import get_encoding
+
+
+class Scaled(urwid.Thin3x3Font):
+    """A font subclass with an attribute of its own, at module level so that it can be pickled."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.scale = 2
 
 
 class TestFontRender(unittest.TestCase):
@@ -41,6 +51,44 @@ class TestFontRender(unittest.TestCase):
                     glyph = tuple(row.rstrip() for row in font.char_data(character))
                     self.assertNotIn(glyph, seen, f"{character!r} is drawn as {seen.get(glyph)!r}")
                     seen[glyph] = character
+
+    def test_glyphs_follow_the_encoding_and_the_fallbacks(self) -> None:
+        """Draw a glyph again after the encoding or the ASCII fallbacks changed, not from the glyphs drawn before."""
+        font = urwid.HalfBlock5x4Font()
+        old_fallbacks = urwid.util.get_ascii_fallbacks()
+        self.addCleanup(urwid.set_ascii_fallbacks, old_fallbacks)
+
+        utf8 = b"".join(font.render("1").text).decode()
+        urwid.set_encoding("ascii")
+        plain_ascii = b"".join(font.render("1").text)
+        urwid.set_ascii_fallbacks({"\N{FULL BLOCK}": "#", "\N{LOWER HALF BLOCK}": "_", "\N{UPPER HALF BLOCK}": "^"})
+        with_fallbacks = b"".join(font.render("1").text)
+
+        self.assertIn("\N{FULL BLOCK}", utf8)
+        self.assertNotIn(b"#", plain_ascii)
+        self.assertIn(b"?", plain_ascii)
+        self.assertIn(b"#", with_fallbacks)
+        self.assertNotIn(b"?", with_fallbacks)
+
+    def test_font_that_drew_glyphs_pickles_and_copies(self) -> None:
+        """Pickle and copy a font that drew glyphs, and load one pickled by an earlier release, with its own state."""
+        font = Scaled()
+        expected = font.render("1").text
+        # what the default protocol pickled for a release with slots and no __getstate__
+        earlier = Scaled.__new__(Scaled)
+        earlier.__setstate__(
+            ({"scale": 2}, {"canvas": dict(font.canvas), "char": font.char, "utf8_required": font.utf8_required})
+        )
+        pickle.dumps(font)  # the state holds nothing that cannot be pickled; a deep copy goes through the same state
+
+        for label, loaded in (
+            ("copy", copy.copy(font)),
+            ("deep copy", copy.deepcopy(font)),
+            ("earlier release", earlier),
+        ):
+            with self.subTest(label):
+                self.assertEqual(expected, loaded.render("1").text)
+                self.assertEqual(2, loaded.scale)
 
     def test_004_thin_5x4(self):
         """Thin 5x4 glyphs keep their trailing gap column."""
