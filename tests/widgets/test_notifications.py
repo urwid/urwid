@@ -10,8 +10,8 @@ import unittest.mock
 import weakref
 
 import urwid
-from tests.util import collect_and_count_alive, external_loop, fire, mock_loop, raised_in_copied_context
-from urwid.testing import VirtualClockEventLoop, check_sizing, render_runs, render_text
+from tests.util import external_loop, fire, mock_loop, raised_in_copied_context
+from urwid.testing import VirtualClockEventLoop, check_sizing, collect_and_count_alive, render_runs, render_text
 
 if typing.TYPE_CHECKING:
     from collections.abc import Callable

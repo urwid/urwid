@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import asyncio
 import collections
+import gc
 import math
 import selectors
 import time
@@ -38,8 +39,9 @@ from urwid.util import get_encoding, is_mouse_event
 from urwid.widget.constants import Sizing
 
 if typing.TYPE_CHECKING:
-    from collections.abc import Callable, Hashable, Iterable
-    from typing import Literal
+    from collections.abc import Callable, Collection, Hashable, Iterable, Sequence
+    from typing import Any, Literal
+    from weakref import ReferenceType
 
     from urwid.canvas import Canvas
     from urwid.display.common import AttrSpec, PaletteEntry
@@ -55,11 +57,14 @@ __all__ = (
     "VirtualClockAsyncioLoop",
     "VirtualClockEventLoop",
     "attrs_for_text",
+    "check_attribute_redraw",
     "check_box_sizing",
     "check_fixed_sizing",
     "check_flow_sizing",
+    "check_redraw",
     "check_sizing",
     "click",
+    "collect_and_count_alive",
     "press",
     "render_runs",
     "render_text",
@@ -366,6 +371,147 @@ def check_sizing(widget: AbstractWidget, *, cols: int = 80, rows: int = 24) -> N
                 check_fixed_sizing(widget)
             case _:
                 typing.assert_never(mode)
+
+
+def check_redraw(
+    widget: AbstractWidget,
+    size: _Size,
+    change: Callable[[], object],
+    expected: Sequence[str],
+    *,
+    focus: bool = False,
+    cached: bool = False,
+) -> None:
+    """Check that *widget* is drawn again after *change*.
+
+    The change may be to the widget itself or to one of its children.
+    The canvas drawn before the change is kept alive, as a screen showing it does.
+    After the change, the canvas cache must hold no canvas of *widget*.
+    The next render must then give *expected*.
+
+    .. warning::
+        The check empties the canvas cache before and after it, so it is for tests, not for a running application.
+
+    >>> from urwid import Pile, Text
+    >>> text = Text("a")
+    >>> check_redraw(Pile([text]), (3,), lambda: text.set_text("b"), ["b  "])
+
+    :param widget: the widget whose canvas has to be drawn again.
+    :param size: size to render at.
+    :param change: makes the change.
+    :param expected: the rows of the canvas after the change, as :func:`render_text` returns them.
+    :param focus: whether *widget* is rendered in focus.
+    :param cached: also check that the canvas cache held the canvas of *widget* before the change,
+        so that the check of its removal is not empty.
+    :raises TypeError: *expected* is a string rather than a sequence of rows.
+    :raises AssertionError: *cached* is set and the cache did not hold the canvas before the change.
+        The cache still holds the canvas after the change.
+        The canvas before the change already showed *expected*.
+        The canvas after the change does not show *expected*.
+    """
+    if isinstance(expected, str):
+        raise TypeError(f"expected is the rows of the canvas, not one string: {expected!r}")
+    rows_expected = list(expected)
+    name = type(widget).__name__
+    CanvasCache.clear()
+    try:
+        old = widget.render(size, focus)
+        if cached and CanvasCache.cached_size(widget) is None:
+            raise AssertionError(f"{name} canvas for size {size} was not cached before the change")
+        old_rows = _text(old, strip=False)
+        change()
+        if (kept := CanvasCache.cached_size(widget)) is not None:
+            raise AssertionError(f"{name} canvas of {kept[0]}x{kept[1]} is still cached after the change")
+        if old_rows == rows_expected:
+            raise AssertionError(f"{name} showed {old_rows!r} already before the change")
+        if (rows := _text(widget.render(size, focus), strip=False)) != rows_expected:
+            raise AssertionError(f"{name} drew {rows!r} after the change, expected {rows_expected!r}")
+    finally:
+        CanvasCache.clear()
+
+
+def check_attribute_redraw(
+    make: Callable[..., AbstractWidget],
+    size: tuple[int] | tuple[int, int],
+    name: str,
+    value: Any,
+) -> AbstractWidget:
+    """Check that setting attribute *name* of a rendered widget draws it as a widget built with that value.
+
+    With a one-dimensional *size*, ``rows()`` is compared as well.
+    The widget is rendered out of focus.
+
+    .. warning::
+        The check empties the canvas cache before and after it, so it is for tests, not for a running application.
+
+    >>> from urwid import SolidFill
+    >>> check_attribute_redraw(SolidFill, (2, 1), "fill_char", "y").fill_char
+    'y'
+
+    :param make: builds the widget.
+        It is called with no arguments, and with ``name=value``.
+    :param size: size to render at.
+    :param name: the attribute to set.
+    :param value: the value to set it to.
+    :returns: the widget whose attribute was set, for checks of its own state.
+    :raises AssertionError: the value does not change what the widget draws.
+        The widget does not draw as a widget built with the value.
+        With a one-dimensional *size*, ``rows()`` differs from that of a widget built with the value.
+    """
+    CanvasCache.clear()
+    try:
+        widget = make()
+        # The canvas cache holds canvases weakly: keep the old one alive, as a screen showing it does.
+        old = widget.render(size)
+        if len(size) == 1:
+            typing.cast("AbstractFlowWidget", widget).rows(size)
+        setattr(widget, name, value)
+        fresh = make(**{name: value})
+        expected = _text(fresh.render(size), strip=False)
+        label = f"{type(widget).__name__}.{name} = {value!r}"
+        if _text(old, strip=False) == expected:
+            raise AssertionError(f"{label} does not change what the widget draws")
+        if (rows := _text(widget.render(size), strip=False)) != expected:
+            raise AssertionError(f"{label} draws {rows!r}, a widget built with it draws {expected!r}")
+        if len(size) == 1 and (
+            (got := typing.cast("AbstractFlowWidget", widget).rows(size))
+            != (want := typing.cast("AbstractFlowWidget", fresh).rows(size))
+        ):
+            raise AssertionError(f"{label} gives {got} rows, a widget built with it gives {want}")
+    finally:
+        CanvasCache.clear()
+    return widget
+
+
+def collect_and_count_alive(refs: Collection[ReferenceType[Any]]) -> int:
+    """Return how many of the objects behind *refs* are alive once garbage collection frees no more of them.
+
+    It collects until a pass frees none of them.
+    A tracing collector, such as PyPy's, frees an object that a weak reference callback released
+    only in a pass after the one that ran the callback.
+    Stopping after a pass that changed nothing takes at least two passes, so the callbacks of the last pass have run.
+    It stops after 10 passes in any case, and returns the count of the last one.
+
+    >>> import weakref
+    >>> from urwid import Text
+    >>> text = Text("a")
+    >>> refs = [weakref.ref(text)]
+    >>> del text
+    >>> collect_and_count_alive(refs)
+    0
+
+    :param refs: weak references to the objects to count.
+    :returns: the number of objects still alive.
+    """
+    before = None
+    alive = 0
+    for _ in range(10):
+        gc.collect()
+        alive = sum(ref() is not None for ref in refs)
+        if alive == before:
+            break
+        before = alive
+    return alive
 
 
 def press(widget: AbstractWidget, size: _Size, *keys: str) -> list[str]:

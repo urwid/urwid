@@ -8,7 +8,8 @@ import unittest
 import unittest.mock
 
 import urwid
-from tests.util import assert_redraws_after_child_change
+from urwid.testing import check_redraw
+
 from urwid.util import set_temporary_encoding
 
 EMPTY = [("normal", 10)]
@@ -228,12 +229,11 @@ class ProgressBarCacheTest(unittest.TestCase):
     def test_container_is_cached_until_the_bar_changes(self) -> None:
         """Cache a container of the bar until the bar's progress changes."""
         bar = urwid.ProgressBar("normal", "complete", 30)
-        assert_redraws_after_child_change(
-            self,
+        check_redraw(
             urwid.Pile([bar]),
             (10,),
             functools.partial(bar.set_completion, 60),
-            (b"   60 %   ",),
+            ("   60 %   ",),
             cached=True,
         )
 

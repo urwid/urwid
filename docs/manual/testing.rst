@@ -15,7 +15,10 @@ It is not imported by ``urwid``, so the examples below start with::
     ...     ScriptedScreen,
     ...     VirtualClockEventLoop,
     ...     attrs_for_text,
+    ...     check_attribute_redraw,
+    ...     check_redraw,
     ...     check_sizing,
+    ...     collect_and_count_alive,
     ...     press,
     ...     render_runs,
     ...     render_text,
@@ -60,6 +63,42 @@ and on, and checks that the canvas has the size the widget promised and a cursor
     >>> check_sizing(Pile([Text("x")]))
 
 The checks empty the canvas cache before every case, so they belong in tests, not in a running application.
+
+Redraw checks
+=============
+
+A widget's canvas stays in the canvas cache until the widget calls ``_invalidate()``, so a change that forgets the
+call leaves the old canvas on the screen.
+:func:`check_redraw` renders a widget, makes a change, and checks that the cached canvas is gone and the next render
+shows the expected rows.
+The change may be to the widget itself or to one of its children, which reaches a container through the cache's
+dependencies::
+
+    >>> text = Text("a")
+    >>> check_redraw(Pile([text]), (3,), lambda: text.set_text("b"), ["b  "])
+
+:func:`check_attribute_redraw` sets one attribute of a rendered widget and checks that it then draws, and for a flow
+size measures, as a widget built with that value.
+It returns the widget, for checks of its own state::
+
+    >>> from urwid import SolidFill
+    >>> check_attribute_redraw(SolidFill, (2, 1), "fill_char", "y").fill_char
+    'y'
+
+Both empty the canvas cache before and after the check, so they belong in tests as well.
+
+Leak checks
+===========
+
+A widget connected to signals or callbacks can be kept alive by them after the application drops it.
+:func:`collect_and_count_alive` collects garbage until a pass frees nothing more, and counts the objects behind a
+list of weak references that are still alive.
+It repeats the collection because PyPy frees an object a weak reference callback released only in a later pass::
+
+    >>> import weakref
+    >>> refs = [weakref.ref(Text("dropped"))]
+    >>> collect_and_count_alive(refs)
+    0
 
 Input
 =====

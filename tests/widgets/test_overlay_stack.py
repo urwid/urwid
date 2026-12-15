@@ -9,8 +9,8 @@ import unittest
 import weakref
 
 import urwid
-from tests.util import collect_and_count_alive
-from urwid.testing import check_sizing, render_text
+
+from urwid.testing import check_sizing, collect_and_count_alive, render_text
 
 if typing.TYPE_CHECKING:
     from collections.abc import Callable

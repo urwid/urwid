@@ -6,7 +6,7 @@ import unittest
 
 import urwid
 import urwid.testing
-from tests.util import SelectableText, assert_redraws_after_child_change
+from tests.util import SelectableText
 from urwid.canvas import TextCanvas
 from urwid.widget import Widget
 from urwid.widget.constants import Sizing
@@ -346,10 +346,10 @@ class FrameUndrawnPartTest(unittest.TestCase):
     def test_redraw_after_empty_part_changes(self) -> None:
         """Draw the Frame again when a header or footer of 0 rows gets rows."""
         for name, part, focus_part, expected in (
-            ("header", "header", "body", (b"new  ", b".....", b".....")),
-            ("footer", "footer", "body", (b".....", b".....", b"new  ")),
-            ("header, focus on the footer", "header", "footer", (b"new  ", b".....", b"foot ")),
-            ("footer, focus on the header", "footer", "header", (b"head ", b".....", b"new  ")),
+            ("header", "header", "body", ("new  ", ".....", ".....")),
+            ("footer", "footer", "body", (".....", ".....", "new  ")),
+            ("header, focus on the footer", "header", "footer", ("new  ", ".....", "foot ")),
+            ("footer, focus on the header", "footer", "header", ("head ", ".....", "new  ")),
         ):
             with self.subTest(name):
                 empty = urwid.Pile([])
@@ -357,8 +357,7 @@ class FrameUndrawnPartTest(unittest.TestCase):
                 if focus_part == "body":
                     del parts["footer" if part == "header" else "header"]
                 frame = urwid.Frame(urwid.SolidFill("."), focus_part=focus_part, **parts)
-                assert_redraws_after_child_change(
-                    self,
+                urwid.testing.check_redraw(
                     frame,
                     (5, 3),
                     lambda empty=empty: empty.contents.append((urwid.Text("new"), empty.options())),
@@ -367,12 +366,11 @@ class FrameUndrawnPartTest(unittest.TestCase):
 
     def test_redraw_after_empty_part_changes_at_a_flow_size(self) -> None:
         """At a flow size, draw the Frame again when a header or footer of 0 rows gets rows."""
-        for part, expected in (("header", (b"new  ", b".....")), ("footer", (b".....", b"new  "))):
+        for part, expected in (("header", ("new  ", ".....")), ("footer", (".....", "new  "))):
             with self.subTest(part):
                 empty = urwid.Pile([])
                 frame = urwid.Frame(urwid.ListBox([urwid.Text(".....")]), **{part: empty})
-                assert_redraws_after_child_change(
-                    self,
+                urwid.testing.check_redraw(
                     frame,
                     (5,),
                     lambda empty=empty: empty.contents.append((urwid.Text("new"), empty.options())),

@@ -7,7 +7,7 @@ import weakref
 
 import urwid
 import urwid.testing
-from tests.util import SelectableText, collect_and_count_alive
+from tests.util import SelectableText
 
 
 def _flow_body() -> list[urwid.Widget]:
@@ -597,7 +597,7 @@ class ListBoxBodySignalTest(unittest.TestCase):
         """A ListBox over a long-lived walker is collected, and its handler removed with it."""
         walker = urwid.SimpleFocusListWalker([urwid.Text("a")])
         refs = [weakref.ref(urwid.ListBox(walker)) for _ in range(10)]
-        self.assertEqual(0, collect_and_count_alive(refs))
+        self.assertEqual(0, urwid.testing.collect_and_count_alive(refs))
         self.assertEqual((), vars(walker)["_urwid_signals"]["modified"])
 
     def test_body_replacement_disconnects(self) -> None:

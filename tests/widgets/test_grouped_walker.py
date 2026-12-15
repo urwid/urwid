@@ -8,8 +8,8 @@ import unittest
 import weakref
 
 import urwid
-from tests.util import collect_and_count_alive
-from urwid.testing import click, press, render_text
+
+from urwid.testing import click, collect_and_count_alive, press, render_text
 
 
 def rows(*texts: str) -> list[urwid.Text]:

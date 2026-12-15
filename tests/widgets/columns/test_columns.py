@@ -5,11 +5,7 @@ import unittest
 
 import urwid
 import urwid.testing
-from tests.util import (
-    ParentMutatingText,
-    SelectableText,
-    assert_redraws_after_child_change,
-)
+from tests.util import ParentMutatingText, SelectableText
 from tests.widgets.columns.util import ColumnsTestBase
 
 
@@ -499,25 +495,25 @@ class ColumnsContentsTest(ColumnsTestBase):
                 urwid.Columns([(urwid.PACK, empty), urwid.Text("rest")]),
                 (8,),
                 lambda: empty.set_text("ab"),
-                (b"abrest  ",),
+                ("abrest  ",),
             ),
             (
                 "dropped for room",
                 urwid.Columns([urwid.Text("left"), (urwid.PACK, dropped)]),
                 (8,),
                 lambda: dropped.set_text("y"),
-                (b"left   y",),
+                ("left   y",),
             ),
             (
                 "fixed",
                 urwid.Columns([(urwid.PACK, fixed_empty), (urwid.PACK, urwid.Text("rest"))]),
                 (),
                 lambda: fixed_empty.set_text("ab"),
-                (b"abrest",),
+                ("abrest",),
             ),
         ):
             with self.subTest(name):
-                assert_redraws_after_child_change(self, columns, size, change, expected)
+                urwid.testing.check_redraw(columns, size, change, expected)
 
     def test_undrawn_box_only_pack_column(self) -> None:
         """Render a Columns whose undrawn pack column holds a widget that only supports BOX sizing."""

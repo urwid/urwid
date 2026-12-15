@@ -10,6 +10,7 @@ import time
 import typing
 import unittest
 import warnings
+import weakref
 
 import urwid
 import urwid.testing
@@ -349,6 +350,128 @@ class SizingCheckTest(unittest.TestCase):
                 with self.assertRaisesRegex(AssertionError, "canvas rows expected 2, got 1"):
                     urwid.testing.check_flow_sizing(widget)
                 del cached
+
+
+class StaleFill(urwid.Widget):
+    """Box widget that draws :attr:`char` but does not redraw when it is set."""
+
+    _sizing = frozenset((urwid.Sizing.BOX,))
+
+    def __init__(self, char: str = " ") -> None:
+        super().__init__()
+        self.char = char
+
+    def render(self, size: tuple[int, int], focus: bool = False) -> urwid.Canvas:
+        return urwid.SolidCanvas(self.char, *size)
+
+
+class StaleRows(urwid.Widget):
+    """Flow widget that draws :attr:`lines` rows but keeps answering rows() with its first value.
+
+    The canvas cache keeps none of its canvases.
+    """
+
+    _sizing = frozenset((urwid.Sizing.FLOW,))
+    no_cache: typing.ClassVar[list[str]] = ["render", "rows"]
+
+    def __init__(self, lines: int = 1) -> None:
+        super().__init__()
+        self.lines = lines
+        self._rows = lines
+
+    def rows(self, size: tuple[int], focus: bool = False) -> int:
+        return self._rows
+
+    def render(self, size: tuple[int], focus: bool = False) -> urwid.Canvas:
+        return urwid.SolidCanvas("x", size[0], self.lines)
+
+
+class RedrawCheckTest(unittest.TestCase):
+    def test_redrawn_widgets_pass(self) -> None:
+        text = urwid.Text("a")
+        urwid.testing.check_redraw(urwid.Pile([text]), (3,), lambda: text.set_text("b"), ["b  "], cached=True)
+        fill = urwid.testing.check_attribute_redraw(urwid.SolidFill, (2, 1), "fill_char", "y")
+        self.assertEqual("y", fill.fill_char)
+        self.assertIsNone(urwid.CanvasCache.fetch(fill, urwid.SolidFill, (2, 1), False))
+
+    def test_cached_under_another_class_or_focus(self) -> None:
+        """A canvas the cache keeps under the class that defines render(), or without focus, counts as cached."""
+
+        class PileSubclass(urwid.Pile):
+            pass
+
+        class Wrapped(urwid.WidgetWrap[urwid.Pile]):
+            def __init__(self, child: urwid.Widget) -> None:
+                super().__init__(urwid.Pile([child]))
+
+        for description, make, focus in (
+            ("subclass that defines no render()", PileSubclass, False),
+            ("WidgetWrap subclass", lambda child: Wrapped(child[0]), False),
+            ("widget that ignores focus, rendered in focus", lambda child: child[0], True),
+        ):
+            with self.subTest(description):
+                text = urwid.Text("a")
+                urwid.testing.check_redraw(
+                    make([text]), (3,), lambda text=text: text.set_text("b"), ["b  "], focus=focus, cached=True
+                )
+
+    def test_expected_given_as_one_string(self) -> None:
+        text = urwid.Text("a")
+        with self.assertRaisesRegex(TypeError, "^expected is the rows of the canvas, not one string: 'b  '$"):
+            urwid.testing.check_redraw(text, (3,), lambda: text.set_text("b"), "b  ")  # type: ignore[arg-type]
+
+    def test_failures(self) -> None:
+        text = urwid.Text("a")
+        for description, check, message in (
+            (
+                "not cached before the change",
+                lambda: urwid.testing.check_redraw(StaleRows(), (2,), lambda: None, ["yy"], cached=True),
+                r"^StaleRows canvas for size \(2,\) was not cached before the change$",
+            ),
+            (
+                "still cached after the change",
+                lambda: urwid.testing.check_redraw(text, (3,), lambda: None, ["b  "]),
+                r"^Text canvas of 3x1 is still cached after the change$",
+            ),
+            (
+                "expected rows already shown",
+                lambda: urwid.testing.check_redraw(text, (3,), lambda: text.set_text("a"), ["a  "]),
+                r"^Text showed \['a  '\] already before the change$",
+            ),
+            (
+                "other rows after the change",
+                lambda: urwid.testing.check_redraw(text, (3,), lambda: text.set_text("c"), ["b  "]),
+                r"^Text drew \['c  '\] after the change, expected \['b  '\]$",
+            ),
+            (
+                "value draws nothing new",
+                lambda: urwid.testing.check_attribute_redraw(urwid.SolidFill, (2, 1), "fill_char", " "),
+                r"^SolidFill\.fill_char = ' ' does not change what the widget draws$",
+            ),
+            (
+                "not drawn again",
+                lambda: urwid.testing.check_attribute_redraw(StaleFill, (2, 1), "char", "y"),
+                r"^StaleFill\.char = 'y' draws \['  '\], a widget built with it draws \['yy'\]$",
+            ),
+            (
+                "rows() not updated",
+                lambda: urwid.testing.check_attribute_redraw(StaleRows, (2,), "lines", 2),
+                r"^StaleRows\.lines = 2 gives 1 rows, a widget built with it gives 2$",
+            ),
+        ):
+            with self.subTest(description), self.assertRaisesRegex(AssertionError, message):
+                check()
+
+
+class CollectAndCountAliveTest(unittest.TestCase):
+    def test_counts_what_is_still_referenced(self) -> None:
+        """Count an object that is still referenced, and not one that only the cyclic collector frees."""
+        kept = urwid.Text("kept")
+        cycled = urwid.Text("cycled")
+        cycled.loop = cycled  # type: ignore[attr-defined]  # a reference cycle through the widget itself
+        refs = [weakref.ref(kept), weakref.ref(cycled)]
+        del cycled
+        self.assertEqual(1, urwid.testing.collect_and_count_alive(refs))
 
 
 class PressTest(unittest.TestCase):
