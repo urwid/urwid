@@ -2,7 +2,7 @@
 
 Every tree shares the state urwid keeps for all trees: class-level widgets such as ``Button.button_left``,
 the canvas cache, the signal registry and the text layout.
-The free-threaded CI jobs run these threads truly in parallel.
+The CI runs them only on the free-threaded jobs, where these threads run truly in parallel.
 """
 
 from __future__ import annotations
