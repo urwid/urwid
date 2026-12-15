@@ -27,6 +27,7 @@ import contextlib
 import functools
 import itertools
 import sys
+import threading
 import typing
 from contextlib import suppress
 from types import MappingProxyType
@@ -130,6 +131,8 @@ else:
 
 _target_encoding = "ascii"
 _use_dec_special = True
+# Serialises set_encoding(), so two concurrent calls cannot leave a mix of their settings.
+_encoding_lock: typing.Final = threading.Lock()
 # Fallbacks as passed to `set_ascii_fallbacks`, returned by `get_ascii_fallbacks`; replaced, never mutated.
 _ascii_fallbacks: Mapping[str, str] = MappingProxyType({})
 # The same fallbacks in the form the encoder outputs: a DEC drawing character value is already its SO/SI sequence.
@@ -137,20 +140,30 @@ _ascii_fallback_table: dict[str, str] = {}
 
 
 def set_encoding(encoding: str) -> None:
-    """Set the byte encoding to assume for processing strings, and to use when converting unicode strings."""
+    """Set the byte encoding to assume for processing strings.
+
+    The same encoding is used when converting unicode strings.
+    The target encoding goes from the old name directly to the new one, so setting the encoding in use again
+    changes nothing that other threads render meanwhile.
+
+    .. important::
+        Set the encoding before the first render.
+        A change made while other threads render can mix the two encodings in what they draw.
+        Canvases already cached keep the encoding they were drawn with.
+    """
     encoding = encoding.lower()
 
-    global _target_encoding, _use_dec_special  # noqa: PLW0603  # noqa: PLW0603  # pylint: disable=global-statement
+    global _target_encoding, _use_dec_special  # noqa: PLW0603  # pylint: disable=global-statement
 
     try:
         codec_name = codecs.lookup(encoding).name
     except LookupError:
         codec_name = encoding
 
+    byte_encoding: Literal["utf8", "narrow", "wide"]
     if codec_name == "utf-8":
-        str_util.set_byte_encoding("utf8")
-
-        _use_dec_special = False
+        byte_encoding = "utf8"
+        use_dec_special = False
     elif encoding in {
         "euc-jp",  # JISX 0208 only
         "euc-kr",
@@ -168,19 +181,23 @@ def set_encoding(encoding: str) -> None:
         "euctw",
         "cncb",
     }:
-        str_util.set_byte_encoding("wide")
-
-        _use_dec_special = True
+        byte_encoding = "wide"
+        use_dec_special = True
     else:
-        str_util.set_byte_encoding("narrow")
-        _use_dec_special = True
+        byte_encoding = "narrow"
+        use_dec_special = True
 
     # if encoding is valid for conversion from unicode, remember it
-    _target_encoding = "ascii"
+    target_encoding = "ascii"
     with contextlib.suppress(LookupError):
         if encoding:
             "".encode(encoding)
-            _target_encoding = encoding
+            target_encoding = encoding
+
+    with _encoding_lock:
+        str_util.set_byte_encoding(byte_encoding)
+        _use_dec_special = use_dec_special
+        _target_encoding = target_encoding
 
 
 def get_encoding() -> str:
