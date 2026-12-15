@@ -412,10 +412,9 @@ class _InputScreen(_ModesScreen):
                 position = reply_at or 0
                 if "window resize" not in output_codes[: position + 1]:
                     output_codes.insert(position, "window resize")
-            elif before_input:
+            elif before_input and output_codes[:1] != ["window resize"]:
                 # A report from the terminal can already be first. A report after the keys gives a second resize.
-                if output_codes[:1] != ["window resize"]:
-                    output_codes.insert(0, "window resize")
+                output_codes.insert(0, "window resize")
             # a resize told of while one made while stopped waited goes after the input, as a plain one does
             if notified and output_codes[-1:] != ["window resize"]:
                 output_codes.append("window resize")
