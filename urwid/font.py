@@ -30,10 +30,10 @@ import wcwidth
 
 from urwid.canvas import CanvasError, TextCanvas
 from urwid.display.escape import SAFE_ASCII_DEC_SPECIAL_RE
-from urwid.util import apply_target_encoding
+from urwid.util import apply_target_encoding, get_ascii_fallbacks, get_encoding, get_encoding_mode
 
 if typing.TYPE_CHECKING:
-    from collections.abc import Iterator, Sequence
+    from collections.abc import Iterator, Mapping, Sequence
 
 
 def separate_glyphs(gdata: str, height: int) -> tuple[dict[str, tuple[int, list[str]]], bool]:
@@ -190,7 +190,7 @@ get_all_fonts = FontRegistry.as_list
 class Font(metaclass=FontRegistry):
     """Font base class."""
 
-    __slots__ = ("canvas", "char", "utf8_required")
+    __slots__ = ("_canvas_encoding", "canvas", "char", "utf8_required")
 
     height: int  # pylint: disable=declare-non-slot
     data: Sequence[str]  # pylint: disable=declare-non-slot
@@ -209,6 +209,8 @@ class Font(metaclass=FontRegistry):
 
         self.char: dict[str, tuple[int, list[str]]] = {}
         self.canvas: dict[str, TextCanvas] = {}
+        # the encoding, its mode and the ASCII fallbacks the glyphs in `canvas` were drawn with
+        self._canvas_encoding: tuple[str, str, Mapping[str, str]] | None = None
         self.utf8_required = False
         if isinstance(self.data, str):
             self.add_glyphs(self.data)
@@ -216,6 +218,32 @@ class Font(metaclass=FontRegistry):
         else:
             for gdata in self.data:
                 self.add_glyphs(gdata)
+
+    def __getstate__(self) -> tuple[dict[str, typing.Any] | None, dict[str, typing.Any]]:
+        """Return the state to pickle or copy.
+
+        The glyphs drawn are left out and drawn again, as the encoding they were drawn with is not kept.
+        """
+        # object.__getstate__() of a class with slots: the instance dict, or None when it is empty, and the slots
+        dict_state, slots = typing.cast(
+            "tuple[dict[str, typing.Any] | None, dict[str, typing.Any]]",
+            super().__getstate__(),
+        )
+        return dict_state, {name: value for name, value in slots.items() if name not in {"_canvas_encoding", "canvas"}}
+
+    def __setstate__(
+        self,
+        state: dict[str, typing.Any] | tuple[dict[str, typing.Any] | None, dict[str, typing.Any]],
+    ) -> None:
+        """Restore a font from :meth:`__getstate__`, or from the state an earlier release pickled.
+
+        A release before slots pickled the instance dict alone; a later one the instance dict and the slots.
+        """
+        dict_state, slots = state if isinstance(state, tuple) else (state, {})
+        for name, value in {**(dict_state or {}), **slots}.items():
+            setattr(self, name, value)
+        self.canvas = {}
+        self._canvas_encoding = None
 
     def __repr__(self) -> str:
         """Return the class name as a no-argument constructor call."""
@@ -249,10 +277,18 @@ class Font(metaclass=FontRegistry):
         """
         Return a canvas with *character* drawn in this font.
 
+        A glyph is drawn again after :func:`urwid.set_encoding` or :func:`urwid.set_ascii_fallbacks` changed the output.
+
         :raises CanvasError: the glyph data for *character* cannot be rendered.
         """
-        if character in self.canvas:
-            return self.canvas[character]
+        encoding = (get_encoding(), get_encoding_mode(), get_ascii_fallbacks())
+        if encoding != self._canvas_encoding:
+            self.canvas = {}
+            self._canvas_encoding = encoding
+        # the dict checked above, also when another thread replaces it meanwhile
+        canvas = self.canvas
+        if character in canvas:
+            return canvas[character]
         width, line = self.char[character]
         byte_lines = []
         character_set_lines = []
@@ -268,7 +304,7 @@ class Font(metaclass=FontRegistry):
                 exc.__traceback__
             ) from exc
 
-        self.canvas[character] = canv
+        canvas[character] = canv
         return canv
 
 
