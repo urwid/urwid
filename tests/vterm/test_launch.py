@@ -3,6 +3,7 @@ from __future__ import annotations
 import errno
 import os
 import signal
+import threading
 import types
 import unittest
 from unittest import mock
@@ -282,6 +283,40 @@ class PtyTransportWriteTest(unittest.TestCase):
 
         close.assert_called_once_with(PIPE_READ)
         self.assertIsNone(transport._hold)
+
+    def test_close_waits_for_a_write_on_another_thread(self) -> None:
+        """Close the master only once a write running on another thread has returned, and write nothing after."""
+        transport = _pty.PtyTransport(["vi"], {})
+        transport.pid, transport.master = 4242, MASTER
+        writing, release = threading.Event(), threading.Event()
+        events: list[str] = []
+
+        def slow_write(_master: int, data: bytes) -> int:
+            writing.set()
+            release.wait(5)
+            events.append("write returned")
+            return len(data)
+
+        with (
+            mock.patch.object(_pty, "_CLOSE_WAIT", 30.0),
+            mock.patch.object(_pty, "write", side_effect=slow_write) as write,
+            mock.patch.object(_pty, "end_child", side_effect=lambda *_args, **_kwargs: events.append("closed")),
+        ):
+            writer = threading.Thread(target=transport.write, args=(b"abc",))
+            writer.start()
+            self.assertTrue(writing.wait(5))
+            closer = threading.Thread(target=transport.close)
+            closer.start()
+            # the closer waits for the write here, or has closed the master under it
+            closer.join(0.2)
+            release.set()
+            writer.join(5)
+            closer.join(5)
+            self.assertEqual(["write returned", "closed"], events)
+            with self.assertRaises(_pty.SessionClosedError):
+                transport.write(b"x")
+
+        write.assert_called_once_with(MASTER, b"abc")
 
 
 @unittest.skipIf(IS_WINDOWS, "Windows has no pty")
