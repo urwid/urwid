@@ -2,6 +2,22 @@
 Changelog
 ---------
 
+Urwid 5.3.1
+============
+
+2026-12-15
+
+New features 🗹
++++++++++++++++
+* Add ``urwid.testing.check_redraw()``, ``check_attribute_redraw()`` and ``collect_and_count_alive()``, the redraw and leak checks of urwid's own tests, for testing an application's widgets by @penguinolog in https://github.com/urwid/urwid/pull/1893
+
+Bug fixes 🕷
+++++++++++++
+* Resizes on the raw screen are reported once and in the order they happened. Successive resizes with no input between them are one window resize again, also on the curses and WebSocket screens, and one ``notify_resize()`` from another thread is one resize. A resize goes after a lone Esc or a cut-short escape sequence typed before it, and on Windows after the keys typed before a start. An Esc typed right before the reply to a start's status request is reported as ``esc`` instead of ``meta status ok``. A wake-up of the event loop no longer delays the decoding of a kept Esc by @penguinolog in https://github.com/urwid/urwid/pull/1890, https://github.com/urwid/urwid/pull/1895, https://github.com/urwid/urwid/pull/1896, https://github.com/urwid/urwid/pull/1897 and https://github.com/urwid/urwid/pull/1900
+* Widget trees and loops on different threads no longer interfere. ``set_encoding()`` does not make a render on another thread draw ``?``, and ``Spinner``, ``Notifications``, ``Edit`` and ``Scrollable`` use only the loop the calling thread runs. ``Terminal.terminate()`` and ``PtyTransport.close()`` are safe to call from any thread, and the canvas cache and signals cannot deadlock. A garbage collection on another thread no longer waits for the jobs of an ``AsyncioEventLoop`` urwid created by @penguinolog in https://github.com/urwid/urwid/pull/1891 and https://github.com/urwid/urwid/pull/1899
+* ``IntegerEdit`` and ``FloatEdit``: a text with a sign or a separator and no digit yet, such as ``-`` or ``.``, has no value, as an empty text has, instead of raising by @waw666waw666 in https://github.com/urwid/urwid/pull/1880
+* ``Font`` draws its glyphs anew after ``set_encoding()`` or ``set_ascii_fallbacks()`` instead of keeping the ones drawn before by @penguinolog in https://github.com/urwid/urwid/pull/1898
+
 Urwid 5.3.0
 ============
 
