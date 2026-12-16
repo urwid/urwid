@@ -210,7 +210,12 @@ a command-line mode of the same program:
 * :func:`~urwid.display.canvas_to_ansi` writes the rows of a rendered canvas as lines, with the palette of a screen.
 
 Each takes the terminal as a :class:`~urwid.display.TerminalProperties`, which
-:func:`~urwid.display.raw.detect_terminal_properties` reads from ``TERM`` and the environment by default::
+:func:`~urwid.display.raw.detect_terminal_properties` reads from ``TERM`` and the environment by default.
+To write text as a screen draws it, pass that screen's own ``terminal_properties``.
+The raw, curses, web and WebSocket screens have one, which describes what the screen draws.
+For the curses screen it is the closest a terminal comes to its color pairs.
+
+::
 
     >>> import urwid
     >>> palette = {"error": urwid.AttrSpec("dark red,bold", "default")}

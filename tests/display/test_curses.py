@@ -88,6 +88,46 @@ class CursesSetAttrTest(unittest.TestCase):
         self.assertEqual([linked.style_only()], list(self.screen._curses_attr_cache))
 
 
+@unittest.skipIf(curses_display is None, "the curses module is not available")
+class CursesTerminalPropertiesTest(unittest.TestCase):
+    """The terminal properties ANSI text is written with to come closest to what the curses screen draws."""
+
+    def test_colors_follow_what_curses_reported_at_the_start(self) -> None:
+        """8 colors are written as 16 with bold for the bright foreground; fewer, or none, as 1 color."""
+        for description, has_colors, curses_colors, expected_colors, bright_is_bold in (
+            ("8 colors", True, 8, 16, True),
+            ("256 colors", True, 256, 16, True),
+            ("fewer than 8 colors", True, 4, 1, False),
+            ("no colors", False, 0, 1, False),
+        ):
+            with self.subTest(description):
+                screen = curses_display.Screen()
+                # the input is not a terminal, so the start changes no terminal mode of the test run
+                with (
+                    mock.patch.object(curses_display, "curses") as curses_mock,
+                    mock.patch.object(curses_display.sys, "stdin", **{"fileno.return_value": 7}),
+                    mock.patch("os.isatty", return_value=False),
+                ):
+                    curses_mock.has_colors.return_value = has_colors
+                    curses_mock.COLORS = curses_colors
+                    screen._start()
+
+                self.assertEqual(
+                    urwid.display.TerminalProperties(
+                        colors=expected_colors,
+                        has_underline=True,
+                        fg_bright_is_bold=bright_is_bold,
+                        bg_bright_is_blink=False,
+                        back_color_erase=True,
+                    ),
+                    screen.terminal_properties,
+                )
+
+    def test_before_the_start_it_gives_one_color(self) -> None:
+        """A screen not started yet gives 1 color, since curses reports the colors at the start."""
+        self.assertEqual(1, curses_display.Screen().terminal_properties.colors)
+
+
 @unittest.skipIf(curses_display is None or curses_display.IS_WINDOWS, "halfdelay waits are POSIX curses only")
 class CursesInputTimeoutTest(unittest.TestCase):
     """Tests for the halfdelay waits of ``_getch``, which curses limits to 255 tenths each."""

@@ -17,6 +17,7 @@ RAW display
 .. autoclass:: Screen
 
    .. automethod:: set_terminal_properties
+   .. autoproperty:: terminal_properties
    .. autoproperty:: terminal_default_colors
    .. autoproperty:: cell_size
    .. automethod:: modify_terminal_palette
@@ -54,6 +55,7 @@ Curses display
 .. module:: urwid.display.curses
 
 .. autoclass:: Screen
+    :members: terminal_properties
 
 WEB display
 -----------
@@ -61,7 +63,7 @@ WEB display
 .. module:: urwid.display.web
 
 .. autoclass:: Screen
-    :members: set_cursor_shape
+    :members: set_cursor_shape, terminal_properties
 
 .. autodata:: MAX_LINE_LENGTH
 
@@ -74,7 +76,7 @@ WebSocket display
 
 .. autoclass:: Screen
     :members: feed, close, closed, set_title, set_cursor_shape, bell, notify, copy_to_clipboard, set_progress,
-        cell_size
+        cell_size, terminal_properties
 
 .. autoclass:: Transport
     :members:

@@ -358,6 +358,25 @@ class _ScreenBase(BaseScreen, RealTerminal):
     hyperlinks = _TerminalProperty[bool]()
 
     @property
+    def terminal_properties(self) -> TerminalProperties:
+        """The properties of the terminal the screen draws for.
+
+        Before the start they are what the environment and the terminfo entry say.
+        :meth:`set_terminal_properties`, an assigned field attribute such as :attr:`colors`,
+        and the terminal's replies after the start change them.
+        The object is frozen and the screen replaces it on every change,
+        so a value read is a record of that moment: a frame written with it keeps the colors it was drawn in.
+        Pass it to :func:`urwid.display.canvas_to_ansi` to write text as this screen draws it.
+
+        >>> import io, urwid
+        >>> screen = urwid.display.raw.Screen(input=io.StringIO(), output=io.StringIO())
+        >>> screen.set_terminal_properties(colors=256)
+        >>> screen.terminal_properties.colors
+        256
+        """
+        return self._terminal_properties
+
+    @property
     def cell_size(self) -> tuple[int, int] | None:
         """Return the width and height of a character cell in pixels, None while nothing gave them.
 

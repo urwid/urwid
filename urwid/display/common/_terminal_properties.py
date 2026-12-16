@@ -33,8 +33,12 @@ _ColorCount = _depth.ColorCount
 
 @dataclasses.dataclass(frozen=True, slots=True, weakref_slot=True)
 class TerminalProperties:
-    """The properties of a terminal that a raw screen draws with.
+    """The properties of a terminal.
 
+    They decide how text is written for the terminal.
+    A raw screen draws with the properties of its terminal.
+    The raw, curses, web and WebSocket screens give theirs as ``terminal_properties``,
+    and :func:`~urwid.display.canvas_to_ansi` and the other ANSI writers take them.
     :func:`~urwid.display.raw.detect_terminal_properties` takes them from TERM, its terminfo entry and the environment;
     it never turns on :attr:`hyperlinks`, since no query for OSC 8 support exists.
     """

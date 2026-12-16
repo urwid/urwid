@@ -10,7 +10,7 @@ from unittest import mock
 
 import urwid
 from tests.display.web.util import IS_WINDOWS, use_temporary_pipe_dir
-from urwid.display import _browser
+from urwid.display import _browser, websocket
 from urwid.display.web import _screen as web
 from urwid.display.common import AttrSpec, ScreenError
 
@@ -455,6 +455,41 @@ class ScreenStartTest(unittest.TestCase):
             self.assertEqual("Status: 400 Bad Request\r\n\r\n", stdout.getvalue())
             self.assertFalse(self.screen.started)
             self.assertEqual(0, stdin.buffer.tell())
+
+
+class BrowserTerminalPropertiesTest(unittest.TestCase):
+    """The terminal properties ANSI text is written with to look as a browser screen draws it."""
+
+    def test_true_color_by_default_and_the_count_set(self) -> None:
+        """The color count is the screen's own; the other fields are what a browser draws."""
+        for name, screen_class in (("web", web.Screen), ("WebSocket", lambda: websocket.Screen(mock.Mock()))):
+            for colors in (None, 1, 16, 88, 256):
+                with self.subTest(screen=name, colors=colors):
+                    screen = screen_class()
+                    if colors is not None:
+                        screen.set_terminal_properties(colors=colors)
+
+                    self.assertEqual(
+                        urwid.display.TerminalProperties(
+                            colors=2**24 if colors is None else colors,
+                            has_underline=True,
+                            fg_bright_is_bold=False,
+                            bg_bright_is_blink=False,
+                            back_color_erase=True,
+                            underline_styles=True,
+                            hyperlinks=True,
+                        ),
+                        screen.terminal_properties,
+                    )
+
+    def test_an_assigned_color_count_the_page_does_not_draw_is_not_given(self) -> None:
+        """Assigning colors changes no drawing, so the properties keep the color count the page draws."""
+        screen = web.Screen()
+        screen.set_terminal_properties(colors=88)
+
+        screen.colors = 256
+
+        self.assertEqual(88, screen.terminal_properties.colors)
 
 
 class SpanStyleTest(unittest.TestCase):
