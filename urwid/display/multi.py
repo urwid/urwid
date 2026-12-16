@@ -324,6 +324,23 @@ class Screen(BaseScreen):
                 self.screen_failed(screen, exc)
 
     @property
+    def terminal_default_colors(self) -> tuple[str | None, str | None]:
+        """Return the default foreground and background colors of the first attached terminal that knows them.
+
+        The pair comes whole from the first screen in the order of :attr:`screens`
+        that is started, has ``terminal_default_colors`` and knows at least one of the two.
+        Without one, both are None.
+        They are the defaults of that one terminal.
+        Another attached terminal may draw other defaults.
+        They are read anew on each access, as the screens learn them from their terminals' replies.
+        """
+        for screen in self._screens:
+            colors: tuple[str | None, str | None] = getattr(screen, "terminal_default_colors", (None, None))
+            if screen.started and colors != (None, None):
+                return colors
+        return None, None
+
+    @property
     def signal_handler_setter(self) -> Callable[..., typing.Any] | None:
         """Return the function the attached screens set their signal handlers with."""
         return self._signal_handler_setter

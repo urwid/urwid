@@ -105,7 +105,8 @@ Several screens
 .. module:: urwid.display.multi
 
 .. autoclass:: Screen
-    :members: screens, attach, detach, view_origin, screen_failed, get_cols_rows, draw_screen, erase_frame
+    :members: screens, attach, detach, view_origin, screen_failed, get_cols_rows, draw_screen, erase_frame,
+        terminal_default_colors
 
 ANSI text
 ---------

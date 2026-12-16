@@ -71,6 +71,15 @@ class Failing(ScriptedScreen):
         self.erases += 1
 
 
+class Colored(ScriptedScreen):
+    """A scripted screen whose terminal answered its default colors with *colors*."""
+
+    def __init__(self, colors: tuple[str | None, str | None]) -> None:
+        """Create an unscripted screen of 20 by 5 that knows *colors*."""
+        super().__init__(size=(20, 5), inputs=None)
+        self.terminal_default_colors = colors
+
+
 class Tolerant(multi.Screen):
     """A multi-screen that detaches a failing screen and goes on."""
 
@@ -391,6 +400,28 @@ class MultiScreenTest(unittest.TestCase):
 
         self.assertEqual(1, inline.erases)
         self.assertEqual(0, stopped.erases)
+
+    def test_terminal_default_colors(self) -> None:
+        """The default colors come whole from the first started screen that knows one of them."""
+        known, background = ("rgb:0/0/0", "rgb:f/f/f"), (None, "rgb:1/1/1")
+        cases: list[tuple[str, list[ScriptedScreen], tuple[str | None, str | None]]] = [
+            ("none attached", [], (None, None)),
+            ("a screen without them", [scripted(20, 5)], (None, None)),
+            ("one known pair", [Colored(known)], known),
+            ("the first unknown, the second known", [Colored((None, None)), Colored(known)], known),
+            ("the first knows one color, taken whole", [Colored(background), Colored(known)], background),
+            ("a stopped first screen", [Colored(background), Colored(known)], known),
+        ]
+        for name, screens, expected in cases:
+            with self.subTest(name):
+                screen = multi.Screen()
+                for attached in screens:
+                    screen.attach(attached)
+                screen.start()
+                self.addCleanup(screen.stop)
+                if name == "a stopped first screen":
+                    screens[0].stop()
+                self.assertEqual(expected, screen.terminal_default_colors)
 
     def test_input_after_an_exit_is_not_routed(self) -> None:
         """After ExitMainLoop no input reaches the main loop, and unhooking drops the pending exit."""
