@@ -41,6 +41,7 @@ from urwid.widget import Sizing
 
 if typing.TYPE_CHECKING:
     from collections.abc import Callable, Iterable, Mapping
+    from typing import Literal
 
     from urwid.canvas.term._state import TermType
     from urwid.vterm._session import _WatchLoop
@@ -90,6 +91,7 @@ class Terminal(_TerminalInput):
         transport: TerminalTransport | None = None,
         scrollback: int = _term_state.SCROLLBACK,
         grab_keys: bool = False,
+        cursor_shapes: Literal["draw", "report"] = "draw",
     ) -> None:
         """Initialize a terminal emulator widget.
 
@@ -156,9 +158,16 @@ class Terminal(_TerminalInput):
         ``grab_keys`` starts a key grab at once, so every key the child has a byte form for goes to it from the start,
         :kbd:`Page Up` and :kbd:`Page Down` included. With no *escape_sequence*, no key ends the grab.
 
+        ``cursor_shapes`` is what becomes of a cursor style the child sets with DECSCUSR.
+        ``"draw"`` draws the cursor cell in the canvas, so any display shows it.
+        ``"report"`` gives the canvas the cursor with its shape instead,
+        for a display or a writer that draws cursor shapes, such as :func:`urwid.display.canvas_to_svg`.
+        It does not report a cursor color the child sets with OSC 12.
+
         :raises ValueError: *term* is not one of those terminal types or is ``"linux"`` for a pseudoconsole,
             *command* or *env* is given with *transport*, *command* is a callable on Windows,
             *encoding* is not UTF-8 for a pseudoconsole, or *scrollback* is negative.
+            *cursor_shapes* is not ``"draw"`` or ``"report"``.
         :raises LookupError: *encoding* names no codec, for a pseudoconsole.
 
         .. note::
@@ -185,6 +194,8 @@ class Terminal(_TerminalInput):
             raise ValueError("a callable command runs in a forked child, and Windows has no fork")
         if scrollback < 0:
             raise ValueError(f"scrollback must not be negative, not {scrollback!r}")
+        if cursor_shapes not in {"draw", "report"}:
+            raise ValueError(f"cursor_shapes must be 'draw' or 'report', not {cursor_shapes!r}")
         super().__init__()
 
         #: The terminal type the child is given, see :meth:`__init__`.
@@ -193,6 +204,7 @@ class Terminal(_TerminalInput):
         self._scroll_on_output = scroll_on_output
         self._pass_signal_keys = pass_signal_keys
         self._scrollback = scrollback
+        self._cursor_shapes: Literal["draw", "report"] = cursor_shapes
 
         self.env = dict(env or os.environ)
 

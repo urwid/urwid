@@ -351,7 +351,8 @@ class _ModesCanvas(_EditingCanvas):
         """Set the cursor style DECSCUSR (``CSI Ps SP q``) selects.
 
         0 selects 1, as in xterm, and any value past 6 is ignored.
-        From then on :meth:`content` draws the cursor cell itself, see :attr:`TermModes.cursor_style`.
+        From then on :meth:`content` draws the cursor cell itself, see :attr:`TermModes.cursor_style`,
+        or with ``cursor_shapes="report"`` the canvas reports the cursor in that shape.
         """
         style = params[0] or 1
         if style in _CURSOR_STYLES:

@@ -44,6 +44,7 @@ class _TerminalView(_TerminalSession):
     _scroll_on_output: bool
     _pass_signal_keys: bool
     _scrollback: int
+    _cursor_shapes: Literal["draw", "report"]
     has_focus: bool
     old_tios: tuple[bytes, bytes, bytes, bytes, bytes] | None
 
@@ -147,6 +148,7 @@ class _TerminalView(_TerminalSession):
                     scroll_on_output=self._scroll_on_output,
                     term_type=self.term_type,
                     scrollback=self._scrollback,
+                    cursor_shapes=self._cursor_shapes,
                 )
             else:
                 self.term.resize(width, height)

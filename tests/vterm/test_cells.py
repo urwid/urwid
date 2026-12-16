@@ -93,6 +93,64 @@ class TermCharsetsAndCellsTest(TermTestBase):
         self.term.wait_and_feed()
         self.assertEqual(next(iter(self.term.render(self.termsize, focus=False).content()))[0], (DEFAULT, None, b"A"))
 
+    def test_cursor_style_is_reported_with_report(self) -> None:
+        """With cursor_shapes="report", a DECSCUSR style is the canvas's cursor shape, and the cells stay as written."""
+        for label, data, shape in (
+            ("the display's default before a DECSCUSR", r"AB\e[1;1H", None),
+            ("a block", r"AB\e[1;1H\e[2 q", "block"),
+            ("a blinking underline", r"AB\e[1;1H\e[3 q", "blinking underline"),
+            ("a bar", r"AB\e[1;1H\e[6 q", "bar"),
+            ("0 is a blinking block, as in xterm", r"AB\e[1;1H\e[0 q", "blinking block"),
+        ):
+            with self.subTest(label):
+                self.restart(10, 3, cursor_shapes="report")
+                self.write(data)
+                self.term.wait_and_feed()
+                canvas = self.term.render(self.termsize, focus=True)
+                self.assertEqual((DEFAULT, None, b"A"), next(iter(canvas.content()))[0])
+                self.assertEqual((0, 0), canvas.cursor)
+                self.assertEqual(shape, canvas.cursor_shape)
+        with self.subTest("DECSTR returns to the display's default"):
+            self.restart(10, 3, cursor_shapes="report")
+            self.write(r"AB\e[1;1H\e[6 q")
+            self.term.wait_and_feed()
+            self.assertEqual("bar", self.term.render(self.termsize, focus=True).cursor_shape)
+            self.write(r"\e[!p")
+            self.term.wait_and_feed()
+            canvas = self.term.render(self.termsize, focus=True)
+            self.assertEqual(((0, 0), None), (canvas.cursor, canvas.cursor_shape))
+        with self.subTest("the shape follows the cursor, and comes back when the cursor is shown again"):
+            self.restart(10, 3, cursor_shapes="report")
+            self.write(r"AB\e[1;1H\e[4 q\e[2;3H")
+            self.term.wait_and_feed()
+            canvas = self.term.render(self.termsize, focus=True)
+            self.assertEqual(((2, 1), "underline"), (canvas.cursor, canvas.cursor_shape))
+            self.write(r"\e[?25l\e[?25h")
+            self.term.wait_and_feed()
+            canvas = self.term.render(self.termsize, focus=True)
+            self.assertEqual(((2, 1), "underline"), (canvas.cursor, canvas.cursor_shape))
+        with self.subTest("out of focus there is no cursor, and in focus again it has its shape"):
+            self.assertIsNone(self.term.render(self.termsize, focus=False).cursor)
+            canvas = self.term.render(self.termsize, focus=True)
+            self.assertEqual(((2, 1), "underline"), (canvas.cursor, canvas.cursor_shape))
+        with self.subTest("a cursor color is not drawn into the cells"):
+            self.restart(10, 3, term="xterm-256color", cursor_shapes="report")
+            self.write(r"AB\e]12;#ff0000\a\e[1;1H\e[2 q")
+            self.term.wait_and_feed()
+            canvas = self.term.render(self.termsize, focus=True)
+            self.assertEqual((DEFAULT, None, b"A"), next(iter(canvas.content()))[0])
+            self.assertEqual("block", canvas.cursor_shape)
+        with self.subTest("a hidden cursor is not reported"):
+            self.restart(10, 3, cursor_shapes="report")
+            self.write(r"AB\e[1;1H\e[6 q\e[?25l")
+            self.term.wait_and_feed()
+            self.assertIsNone(self.term.render(self.termsize, focus=True).cursor)
+        with self.subTest("anything else is refused"):
+            with self.assertRaises(ValueError):
+                urwid.Terminal(["/bin/false"], cursor_shapes="hide")  # type: ignore[arg-type]
+            with self.assertRaises(ValueError):
+                urwid.canvas.term.TermCanvas(10, 3, self.term, cursor_shapes="hide")  # type: ignore[arg-type]
+
     def test_redefined_entries_keep_the_other_slots(self) -> None:
         """A palette entry beside a 24-bit color keeps its slot, and becomes the exact value OSC 4 gives it."""
         for label, data in (

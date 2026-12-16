@@ -1,2 +1,0 @@
-windowsize --usehints $TERMWINDOWID 79 34
-key --window $TERMWINDOWID --delay 500 Down Down Down Return Right Down Return

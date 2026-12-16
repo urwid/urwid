@@ -128,6 +128,11 @@ HTML text
 
 .. autofunction:: canvas_to_html
 
+SVG image
+---------
+
+.. autofunction:: canvas_to_svg
+
 HTML fragment
 -------------
 

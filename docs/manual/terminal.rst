@@ -147,6 +147,9 @@ Features Shared by Both Modes
   display's cursor.
   It draws a block or a bar in reverse video, and an underline cursor underlined.
   Under ``xterm-256color``, a cursor color set with OSC 12 is drawn as described above.
+  With ``cursor_shapes="report"`` it leaves the cells as they are and gives its canvas the cursor in that shape,
+  for a display or a writer that draws cursor shapes, such as :func:`display.canvas_to_svg`.
+  The cursor color is then not drawn, since a canvas cursor has no color.
 * These queries are answered:
 
   * XTVERSION, with urwid and its version.

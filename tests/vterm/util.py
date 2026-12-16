@@ -314,6 +314,7 @@ class TermTestBase(unittest.TestCase):
         scrollback: int = urwid.canvas.term._state.SCROLLBACK,
         grab_keys: bool = False,
         escape_sequence: str | None = None,
+        cursor_shapes: typing.Literal["draw", "report"] = "draw",
     ) -> None:
         """Replace the terminal under test with a fresh one on a fresh fake PTY, for one case of a table test."""
         self.term.terminate()
@@ -327,6 +328,7 @@ class TermTestBase(unittest.TestCase):
             scrollback=scrollback,
             grab_keys=grab_keys,
             escape_sequence=escape_sequence,
+            cursor_shapes=cursor_shapes,
         )
         self.resize(width, height, soft)
 

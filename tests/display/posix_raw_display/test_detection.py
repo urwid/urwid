@@ -797,6 +797,23 @@ class TestCellSize(unittest.TestCase):
         self.resize(s, (30, 100, 0, 0))
         self.assertEqual(([self.QUERY, self.QUERY], (8, 17)), (written, s.cell_size))
 
+    def test_unknown_pixel_size_is_a_reply_and_no_cell_size(self):
+        """A reply of 0 by 0 pixels, as urwid's Terminal answers, ends the query and reaches the application as nothing.
+
+        A terminal of 0 columns and rows takes no cell size from any reply.
+        """
+        for label, window_size, reply in (
+            ("unknown pixels", (24, 80, 0, 0), b"\x1b[4;0;0t"),
+            ("unknown pixels on a terminal without a size", (0, 0, 0, 0), b"\x1b[4;0;0t"),
+            ("pixels on a terminal without a size", (0, 0, 0, 0), self.VTE_REPLY),
+        ):
+            with self.subTest(label):
+                s, written = self._screen(window_size)
+                self.feed(s)
+
+                self.assertEqual(["a"], self.feed(s, reply + self.DEVICE_ATTRIBUTES + b"a"))
+                self.assertEqual(([self.QUERY], None), (written, s.cell_size))
+
     def test_in_band_resize_asks_again(self):
         """A window size report, which is how a Windows console reports a resize, asks as a SIGWINCH does."""
         s, written = self._screen((24, 80, 0, 0))
