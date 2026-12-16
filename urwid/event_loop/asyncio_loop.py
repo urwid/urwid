@@ -101,6 +101,7 @@ class AsyncioEventLoop(EventLoop):
         Elsewhere, such as in a cycle collection on another thread, only the owned loop is closed, without waiting.
         Its pending tasks are then not cancelled, and asyncio logs them as destroyed while pending,
         and its async generators are not finalized.
+        :meth:`close` does the full cleanup on the thread an application calls it on.
         """
         # In a reference cycle the loop's own finalizer can run first and close the loop already.
         if self._runner is None or self._loop.is_closed():
@@ -109,9 +110,33 @@ class AsyncioEventLoop(EventLoop):
             try:
                 asyncio.get_running_loop()
             except RuntimeError:
+                # Runner.close() reports the failures of the tasks it cancels; the done callbacks leave them to it.
+                self._background_tasks.clear()
                 self._runner.close()
                 return
         self._loop.close()
+
+    def close(self) -> None:
+        """Close the asyncio loop this instance created, on the calling thread.
+
+        ``Runner.close()`` cancels its pending tasks and runs them until they finish,
+        finalizes its async generators and waits for the jobs of its default executor.
+        The finalizer does that only on the thread that ran the loop last.
+        A loop that was passed in, or found running, is left to its owner.
+        A second call does nothing.
+
+        :raises RuntimeError: the loop is running, or another asyncio loop is running in this thread.
+        """
+        if self._runner is None or self._loop.is_closed():
+            return
+        if self._loop.is_running():
+            # Also inside a nested run, which _check_run() lets through.
+            msg = "Cannot close a running event loop"
+            raise RuntimeError(msg)
+        self._check_run()
+        # Runner.close() reports the failures of the tasks it cancels; the done callbacks leave them to it.
+        self._background_tasks.clear()
+        self._runner.close()
 
     def _also_call_idle(self, callback: Callable[_Spec, _T]) -> Callable[_Spec, _T | None]:
         """Wrap the callback to also call _entering_idle."""

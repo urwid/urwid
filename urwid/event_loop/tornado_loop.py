@@ -137,14 +137,46 @@ class TornadoEventLoop(EventLoop):
             pass
         else:
             return
+        self._close_owned(owned)
+
+    def close(self) -> None:
+        """Close the asyncio loop this instance created, as the finalizer does, but where it is called.
+
+        Its pending tasks are cancelled and run until they finish first, as :meth:`asyncio.Runner.close` does.
+        A loop that was passed in, or found running, is left to its owner.
+        A second call does nothing.
+
+        :raises RuntimeError: called on a thread other than the one the loop was made current on,
+            or the loop is running, or another asyncio loop is running in this thread.
+        """
+        owned = self._owned_asyncio_loop
+        if owned is None or owned.is_closed():
+            return
+        if threading.get_ident() != self._owner_thread:
+            msg = "The event loop is closed on the thread it was made current on"
+            raise RuntimeError(msg)
+        if owned.is_running():
+            # Also inside a nested run, which _check_run() lets through.
+            msg = "Cannot close a running event loop"
+            raise RuntimeError(msg)
+        self._check_run()
+        self._close_owned(owned)
+
+    def _close_owned(self, owned: asyncio.AbstractEventLoop) -> None:
+        """Cancel the tasks of the asyncio loop this instance created, and close it.
+
+        The thread is left with no current loop if the loop is still its current one,
+        unless the asyncio policy was replaced before Python 3.14: a lookup could then create a loop.
+        """
         cancel_tasks(owned, started=self._background_tasks)
-        try:
-            # With the policy that set it, no loop is created on this thread: the call returns the loop or raises.
-            current = asyncio.get_event_loop()
-        except RuntimeError:
-            current = None
-        if current is owned:
-            asyncio.set_event_loop(None)
+        if sys.version_info >= (3, 14) or asyncio.get_event_loop_policy() is self._owner_policy:
+            try:
+                # With the policy that set it, no loop is created on this thread: the call returns the loop or raises.
+                current = asyncio.get_event_loop()
+            except RuntimeError:
+                current = None
+            if current is owned:
+                asyncio.set_event_loop(None)
         # Tornado's close also drops its record of the asyncio loop, which it would keep until it next wraps a loop.
         self._loop.close()
 

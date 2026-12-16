@@ -39,12 +39,12 @@ class AsyncioEventLoopTest(unittest.TestCase, EventLoopTestMixin, MainLoopTestMi
         """Return the loop of the runner the event loop wraps."""
         return self.loop
 
-    def _owned_event_loop(self) -> urwid.AsyncioEventLoop:
-        """Return an event loop that created its asyncio loop, closed at the end of the test."""
+    def _owned_event_loop(self) -> tuple[urwid.AsyncioEventLoop, asyncio.AbstractEventLoop]:
+        """Return an event loop that created its asyncio loop, and that loop, closed at the end of the test."""
         evl = urwid.AsyncioEventLoop()
         # The finalizer closes the runner, and tolerates a loop the instance's own finalizer closed first.
         self.addCleanup(evl.__del__)  # pylint: disable=unnecessary-dunder-call
-        return evl
+        return evl, evl._loop  # pylint: disable=protected-access
 
     def test_check_run_without_the_base_event_loop_check(self) -> None:
         """A loop that is not a BaseEventLoop, such as uvloop's, is refused in the two cases asyncio refuses."""

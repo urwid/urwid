@@ -153,6 +153,9 @@ class GuardedEventLoopTest(unittest.TestCase):
         with mock.patch.object(self.inner, "run") as run:
             self.loop.run()
         run.assert_called_once_with()
+        with mock.patch.object(self.inner, "close") as close:
+            self.loop.close()
+        close.assert_called_once_with()
         with (
             mock.patch.object(self.inner, "_check_run", side_effect=RuntimeError("running")),
             self.assertRaisesRegex(RuntimeError, "running"),

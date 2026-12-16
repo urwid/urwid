@@ -148,6 +148,10 @@ class GuardedEventLoop(EventLoop):
         """Run the wrapped event loop."""
         self._loop.run()
 
+    def close(self) -> None:
+        """Close the wrapped event loop."""
+        self._loop.close()
+
     def _check_run(self) -> None:
         """Raise the error the wrapped loop's :meth:`run` raises while that loop is running."""
         self._loop._check_run()  # pylint: disable=protected-access  # the same method of the wrapped loop

@@ -75,7 +75,7 @@ def cancel_tasks(loop: asyncio.AbstractEventLoop, *, started: MutableSet[asyncio
                 continue
             loop.call_exception_handler(
                 {
-                    "message": "unhandled exception in a task cancelled when the urwid event loop was finalized",
+                    "message": "exception in a task cancelled when the urwid event loop was closed",
                     "exception": exc,
                     "task": task,
                 }
