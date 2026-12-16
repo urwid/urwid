@@ -78,7 +78,8 @@ def attr_spec_to_css(aspec: AttrSpec) -> tuple[str, str, str]:
     foreground and background), ``underline``/``overline``/``strikethrough`` (combined into one
     ``text-decoration``), ``bold``, ``italics``, ``blink`` (a step-start CSS animation of the text and its lines,
     which leaves the background drawn, since the ``text-decoration:blink`` value browsers used to support has been
-    dropped) and ``faint``.
+    dropped) and ``faint`` (the text color, and an explicit underline color, half-way to the background,
+    which keeps its color).
     The style and the color of an underline become the ``text-decoration`` style and color,
     which a browser also gives the lines of ``overline`` and ``strikethrough`` drawn with it.
     The hyperlink is not part of the style.
@@ -98,6 +99,9 @@ def _style_to_css(aspec: AttrSpec) -> tuple[str, str, str]:
     bg = f"#{bg_r:02x}{bg_g:02x}{bg_b:02x}"
     if aspec.standout:
         fg, bg = bg, fg
+    if aspec.faint:
+        # a terminal dims only the text, so the background keeps its color
+        fg = _half_way(fg, bg)
 
     decoration = [
         name
@@ -113,23 +117,32 @@ def _style_to_css(aspec: AttrSpec) -> tuple[str, str, str]:
     if decoration:
         extra += f";text-decoration:{' '.join(decoration)}"
     if aspec.underline:
-        extra += _underline_css(aspec)
+        extra += _underline_css(aspec, faint_over=bg if aspec.faint else None)
     if aspec.bold:
         extra += ";font-weight:bold"
     if aspec.italics:
         extra += ";font-style:italic"
     if aspec.blink:
         extra += ";animation:urwid-blink 1s step-start infinite"
-    if aspec.faint:
-        extra += ";opacity:0.5"
     return fg, bg, extra
 
 
-def _underline_css(aspec: AttrSpec) -> str:
-    """Return the CSS declarations of the style and the color of the underline of *aspec*, each after a ``;``."""
+def _half_way(color: str, background: str) -> str:
+    """Return the ``#rrggbb`` color half-way from *color* to *background*, as faint text is drawn."""
+    return "#" + "".join(
+        f"{(int(color[i : i + 2], 16) + int(background[i : i + 2], 16) + 1) // 2:02x}" for i in (1, 3, 5)
+    )
+
+
+def _underline_css(aspec: AttrSpec, *, faint_over: str | None = None) -> str:
+    """Return the CSS declarations of the style and the color of the underline of *aspec*, each after a ``;``.
+
+    :param faint_over: the background of faint text, which an explicit underline color is dimmed toward as the text is.
+    """
     extra = ""
     if (style := _CSS_UNDERLINE_STYLES.get(aspec.underline_style)) is not None:
         extra += f";text-decoration-style:{style}"
     if (line := aspec.underline_rgb_values()) is not None:
-        extra += f";text-decoration-color:#{line[0]:02x}{line[1]:02x}{line[2]:02x}"
+        color = f"#{line[0]:02x}{line[1]:02x}{line[2]:02x}"
+        extra += f";text-decoration-color:{color if faint_over is None else _half_way(color, faint_over)}"
     return extra

@@ -128,13 +128,37 @@ class AttrSpecToCssTest(unittest.TestCase):
 
     def test_all_attributes_combine_into_one_style(self) -> None:
         aspec = AttrSpec("white,bold,italics,underline,blink,strikethrough,faint,overline", "black")
-        _fg, _bg, extra = attr_spec_to_css(aspec)
+        fg, bg, extra = attr_spec_to_css(aspec)
 
         self.assertIn(";text-decoration:underline overline line-through", extra)
         self.assertIn(";font-weight:bold", extra)
         self.assertIn(";font-style:italic", extra)
         self.assertIn(";animation:urwid-blink 1s step-start infinite", extra)
-        self.assertIn(";opacity:0.5", extra)
+        self.assertEqual(("#808080", "#000000"), (fg, bg))
+
+    def test_faint_dims_the_text_and_not_the_background(self) -> None:
+        """A faint text color is half-way to the drawn background, which keeps its color."""
+        for description, aspec, expected in (
+            ("on black", AttrSpec("white,faint", "black"), ("#808080", "#000000")),
+            ("true color", AttrSpec("#ff0000,faint", "#000000", 2**24), ("#800000", "#000000")),
+            ("default colors", AttrSpec("default,faint", "default"), ("#737373", "#e5e5e5")),
+            ("standout swaps first", AttrSpec("white,faint,standout", "black"), ("#808080", "#ffffff")),
+        ):
+            with self.subTest(description):
+                fg, bg, extra = attr_spec_to_css(aspec)
+
+                self.assertEqual(expected, (fg, bg))
+                self.assertNotIn("opacity", extra)
+
+    def test_faint_dims_an_explicit_underline_color_with_the_text(self) -> None:
+        """An underline color is dimmed toward the background as the text is; without faint it is kept."""
+        for faint, line in ((",faint", "#800000"), ("", "#ff0000")):
+            with self.subTest(faint=bool(faint)):
+                aspec = AttrSpec(f"white,underline{faint}", "black", 2**24, underline_color="#ff0000")
+
+                _fg, _bg, extra = attr_spec_to_css(aspec)
+
+                self.assertIn(f";text-decoration-color:{line}", extra)
 
     def test_underline_alone_has_no_line_through(self) -> None:
         _fg, _bg, extra = attr_spec_to_css(AttrSpec("white,underline", "black"))
