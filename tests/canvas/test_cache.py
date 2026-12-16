@@ -180,6 +180,25 @@ class CanvasCacheFocusAreaTest(unittest.TestCase):
         self.assertEqual((2, 1, 6, 1), canv.focus_area)
         self.assertEqual((2, 0, 6, 1), child.focus_area)
 
+    def test_a_widget_that_ignores_the_focus_keeps_one_cached_canvas(self) -> None:
+        """A selectable widget that ignores the focus gets an uncached canvas in focus around its cached one."""
+        for description, widget, wraps in (
+            ("selectable", urwid.Text("row", selectable=True), True),
+            ("unselectable", urwid.Text("row"), False),
+        ):
+            with self.subTest(description):
+                unfocused = widget.render((5,), focus=False)
+                focused = widget.render((5,), focus=True)
+
+                self.assertIs(unfocused, widget.render((5,), focus=False))
+                self.assertIsNone(urwid.CanvasCache.fetch(widget, urwid.Text, (5,), True))
+                if wraps:
+                    self.assertEqual((0, 0, 5, 1), focused.focus_area)
+                    self.assertIs(unfocused, focused.children[0][2])
+                else:
+                    self.assertIs(unfocused, focused)
+                    self.assertIsNone(focused.focus_area)
+
 
 class CachedSizeTest(unittest.TestCase):
     """Widget.cached_size reads the size of the newest cached canvas of a widget."""

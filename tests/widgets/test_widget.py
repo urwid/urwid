@@ -41,6 +41,16 @@ class _SelectableBox(urwid.WidgetWrap[urwid.Text]):
         return key
 
 
+class _SelectableText(urwid.Text):
+    """A selectable Text subclass, which keeps the ignore_focus of Text."""
+
+    def selectable(self) -> bool:
+        return True
+
+    def keypress(self, size: tuple[int], key: str) -> str | None:
+        return key
+
+
 class _ButtonWithAPopUp(urwid.PopUpLauncher[urwid.Button]):
     """A button that opens a pop-up with a button in it."""
 
@@ -150,6 +160,20 @@ class FocusAreaTest(unittest.TestCase):
                 (10, 2),
                 True,
                 None,
+            ),
+            (
+                "Text(selectable=True), which ignores the focus",
+                lambda: _filler_of_pile([urwid.Text("title"), urwid.Text("row", selectable=True)], 1),
+                (10, 3),
+                True,
+                (0, 1, 10, 1),
+            ),
+            (
+                "ListBox of selectable Text rows",
+                lambda: _list_box([_SelectableText(str(i)) for i in range(9)], 3),
+                (10, 4),
+                True,
+                (0, 3, 10, 1),
             ),
             ("no focus", lambda: urwid.Pile([urwid.Button("ok")]), (10,), False, None),
             ("unselectable content", lambda: urwid.Pile([urwid.Text("a"), urwid.Text("b")]), (10,), True, None),

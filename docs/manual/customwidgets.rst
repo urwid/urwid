@@ -177,6 +177,7 @@ A program can use the area to show or scroll to the focused part of a view that 
 When a selectable widget is rendered in focus, the canvas it returns records the widget's own area,
 unless a widget inside it recorded one already.
 The area is therefore the one of the innermost selectable widget in focus.
+This includes a widget whose class sets ``ignore_focus``, such as ``Text(markup, selectable=True)``.
 For a :class:`Button` it is the label, without the ``<`` and ``>`` around it.
 A selectable container whose focus widget is not selectable, such as a :class:`ListBox` of :class:`Text` rows,
 gives its own area.

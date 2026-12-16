@@ -546,6 +546,13 @@ def cache_widget_render(
         size: tuple[()] | tuple[int] | tuple[int, int],
         focus: bool = False,
     ) -> Canvas:
+        if focus and ignore_focus and self.selectable():
+            # The class renders and caches the same canvas in and out of focus.
+            # An uncached wrapper finalized in focus records the area of the focused widget.
+            in_focus = CompositeCanvas(cached_render(self, size, False))
+            in_focus.finalize(self, size, True)
+            return in_focus
+
         focus = focus and not ignore_focus
 
         if canv := CanvasCache.fetch(self, cls, size, focus):
@@ -1071,6 +1078,8 @@ class Widget(AbstractWidget, metaclass=WidgetMeta):
         As a small optimization the class variable :attr:`ignore_focus`
         may be defined and set to ``True`` if this widget renders the same
         canvas regardless of the value of the *focus* parameter.
+        Such a widget that is selectable gets, in focus, an uncached canvas around the cached one,
+        which records its :attr:`Canvas.focus_area`.
 
         Any time the content of a widget changes it should call
         :meth:`_invalidate` to remove any cached canvases, or the widget
