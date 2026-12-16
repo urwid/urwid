@@ -162,8 +162,8 @@ class Offset(multi.Screen):
         return self.origin
 
 
-class MultiScreenTest(unittest.TestCase):
-    """The multi-screen under a main loop on a virtual clock."""
+class MultiScreenCase(unittest.TestCase):
+    """A multi-screen under a main loop on a virtual clock, with the input the main loop got."""
 
     def setUp(self) -> None:
         """Make the event loop and an empty record of the input the main loop got."""
@@ -193,6 +193,10 @@ class MultiScreenTest(unittest.TestCase):
         self.addCleanup(loop.stop)
         self.event_loop.run_until_idle()
         return loop
+
+
+class MultiScreenTest(MultiScreenCase):
+    """The multi-screen under a main loop on a virtual clock."""
 
     def test_view_size(self) -> None:
         """The view has the smallest columns and rows of the started screens, and the given size without any.

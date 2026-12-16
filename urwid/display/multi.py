@@ -20,6 +20,9 @@
 
 from __future__ import annotations
 
+import contextlib
+import functools
+import inspect
 import typing
 import weakref
 
@@ -34,6 +37,7 @@ from urwid.display.common import (
 )
 from urwid.display.escape import _checked_progress
 from urwid.event_loop.abstract_loop import ExitMainLoop
+from urwid.event_loop.guarded_loop import GuardedEventLoop
 
 if typing.TYPE_CHECKING:
     from collections.abc import Callable, Hashable, Iterable, Iterator
@@ -65,6 +69,58 @@ class _Shown(typing.NamedTuple):
     top: int
     cols: int
     rows: int
+
+
+class _ScreenEventLoop(GuardedEventLoop):
+    """The event loop as one attached screen sees it.
+
+    An :exc:`Exception` from a callback the screen registers goes to :meth:`Screen.screen_failed` for that screen.
+    The main loop's own exception, which its code raised through the screen's callback, passes untouched,
+    and so does :exc:`~urwid.ExitMainLoop`.
+    """
+
+    __slots__ = ("_multi",)
+
+    def __init__(self, loop: EventLoop, multi: Screen, screen: BaseScreen) -> None:
+        """Serve *screen*, attached to *multi*, from *loop*."""
+        # weak: a hooked screen keeps nothing of the multi-screen alive
+        multi_ref = weakref.ref(multi)
+
+        def on_error(exc: Exception) -> None:
+            if isinstance(exc, ExitMainLoop) or (alive := multi_ref()) is None:
+                raise exc
+            alive._failed(screen, exc)  # pylint: disable=protected-access  # the screen's own policy
+
+        super().__init__(loop, on_error)
+        self._multi = multi_ref
+
+    def _guard(self, callback: Callable[[], typing.Any]) -> Callable[[], typing.Any]:
+        """Return *callback* guarded and counted.
+
+        It is counted as a block that checks for the main loop's exception while it runs,
+        so the record of that exception ends with the outermost block.
+        """
+        guarded = super()._guard(callback)
+        if inspect.iscoroutinefunction(guarded):
+
+            @functools.wraps(guarded)
+            async def counted_coroutine() -> typing.Any:
+                if (multi := self._multi()) is None:
+                    return await guarded()
+                # tasks that interleave only raise the depth; the record is matched by identity
+                with multi._checking():  # pylint: disable=protected-access  # the multi-screen's own record
+                    return await guarded()
+
+            return counted_coroutine
+
+        @functools.wraps(guarded)
+        def counted() -> typing.Any:
+            if (multi := self._multi()) is None:
+                return guarded()
+            with multi._checking():  # pylint: disable=protected-access  # the multi-screen's own record
+                return guarded()
+
+        return counted
 
 
 class Screen(BaseScreen):
@@ -165,6 +221,14 @@ class Screen(BaseScreen):
         self._resize_notifiers: tuple[Callable[[], None], ...] = ()
         # the attached screens that were started when STARTED_SCREENS_CHANGED was last sent
         self._started_screens: tuple[BaseScreen, ...] = ()
+        # the event loop each hooked screen was given, which routes the failures of its callbacks
+        self._screen_loops: dict[BaseScreen, _ScreenEventLoop] = {}
+        # an exception the main loop's code raised through this screen, which is not an attached screen's failure;
+        # recorded only inside a block that checks for it, and cleared when the outermost one ends;
+        # a suspended coroutine callback of an attached screen keeps its block open, and the record with it
+        self._handler_error: BaseException | None = None
+        # how many blocks that check for the main loop's exception run now, one inside another
+        self._checking_depth = 0
 
     @property
     def screens(self) -> tuple[BaseScreen, ...]:
@@ -230,16 +294,17 @@ class Screen(BaseScreen):
         try:
             if not self.started:
                 return
-            try:
-                screen.start()
-                if read_only:
-                    screen.set_mouse_tracking(False)
-                elif self._mouse_tracking is not None:
-                    screen.set_mouse_tracking(self._mouse_tracking)
-                if self._last is not None:
-                    self._draw_on(screen, *self._last)
-            except Exception as exc:  # noqa: BLE001  # the policy is screen_failed()'s
-                self.screen_failed(screen, exc)
+            with self._checking():
+                try:
+                    screen.start()
+                    if read_only:
+                        screen.set_mouse_tracking(False)
+                    elif self._mouse_tracking is not None:
+                        screen.set_mouse_tracking(self._mouse_tracking)
+                    if self._last is not None:
+                        self._draw_on(screen, *self._last)
+                except Exception as exc:  # noqa: BLE001  # the policy is screen_failed()'s
+                    self._failed(screen, exc)
             self._report_resize()
         finally:
             self._screens_changed(always=True)
@@ -267,7 +332,7 @@ class Screen(BaseScreen):
         if STARTED_SCREENS_CHANGED in getattr(type(screen), "signals", ()):
             signals.disconnect_signal(screen, STARTED_SCREENS_CHANGED, _inner_screens_changed, weak_args=(self,))
         if self._event_loop is not None:
-            typing.cast("typing.Any", screen).unhook_event_loop(self._event_loop)
+            typing.cast("typing.Any", screen).unhook_event_loop(self._screen_loops.pop(screen, self._event_loop))
         try:
             if screen.started and screen is not self._failed_stop:
                 screen.stop()
@@ -299,7 +364,24 @@ class Screen(BaseScreen):
         if not always and started == self._started_screens:
             return
         self._started_screens = started
-        signals.emit_signal(self, STARTED_SCREENS_CHANGED)
+        self._emit(STARTED_SCREENS_CHANGED)
+
+    def _emit(self, name: str) -> None:
+        """Send the signal *name*.
+
+        An exception its handlers raise is recorded as the main loop's, not a screen's.
+        Its handlers may run inside a callback of an attached screen.
+        """
+        try:
+            signals.emit_signal(self, name)
+        except BaseException as exc:
+            self._main_loop_raised(exc)
+            raise
+
+    def _main_loop_raised(self, exc: BaseException) -> None:
+        """Record *exc* as the main loop's own exception, when a block that checks for it runs."""
+        if self._checking_depth:
+            self._handler_error = exc
 
     def view_origin(
         self,
@@ -322,8 +404,37 @@ class Screen(BaseScreen):
         """
         return 0, 0
 
+    @contextlib.contextmanager
+    def _checking(self) -> Iterator[None]:
+        """Check for the main loop's exception inside the block.
+
+        The exception is recorded for :meth:`_failed` inside the block and forgotten when the outermost block ends.
+        """
+        self._checking_depth += 1
+        try:
+            yield
+        finally:
+            self._checking_depth -= 1
+            if not self._checking_depth:
+                self._handler_error = None
+
+    def _failed(self, screen: BaseScreen, exc: Exception) -> None:
+        """Hand *exc* to :meth:`screen_failed`.
+
+        An exception the main loop's own code raised through *screen* is raised again instead.
+
+        :raises Exception: *exc*, when it is the main loop's, or as :meth:`screen_failed` raises it.
+        """
+        if exc is self._handler_error:
+            self._handler_error = None
+            raise exc
+        self.screen_failed(screen, exc)
+
     def screen_failed(self, screen: BaseScreen, exc: Exception) -> None:
-        """Handle *exc*, raised by the attached *screen* while it was started, drawn, erased or stopped.
+        """Handle *exc*, raised by the attached *screen*.
+
+        It is raised while *screen* is started, drawn, erased or stopped, while it gives its size,
+        or by a callback it registered with the event loop, such as the one that reads its input.
 
         The default raises *exc* again, as a single screen would.
         A subclass may detach *screen* and return: the other screens are then still served.
@@ -350,14 +461,15 @@ class Screen(BaseScreen):
     def _start(self, *args: typing.Any, **kwargs: typing.Any) -> None:
         """Start every attached screen, each with the arguments its own last start recorded."""
         try:
-            for screen in tuple(self._screens):
-                try:
-                    screen.start()
-                    if screen in self._read_only:
-                        # also a nested multi-screen, which tells of no start
-                        screen.set_mouse_tracking(False)
-                except Exception as exc:  # noqa: BLE001  # the policy is screen_failed()'s
-                    self.screen_failed(screen, exc)
+            with self._checking():
+                for screen in tuple(self._screens):
+                    try:
+                        screen.start()
+                        if screen in self._read_only:
+                            # also a nested multi-screen, which tells of no start
+                            screen.set_mouse_tracking(False)
+                    except Exception as exc:  # noqa: BLE001  # the policy is screen_failed()'s
+                        self._failed(screen, exc)
         finally:
             self._screens_changed()
 
@@ -370,19 +482,20 @@ class Screen(BaseScreen):
         :raises ExceptionGroup: the errors, when more than one screen failed.
         """
         errors: list[Exception] = []
-        for screen in tuple(self._screens):
-            if not screen.started:
-                continue
-            try:
-                screen.stop()
-            except Exception as exc:  # noqa: BLE001  # the policy is screen_failed()'s
-                self._failed_stop = screen
+        with self._checking():
+            for screen in tuple(self._screens):
+                if not screen.started:
+                    continue
                 try:
-                    self.screen_failed(screen, exc)
-                except Exception as raised:  # noqa: BLE001  # every screen gets its stop first
-                    errors.append(raised)
-                finally:
-                    self._failed_stop = None
+                    screen.stop()
+                except Exception as exc:  # noqa: BLE001  # the policy is screen_failed()'s
+                    self._failed_stop = screen
+                    try:
+                        self._failed(screen, exc)
+                    except Exception as raised:  # noqa: BLE001  # every screen gets its stop first
+                        errors.append(raised)
+                    finally:
+                        self._failed_stop = None
         if len(errors) == 1:
             raise errors[0]
         if errors:
@@ -399,6 +512,9 @@ class Screen(BaseScreen):
         With none left, the view keeps the size the main loop last learned:
         the size of the last ``"window resize"`` passed since the last frame, or else the size of that frame.
         Before the first frame, it is the size this screen was made with.
+        A screen that fails to give its size goes to :meth:`screen_failed`, and is left out when that returns.
+
+        :raises Exception: the failure to read a screen's size, which :meth:`screen_failed` raises again by default.
         """
         if sizes := self._set_sizes():
             return min(cols for cols, _rows in sizes), min(rows for _cols, rows in sizes)
@@ -411,15 +527,25 @@ class Screen(BaseScreen):
 
         They are the screens :meth:`get_cols_rows` counts.
         A multi-screen none of whose own screens sets its size is not one of them.
+        A screen that fails to give its size goes to :meth:`screen_failed`, and is left out when that returns.
+
+        :raises Exception: the failure to read a screen's size, which :meth:`screen_failed` raises again by default.
         """
-        return [
-            size
-            for screen in self._screens
-            if screen.started
-            and screen not in self._size_ignored
-            and not _is_unsized(screen)
-            and 0 not in (size := screen.get_cols_rows())
-        ]
+        sizes: list[tuple[int, int]] = []
+        with self._checking():
+            for screen in tuple(self._screens):
+                if not screen.started or screen in self._size_ignored:
+                    continue
+                try:
+                    if _is_unsized(screen):
+                        continue
+                    size = screen.get_cols_rows()
+                except Exception as exc:  # noqa: BLE001  # the policy is screen_failed()'s
+                    self._failed(screen, exc)
+                    continue
+                if 0 not in size:
+                    sizes.append(size)
+        return sizes
 
     def set_mouse_tracking(self, enable: bool = True) -> None:
         """Set the mouse tracking of every attached screen, and of the screens attached later.
@@ -451,14 +577,15 @@ class Screen(BaseScreen):
 
         :raises Exception: the failure to erase a screen's frame, which :meth:`screen_failed` raises again by default.
         """
-        for screen in tuple(self._screens):
-            erase_frame = getattr(screen, "erase_frame", None)
-            if not screen.started or erase_frame is None:
-                continue
-            try:
-                erase_frame()
-            except Exception as exc:  # noqa: BLE001  # the policy is screen_failed()'s
-                self.screen_failed(screen, exc)
+        with self._checking():
+            for screen in tuple(self._screens):
+                erase_frame = getattr(screen, "erase_frame", None)
+                if not screen.started or erase_frame is None:
+                    continue
+                try:
+                    erase_frame()
+                except Exception as exc:  # noqa: BLE001  # the policy is screen_failed()'s
+                    self._failed(screen, exc)
 
     @property
     def terminal_default_colors(self) -> tuple[str | None, str | None]:
@@ -640,13 +767,14 @@ class Screen(BaseScreen):
         self._screens_changed()
         self._last = (size, canvas)
         self._resize_passed = None
-        for screen in tuple(self._screens):
-            if not screen.started:
-                continue
-            try:
-                self._draw_on(screen, size, canvas)
-            except Exception as exc:  # noqa: BLE001  # the policy is screen_failed()'s
-                self.screen_failed(screen, exc)
+        with self._checking():
+            for screen in tuple(self._screens):
+                if not screen.started:
+                    continue
+                try:
+                    self._draw_on(screen, size, canvas)
+                except Exception as exc:  # noqa: BLE001  # the policy is screen_failed()'s
+                    self._failed(screen, exc)
         if self.get_cols_rows() != size:
             self._report_resize()
 
@@ -725,7 +853,7 @@ class Screen(BaseScreen):
         A size report and an end of the main loop that are still pending are dropped.
         """
         for screen in self._screens:
-            typing.cast("typing.Any", screen).unhook_event_loop(event_loop)
+            typing.cast("typing.Any", screen).unhook_event_loop(self._screen_loops.pop(screen, event_loop))
         for alarm in (self._resize_alarm, self._exit_alarm):
             if alarm is not None:
                 event_loop.remove_alarm(alarm)
@@ -742,9 +870,14 @@ class Screen(BaseScreen):
 
         def from_screen(keys: list[_Input], raw: list[int]) -> None:
             if (alive := multi()) is not None:
-                alive._input(screen, keys, raw)  # pylint: disable=protected-access
+                try:
+                    alive._input(screen, keys, raw)  # pylint: disable=protected-access
+                except BaseException as exc:
+                    alive._main_loop_raised(exc)  # pylint: disable=protected-access
+                    raise
 
-        typing.cast("typing.Any", screen).hook_event_loop(self._event_loop, from_screen)
+        screen_loop = self._screen_loops[screen] = _ScreenEventLoop(self._event_loop, self, screen)
+        typing.cast("typing.Any", screen).hook_event_loop(screen_loop, from_screen)
 
     def _input(self, screen: BaseScreen, keys: list[_Input], raw: list[int]) -> None:
         """Pass a batch of *screen* to the main loop, in its order.
@@ -764,6 +897,8 @@ class Screen(BaseScreen):
           No input is routed until the main loop ends.
         - The keys, mouse events and raw key codes of a screen attached with ``read_only`` are dropped.
           Its resize is passed as above.
+          So is the input of a screen no longer attached,
+          such as one that :meth:`screen_failed` detached while the size was read.
         """
         callback = self._callback
         if callback is None or self._exit_alarm is not None:
@@ -795,6 +930,11 @@ class Screen(BaseScreen):
             at = 0 if resize_at is None else resize_at
             # a mouse event after the resize was aimed at a frame of the old size, as on the raw display
             passed = [*passed[:at], "window resize", *(key for key in passed[at:] if not util.is_mouse_event(key))]
+        if screen not in self._screens:
+            # it is no longer attached, for example after screen_failed() detached it during the size query:
+            # only the view's new size is passed
+            passed = [key for key in passed if key == "window resize"]
+            raw = raw[:0]
         if not passed and not raw:
             return
         try:
@@ -858,16 +998,17 @@ def _rehook(multi: Screen, screen: BaseScreen) -> None:
     # pylint: disable=protected-access  # the screen's own handler, kept off the screen for the weak arguments
     if screen not in multi._screens:
         return
-    # a stop, or a start that failed
-    multi._screens_changed()
-    if screen in multi._read_only and screen.started:
-        # a raw display turns the mouse tracking it had before on again at each start
-        screen.set_mouse_tracking(False)
-    if multi._event_loop is None:
-        return
-    typing.cast("typing.Any", screen).unhook_event_loop(multi._event_loop)
-    multi._hook(screen)
-    multi._report_resize()
+    try:
+        if screen in multi._read_only and screen.started:
+            # a raw display turns the mouse tracking it had before on again at each start
+            screen.set_mouse_tracking(False)
+        if multi._event_loop is not None:
+            typing.cast("typing.Any", screen).unhook_event_loop(multi._screen_loops.pop(screen, multi._event_loop))
+            multi._hook(screen)
+            multi._report_resize()
+    finally:
+        # a stop, or a start that failed; last, since its handlers may raise
+        multi._screens_changed()
 
 
 def _inner_screens_changed(multi: Screen) -> None:
@@ -876,8 +1017,9 @@ def _inner_screens_changed(multi: Screen) -> None:
     Report a change of the view size of *multi* too, since the attached multi-screen may now set it or no longer set it.
     A module-level function with a weak argument, so that the attached multi-screen keeps nothing of *multi* alive.
     """
-    signals.emit_signal(multi, STARTED_SCREENS_CHANGED)
-    multi._report_resize()  # pylint: disable=protected-access  # the screen's own handler
+    # pylint: disable=protected-access  # the screen's own handler, kept off the screen for the weak argument
+    multi._emit(STARTED_SCREENS_CHANGED)
+    multi._report_resize()
 
 
 def _is_unsized(screen: BaseScreen) -> bool:

@@ -679,6 +679,7 @@ There is one widget tree and one focus, and any attached screen can give input.
 A subclass changes the behaviour through its documented extension points:
 :meth:`~display.multi.Screen.view_origin` chooses the part of the view a smaller screen shows,
 :meth:`~display.multi.Screen.screen_failed` decides what happens when an attached screen fails,
+also in its own input callbacks and when it gives its size,
 and overriding :meth:`~display.multi.Screen.get_cols_rows` sets another view size.
 
 The websocket_tornado.py_ example attaches the terminal too when it is started with ``--terminal``.
