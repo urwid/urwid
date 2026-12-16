@@ -47,6 +47,7 @@ class Failing(ScriptedScreen):
         super().__init__(size=size, inputs=None)
         self.fail = fail
         self.stops = 0
+        self.erases = 0
 
     def _start(self, *args: typing.Any, **kwargs: typing.Any) -> None:
         if "start" in self.fail:
@@ -62,6 +63,12 @@ class Failing(ScriptedScreen):
         if "draw" in self.fail:
             raise OSError("draw failed")
         super().draw_screen(size, canvas)
+
+    def erase_frame(self) -> None:
+        """Fail when *erase* is in :attr:`fail`, else count the erase."""
+        if "erase" in self.fail:
+            raise OSError("erase failed")
+        self.erases += 1
 
 
 class Tolerant(multi.Screen):
@@ -368,6 +375,23 @@ class MultiScreenTest(unittest.TestCase):
         self.assertEqual([["a"]], self.batches)
         self.assertEqual((20, 5), (first.canvases[-1].cols(), first.canvases[-1].rows()))
 
+    def test_a_pause_erases_the_frame_of_the_started_screens(self) -> None:
+        """A pause erases the frame of each started screen that has erase_frame(), as it does for that screen alone."""
+        screen = multi.Screen()
+        inline = Failing(size=(20, 5), fail=frozenset())
+        stopped = Failing(size=(20, 5), fail=frozenset())
+        # a screen without erase_frame() is passed over: the pause does not raise for it
+        without = scripted(20, 5)
+        for attached in (inline, stopped, without):
+            screen.attach(attached)
+        loop = self.started(screen)
+        stopped.stop()
+
+        loop.pause()()
+
+        self.assertEqual(1, inline.erases)
+        self.assertEqual(0, stopped.erases)
+
     def test_input_after_an_exit_is_not_routed(self) -> None:
         """After ExitMainLoop no input reaches the main loop, and unhooking drops the pending exit."""
 
@@ -551,13 +575,14 @@ class MultiScreenTest(unittest.TestCase):
 
     def test_failing_screen(self) -> None:
         """A failing screen raises by default; a screen_failed() that detaches it lets the others go on."""
-        for call in ("start", "draw", "stop"):
+        for call in ("start", "draw", "erase", "stop"):
             with self.subTest(call, screen_failed="default"):
                 screen = multi.Screen()
                 screen.attach(Failing(size=(20, 5), fail=frozenset({call})))
                 with self.assertRaisesRegex(OSError, f"{call} failed"):
                     screen.start()
                     screen.draw_screen((20, 5), urwid.SolidCanvas("x", 20, 5))
+                    screen.erase_frame()
                     screen.stop()
 
             with self.subTest(call, screen_failed="detach"):
@@ -568,6 +593,7 @@ class MultiScreenTest(unittest.TestCase):
                 screen.attach(good)
                 screen.start()
                 screen.draw_screen((20, 5), urwid.SolidCanvas("x", 20, 5))
+                screen.erase_frame()
                 screen.stop()
                 self.assertEqual([bad], [failed for failed, _exc in screen.failed])
                 self.assertEqual((good,), screen.screens)

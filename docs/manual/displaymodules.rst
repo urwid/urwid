@@ -623,6 +623,8 @@ There is one widget tree and one focus, and any attached screen can give input.
   The dot is ``.`` where the target encoding has no middle dot, and the ``fill`` argument sets another character.
 * An attached screen that its owner stops, for example to hand that terminal to another program,
   is left out until it is started again. The other screens go on.
+* :meth:`MainLoop.paused` and :meth:`MainLoop.pause` erase the frame of each started screen
+  that draws in the normal buffer, as they do for such a screen alone, before they stop them all.
 * The input of all screens reaches the main loop in the order it arrives.
   A mouse event is read in the part of the view the screen shows,
   and :exc:`ExitMainLoop` raised for a key of any screen ends the main loop.
