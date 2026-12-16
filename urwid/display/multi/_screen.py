@@ -38,6 +38,7 @@ if typing.TYPE_CHECKING:
     from collections.abc import Callable
 
     from urwid.canvas import Canvas
+    from urwid.display.common._screen import _SignalKeys
     from urwid.event_loop import EventLoop
 
     from ._view import _InputCallback, _Shown
@@ -197,6 +198,10 @@ class Screen(_MultiScreenInput):
         self._handler_error: BaseException | None = None
         # how many blocks that check for the main loop's exception run now, one inside another
         self._checking_depth = 0
+        # the signal keys kept with tty_signal_keys(keep=True), set on screens attached later; None for a key not kept
+        self._kept_signal_keys: _SignalKeys = (None, None, None, None, None)
+        # for intr, quit, start, stop and susp, whether each attached terminal keeps the key through this screen
+        self._kept_through: dict[BaseScreen, tuple[bool, bool, bool, bool, bool]] = {}
 
     def attach(self, screen: BaseScreen, *, ignore_size: bool = False, read_only: bool = False) -> None:
         """Attach *screen*, so that it shows the view.
@@ -205,6 +210,7 @@ class Screen(_MultiScreenInput):
         It gets the last title and progress set, as :meth:`set_title` and :meth:`set_progress` describe;
         a failure there is logged, and the attach goes on.
         It shows the view from the next frame on.
+        It gets the signal keys kept with :meth:`tty_signal_keys`.
         Its input reaches the main loop, unless *read_only* is given.
         While this screen is started, *screen* is started too and drawn with the last frame at once.
         The main loop learns of the view's size when the attach changes it.
@@ -228,7 +234,8 @@ class Screen(_MultiScreenInput):
         :raises ValueError: *screen* is attached already, to this or to another multi-screen.
             Also raised when *screen* is this screen, or a multi-screen that holds it at any depth.
         :raises TypeError: *screen* takes no input through ``hook_event_loop()``, as the curses screen.
-        :raises Exception: the failure to start or draw *screen*, which :meth:`screen_failed` raises again by default.
+        :raises Exception: the failure to set the signal keys kept with :meth:`tty_signal_keys`, or to start or draw
+            *screen*, which :meth:`screen_failed` raises again by default.
         """
         if (holder := _HOLDERS.get(screen)) is not None and holder() is not None:
             raise ValueError(f"{screen!r} is attached already")
@@ -255,6 +262,14 @@ class Screen(_MultiScreenInput):
             signals.connect_signal(screen, STARTED_SCREENS_CHANGED, _inner_screens_changed, weak_args=(self,))
         self._hook(screen)
         try:
+            if self._kept_signal_keys != (None,) * 5:
+                with self._checking():
+                    try:
+                        self._pass_signal_keys(screen, self._kept_signal_keys, keep=True)
+                    except Exception as exc:  # noqa: BLE001  # the policy is screen_failed()'s
+                        self._failed(screen, exc)
+                if screen not in self._screens:
+                    return
             if not self.started:
                 return
             with self._checking():
@@ -276,12 +291,14 @@ class Screen(_MultiScreenInput):
         """Detach *screen*, which stops showing the view.
 
         Its input is no longer read, and it is stopped.
+        The signal keys kept through this screen are released on it, as :meth:`tty_signal_keys` describes.
         The main loop learns of the view's size when the detach changes it.
         It keeps its palette.
         A screen whose failed stop :meth:`screen_failed` is handling is not stopped again.
 
         :raises ValueError: *screen* is not attached.
-        :raises Exception: whatever stopping *screen* raises, once it is detached.
+        :raises Exception: whatever releasing the signal keys kept through this screen or stopping *screen* raises,
+            once it is detached; it is stopped also when the release fails.
         """
         if screen not in self._screens:
             raise ValueError(f"{screen!r} is not attached")
@@ -297,8 +314,15 @@ class Screen(_MultiScreenInput):
         if self._event_loop is not None:
             typing.cast("typing.Any", screen).unhook_event_loop(self._screen_loops.pop(screen, self._event_loop))
         try:
-            if screen.started and screen is not self._failed_stop:
-                screen.stop()
+            try:
+                # pylint: disable-next=protected-access  # the same class
+                nested_keeps = isinstance(screen, Screen) and screen._kept_signal_keys != (None,) * 5
+                if screen in self._kept_through or nested_keeps:
+                    # what is kept through this screen is released, and a nested multi-screen releases its own
+                    self._pass_signal_keys(screen, (None,) * 5, keep=False)
+            finally:
+                if screen.started and screen is not self._failed_stop:
+                    screen.stop()
         finally:
             self._report_resize()
             self._screens_changed(always=True)

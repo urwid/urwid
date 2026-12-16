@@ -39,7 +39,7 @@ import weakref
 
 from urwid import _deprecation, event_loop, signals
 from urwid.display import RealTerminal
-from urwid.display.common import STARTED_SCREENS_CHANGED
+from urwid.display.common import STARTED_SCREENS_CHANGED, BaseScreen
 from urwid.display.escape import window_size_report
 from urwid.vterm import _conpty, _pty
 from urwid.vterm._transport import InputClosedError, SessionClosedError, TerminalTransport
@@ -53,8 +53,6 @@ if typing.TYPE_CHECKING:
         TermModes,
     )
     from urwid.canvas.term._state import TermType
-    from urwid.display.common import BaseScreen
-    from urwid.display.common._screen import _SignalKeys as _KeptKeys
 
     class _WatchLoop(typing.Protocol):
         """Loop the pty is watched on: an event loop or a :class:`urwid.MainLoop`."""
@@ -153,7 +151,7 @@ class _SignalKeys:
     and one that is detached has its take given back.
     """
 
-    __slots__ = ("_connected", "_followed", "_holders", "_kept", "_lock", "_saved")
+    __slots__ = ("_connected", "_followed", "_holders", "_lock", "_saved")
 
     def __init__(self) -> None:
         """Start with no widget holding keys and none saved."""
@@ -169,8 +167,6 @@ class _SignalKeys:
         ] = weakref.WeakKeyDictionary()
         # the keys of each tty before the first widget took them, kept until the last one gives them back
         self._saved: dict[Hashable, tuple[bytes, bytes, bytes, bytes, bytes] | None] = {}
-        # what each screen kept for the application before the first widget took keys through it
-        self._kept: weakref.WeakKeyDictionary[RealTerminal, _KeptKeys] = weakref.WeakKeyDictionary()
         # the screen each widget follows, connected to its STARTED_SCREENS_CHANGED while one widget follows it
         self._followed: weakref.WeakKeyDictionary[_TerminalSession, weakref.ref[BaseScreen]] = (
             weakref.WeakKeyDictionary()
@@ -216,8 +212,8 @@ class _SignalKeys:
         """Take the keys of the tty of *terminal* for *widget*, in addition to those it already holds.
 
         The keys are saved when no widget has taken them before, and turned off each time.
-        Through a screen they are turned off with ``keep=True``, so the screen turns them off again each time it
-        starts while the widget has them.
+        Through a screen the take is recorded on it, so the screen turns them all off again each time it starts
+        while the widget has them.
         Keys saved earlier are kept, so a widget collected while it had them does not make the next one save
         the taken keys as the original ones.
 
@@ -236,20 +232,15 @@ class _SignalKeys:
         tty = self._tty(real)
         if tty not in self._saved:
             self._saved[tty] = real.tty_signal_keys()
-        if terminal is not None and terminal not in self._kept:
-            self._kept[terminal] = terminal._kept_signal_keys  # pylint: disable=protected-access
         try:
-            real.tty_signal_keys(
-                *(["undefined"] * 5),  # type: ignore[arg-type]
-                keep=True if terminal is not None else None,
-            )
+            if terminal is not None:
+                terminal._take_signal_keys()  # pylint: disable=protected-access
+            else:
+                real.tty_signal_keys(*(["undefined"] * 5))  # type: ignore[arg-type]
         except BaseException:
             # a failed change left the keys as they were; with no holder, nothing would give back what was saved
             if not any(held == tty for held, _ in self._held()):
                 del self._saved[tty]
-            # nor what the screen kept, which a failed change leaves as it was
-            if terminal is not None and not any(ref is not None and ref() is terminal for _, ref in self._held()):
-                del self._kept[terminal]
             raise
         take = (tty, weakref.ref(terminal) if terminal is not None else None)
         self._holders[widget] = (*self._holders.get(widget, ()), take)
@@ -296,8 +287,8 @@ class _SignalKeys:
         for tty, screen_ref in reversed(takes):
             screen = None if screen_ref is None else screen_ref()
             if screen is not None and not any(ref is not None and ref() is screen for _, ref in self._held()):
-                # what the application kept itself; the keys on the tty go back below, or by the screen's stop
-                screen._restore_kept_signal_keys(self._kept.pop(screen))  # pylint: disable=protected-access
+                # its starts set what the application keeps again; the keys on the tty go back below, or by its stop
+                screen._give_back_signal_keys()  # pylint: disable=protected-access
             if any(held == tty for held, _ in self._held()):
                 continue
             saved = self._saved.pop(tty, None)
@@ -306,7 +297,23 @@ class _SignalKeys:
                 continue
             try:
                 current = real.tty_signal_keys()
-                if current and all(key in {b"\x00", 0} for key in current):
+                if not current:
+                    continue
+                if not isinstance(real, BaseScreen) or real.started:
+                    # each key still off gets back the value it had when the screen started, before what the
+                    # application keeps, or else the one saved at the take; one set otherwise since stays as it is
+                    # pylint: disable-next=protected-access  # the display package's record
+                    own = (real._old_signal_keys if isinstance(real, BaseScreen) else None) or saved
+                    back = typing.cast(
+                        "tuple[bytes | None, bytes | None, bytes | None, bytes | None, bytes | None]",
+                        tuple(old if key in {b"\x00", 0} else None for key, old in zip(current, own, strict=True)),
+                    )
+                    real.tty_signal_keys(*back)
+                    if isinstance(real, BaseScreen):
+                        # then what the application keeps, also what it kept while the keys were taken
+                        real._set_kept_signal_keys()  # pylint: disable=protected-access
+                elif all(key in {b"\x00", 0} for key in current):
+                    # a stopped screen put back the keys of its start, unless the tty still has them all off
                     real.tty_signal_keys(*saved)
             except Exception as exc:  # noqa: BLE001  # every tty gets its keys back first
                 errors.append(exc)

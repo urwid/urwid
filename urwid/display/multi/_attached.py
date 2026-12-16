@@ -37,6 +37,7 @@ if typing.TYPE_CHECKING:
     from collections.abc import Callable, Hashable, Iterable, Iterator
 
     from urwid.display.common import PaletteEntrySpecs
+    from urwid.display.common._screen import _SignalKeys
     from urwid.display.escape._sequences import ProgressState
 
     _Input = str | tuple[str, int, int, int]
@@ -56,6 +57,8 @@ class _AttachedScreens(BaseScreen):  # pylint: disable=abstract-method  # _Multi
     _pressed_on: dict[int, BaseScreen]
     _handler_error: BaseException | None
     _checking_depth: int = 0
+    _kept_signal_keys: _SignalKeys
+    _kept_through: dict[BaseScreen, tuple[bool, bool, bool, bool, bool]]
 
     @property
     def screens(self) -> tuple[BaseScreen, ...]:
@@ -69,6 +72,94 @@ class _AttachedScreens(BaseScreen):  # pylint: disable=abstract-method  # _Multi
         """
         # pylint: disable-next=protected-access  # BaseScreen's own method, called on each attached screen
         return tuple(terminal for screen in self._screens for terminal in screen._real_terminals(started=started))
+
+    def tty_signal_keys(
+        self,
+        intr: typing.Literal["undefined"] | int | bytes | None = None,
+        quit: typing.Literal["undefined"] | int | bytes | None = None,  # noqa: A002  # pylint: disable=redefined-builtin
+        start: typing.Literal["undefined"] | int | bytes | None = None,
+        stop: typing.Literal["undefined"] | int | bytes | None = None,
+        susp: typing.Literal["undefined"] | int | bytes | None = None,
+        *,
+        keep: bool | None = None,
+    ) -> dict[RealTerminal, tuple[bytes, bytes, bytes, bytes, bytes] | None]:
+        """Read and/or set the signal keys of every terminal attached at any depth.
+
+        Each attached terminal gets the call as :meth:`RealTerminal.tty_signal_keys` describes,
+        and an attached multi-screen passes it on to its own.
+        A call without *keep* leaves a stopped terminal as it is, since another program may own it.
+        With ``keep=True`` the keys are kept for the screens attached later too.
+        ``keep=False`` with keys sets them and stops keeping them.
+        ``keep=False`` with no keys, and a detach, stop keeping every key kept through this screen,
+        and a running terminal gets the values it had when it started.
+        An attached multi-screen then releases every key it keeps, also those kept on it directly.
+        Every terminal gets the call before a failure is raised.
+
+        :returns: the keys of each started terminal before the call, ``None`` for one on no tty.
+        :raises Exception: the failure of the one terminal that failed, such as ``termios.error``.
+        :raises ExceptionGroup: the failures, when more than one terminal failed.
+        """
+        keys: _SignalKeys = (intr, quit, start, stop, susp)
+        # first, so that a screen attached meanwhile gets the keep too
+        if keep is not None:
+            if not keep and keys == (None,) * 5:
+                self._kept_signal_keys = (None,) * 5
+            else:
+                self._kept_signal_keys = typing.cast(
+                    "_SignalKeys",
+                    tuple(
+                        now if key is None else key if keep else None
+                        for key, now in zip(keys, self._kept_signal_keys, strict=True)
+                    ),
+                )
+        found: dict[RealTerminal, tuple[bytes, bytes, bytes, bytes, bytes] | None] = {}
+        errors: list[Exception] = []
+        for screen in tuple(self._screens):
+            try:
+                found.update(self._pass_signal_keys(screen, keys, keep))
+            except Exception as exc:  # noqa: BLE001  # every terminal gets the call first
+                errors.append(exc)
+        if len(errors) == 1:
+            raise errors[0]
+        if errors:
+            raise ExceptionGroup("terminals failed to give or set their signal keys", errors)
+        return found
+
+    def _pass_signal_keys(
+        self,
+        screen: BaseScreen,
+        keys: _SignalKeys,
+        keep: bool | None,
+    ) -> dict[RealTerminal, tuple[bytes, bytes, bytes, bytes, bytes] | None]:
+        """Pass a :meth:`tty_signal_keys` call to the attached *screen*, recording which keys it keeps through here.
+
+        :returns: what the call read, for the started terminals.
+        :raises Exception: the failure of *screen*'s terminals.
+        """
+        if isinstance(screen, _AttachedScreens):
+            return screen.tty_signal_keys(*keys, keep=keep)
+        if not isinstance(screen, RealTerminal) or (keep is None and not screen.started):
+            # a stopped terminal is usually another program's until it starts again: only a keep reaches it
+            return {}
+        named = tuple(key is not None for key in keys)
+        kept = self._kept_through.get(screen, (False,) * 5)
+        if keep is False and not any(named):
+            try:
+                current = screen.tty_signal_keys() if screen.started else None
+            finally:
+                # released also when the tty cannot be read
+                self._kept_through.pop(screen, None)
+                if any(kept):
+                    screen._release_kept_signal_keys(kept)  # pylint: disable=protected-access  # the display package's
+        else:
+            current = screen.tty_signal_keys(*keys, keep=keep)
+            if keep is not None:
+                through = tuple(keep if name else was for name, was in zip(named, kept, strict=True))
+                if any(through):
+                    self._kept_through[screen] = typing.cast("tuple[bool, bool, bool, bool, bool]", through)
+                else:
+                    self._kept_through.pop(screen, None)
+        return {screen: current} if screen.started else {}
 
     def _descendants(self) -> Iterator[BaseScreen]:
         """Yield the attached screens, and those of each attached multi-screen, at every depth."""
