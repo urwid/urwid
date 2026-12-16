@@ -28,6 +28,7 @@ import threading
 import typing
 from contextlib import contextmanager
 
+from urwid import _deprecation
 from urwid.command_map import Command, command_map
 from urwid.util import is_mouse_event
 from urwid.widget import MouseButton
@@ -39,6 +40,9 @@ from ._threads import _MainLoopThreads
 if typing.TYPE_CHECKING:
     from collections.abc import Callable, Generator, Iterable
     from typing import Literal
+
+    # Imported by name for type checkers, see urwid._deprecation.
+    from typing_extensions import deprecated
 
     from ..abstract_loop import EventLoop
 
@@ -74,6 +78,9 @@ if typing.TYPE_CHECKING:
         def set_input_timeouts(self, max_wait: float | None = ...) -> None:
             """Set the maximum time to wait for input before returning, in seconds."""
 
+else:
+    from urwid._deprecation import deprecated
+
 
 class _MainLoopInput(_MainLoopThreads):
     """Input processing, mouse drags and resize reports of :class:`MainLoop`."""
@@ -108,7 +115,7 @@ class _MainLoopInput(_MainLoopThreads):
         - the next press of that button, when the terminal did not report the release,
           before that press is dispatched;
         - ``None``, when the loop stops, by :meth:`stop` or at the end of :meth:`run`,
-          and on entry to :meth:`paused`.
+          on entry to :meth:`paused`, and at :meth:`end_mouse_drag`.
 
         A press or a release of another button, such as a wheel step or a click of a second button, does not end it.
         A wheel step starts no drag, since a terminal reports no release for it.
@@ -129,13 +136,20 @@ class _MainLoopInput(_MainLoopThreads):
         self._mouse_release_subscriptions.append((_hold_callback(callback), args, button))
         return True
 
-    def _end_mouse_drag(self) -> None:
-        """End the unfinished drag as the loop stops or hands the terminal over.
+    def end_mouse_drag(self) -> None:
+        """End the unfinished mouse drag.
 
+        The loop does so itself when it stops or hands the terminal over,
+        and when a screen that gathers the input of other screens, such as :class:`display.multi.Screen`,
+        loses the screen the drag started on.
+        Call it when the input of the screen the drag started on goes away without the loop stopping,
+        such as when that one screen is handed to another program.
         Each :meth:`subscribe_mouse_release` callback is called with ``None``, also when one before it raises.
         The first exception a callback raised is raised once all are called, and each later one is logged.
-        A handler that stops or pauses the loop while a press is dispatched leaves nothing to end later:
+        A handler that ends the drag while a press is dispatched leaves nothing to end later:
         a later handler of that press can no longer subscribe.
+
+        :raises BaseException: the first exception a callback raised.
         """
         self._dispatched_press = None
         # pylint: disable-next=no-member  # MainLoop.__init__ assigns it
@@ -154,6 +168,25 @@ class _MainLoopInput(_MainLoopThreads):
                     self.logger.exception("A mouse release callback raised after an earlier one")
         if first_error is not None:
             raise first_error
+
+    @deprecated(
+        "MainLoop._end_mouse_drag() is replaced by MainLoop.end_mouse_drag(). "
+        "Deprecated since urwid 5.4.0, will be removed in version 6.0.",
+        category=None,
+    )
+    def _end_mouse_drag(self) -> None:
+        """End the unfinished mouse drag.
+
+        .. deprecated:: 5.4.0
+            Use :meth:`end_mouse_drag` instead.
+            This method will be removed in version 6.0.
+        """
+        _deprecation.warn(
+            "MainLoop._end_mouse_drag() is replaced by MainLoop.end_mouse_drag().",
+            since="5.4.0",
+            removed_in="6.0",
+        )
+        self.end_mouse_drag()
 
     def _call_mouse_release_subscriptions(
         self,
@@ -218,7 +251,7 @@ class _MainLoopInput(_MainLoopThreads):
                 self._mouse_release_subscriptions[:0] = pending
             raise
         finally:
-            # a stop or a pause inside the block ended the drags of the dispatch around it too
+            # an end of the drags inside the block, by end_mouse_drag(), ended those of the dispatch around it too
             # pylint: disable-next=no-member  # MainLoop.__init__ assigns it
             self._dispatched_press = dispatched_press if self._drag_ends == drag_ends else None
         if release:

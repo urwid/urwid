@@ -183,7 +183,7 @@ class MainLoop(_MainLoopRun):
         # the thread in which process_input() is dispatching a "mouse press" of a button other than the wheel,
         # and its button: the one event subscribe_mouse_release() accepts
         self._dispatched_press: tuple[threading.Thread, int] | None = None
-        # how many times _end_mouse_drag() ran: a dispatch that saw it run does not reopen subscribing
+        # how many times end_mouse_drag() ran: a dispatch that saw it run does not reopen subscribing
         self._drag_ends = 0
         # subscribe_stop() callbacks, called at the next stop, by the handle each returned
         self._stop_subscriptions: dict[object, _StopSubscription] = {}

@@ -30,7 +30,7 @@ import typing
 from contextlib import contextmanager, suppress
 
 from urwid import _selectors, signals
-from urwid.display.common import INPUT_DESCRIPTORS_CHANGED
+from urwid.display.common import INPUT_DESCRIPTORS_CHANGED, MOUSE_DRAG_INTERRUPTED
 from urwid.util import StoppingContext
 
 from ..abstract_loop import ExitMainLoop
@@ -156,6 +156,9 @@ class _MainLoopRun(_MainLoopInput):
 
         with suppress(NameError):
             signals.connect_signal(self.screen, INPUT_DESCRIPTORS_CHANGED, self._reset_input_descriptors)
+        # sent only by a screen that gathers the input of other screens, such as display.multi.Screen
+        if MOUSE_DRAG_INTERRUPTED in getattr(type(self.screen), "signals", ()):
+            signals.connect_signal(self.screen, MOUSE_DRAG_INTERRUPTED, self.end_mouse_drag)
 
         # watch our input descriptors
         self._reset_input_descriptors()
@@ -180,7 +183,7 @@ class _MainLoopRun(_MainLoopInput):
         The :meth:`subscribe_stop` callbacks are called last.
         """
         try:
-            self._end_mouse_drag()
+            self.end_mouse_drag()
         finally:
             try:
                 self._stop_hooks()
@@ -246,6 +249,8 @@ class _MainLoopRun(_MainLoopInput):
             self.event_loop.remove_enter_idle(self.idle_handle)
             self.idle_handle = None
             signals.disconnect_signal(self.screen, INPUT_DESCRIPTORS_CHANGED, self._reset_input_descriptors)
+            if MOUSE_DRAG_INTERRUPTED in getattr(type(self.screen), "signals", ()):
+                signals.disconnect_signal(self.screen, MOUSE_DRAG_INTERRUPTED, self.end_mouse_drag)
             typing.cast("_ExternalLoopScreen", self.screen).unhook_event_loop(self.event_loop)
 
             self.screen.stop()
@@ -337,7 +342,7 @@ class _MainLoopRun(_MainLoopInput):
 
         :returns: the function that takes the terminal back.
         """
-        self._end_mouse_drag()
+        self.end_mouse_drag()
         was_started = self.screen.started
         size_before = self.screen_size
         if not was_started:
@@ -390,7 +395,7 @@ class _MainLoopRun(_MainLoopInput):
                 return
             finally:
                 try:
-                    self._end_mouse_drag()
+                    self.end_mouse_drag()
                 finally:
                     try:
                         self._close_thread_calls()

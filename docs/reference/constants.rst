@@ -275,6 +275,14 @@ Signal Names
    also inside an attached multi-screen.
    A focused :class:`Terminal` widget under it follows the terminals that start and are detached.
 
+.. data:: display.multi.MOUSE_DRAG_INTERRUPTED
+   :annotation: = 'mouse drag interrupted'
+
+   sent by :class:`display.multi.Screen`, with no arguments,
+   when an attached screen an unfinished mouse drag may have started on stops or is detached,
+   also inside an attached multi-screen.
+   :class:`MainLoop` handles this signal with :meth:`MainLoop.end_mouse_drag`, which ends every unfinished drag.
+
 
 Command Names
 -------------

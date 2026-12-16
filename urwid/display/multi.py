@@ -30,6 +30,7 @@ from urwid import signals, str_util, util
 from urwid.canvas import CanvasCombine, CanvasJoin, CompositeCanvas, SolidCanvas
 from urwid.display.common import (
     INPUT_DESCRIPTORS_CHANGED,
+    MOUSE_DRAG_INTERRUPTED,
     STARTED_SCREENS_CHANGED,
     BaseScreen,
     PixelMouseEvent,
@@ -53,8 +54,10 @@ if typing.TYPE_CHECKING:
     # (name, foreground, background, ...), (name, like_other_name) or (name, PaletteEntrySpecs)
     _PaletteEntry = tuple[typing.Any, ...]
 
-__all__ = ("STARTED_SCREENS_CHANGED", "Screen")
+__all__ = ("MOUSE_DRAG_INTERRUPTED", "STARTED_SCREENS_CHANGED", "Screen")
 
+# the mouse buttons of the wheel, whose press starts no drag in the main loop
+_WHEEL_BUTTONS: typing.Final = range(4, 8)
 # drawn outside the view on a larger screen, as tmux does
 _MIDDLE_DOT: typing.Final = "·"
 
@@ -161,6 +164,9 @@ class Screen(BaseScreen):
     - override :meth:`screen_failed` for a policy on a failing screen;
     - read :attr:`screens`.
 
+    It sends ``MOUSE_DRAG_INTERRUPTED``, with no arguments, when a screen an unfinished mouse drag may have started on
+    stops or is detached, also inside an attached multi-screen.
+    :class:`~urwid.MainLoop` then ends every unfinished drag.
     It sends ``STARTED_SCREENS_CHANGED``, with no arguments, after each attach and detach,
     and when the set of its started attached screens changes, also inside an attached multi-screen.
 
@@ -177,7 +183,7 @@ class Screen(BaseScreen):
     (['hello ..', '........'], ['hello '])
     """
 
-    signals: typing.ClassVar[list[str]] = [*BaseScreen.signals, STARTED_SCREENS_CHANGED]
+    signals: typing.ClassVar[list[str]] = [*BaseScreen.signals, STARTED_SCREENS_CHANGED, MOUSE_DRAG_INTERRUPTED]
 
     def __init__(self, *, size: tuple[int, int] = (80, 24), fill: str | None = None) -> None:
         """Create a screen with no screen attached.
@@ -221,6 +227,10 @@ class Screen(BaseScreen):
         self._resize_notifiers: tuple[Callable[[], None], ...] = ()
         # the attached screens that were started when STARTED_SCREENS_CHANGED was last sent
         self._started_screens: tuple[BaseScreen, ...] = ()
+        # the screen at any depth below each mouse button not released yet was pressed on, which may have started a drag
+        self._pressed_on: dict[int, BaseScreen] = {}
+        # while a batch is handed to the main loop: the screen at any depth below that the batch came from
+        self._input_source: BaseScreen | None = None
         # the event loop each hooked screen was given, which routes the failures of its callbacks
         self._screen_loops: dict[BaseScreen, _ScreenEventLoop] = {}
         # an exception the main loop's code raised through this screen, which is not an attached screen's failure;
@@ -355,22 +365,43 @@ class Screen(BaseScreen):
             if isinstance(screen, Screen):
                 yield from screen._descendants()  # pylint: disable=protected-access  # the same class
 
+    def _started_descendants(self) -> Iterator[BaseScreen]:
+        """Yield the started attached screens, and those of each started attached multi-screen, at every depth."""
+        for screen in self._screens:
+            if screen.started:
+                yield screen
+                if isinstance(screen, Screen):
+                    yield from screen._started_descendants()  # pylint: disable=protected-access  # the same class
+
     def _screens_changed(self, *, always: bool = False) -> None:
         """Send STARTED_SCREENS_CHANGED when the attached screens that are started changed since it was last sent.
 
         With *always*, it is sent anyway, as after an attach or a detach.
+        ``MOUSE_DRAG_INTERRUPTED`` is sent last when a screen a mouse press came from is no longer started below,
+        also when a handler of the first signal raises.
         """
         started = tuple(screen for screen in self._screens if screen.started)
-        if not always and started == self._started_screens:
-            return
-        self._started_screens = started
-        self._emit(STARTED_SCREENS_CHANGED)
+        try:
+            if always or started != self._started_screens:
+                self._started_screens = started
+                self._emit(STARTED_SCREENS_CHANGED)
+        finally:
+            self._check_drags()
+
+    def _check_drags(self) -> None:
+        """Send ``MOUSE_DRAG_INTERRUPTED`` when a screen a mouse press came from is no longer started below.
+
+        The main loop then ends every drag, so the presses are forgotten.
+        """
+        if self._pressed_on and not set(self._pressed_on.values()) <= set(self._started_descendants()):
+            self._pressed_on.clear()
+            self._emit(MOUSE_DRAG_INTERRUPTED)
 
     def _emit(self, name: str) -> None:
         """Send the signal *name*.
 
         An exception its handlers raise is recorded as the main loop's, not a screen's.
-        Its handlers may run inside a callback of an attached screen.
+        Its handlers, such as the main loop's end of a drag, may run inside a callback of an attached screen.
         """
         try:
             signals.emit_signal(self, name)
@@ -897,7 +928,7 @@ class Screen(BaseScreen):
           No input is routed until the main loop ends.
         - The keys, mouse events and raw key codes of a screen attached with ``read_only`` are dropped.
           Its resize is passed as above.
-          So is the input of a screen no longer attached,
+          So is the input of a screen no longer attached at any depth,
           such as one that :meth:`screen_failed` detached while the size was read.
         """
         callback = self._callback
@@ -930,13 +961,29 @@ class Screen(BaseScreen):
             at = 0 if resize_at is None else resize_at
             # a mouse event after the resize was aimed at a frame of the old size, as on the raw display
             passed = [*passed[:at], "window resize", *(key for key in passed[at:] if not util.is_mouse_event(key))]
-        if screen not in self._screens:
-            # it is no longer attached, for example after screen_failed() detached it during the size query:
-            # only the view's new size is passed
+        # the screen the batch came from at any depth, which an attached multi-screen names while it passes the batch
+        # pylint: disable-next=protected-access  # the same class
+        source = (screen._input_source if isinstance(screen, Screen) else None) or screen
+        if source not in set(self._descendants()):
+            # it is no longer attached at any depth, for example after screen_failed() detached it during the size
+            # query: only the view's new size is passed
             passed = [key for key in passed if key == "window resize"]
             raw = raw[:0]
+        # the drags the main loop follows: a press of a button other than the wheel starts one,
+        # its release or a release that names no button (0) ends it
+        for key in passed:
+            if util.is_mouse_event(key):
+                event, button = typing.cast("tuple[str, int, int, int]", key)[:2]
+                if event.endswith("mouse press") and button not in _WHEEL_BUTTONS:
+                    self._pressed_on[button] = source
+                elif event.endswith("mouse release"):
+                    if button:
+                        self._pressed_on.pop(button, None)
+                    else:
+                        self._pressed_on.clear()
         if not passed and not raw:
             return
+        self._input_source = source
         try:
             callback(passed, raw)
         except ExitMainLoop:
@@ -950,6 +997,8 @@ class Screen(BaseScreen):
                 raise ExitMainLoop
 
             self._exit_alarm = self._event_loop.alarm(0, exit_main_loop)
+        finally:
+            self._input_source = None
 
     def _take_size_change(self) -> bool:
         """Return whether a ``"window resize"`` is due now.
@@ -1015,11 +1064,16 @@ def _inner_screens_changed(multi: Screen) -> None:
     """Send STARTED_SCREENS_CHANGED from *multi* when an attached multi-screen sent it.
 
     Report a change of the view size of *multi* too, since the attached multi-screen may now set it or no longer set it.
+    End the drags when a screen a press came from is no longer started below *multi*.
     A module-level function with a weak argument, so that the attached multi-screen keeps nothing of *multi* alive.
     """
     # pylint: disable=protected-access  # the screen's own handler, kept off the screen for the weak argument
-    multi._emit(STARTED_SCREENS_CHANGED)
-    multi._report_resize()
+    try:
+        multi._emit(STARTED_SCREENS_CHANGED)
+        multi._report_resize()
+    finally:
+        # a screen a press came from may have stopped inside the attached multi-screen
+        multi._check_drags()
 
 
 def _is_unsized(screen: BaseScreen) -> bool:
