@@ -1,0 +1,4 @@
+size 72 18 wait 0.5 esc e wait 0.5 h down down down down down down end
+esc h k
+tab enter esc f
+o

@@ -672,10 +672,6 @@ The text of an HTML screenshot is searchable and selectable in a web browser,
 and the screenshot shrinks and grows when the user changes the browser's text size.
 :func:`display.canvas_to_html` writes one rendered canvas the same way, without simulated input.
 
-The screenshots in this documentation are not made with this module.
-They are taken from xterm, driven by xdotool.
-
-
 An SVG Image of a Canvas
 ------------------------
 
@@ -691,6 +687,11 @@ An SVG Image of a Canvas
 
 The fonts are named, not included: the program that draws the SVG needs fonts with every character it shows,
 or draws an empty box for the characters none of them has.
+
+The screenshots in this documentation are made this way.
+``docs/tools/screenshots.py`` runs each example program in a :class:`Terminal` widget,
+sends it the keys of its ``.keys`` script, writes the screen with :func:`display.canvas_to_svg`,
+and draws it with resvg, which loads only the fonts the tool names and reports any character none of them has.
 
 
 LCD Display Module ``display.lcd``
