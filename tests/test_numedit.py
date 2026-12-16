@@ -206,6 +206,25 @@ class FloatEditDefaultValidationTest(unittest.TestCase):
             with self.subTest(default=default), self.assertRaises(ValueError):
                 FloatEdit(default=default)
 
+    def test_bool_defaults_are_rejected(self):
+        for default in (True, False):
+            with self.subTest(default=default), self.assertRaises(ValueError):
+                FloatEdit(default=default)
+
+    def test_negative_defaults_require_opt_in(self):
+        for default, separator, expected in (
+            ("-1.5", ".", Decimal("-1.5")),
+            ("-1,5", ",", Decimal("-1.5")),
+            ("-0", ".", Decimal("-0")),
+            (-2, ".", Decimal(-2)),
+            (Decimal("-1.5"), ",", Decimal("-1.5")),
+        ):
+            with self.subTest(default=default, separator=separator):
+                with self.assertRaises(ValueError):
+                    FloatEdit(default=default, decimal_separator=separator)
+                edit = FloatEdit(default=default, decimal_separator=separator, allow_negative=True)
+                self.assertEqual(expected, edit.value())
+
     def test_long_value_preserves_significance(self):
         edit = FloatEdit(default="1.0000", preserve_significance=True)
         edit.set_edit_text("123456789012345678901234567890")

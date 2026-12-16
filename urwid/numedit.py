@@ -346,9 +346,10 @@ class FloatEdit(NumEdit):
         :param decimalSeparator: deprecated positional form of *decimal_separator*
         :param preserve_significance: return value has the same signif. as default
         :param decimal_separator: use '.' as separator by default, optionally a ','
-        :param allow_negative: accept a leading minus sign in string defaults and input
+        :param allow_negative: accept a negative default and a leading minus sign in input
         :raises ValueError: *default* is not an ``int``, ``str`` or :class:`decimal.Decimal`.
-            *default* is a string with the other decimal separator, is not a number, or is not a finite value.
+            *default* is a string with the other decimal separator, is not a number, is not a finite value,
+            or is negative without *allow_negative*.
             *decimal_separator* is neither ``'.'`` nor ``','``.
 
         .. deprecated:: 2.2.3
@@ -423,7 +424,7 @@ class FloatEdit(NumEdit):
 
         val = ""
         if default is not None and default != "":  # noqa: PLC1901,RUF100
-            if not isinstance(default, (int, str, decimal.Decimal)):
+            if isinstance(default, bool) or not isinstance(default, (int, str, decimal.Decimal)):
                 raise ValueError("default: Only 'str', 'int' or Decimal input allowed")
 
             if isinstance(default, str) and default:
@@ -442,6 +443,8 @@ class FloatEdit(NumEdit):
                 self.significance = default
 
             val = format(default, "f") if isinstance(default, decimal.Decimal) else str(default)
+            if val.startswith("-") and not allow_negative:
+                raise ValueError(f"invalid value: {val}")
             val = val.replace(".", self._decimal_separator)
 
         super().__init__(self.ALLOWED[0:10] + self._decimal_separator, caption, val, allow_negative=allow_negative)
