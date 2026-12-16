@@ -141,6 +141,13 @@ class EventLoop(abc.ABC):
         This method has no default implementation.
         """
 
+    def close(self) -> None:  # noqa: B027  # an optional hook: the default is to release nothing
+        """Release what the event loop created for its own use, once it is not going to run again.
+
+        The default does nothing, which suits a loop that created nothing or wraps one it was given.
+        A loop that was given stays with its owner, whatever the event loop.
+        """
+
     def _check_run(self) -> None:  # noqa: B027  # an optional hook: the default is to raise nothing
         """Raise the error :meth:`run` raises when it is called while the loop is already running.
 

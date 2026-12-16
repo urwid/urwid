@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import gc
 import os
 import queue
 import selectors
@@ -114,8 +115,15 @@ def wait_for(condition: Callable[[], bool], what: str) -> None:
         time.sleep(0.005)
 
 
-def open_descriptors() -> int:
-    """Return how many descriptors the process has open."""
+def open_descriptors(*, collect: bool = False) -> int:
+    """Return how many descriptors the process has open.
+
+    :param collect: collect the garbage first, so that garbage other tests left, such as a socket in a reference cycle,
+        is not closed by a collection during the test. Not for a count after the code under test: a collection there
+        would close a descriptor it leaked.
+    """
+    if collect:
+        gc.collect()
     return len(os.listdir("/proc/self/fd"))
 
 
@@ -330,7 +338,7 @@ class ThreadedTransportTest(unittest.TestCase):
     @unittest.skipUnless(IS_LINUX, "counts descriptors in /proc/self/fd")
     def test_close_while_connect_runs(self) -> None:
         """Refuse to start when close() ran during connect(): disconnect, close the bridge, start no thread."""
-        before = open_descriptors()
+        before = open_descriptors(collect=True)
         threads = threading.active_count()
         transport = Channel()
         transport.connect_error = None
@@ -350,7 +358,7 @@ class ThreadedTransportTest(unittest.TestCase):
     @unittest.skipUnless(IS_LINUX, "counts descriptors in /proc/self/fd")
     def test_close_finishes_when_disconnect_raises(self) -> None:
         """Join the threads and close the bridge when disconnect() raises, and raise its error."""
-        before = open_descriptors()
+        before = open_descriptors(collect=True)
         transport = Channel(close_timeout=WAIT)
         transport.start(80, 24)
 
@@ -390,7 +398,7 @@ class ThreadedTransportTest(unittest.TestCase):
     @unittest.skipUnless(IS_LINUX, "counts descriptors in /proc/self/fd")
     def test_close_ends_both_threads_and_leaks_no_descriptor(self) -> None:
         """End the threads within the deadline and close the bridge, while receive() and send() block."""
-        before = open_descriptors()
+        before = open_descriptors(collect=True)
         transport = Channel(close_timeout=WAIT)
         transport.start(80, 24)
         transport.send_gate.clear()
@@ -467,7 +475,7 @@ class ThreadedTransportTest(unittest.TestCase):
     @unittest.skipUnless(IS_LINUX, "counts descriptors in /proc/self/fd")
     def test_failed_connect_leaves_nothing(self) -> None:
         """Close the bridge and start no thread when connect() raises, and raise its error."""
-        before = open_descriptors()
+        before = open_descriptors(collect=True)
         threads = threading.active_count()
         transport = Channel()
         transport.connect_error = ConnectionRefusedError("refused")

@@ -265,6 +265,8 @@ A loop of its own is closed when the ``AsyncioEventLoop`` is finalized.
 On the thread that ran it last, its pending tasks are cancelled first, as :meth:`asyncio.Runner.close` does.
 :meth:`~AsyncioEventLoop.run` returning leaves the tasks of any loop alone,
 and a loop that was passed in, or found running, is left to its owner.
+An application that is done with the event loop calls :meth:`~AsyncioEventLoop.close`
+to get the same cleanup at once, on the thread it calls it on.
 
 .. note::
 
@@ -392,6 +394,7 @@ This event loop integrates with Tornado.
 Outside a running asyncio loop and without an IOLoop passed in, it creates an asyncio loop of its own.
 That loop is closed when the ``TornadoEventLoop`` is finalized on the thread that created it.
 Its pending tasks are cancelled first, as :meth:`asyncio.Runner.close` does.
+:meth:`~TornadoEventLoop.close`, called on that thread, does the same at once.
 
 .. note::
 

@@ -757,8 +757,8 @@ class MainLoopTestMixin:
 class CallbackTaskTestMixin:
     """Tests of an event loop that runs ``async def`` callbacks as asyncio tasks."""
 
-    def _owned_event_loop(self) -> urwid.EventLoop:
-        """Return an event loop that created its asyncio loop, closed at the end of the test."""
+    def _owned_event_loop(self) -> tuple[urwid.EventLoop, asyncio.AbstractEventLoop]:
+        """Return an event loop that created its asyncio loop, and that loop, closed at the end of the test."""
         raise NotImplementedError
 
     def test_a_callback_task_failing_as_the_run_stops_is_raised_by_that_run(self) -> None:
@@ -777,7 +777,7 @@ class CallbackTaskTestMixin:
         async def interrupt() -> typing.NoReturn:
             raise KeyboardInterrupt
 
-        for name, evl in (("a loop it created", self._owned_event_loop()), ("a given loop", self.evl)):
+        for name, evl in (("a loop it created", self._owned_event_loop()[0]), ("a given loop", self.evl)):
             with self.subTest(name, raised="KeyboardInterrupt"):
                 evl.alarm(0, interrupt)
                 with self.assertRaises(KeyboardInterrupt) as raised:
@@ -786,7 +786,7 @@ class CallbackTaskTestMixin:
                 evl.alarm(0, stop)
                 evl.run()
 
-        for name, evl in (("a loop it created", self._owned_event_loop()), ("a given loop", self.evl)):
+        for name, evl in (("a loop it created", self._owned_event_loop()[0]), ("a given loop", self.evl)):
             with self.subTest(name, raised="ValueError"):
                 evl.alarm(0, stop_and_fail)
                 with self.assertRaisesRegex(ValueError, "failed as the run stopped"):
@@ -796,3 +796,100 @@ class CallbackTaskTestMixin:
                 evl.alarm(0.02, stop)
                 evl.run()
                 self.assertEqual(["alarm"], ran)
+
+    def test_a_callback_failing_after_the_run_goes_to_the_loop_owner(self) -> None:
+        """A callback that fails on a given loop after the run ended neither stops that loop nor fails the next run.
+
+        Its failure goes to the loop's exception handler, as any other task's does.
+        """
+        loop = self._asyncio_loop()
+        handler = mock.Mock()
+        loop.set_exception_handler(handler)
+        self.addCleanup(loop.set_exception_handler, None)
+
+        released = asyncio.Event()
+
+        async def fail_later() -> None:
+            await released.wait()
+            raise ValueError("task after the run")
+
+        def fail() -> None:
+            raise ValueError("callback after the run")
+
+        def stop() -> typing.NoReturn:
+            # Due only in an iteration after this one, which is no longer part of the run.
+            self.evl.alarm(0, fail)
+            raise urwid.ExitMainLoop
+
+        def stop_now() -> typing.NoReturn:
+            raise urwid.ExitMainLoop
+
+        self.evl.alarm(0, fail_later)
+        self.evl.alarm(0.01, stop)
+        self.evl.run()
+
+        # The application's own use of the loop, which urwid's callbacks are still on.
+        released.set()
+        loop.run_until_complete(asyncio.sleep(0.05))
+
+        self.assertEqual(
+            ["callback after the run", "task after the run"],
+            sorted(str(call.args[1]["exception"]) for call in handler.call_args_list),
+        )
+        self.evl.alarm(0, stop_now)
+        self.evl.run()
+
+    def test_close_cleans_up_only_a_loop_it_created(self) -> None:
+        """close() cancels the tasks of a loop the event loop created and closes it, once, and never while it runs.
+
+        A failure in a cancelled task, one an ``async def`` callback started included, goes to the exception handler
+        once. A loop that was given is left as it is.
+        """
+
+        async def forever() -> None:
+            await asyncio.sleep(3600)
+
+        async def fail_when_cancelled() -> None:
+            try:
+                await asyncio.sleep(3600)
+            except asyncio.CancelledError:
+                raise ValueError("cleanup") from None
+
+        evl, loop = self._owned_event_loop()
+        handler = mock.Mock()
+        loop.set_exception_handler(handler)
+        task = loop.create_task(forever())
+        refused: list[RuntimeError] = []
+
+        def close_while_running() -> typing.NoReturn:
+            try:
+                evl.close()
+            except RuntimeError as exc:
+                refused.append(exc)
+            raise urwid.ExitMainLoop
+
+        evl.alarm(0, fail_when_cancelled)
+        evl.alarm(0.01, close_while_running)
+        evl.run()
+        # As nest_asyncio does: the loop's own check no longer refuses a nested run.
+        with mock.patch.object(loop, "_check_running"):
+            evl.alarm(0, close_while_running)
+            evl.run()
+        self.assertEqual(2, len(refused))
+        self.assertFalse(loop.is_closed())
+
+        evl.close()
+        self.assertTrue(task.cancelled())
+        self.assertTrue(loop.is_closed())
+        handler.assert_called_once()
+        self.assertIsInstance(handler.call_args.args[1]["exception"], ValueError)
+        evl.close()
+        evl.__del__()  # pylint: disable=unnecessary-dunder-call
+
+        given = self._asyncio_loop()
+        given_task = given.create_task(forever())
+        self.evl.close()
+        self.assertFalse(given.is_closed())
+        self.assertFalse(given_task.done())
+        given_task.cancel()
+        given.run_until_complete(asyncio.gather(given_task, return_exceptions=True))
