@@ -796,3 +796,45 @@ class CallbackTaskTestMixin:
                 evl.alarm(0.02, stop)
                 evl.run()
                 self.assertEqual(["alarm"], ran)
+
+    def test_a_callback_failing_after_the_run_goes_to_the_loop_owner(self) -> None:
+        """A callback that fails on a given loop after the run ended neither stops that loop nor fails the next run.
+
+        Its failure goes to the loop's exception handler, as any other task's does.
+        """
+        loop = self._asyncio_loop()
+        handler = mock.Mock()
+        loop.set_exception_handler(handler)
+        self.addCleanup(loop.set_exception_handler, None)
+
+        released = asyncio.Event()
+
+        async def fail_later() -> None:
+            await released.wait()
+            raise ValueError("task after the run")
+
+        def fail() -> None:
+            raise ValueError("callback after the run")
+
+        def stop() -> typing.NoReturn:
+            # Due only in an iteration after this one, which is no longer part of the run.
+            self.evl.alarm(0, fail)
+            raise urwid.ExitMainLoop
+
+        def stop_now() -> typing.NoReturn:
+            raise urwid.ExitMainLoop
+
+        self.evl.alarm(0, fail_later)
+        self.evl.alarm(0.01, stop)
+        self.evl.run()
+
+        # The application's own use of the loop, which urwid's callbacks are still on.
+        released.set()
+        loop.run_until_complete(asyncio.sleep(0.05))
+
+        self.assertEqual(
+            ["callback after the run", "task after the run"],
+            sorted(str(call.args[1]["exception"]) for call in handler.call_args_list),
+        )
+        self.evl.alarm(0, stop_now)
+        self.evl.run()

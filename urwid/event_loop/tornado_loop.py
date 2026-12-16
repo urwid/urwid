@@ -99,6 +99,8 @@ class TornadoEventLoop(EventLoop):
         self._watch_handles: dict[int, int] = {}  # {<watch_handle> : <file_descriptor>}
         self._max_watch_handle: int = 0
         self._exc: BaseException | None = None
+        # Runs in progress, nested ones included: outside a run, a callback's failure is the loop owner's.
+        self._runs = 0
 
         self._idle_asyncio_handle: object | None = None
         self._idle_handle: int = 0
@@ -296,9 +298,23 @@ class TornadoEventLoop(EventLoop):
     def _stop_after_error(self, exc: BaseException | None) -> None:
         """Stop the IOLoop after a callback failed, the same way a synchronous callback's would.
 
+        A callback that fails after the run ended neither stops the loop nor fails the next run:
+        its failure goes to the exception handler of the asyncio loop, as any other callback's does.
+
         :param exc: exception the callback raised; recorded unless it is an :exc:`ExitMainLoop`,
             or ``None`` for a clean :exc:`ExitMainLoop`
         """
+        if not self._runs:
+            if exc is not None and not isinstance(exc, ExitMainLoop):
+                # Every IOLoop of the supported Tornado releases runs on an asyncio loop.
+                asyncio_loop = typing.cast("BaseAsyncIOLoop", self._loop).asyncio_loop
+                asyncio_loop.call_exception_handler(
+                    {
+                        "message": "an exception in an urwid callback after the run of its event loop ended",
+                        "exception": exc,
+                    }
+                )
+            return
         if exc is not None and not isinstance(exc, ExitMainLoop):
             self._exc = exc
 
@@ -343,12 +359,20 @@ class TornadoEventLoop(EventLoop):
         :raises BaseException: the exception that stopped the loop, once the loop has been left.
         """
         run_and_raise(
-            self._loop.start,
+            self._start,
             # Every IOLoop of the supported Tornado releases runs on an asyncio loop.
             typing.cast("BaseAsyncIOLoop", self._loop).asyncio_loop,
             started=self._background_tasks,
             take_recorded=self._take_exc,
         )
+
+    def _start(self) -> None:
+        """Run the IOLoop until it is stopped, counted as a run of this instance."""
+        self._runs += 1
+        try:
+            self._loop.start()
+        finally:
+            self._runs -= 1
 
     def _take_exc(self) -> BaseException | None:
         """Return the recorded failure and forget it."""

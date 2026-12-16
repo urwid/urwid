@@ -84,6 +84,8 @@ class AsyncioEventLoop(EventLoop):
                 self._runner = runner
 
         self._exc: BaseException | None = None
+        # Runs in progress, nested ones included: outside a run, a callback's failure is the loop owner's.
+        self._runs = 0
 
         self._idle_asyncio_handle: asyncio.TimerHandle | None = None
         self._idle_handle: int = 0
@@ -149,9 +151,21 @@ class AsyncioEventLoop(EventLoop):
         including a plain :exc:`ExitMainLoop`.
 
         A task no longer in :attr:`_background_tasks` was handled when the run ended, while this callback was queued.
+        A task that fails after the run ended neither stops the loop nor fails the next run:
+        its failure goes to the loop's exception handler, as any other task's does.
         """
-        if exc := take_failure(self._background_tasks, task):
+        if (exc := take_failure(self._background_tasks, task)) is None:
+            return
+        if self._runs:
             self._exception_handler(self._loop, {"exception": exc})
+        elif not isinstance(exc, ExitMainLoop):
+            self._loop.call_exception_handler(
+                {
+                    "message": "an exception in an urwid callback after the run of its event loop ended",
+                    "exception": exc,
+                    "task": task,
+                }
+            )
 
     def _entering_idle(self) -> None:
         """Call all the registered idle callbacks."""
@@ -285,10 +299,12 @@ class AsyncioEventLoop(EventLoop):
         self._thread = weakref.ref(threading.current_thread())
 
         def run_forever() -> None:
+            self._runs += 1
             try:
                 self._loop.run_forever()
             finally:
                 self._loop.set_exception_handler(previous_handler)
+                self._runs -= 1
 
         run_and_raise(
             run_forever,
