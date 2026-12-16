@@ -745,42 +745,6 @@ class Feedback(typing.Protocol):
         """Show the progress of a task."""
 
 
-class Everywhere:
-    """The terminal features on every screen attached to a multi-screen that has them."""
-
-    __slots__ = ("__weakref__", "_screen")
-
-    def __init__(self, screen: urwid.display.BaseScreen) -> None:
-        """Forward to the screens attached to *screen*, a :class:`urwid.display.multi.Screen`."""
-        self._screen = screen
-
-    def _call(self, name: str, *args: typing.Any, **kwargs: typing.Any) -> None:
-        """Call the method *name* of every attached screen that has it."""
-        for attached in typing.cast("typing.Any", self._screen).screens:
-            if (method := getattr(attached, name, None)) is not None:
-                method(*args, **kwargs)
-
-    def set_title(self, title: str | None) -> None:
-        """Set the title on every screen."""
-        self._call("set_title", title)
-
-    def bell(self) -> None:
-        """Ring the bell on every screen."""
-        self._call("bell")
-
-    def notify(self, title: str, body: str = "") -> None:
-        """Notify on every screen."""
-        self._call("notify", title, body)
-
-    def copy_to_clipboard(self, text: str) -> None:
-        """Copy *text* on every screen."""
-        self._call("copy_to_clipboard", text)
-
-    def set_progress(self, state: typing.Any, *, percent: int = 0) -> None:
-        """Show the progress on every screen."""
-        self._call("set_progress", state, percent=percent)
-
-
 class SharedApplication:
     """The one application of ``--terminal``, on this terminal and on every attached page."""
 
@@ -793,7 +757,7 @@ class SharedApplication:
 
         self.screen = multi.Screen()
         self.screen.attach(urwid.display.raw.Screen())
-        widget, _focus_line = build_widget(Everywhere(self.screen), shared=True)
+        widget, _focus_line = build_widget(self.screen, shared=True)
         self.main_loop = urwid.MainLoop(
             widget,
             PALETTES["dark"],
