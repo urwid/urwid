@@ -482,14 +482,28 @@ class BrowserTerminalPropertiesTest(unittest.TestCase):
                         screen.terminal_properties,
                     )
 
-    def test_an_assigned_color_count_the_page_does_not_draw_is_not_given(self) -> None:
-        """Assigning colors changes no drawing, so the properties keep the color count the page draws."""
+    def test_an_assigned_color_count_is_drawn(self) -> None:
+        """Assign a supported color count, and the page draws in it."""
+        canvas = urwid.Text(("entry", "x")).render((1,))
+        for name, make in (("web", web.Screen), ("WebSocket", lambda: websocket.Screen(mock.Mock()))):
+            for colors, css in ((16, "color:#cd0000"), (256, "color:#0000ff")):
+                with self.subTest(screen=name, colors=colors):
+                    screen = make()
+                    screen.register_palette_entry("entry", "dark red", "default", None, "h21", "default")
+
+                    screen.colors = colors
+
+                    self.assertEqual(colors, screen.terminal_properties.colors)
+                    self.assertIn(css, "".join(screen._render_rows((1, 1), canvas)))
+
+    def test_an_unsupported_color_count_is_refused(self) -> None:
+        """Refuse a color count the page has no palette for."""
         screen = web.Screen()
-        screen.set_terminal_properties(colors=88)
 
-        screen.colors = 256
+        with self.assertRaises(KeyError):
+            screen.colors = 8
 
-        self.assertEqual(88, screen.terminal_properties.colors)
+        self.assertEqual(2**24, screen.colors)
 
 
 class SpanStyleTest(unittest.TestCase):
