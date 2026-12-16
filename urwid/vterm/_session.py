@@ -44,7 +44,7 @@ from urwid.vterm._transport import InputClosedError, SessionClosedError, Termina
 from urwid.widget import Widget
 
 if typing.TYPE_CHECKING:
-    from collections.abc import Callable, Hashable
+    from collections.abc import Callable, Hashable, Iterator
 
     from urwid.canvas.term import (
         TermCanvas,
@@ -137,8 +137,9 @@ _TIOCGDEV: typing.Final = (
 class _SignalKeys:
     """The signal keys of each tty a screen reads, taken from it while a Terminal widget on it has the focus.
 
-    A widget takes them through a screen that is a :class:`RealTerminal`, or ``None`` for the tty :data:`sys.stdin`
-    is on. Screens and ``None`` that read one tty share its keys: they are saved when the first widget takes them,
+    A widget takes them through screens that are a :class:`RealTerminal`, or ``None`` for the tty :data:`sys.stdin`
+    is on, and can hold several, one per take.
+    Screens and ``None`` that read one tty share its keys: they are saved when the first widget takes them,
     and given back when the last one does.
     A widget collected while it has the keys gives nothing back, so its screen keeps turning them off at each start
     until another widget takes and gives back keys through it.
@@ -151,17 +152,22 @@ class _SignalKeys:
         # widgets on different threads change their focus; the lock is also held across the termios calls, which
         # return at once unless the tty's output is stopped, so that a save and a change happen as one step
         self._lock = threading.Lock()
-        # each widget that has the keys taken, with the tty and the screen it took them through (None for stdin);
+        # each widget that has the keys taken, with the tty and the screen of each take (the screen None for stdin);
         # one collected while it has them gives nothing back, since giving the keys back from a finaliser would change
         # the tty wherever garbage collection runs
         self._holders: weakref.WeakKeyDictionary[
             _TerminalSession,
-            tuple[Hashable, weakref.ref[RealTerminal] | None],
+            tuple[tuple[Hashable, weakref.ref[RealTerminal] | None], ...],
         ] = weakref.WeakKeyDictionary()
         # the keys of each tty before the first widget took them, kept until the last one gives them back
         self._saved: dict[Hashable, tuple[bytes, bytes, bytes, bytes, bytes] | None] = {}
         # what each screen kept for the application before the first widget took keys through it
         self._kept: weakref.WeakKeyDictionary[RealTerminal, _KeptKeys] = weakref.WeakKeyDictionary()
+
+    def _held(self) -> Iterator[tuple[Hashable, weakref.ref[RealTerminal] | None]]:
+        """Yield the tty and the screen of every take that a widget still holds."""
+        for takes in self._holders.values():
+            yield from takes
 
     @staticmethod
     def _tty(terminal: RealTerminal) -> Hashable:
@@ -193,7 +199,7 @@ class _SignalKeys:
         widget: _TerminalSession,
         terminal: RealTerminal | None,
     ) -> tuple[bytes, bytes, bytes, bytes, bytes] | None:
-        """Take the keys of the tty of *terminal* for *widget*.
+        """Take the keys of the tty of *terminal* for *widget*, in addition to those it already holds.
 
         The keys are saved when no widget has taken them before, and turned off each time.
         Through a screen they are turned off with ``keep=True``, so the screen turns them off again each time it
@@ -217,43 +223,60 @@ class _SignalKeys:
                 )
             except BaseException:
                 # a failed change left the keys as they were; with no holder, nothing would give back what was saved
-                if not any(held == tty for held, _ in self._holders.values()):
+                if not any(held == tty for held, _ in self._held()):
                     del self._saved[tty]
                 # nor what the screen kept, which a failed change leaves as it was
-                if terminal is not None and not any(
-                    ref is not None and ref() is terminal for _, ref in self._holders.values()
-                ):
+                if terminal is not None and not any(ref is not None and ref() is terminal for _, ref in self._held()):
                     del self._kept[terminal]
                 raise
-            self._holders[widget] = (tty, weakref.ref(terminal) if terminal is not None else None)
+            take = (tty, weakref.ref(terminal) if terminal is not None else None)
+            self._holders[widget] = (*self._holders.get(widget, ()), take)
             return self._saved[tty]
 
     def give_back(self, widget: _TerminalSession) -> None:
-        """Give the keys back for *widget*.
+        """Give back every key *widget* took.
 
         They go back to the tty when no other widget has them and they are still turned off, as the takes left them.
         Keys a screen put back when it stopped, or set since, are left as they are.
-        The screen the widget took them through stops turning them off at its starts once no widget holds them
+        Each screen the widget took them through stops turning them off at its starts once no widget holds them
         through it.
+        Each tty is given its keys back even when another one fails.
         Nothing happens for a widget without the keys.
+
+        :raises Exception: the error of the one tty that could not be read or changed, such as ``termios.error``.
+        :raises ExceptionGroup: the errors, when more than one tty failed.
         """
         with self._lock:
             if widget not in self._holders:
                 return
-            tty, screen_ref = self._holders.pop(widget)
-            screen = None if screen_ref is None else screen_ref()
-            if screen is not None and not any(ref is not None and ref() is screen for _, ref in self._holders.values()):
-                # what the application kept itself; the keys on the tty are given back below, or by the screen's stop
-                screen._restore_kept_signal_keys(self._kept.pop(screen))  # pylint: disable=protected-access
-            if any(held == tty for held, _ in self._holders.values()):
-                return
-            saved = self._saved.pop(tty, None)
-            real = RealTerminal() if screen_ref is None else screen
-            if not saved or real is None:  # no tty, or the screen is gone together with its input
-                return
-            current = real.tty_signal_keys()
-            if current and all(key in {b"\x00", 0} for key in current):
-                real.tty_signal_keys(*saved)
+            takes = self._holders.pop(widget)
+            # what gives each tty its keys back: a live screen of one of the widget's takes on it, or stdin's terminal
+            restorers: dict[Hashable, RealTerminal | None] = {}
+            for tty, screen_ref in takes:
+                if restorers.get(tty) is None:
+                    restorers[tty] = RealTerminal() if screen_ref is None else screen_ref()
+            errors: list[Exception] = []
+            for tty, screen_ref in reversed(takes):
+                screen = None if screen_ref is None else screen_ref()
+                if screen is not None and not any(ref is not None and ref() is screen for _, ref in self._held()):
+                    # what the application kept itself; the keys on the tty go back below, or by the screen's stop
+                    screen._restore_kept_signal_keys(self._kept.pop(screen))  # pylint: disable=protected-access
+                if any(held == tty for held, _ in self._held()):
+                    continue
+                saved = self._saved.pop(tty, None)
+                real = restorers[tty]
+                if not saved or real is None:  # no tty, or every screen on it is gone together with its input
+                    continue
+                try:
+                    current = real.tty_signal_keys()
+                    if current and all(key in {b"\x00", 0} for key in current):
+                        real.tty_signal_keys(*saved)
+                except Exception as exc:  # noqa: BLE001  # every tty gets its keys back first
+                    errors.append(exc)
+        if len(errors) == 1:
+            raise errors[0]
+        if errors:
+            raise ExceptionGroup("ttys failed to get their signal keys back", errors)
 
 
 SIGNAL_KEYS: typing.Final = _SignalKeys()

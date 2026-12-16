@@ -544,6 +544,13 @@ class BaseScreen(abc.ABC, metaclass=signals.MetaSignals):
         """
         return 80, 24
 
+    def _real_terminals(self) -> tuple[RealTerminal, ...]:
+        """Return the started terminals whose signal keys a :class:`~urwid.Terminal` widget under this screen takes.
+
+        It is this screen when it is a :class:`RealTerminal` and started, and none otherwise.
+        """
+        return (self,) if isinstance(self, RealTerminal) and self.started else ()
+
     def register_palette(self, palette: Iterable[PaletteEntry], *, replace: bool = False) -> None:
         """Register a set of palette entries.
 

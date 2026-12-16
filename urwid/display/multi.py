@@ -25,7 +25,7 @@ import weakref
 
 from urwid import signals, str_util, util
 from urwid.canvas import CanvasCombine, CanvasJoin, CompositeCanvas, SolidCanvas
-from urwid.display.common import INPUT_DESCRIPTORS_CHANGED, BaseScreen, PixelMouseEvent
+from urwid.display.common import INPUT_DESCRIPTORS_CHANGED, BaseScreen, PixelMouseEvent, RealTerminal
 from urwid.event_loop.abstract_loop import ExitMainLoop
 
 if typing.TYPE_CHECKING:
@@ -194,6 +194,16 @@ class Screen(BaseScreen):
                 screen.stop()
         finally:
             self._report_resize()
+
+    def _real_terminals(self) -> tuple[RealTerminal, ...]:
+        """Return the started terminals of the attached screens, in the order of :attr:`screens`, each once."""
+        # a screen attached to two nested multi-screens is reached twice
+        terminals = (
+            terminal
+            for screen in self._screens
+            for terminal in screen._real_terminals()  # pylint: disable=protected-access  # BaseScreen's own method
+        )
+        return tuple(dict.fromkeys(terminals))
 
     def view_origin(
         self,
