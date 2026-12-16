@@ -752,3 +752,179 @@ class MainLoopTestMixin:
             worker.join(10)
 
         self.assertEqual([True], outcome)
+
+
+class OwnedAsyncioLoopTestMixin:
+    """Tests of an event loop that wraps an asyncio loop, and creates one when it is given none."""
+
+    def _owned_event_loop(self) -> tuple[urwid.EventLoop, asyncio.AbstractEventLoop]:
+        """Return an event loop that created its asyncio loop, and that loop, closed at the end of the test."""
+        raise NotImplementedError
+
+    def test_run_cancels_the_tasks_left_on_the_loop_it_created(self) -> None:
+        """When run() returns, the tasks left on a loop the event loop created are cancelled, and it can run again.
+
+        A failure in a cancelled task goes to the loop's exception handler, as in :func:`asyncio.run`,
+        also for a task an ``async def`` callback started.
+        run() raises the failure that stopped the loop, and nothing from the cleanup reaches the next run.
+        A loop the event loop was given keeps its tasks.
+        """
+
+        async def forever() -> None:
+            await asyncio.sleep(3600)
+
+        async def fail_when_cancelled() -> None:
+            try:
+                await asyncio.sleep(3600)
+            except asyncio.CancelledError:
+                raise ValueError("cleanup") from None
+
+        def stop() -> typing.NoReturn:
+            raise urwid.ExitMainLoop
+
+        def interrupt() -> typing.NoReturn:
+            raise KeyboardInterrupt
+
+        with self.subTest("cancelled, and run again"):
+            evl, loop = self._owned_event_loop()
+            task = loop.create_task(forever())
+            evl.alarm(0, forever)
+            evl.alarm(0, stop)
+            evl.run()
+            self.assertTrue(task.cancelled())
+            self.assertEqual(set(), asyncio.all_tasks(loop))
+            evl.alarm(0, stop)
+            evl.run()
+
+        with self.subTest("a task's failure goes to the exception handler"):
+            evl, loop = self._owned_event_loop()
+            handler = mock.Mock()
+            loop.set_exception_handler(handler)
+            task = loop.create_task(fail_when_cancelled())
+            evl.alarm(0, stop)
+            evl.run()
+            handler.assert_called_once()
+            self.assertIs(task, handler.call_args.args[1]["task"])
+            self.assertIsInstance(handler.call_args.args[1]["exception"], ValueError)
+
+        with self.subTest("callback tasks' failures go to the exception handler"):
+            evl, loop = self._owned_event_loop()
+            handler = mock.Mock()
+            loop.set_exception_handler(handler)
+            evl.alarm(0, fail_when_cancelled)
+            evl.alarm(0, fail_when_cancelled)
+            evl.alarm(0.01, stop)
+            evl.run()
+            self.assertEqual(2, handler.call_count)
+            for call in handler.call_args_list:
+                self.assertIsInstance(call.args[1]["exception"], ValueError)
+            self.assertEqual(set(), asyncio.all_tasks(loop))
+            evl.alarm(0, stop)
+            evl.run()
+
+        with self.subTest("an interrupt leaves nothing for the next run"):
+            evl, loop = self._owned_event_loop()
+            loop.set_exception_handler(mock.Mock())
+
+            evl.alarm(0, fail_when_cancelled)
+            evl.alarm(0.01, lambda: 1 / 0)
+            evl.alarm(0.01, interrupt)
+            with self.assertRaises(KeyboardInterrupt) as raised:
+                evl.run()
+            self.assertIsInstance(raised.exception.__context__, ZeroDivisionError)
+            evl.alarm(0, stop)
+            evl.run()
+
+        with self.subTest("an interrupted cleanup reports the failure once the task finishes"):
+            evl, loop = self._owned_event_loop()
+            handler = mock.Mock()
+            loop.set_exception_handler(handler)
+
+            async def fail_slowly_when_cancelled() -> None:
+                try:
+                    await asyncio.sleep(3600)
+                except asyncio.CancelledError:
+                    await asyncio.sleep(0.1)
+                    raise ValueError("cleanup") from None
+
+            evl.alarm(0, fail_slowly_when_cancelled)
+            evl.alarm(0.01, stop)
+            # A plain asyncio callback, so that it comes due during the cleanup the stop starts.
+            loop.call_later(0.05, interrupt)
+            with self.assertRaises(KeyboardInterrupt):
+                evl.run()
+            handler.assert_not_called()
+            # Reported once: through the loop's handler, or raised by the run, whose handler urwid's is.
+            seen: list[BaseException] = []
+            handler.side_effect = lambda _loop, context: seen.append(context["exception"])
+            evl.alarm(0.3, stop)
+            try:
+                evl.run()
+            except ValueError as raised_later:
+                seen.append(raised_later)
+            self.assertEqual(1, len(seen))
+            self.assertIsInstance(seen[0], ValueError)
+
+        with self.subTest("the failure that stopped the loop is raised"):
+            evl, loop = self._owned_event_loop()
+            handler = mock.Mock()
+            loop.set_exception_handler(handler)
+            evl.alarm(0, fail_when_cancelled)
+            evl.alarm(0.01, lambda: 1 / 0)
+            with self.assertRaises(ZeroDivisionError):
+                evl.run()
+            handler.assert_called_once()
+            self.assertIsInstance(handler.call_args.args[1]["exception"], ValueError)
+
+        with self.subTest("the next run is not stopped"):
+            evl, loop = self._owned_event_loop()
+
+            async def exit_when_cancelled() -> None:
+                try:
+                    await asyncio.sleep(3600)
+                except asyncio.CancelledError:
+                    raise urwid.ExitMainLoop from None
+
+            evl.alarm(0, exit_when_cancelled)
+            evl.alarm(0.01, stop)
+            evl.run()
+            seen: list[str] = []
+            evl.alarm(0.01, lambda: seen.append("alarm"))
+            evl.alarm(0.02, stop)
+            evl.run()
+            self.assertEqual(["alarm"], seen)
+
+        with self.subTest("a failure recorded in an interrupted cleanup is reported, not kept"):
+            evl, loop = self._owned_event_loop()
+            handler = mock.Mock()
+            loop.set_exception_handler(handler)
+
+            async def finish_slowly_when_cancelled() -> None:
+                try:
+                    await asyncio.sleep(3600)
+                except asyncio.CancelledError:
+                    await asyncio.sleep(0.2)
+
+            async def fail() -> None:
+                raise ValueError("late")
+
+            evl.alarm(0, finish_slowly_when_cancelled)
+            evl.alarm(0.01, stop)
+            # Due during the cleanup: the alarm's task fails there, then the interrupt ends the cleanup.
+            evl.alarm(0.05, fail)
+            loop.call_later(0.1, interrupt)
+            with self.assertRaises(KeyboardInterrupt):
+                evl.run()
+            handler.assert_called_once()
+            self.assertIsInstance(handler.call_args.args[1]["exception"], ValueError)
+            evl.alarm(0.3, stop)
+            evl.run()
+
+        with self.subTest("a given loop keeps its tasks"):
+            loop = self._asyncio_loop()
+            task = loop.create_task(forever())
+            self.evl.alarm(0, stop)
+            self.evl.run()
+            self.assertFalse(task.done())
+            task.cancel()
+            loop.run_until_complete(asyncio.gather(task, return_exceptions=True))

@@ -37,6 +37,7 @@ import weakref
 
 from tornado import ioloop
 
+from ._asyncio_tasks import run_then_clean_up
 from .abstract_loop import EventLoop, ExitMainLoop
 
 if typing.TYPE_CHECKING:
@@ -337,12 +338,24 @@ class TornadoEventLoop(EventLoop):
         """
         Start the event loop and run it until :exc:`ExitMainLoop` is raised.
 
+        On the asyncio loop this instance created, the tasks still pending are then cancelled and run until they
+        finish, as :func:`asyncio.run` does.
+        The loop stays open for the next run.
+
         :raises BaseException: the exception that stopped the loop, once the loop has been left.
         """
-        self._loop.start()
-        if self._exc:
-            exc, self._exc = self._exc, None
-            raise exc.with_traceback(exc.__traceback__)
+        run_then_clean_up(
+            self._loop.start,
+            self._owned_asyncio_loop,
+            started=self._background_tasks,
+            on_failure=self._handle_task_exception,
+            take_recorded=self._take_exc,
+        )
+
+    def _take_exc(self) -> BaseException | None:
+        """Return the recorded failure and forget it."""
+        exc, self._exc = self._exc, None
+        return exc
 
     def _check_run(self) -> None:
         """Raise the error :mod:`asyncio` raises for a run of the IOLoop's asyncio loop while a loop is running.

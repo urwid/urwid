@@ -31,6 +31,7 @@ import threading
 import typing
 import weakref
 
+from ._asyncio_tasks import run_then_clean_up
 from .abstract_loop import EventLoop, ExitMainLoop
 
 if typing.TYPE_CHECKING:
@@ -96,8 +97,8 @@ class AsyncioEventLoop(EventLoop):
         ``Runner.close()`` runs the owned loop to cancel its tasks and waits for its executor's jobs.
         It does so only in the thread that ran the loop last, with no other asyncio loop running there.
         Elsewhere, such as in a cycle collection on another thread, only the owned loop is closed, without waiting.
-        Its pending tasks are then not cancelled, and asyncio logs them as destroyed while pending,
-        and its async generators are not finalized.
+        Its async generators are then not finalized.
+        The tasks left by a run were cancelled when it returned, so only a task created since then is left pending.
         """
         # In a reference cycle the loop's own finalizer can run first and close the loop already.
         if self._runner is None or self._loop.is_closed():
@@ -277,20 +278,35 @@ class AsyncioEventLoop(EventLoop):
         Exit the loop when any callback raises an exception.
         If ExitMainLoop is raised, exit cleanly.
 
+        On the loop this instance created, the tasks still pending are then cancelled and run until they finish,
+        as :func:`asyncio.run` does.
+        The loop stays open for the next run.
+
         :raises BaseException: the exception that stopped the loop, once the loop has been left.
         """
         # The handler stops the loop on any exception, so it must not stay on a loop shared with other code.
         previous_handler = self._loop.get_exception_handler()
         self._loop.set_exception_handler(self._exception_handler)
         self._thread = weakref.ref(threading.current_thread())
-        try:
-            self._loop.run_forever()
-        finally:
-            self._loop.set_exception_handler(previous_handler)
-        if self._exc:
-            exc = self._exc
-            self._exc = None
-            raise exc.with_traceback(exc.__traceback__)
+
+        def run_forever() -> None:
+            try:
+                self._loop.run_forever()
+            finally:
+                self._loop.set_exception_handler(previous_handler)
+
+        run_then_clean_up(
+            run_forever,
+            self._loop if self._runner is not None else None,
+            started=self._background_tasks,
+            on_failure=self._background_task_done,
+            take_recorded=self._take_exc,
+        )
+
+    def _take_exc(self) -> BaseException | None:
+        """Return the recorded failure and forget it."""
+        exc, self._exc = self._exc, None
+        return exc
 
     def _check_run(self) -> None:
         """Raise the error :mod:`asyncio` raises for a run of the loop while a loop is running.

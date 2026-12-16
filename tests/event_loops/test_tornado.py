@@ -15,6 +15,7 @@ from tests.event_loops.util import (
     ClosingSocketPair,
     EventLoopTestMixin,
     MainLoopTestMixin,
+    OwnedAsyncioLoopTestMixin,
 )
 
 try:
@@ -30,7 +31,7 @@ else:
     IS_WINDOWS,
     "Windows is temporary not supported by TornadoEventLoop due to race conditions.",
 )
-class TornadoEventLoopTest(unittest.TestCase, EventLoopTestMixin, MainLoopTestMixin):
+class TornadoEventLoopTest(unittest.TestCase, EventLoopTestMixin, MainLoopTestMixin, OwnedAsyncioLoopTestMixin):
     run_inside_other_asyncio_loop_refused = True
 
     def setUp(self):
@@ -45,6 +46,16 @@ class TornadoEventLoopTest(unittest.TestCase, EventLoopTestMixin, MainLoopTestMi
     def _asyncio_loop(self, evl: urwid.TornadoEventLoop | None = None) -> asyncio.AbstractEventLoop:
         """Return the asyncio loop under the IOLoop of `evl`, or of the test's event loop."""
         return (evl or self.evl)._loop.asyncio_loop  # pylint: disable=protected-access
+
+    def _owned_event_loop(self) -> tuple[urwid.TornadoEventLoop, asyncio.AbstractEventLoop]:
+        """Return an event loop that created its asyncio loop, and that loop, closed at the end of the test."""
+        self.addCleanup(asyncio.set_event_loop, None)
+        evl = urwid.TornadoEventLoop()
+        created = self._asyncio_loop(evl)
+        self.addCleanup(created.close)
+        # Closes the IOLoop too, which drops Tornado's record of the asyncio loop.
+        self.addCleanup(evl.__del__)  # pylint: disable=unnecessary-dunder-call
+        return evl, created
 
     _expected_idle_handle = None
 
