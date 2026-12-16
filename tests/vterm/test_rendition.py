@@ -29,7 +29,7 @@ class TermRenditionAndScreensTest(TermTestBase):
                     (DEFAULT, None, b"b"),
                     (urwid.AttrSpec("h100", "default", 256), None, b"c"),
                     (urwid.AttrSpec("#010203", "#040506", 2**24), None, b"d"),
-                    (urwid.AttrSpec("h0,bold", "h4", 256), None, b"e"),
+                    (urwid.AttrSpec("h0,bold", "dark blue", 256), None, b"e"),
                 ]
             ],
             raw=True,

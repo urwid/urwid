@@ -370,12 +370,12 @@ def sgi_params_to_attrspec(
     attributes: set[str] = set()
     # settings an SGR reset turned off; with 'inherit' colors they stay off over the enclosing attribute
     turned_off: set[str] = set()
-    # fg/bg hold a palette index (0-255), or a 0xRRGGBB value when fg_rgb/bg_rgb is set.
-    fg_rgb = bg_rgb = False
+    # fg/bg hold a palette index (0-255), or a 0xRRGGBB value when fg_rgb/bg_rgb is set;
+    # fg_index/bg_index mark an entry of the 256-color palette, as SGR 38;5 and 48;5 give it.
+    fg_rgb = bg_rgb = fg_index = bg_index = False
     if previous is None:
         fg: int | None = None
         bg: int | None = None
-        colors: int = 1
     else:
         for name in _SGR_ATTR_NAMES:
             if getattr(previous, name):
@@ -393,16 +393,14 @@ def sgi_params_to_attrspec(
         unset_kinds = {_depth.Kind.DEFAULT, _depth.Kind.INHERIT}
         fg = None if previous_fg.kind in unset_kinds else previous_fg.number
         fg_rgb = previous_fg.kind is _depth.Kind.RGB
+        fg_index = previous_fg.kind is _depth.Kind.INDEX_256
         # undo the bold brightening applied below, so it can be reapplied or dropped with the new bold state
         if bright_is_bold and fg is not None and fg >= 8 and previous.colors == 16 and "bold" in attributes:
             fg -= 8
 
         bg = None if previous_bg.kind in unset_kinds else previous_bg.number
         bg_rgb = previous_bg.kind is _depth.Kind.RGB
-
-        colors = previous.colors
-        if fg_rgb or bg_rgb or underline_color.kind is _depth.Kind.RGB:
-            colors = 16777216  # 2 ** 24
+        bg_index = previous_bg.kind is _depth.Kind.INDEX_256
 
     for code in split_sgr_parameters(params):
         attr = code[0]
@@ -410,17 +408,13 @@ def sgi_params_to_attrspec(
             # a group parse_sgr_parameters drops, given by the caller
             continue
         if 30 <= attr <= 37:
-            fg, fg_rgb = attr - 30, False
-            colors = max(16, colors)
+            fg, fg_rgb, fg_index = attr - 30, False, False
         elif 40 <= attr <= 47:
-            bg, bg_rgb = attr - 40, False
-            colors = max(16, colors)
+            bg, bg_rgb, bg_index = attr - 40, False, False
         elif 90 <= attr <= 97:
-            fg, fg_rgb = attr - 90 + 8, False
-            colors = max(16, colors)
+            fg, fg_rgb, fg_index = attr - 90 + 8, False, False
         elif 100 <= attr <= 107:
-            bg, bg_rgb = attr - 100 + 8, False
-            colors = max(16, colors)
+            bg, bg_rgb, bg_index = attr - 100 + 8, False, False
         elif attr == _DOUBLE_UNDERLINE_SGR or (
             attr == _UNDERLINE_SGR and (len(code) == 1 or (len(code) == 2 and code[1] in _UNDERLINE_STYLES[1:]))
         ):
@@ -436,30 +430,26 @@ def sgi_params_to_attrspec(
             if (color := code[2]) in _BYTE_VALUES:
                 basic = color < len(BASIC_COLORS)
                 underline_color = _depth.Channel(_depth.Kind.BASIC if basic else _depth.Kind.INDEX_256, color)
-                colors = max(len(BASIC_COLORS) if basic else 256, colors)
         elif attr == _UNDERLINE_COLOR_SGR and code[1:2] == (_RGB_COLOR_MODEL,) and len(code) == _RGB_LENGTH:
             if all(component in _BYTE_VALUES for component in code[2:]):
                 underline_color = _depth.rgb(*code[2:])
-                colors = 16777216  # 2 ** 24
         elif attr == _DEFAULT_UNDERLINE_COLOR_SGR:
             # the underline in the text color: over an enclosing attribute that says so, else as the terminal starts
             underline_color = _depth.DEFAULT_CHANNEL if unset_color == "inherit" else _depth.INHERIT_CHANNEL
         elif attr in {38, 48} and code[1:2] == (_PALETTE_COLOR_MODEL,) and len(code) == _PALETTE_LENGTH:
             color = code[2]
             if 0 <= color <= 255:
-                colors = max(256, colors)
                 if attr == 38:
-                    fg, fg_rgb = color, False
+                    fg, fg_rgb, fg_index = color, False, True
                 else:
-                    bg, bg_rgb = color, False
+                    bg, bg_rgb, bg_index = color, False, True
         elif attr in {38, 48} and code[1:2] == (_RGB_COLOR_MODEL,) and len(code) == _RGB_LENGTH:
             if all(0 <= component <= 255 for component in code[2:]):
                 color = (code[2] << 16) + (code[3] << 8) + code[4]
-                colors = 16777216  # 2 ** 24
                 if attr == 38:
-                    fg, fg_rgb = color, True
+                    fg, fg_rgb, fg_index = color, True, False
                 else:
-                    bg, bg_rgb = color, True
+                    bg, bg_rgb, bg_index = color, True, False
         elif attr == 39:
             fg = None
         elif attr == 49:
@@ -477,26 +467,34 @@ def sgi_params_to_attrspec(
         elif attr == 0:
             fg = bg = None
             underline_color = _depth.INHERIT_CHANNEL
-            fg_rgb = bg_rgb = False
-            colors = 1
+            fg_rgb = bg_rgb = fg_index = bg_index = False
             attributes.clear()
             turned_off.clear()
+
+    # the color mode of the channels left set, not of a color a later parameter replaced or reset
+    fg_index = fg_index and fg is not None
+    bg_index = bg_index and bg is not None
+    if (fg_rgb and fg is not None) or (bg_rgb and bg is not None) or underline_color.kind is _depth.Kind.RGB:
+        colors = 16777216  # 2 ** 24
+    elif fg_index or bg_index or underline_color.kind is _depth.Kind.INDEX_256:
+        colors = 256
+    else:
+        colors = 16
 
     if bright_is_bold and "bold" in attributes and colors == 16 and fg is not None and fg < 8:
         fg += 8
 
-    def _channel(req_color: int | None, rgb: bool) -> _depth.Channel:
+    def _channel(req_color: int | None, rgb: bool, index: bool) -> _depth.Channel:
         if req_color is None:
             return _depth.INHERIT_CHANNEL if unset_color == "inherit" else _depth.DEFAULT_CHANNEL
         if rgb:
             return _depth.Channel(_depth.Kind.RGB, req_color)
-        # a palette entry 0-15 is a basic color while the attribute uses only the basic colors
-        if req_color > 15 or colors == 256:
+        if index:
             return _depth.Channel(_depth.Kind.INDEX_256, req_color)
         return _depth.Channel(_depth.Kind.BASIC, req_color)
 
-    foreground = _channel(fg, fg_rgb)
-    background = _channel(bg, bg_rgb)
+    foreground = _channel(fg, fg_rgb, fg_index)
+    background = _channel(bg, bg_rgb, bg_index)
 
     if unset_color == "inherit":
         attributes.update(f"{_SETTING_OFF_PREFIX}{name}" for name in turned_off)
