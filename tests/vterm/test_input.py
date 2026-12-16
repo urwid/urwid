@@ -492,6 +492,98 @@ class TermKeysTest(TermTestBase):
                     )
                     self.assertEqual((keys, rest), ([key], []))
 
+    def test_modify_other_keys_level(self) -> None:
+        """Answer the modifyOtherKeys query after each change of the level, as xterm 407 does."""
+        # neither sequence is an SGR
+        self.write(r"a\e[?4mb\e[>4;2mc")
+        self.expect("abc")
+        self.assertIsNone(self.term.term.attrspec)
+        self.assertEqual(bytes(self.pty.from_widget), b"\x1b[>4;0m")
+        steps = (
+            ("", 2),
+            (r"\e[>4;1m", 1),
+            (r"\e[>4m", 0),
+            (r"\e[>4;2m\e[>4;m", 0),
+            # no resource leaves the level as it is
+            (r"\e[>4;2m\e[>m", 2),
+            # any value is kept, and a level from 2 on sends the keys as level 2
+            (r"\e[>4;9m", 9),
+            (r"\e[>1;2m", 9),
+            (r"\e[>4;2m\e[!p", 0),
+            (r"\e[>4;2m\ec", 0),
+            (r"\e[>4;2m\e[?1049h", 2),
+        )
+        for written, level in steps:
+            with self.subTest(written=written):
+                self.pty.from_widget.clear()
+                self.write(rf"{written}\e[?4m")
+                self.read()
+                self.assertEqual(bytes(self.pty.from_widget), f"\x1b[>4;{level}m".encode())
+        # only the modifyOtherKeys resource is answered
+        self.pty.from_widget.clear()
+        self.write(r"\e[?4;1m\e[?1m")
+        self.read()
+        self.assertEqual(bytes(self.pty.from_widget), b"\x1b[>4;2m")
+
+    def test_keys_with_modify_other_keys(self) -> None:
+        """Send modified keys as xterm 407 sends them at each modifyOtherKeys level.
+
+        urwid's own input parser reads each report back as the same key.
+        A key whose legacy form urwid has keeps it at level 1, Ctrl+Meta+Space too, which xterm reports.
+        """
+        for level, key, sent in (
+            # level 1: only a key whose legacy form is missing or loses the modifier
+            (1, "shift enter", b"\x1b[27;2;13~"),
+            (1, "ctrl enter", b"\x1b[27;5;13~"),
+            (1, "shift ctrl enter", b"\x1b[27;6;13~"),
+            (1, "ctrl tab", b"\x1b[27;5;9~"),
+            (1, "ctrl 1", b"\x1b[27;5;49~"),
+            (1, "ctrl ,", b"\x1b[27;5;44~"),
+            (1, "meta ctrl  ", b"\x1b\x00"),
+            (1, "enter", b"\r"),
+            (1, "A", b"A"),
+            (1, "ctrl b", b"\x02"),
+            (1, "ctrl B", b"\x02"),
+            (1, "meta a", b"\x1ba"),
+            (1, "ctrl /", b"\x1f"),
+            (1, "ctrl backspace", b"\x08"),
+            # level 2: every modified key
+            (2, "a", b"a"),
+            (2, "enter", b"\r"),
+            (2, "A", b"\x1b[27;2;65~"),
+            (2, "ctrl b", b"\x1b[27;5;98~"),
+            (2, "ctrl B", b"\x1b[27;6;66~"),
+            (2, "meta a", b"\x1b[27;3;97~"),
+            (2, "meta A", b"\x1b[27;4;65~"),
+            (2, "ctrl /", b"\x1b[27;5;47~"),
+            (2, "ctrl  ", b"\x1b[27;5;32~"),
+            (2, "shift esc", b"\x1b[27;2;27~"),
+            (2, "meta backspace", b"\x1b[27;3;127~"),
+            (2, "shift ctrl backspace", b"\x1b[27;6;8~"),
+            (9, "ctrl b", b"\x1b[27;5;98~"),
+            # keys that keep their legacy form at every level
+            (2, "ctrl backspace", b"\x08"),
+            (2, "up", b"\x1b[A"),
+        ):
+            with self.subTest(level=level, key=key):
+                self.restart()
+                self.write(rf"\e[>4;{level}m")
+                self.read()
+                self.term.keygrab = True
+                self.assertIsNone(self.term.keypress(self.termsize, key))
+                self.assertEqual(bytes(self.pty.from_widget), sent)
+                if sent.startswith(b"\x1b[27;"):
+                    keys, rest = urwid.display.escape.process_keyqueue(list(sent), more_available=False)
+                    self.assertEqual((keys, rest), ([key], []))
+
+    def test_kitty_keyboard_flags_take_precedence_over_modify_other_keys(self) -> None:
+        """Send keys in the kitty keyboard protocol while its flags change key reports, whatever modifyOtherKeys is."""
+        self.write(r"\e[>4;2m\e[=1u")
+        self.read()
+        self.term.keygrab = True
+        self.term.keypress(self.termsize, "ctrl b")
+        self.assertEqual(bytes(self.pty.from_widget), b"\x1b[98;5u")
+
     def test_kitty_keyboard_protocol_keeps_cursor_key_and_lf_nl_modes_apart(self) -> None:
         """Send the cursor keys in their CSI form also in cursor key mode, and enter as CR LF in LF/NL mode."""
         self.write(r"\e[?1h\e[20h\e[=1u")

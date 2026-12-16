@@ -385,6 +385,12 @@ class TermCanvas(_ReportsCanvas, _RectanglesCanvas, _ModesCanvas, _VTParser[byte
             self.widget.respond(f"{DCS}>|urwid({version.version}){ST}")
             return
 
+        if char == b"m" and (marker := self._escbuf[:1]) in {b">", b"?"}:
+            # XTMODKEYS, CSI > Pp ; Pv m, and XTQMODKEYS, CSI ? Pp m
+            if (params := _csi_parameters(self._escbuf[1:])) is not None:
+                self.csi_modify_keys(marker, params)
+            return
+
         if char == b"m" and not self._escbuf.strip(b"0123456789;:"):
             self.csi_set_attr(parse_sgr_parameters(self._escbuf.decode("ascii")))
             return

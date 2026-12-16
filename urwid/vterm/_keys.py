@@ -32,6 +32,7 @@ from urwid.display.escape import (
     _CSI_TILDE_KEYS,
     _CSI_U_KEYS,
     _KEY_MODIFIER_PREFIXES,
+    _MODIFY_OTHER_KEYS_NUMBER,
     _TILDE_KEY_NUMBERS,
     CSI,
     KeyModifier,
@@ -126,6 +127,13 @@ _XTERM_SHIFTED_F_KEYS: typing.Final = types.MappingProxyType(
 #: the modifiers xterm reports in a cursor, editing or function key
 _XTERM_KEY_MODIFIERS: typing.Final = KeyModifier.SHIFT | KeyModifier.ALT | KeyModifier.CTRL
 
+#: the code of each named key in a modifyOtherKeys report; Backspace is 8 with ctrl, as in xterm
+_MODIFY_OTHER_KEYS_CODES: typing.Final = types.MappingProxyType({"enter": 13, "tab": 9, "backspace": 127, "esc": 27})
+#: the modified keys xterm sends in their legacy form at every modifyOtherKeys level
+_MODIFY_OTHER_KEYS_LEGACY: typing.Final = frozenset(("shift tab", "ctrl backspace"))
+#: the keys modifyOtherKeys level 1 reports although they have a legacy form, which loses the modifier
+_MODIFY_OTHER_KEYS_LEVEL_1: typing.Final = frozenset(("shift enter", "ctrl enter", "shift ctrl enter", "ctrl tab"))
+
 #: the code of each key a CSI u report names by a code that is not its text, by urwid name; Backspace is 127
 _KITTY_CSI_U_KEYS: typing.Final = {
     name: code for code, name in _CSI_U_KEYS.items() if code != 8 and code not in _KITTY_KEYPAD_CODES
@@ -146,6 +154,37 @@ def _split_key_modifiers(key: str) -> tuple[str, int]:
             name = name.removeprefix(prefix)
             modifiers |= bits & ~KeyModifier.META
     return name, modifiers
+
+
+def _modify_other_keys_report(key: str) -> str | None:
+    r"""Return what xterm sends for *key* while modifyOtherKeys is set, or ``None`` when it sends the legacy form.
+
+    A text key, Enter, Tab, Backspace or Esc with shift, meta or ctrl is sent as ``CSI 27 ; m ; code ~``,
+    m being 1 plus the modifier bits and *code* the character the key types without ctrl.
+    An upper case letter is reported with shift, by its own code.
+    Shift+Tab and Ctrl+Backspace keep their legacy form, as in xterm.
+
+    >>> _modify_other_keys_report("ctrl enter")
+    '\x1b[27;5;13~'
+    >>> _modify_other_keys_report("meta A")
+    '\x1b[27;4;65~'
+    >>> _modify_other_keys_report("a") is None
+    True
+    """
+    if key in _MODIFY_OTHER_KEYS_LEGACY:
+        return None
+    name, modifiers = _split_key_modifiers(key)
+    if modifiers & ~_XTERM_KEY_MODIFIERS:
+        return None
+    if name in _MODIFY_OTHER_KEYS_CODES:
+        code = 8 if name == "backspace" and modifiers & KeyModifier.CTRL else _MODIFY_OTHER_KEYS_CODES[name]
+    elif len(name) == 1 and name.isprintable():
+        code = ord(name)
+        if name.lower() != name and name.lower().upper() == name:
+            modifiers |= KeyModifier.SHIFT
+    else:
+        return None
+    return f"{CSI}{_MODIFY_OTHER_KEYS_NUMBER:d};{modifiers + 1:d};{code:d}~" if modifiers else None
 
 
 def _xterm_key_sequence(key: str, *, cursor_keys_application: bool) -> str | None:

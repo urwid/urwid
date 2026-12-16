@@ -231,13 +231,10 @@ class FakeTTY:
         """Return the descriptor of the tty, like the real method."""
         return self.fileno
 
-    def _restore_kept_signal_keys(self, kept: tuple[typing.Literal["undefined"] | int | None, ...]) -> None:
-        """Put back the kept keys, like the real method."""
-        self._kept_signal_keys = kept
-
     def tty_signal_keys(
         self,
         *keys: typing.Literal["undefined"] | int | None,
+        fileno: int | None = None,
         keep: bool | None = None,
     ) -> tuple[int, ...]:
         """Return the current signal keys and set the given ones, keeping or releasing them, like the real method."""

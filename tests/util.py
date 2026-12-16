@@ -3,6 +3,7 @@ from __future__ import annotations
 import contextlib
 import contextvars
 import errno
+import functools
 import itertools
 import os
 import selectors
@@ -275,6 +276,13 @@ def external_loop(
     screen._tty_fileno.return_value = None
     # the started terminals a Terminal widget takes the signal keys of: the screen itself while started
     screen._real_terminals.side_effect = lambda *, started=True: (screen,) if screen.started or not started else ()
+    # a Terminal widget's take and give-back of its keys, and the keys set again after them, as on a real screen;
+    # the kept keys a tuple, as on a real screen: a child mock would point back at its screen and keep it alive
+    screen._signal_keys_taken = False
+    screen._kept_signal_keys = (None,) * 5
+    screen._old_signal_keys = None  # its start saved no keys, having no tty
+    for name in ("_take_signal_keys", "_give_back_signal_keys", "_set_kept_signal_keys"):
+        getattr(screen, name).side_effect = functools.partial(getattr(urwid.display.RealTerminal, name), screen)
     return urwid.MainLoop(
         widget if widget is not None else urwid.SolidFill(),
         screen=screen,

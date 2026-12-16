@@ -670,6 +670,12 @@ There is one widget tree and one focus, and any attached screen can give input.
   While it has the focus, a terminal that attaches or starts gives its keys up as soon as the multi-screen learns of it:
   at once for the raw display, which tells of its start, and at the next frame for a screen that does not.
   One that detaches gets back what its application kept, so it keeps its keys when it starts again alone.
+* :meth:`~display.multi.Screen.tty_signal_keys` reads and sets the signal keys of every attached terminal,
+  also inside an attached multi-screen. With ``keep=True`` the keys are kept for the screens attached later as well.
+  A terminal that detaches, and each one at ``keep=False`` with no keys, stops keeping them
+  and gets back the keys it had when it started.
+  A call without *keep* leaves a stopped terminal alone, since another program may own it then.
+  Keys the application keeps while a focused :class:`Terminal` has them stay kept when the widget gives them back.
 * The multi-screen sends ``STARTED_SCREENS_CHANGED`` after each attach and detach,
   and when the set of its started attached screens changes, also inside an attached multi-screen.
 * The terminal features that are no part of the view reach every attached screen that has them:

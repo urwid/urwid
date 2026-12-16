@@ -31,7 +31,7 @@ import threading
 import types
 import typing
 
-from urwid import signals
+from urwid import _deprecation, signals
 from urwid.display.common import _depth
 from urwid.display.common._attr_spec import (
     _RESOLVED_ATTRS_LIMIT,
@@ -47,6 +47,9 @@ from urwid.util import LayeredAttr, StoppingContext
 if typing.TYPE_CHECKING:
     from collections.abc import Callable, Hashable, Iterable, Mapping
     from typing import Literal
+
+    # Imported by name for type checkers, see urwid._deprecation.
+    from typing_extensions import deprecated
 
     from urwid import Canvas
 
@@ -72,6 +75,8 @@ if typing.TYPE_CHECKING:
             str | None,
         ]
     )
+else:
+    from urwid._deprecation import deprecated
 
 
 IS_WINDOWS = sys.platform == "win32"
@@ -97,8 +102,11 @@ MOUSE_DRAG_INTERRUPTED = "mouse drag interrupted"
 class RealTerminal:
     """Mixin providing access to the real terminal's signal key settings."""
 
-    # nothing kept; a class attribute as well, so a stand-in made from the class can be read like a screen
+    # nothing kept or saved; class attributes as well, so a stand-in made from the class can be read like a screen
     _kept_signal_keys: _SignalKeys = (None, None, None, None, None)
+    _old_signal_keys: tuple[bytes, bytes, bytes, bytes, bytes] | None = None
+    # a Terminal widget has the keys: each start turns them all off, whatever is kept, until it gives them back
+    _signal_keys_taken: bool = False
     # held while keys are read, set and recorded, so that calls from several threads apply in one order;
     # one for all screens, which also serves a subclass that does not run this __init__
     _signal_keys_lock: typing.ClassVar[threading.Lock] = threading.Lock()
@@ -111,6 +119,7 @@ class RealTerminal:
         # intr, quit, start, stop and susp as set with keep=True, None for a key not kept; set again at each start.
         # Replaced whole, never changed in place: a start on another thread reads it once.
         self._kept_signal_keys: _SignalKeys = (None, None, None, None, None)
+        self._signal_keys_taken = False
 
     def _keep_signal_keys(self, keys: _SignalKeys, keep: bool) -> None:
         """Keep the keys a call set, for the starts that follow, or stop keeping them.
@@ -127,13 +136,70 @@ class RealTerminal:
             kept[4] if keys[4] is None else keys[4] if keep else None,
         )
 
+    def _take_signal_keys(self) -> None:
+        """Turn every key off for a :class:`~urwid.Terminal` widget, now and at each start.
+
+        The keys the application keeps stay recorded, and are set again after :meth:`_give_back_signal_keys`.
+        A screen that is not running only records the take: its next start turns the keys off.
+
+        :raises Exception: the failure to change the tty's keys, such as ``termios.error``; the take is as it was then.
+        """
+        # set first, so that a start on another thread turns the keys off too; a take held already stays on a failure
+        was_taken, self._signal_keys_taken = self._signal_keys_taken, True
+        if isinstance(self, BaseScreen) and not self.started:
+            return
+        try:
+            self.tty_signal_keys("undefined", "undefined", "undefined", "undefined", "undefined")
+        except BaseException:
+            self._signal_keys_taken = was_taken
+            raise
+
+    def _release_kept_signal_keys(self, released: tuple[bool, bool, bool, bool, bool]) -> None:
+        """Stop keeping the keys *released* marks, and give them the values they had when the screen started.
+
+        The tty is not changed while the screen is stopped, while a :class:`~urwid.Terminal` widget has the keys,
+        or when no start saved them.
+
+        :param released: for intr, quit, start, stop and susp, whether the key stops being kept.
+        :raises Exception: the failure to change the tty's keys, such as ``termios.error``; the keys are released.
+        """
+        marked = typing.cast("_SignalKeys", tuple("undefined" if release else None for release in released))
+        with self._signal_keys_lock:
+            self._keep_signal_keys(marked, keep=False)
+            old = self._old_signal_keys
+        if old and not self._signal_keys_taken and (not isinstance(self, BaseScreen) or self.started):
+            restored = (key if release else None for key, release in zip(old, released, strict=True))
+            self.tty_signal_keys(*restored)  # type: ignore[arg-type]
+
+    def _give_back_signal_keys(self) -> None:
+        """Stop turning the keys off at each start, after a :class:`~urwid.Terminal` widget had them.
+
+        The tty is not changed: the widget's registry gives it its keys back, then calls :meth:`_set_kept_signal_keys`.
+        """
+        self._signal_keys_taken = False
+
+    @deprecated(
+        "RealTerminal._restore_kept_signal_keys() is no longer used: a Terminal widget no longer changes the kept "
+        "keys. Deprecated since urwid 5.4.0, will be removed in version 6.0.",
+        category=None,
+    )
     def _restore_kept_signal_keys(self, kept: _SignalKeys) -> None:
         """Put back the kept keys a :class:`~urwid.Terminal` turned off while it had the keys; the tty is not changed.
 
         A key kept otherwise since, by the application, stays as it is.
 
+        .. deprecated:: 5.4.0
+            A Terminal widget no longer changes the kept keys, so there is nothing to put back.
+            This method will be removed in version 6.0.
+
         :param kept: the kept keys as they were before the widget took the keys.
         """
+        _deprecation.warn(
+            "RealTerminal._restore_kept_signal_keys() is no longer used: a Terminal widget no longer changes the kept "
+            "keys.",
+            since="5.4.0",
+            removed_in="6.0",
+        )
 
         def restored(now: _SignalKey, before: _SignalKey) -> _SignalKey:
             # compared by type first: comparing bytes with str raises BytesWarning under `python -bb`
@@ -195,6 +261,10 @@ class RealTerminal:
 
         :param fileno: the terminal's descriptor, ``None`` for the one :meth:`tty_signal_keys` uses by default.
         """
+        if self._signal_keys_taken:
+            # a Terminal widget has the keys
+            self.tty_signal_keys("undefined", "undefined", "undefined", "undefined", "undefined", fileno=fileno)
+            return
         kept = self._kept_signal_keys
         if any(key is not None for key in kept):
             self.tty_signal_keys(*kept, fileno=fileno)
