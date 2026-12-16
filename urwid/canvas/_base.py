@@ -93,6 +93,11 @@ if typing.TYPE_CHECKING:
             "pop up align": NotRequired[tuple[int, int, tuple[AbstractWidget, str | None, str | None]]],
             # The data part is the cursor shape, None for the display's default shape.
             "cursor": NotRequired[tuple[int, int, CursorShape | None]],
+            # The top left corner of the focused widget.
+            # The data part is its (columns, rows).
+            # The area always lies inside the canvas, as the trims cut it.
+            # An area a trim removed keeps no columns or rows, so an enclosing widget does not record its own.
+            "focus": NotRequired[tuple[int, int, tuple[int, int]]],
         },
     )
 
@@ -135,6 +140,10 @@ class Canvas:
         This is required before caching the canvas.  This happens automatically after a widget's
         'render call returns the canvas thanks to some metaclass magic.
 
+        A canvas a selectable widget rendered in focus records its own area as :attr:`focus_area`,
+        unless a widget inside it did so already.
+        The area is therefore the one of the innermost selectable widget in focus.
+
         :param widget: widget that rendered this canvas
         :param size: size parameter passed to widget's render method
         :param focus: focus parameter passed to widget's render method
@@ -142,6 +151,8 @@ class Canvas:
         """
         if self.widget_info:
             raise CanvasError(self._finalized_message)
+        if focus and "focus" not in self.coords and widget.selectable():
+            self.coords["focus"] = (0, 0, (self.cols(), self.rows()))
         self._widget_info = widget, size, focus
 
     @property
@@ -214,6 +225,24 @@ class Canvas:
         self.coords["cursor"] = (*c, self.cursor_shape)
 
     cursor = property(get_cursor, set_cursor)
+
+    @property
+    def focus_area(self) -> tuple[int, int, int, int] | None:
+        """The part of this canvas the focused widget is drawn on.
+
+        It is the area of the innermost selectable widget that was rendered in focus.
+        A canvas built from others moves the area with the canvas it came from, as it moves the cursor.
+        A trim cuts the area to the part left on the canvas.
+
+        :returns: ``(left, top, columns, rows)``.
+            ``None`` when no selectable widget was rendered in focus, or a trim left nothing of its area.
+        """
+        if (focus := self.coords.get("focus")) is None:
+            return None
+        left, top, (cols, rows) = focus
+        if not cols or not rows:
+            return None
+        return left, top, cols, rows
 
     @property
     def cursor_shape(self) -> CursorShape | None:
@@ -559,6 +588,27 @@ class BlankCanvas(Canvas):
     """
 
     __slots__ = ()
+
+    _blank_finalize_message: typing.ClassVar[str] = (
+        "A BlankCanvas cannot be the canvas a widget rendered; return a SolidCanvas of spaces instead."
+    )
+
+    def finalize(
+        self,
+        widget: AbstractWidget,
+        size: tuple[()] | tuple[int] | tuple[int, int],
+        focus: bool,
+    ) -> typing.NoReturn:
+        """Raise :exc:`CanvasError`.
+
+        A BlankCanvas cannot be the canvas a widget rendered.
+        A finalized canvas knows its own size, which a BlankCanvas does not.
+        :data:`blank_canvas` is shared by every composite canvas, so finalizing it would change all of them.
+        A widget that draws nothing returns a :class:`SolidCanvas` of spaces instead.
+
+        :raises CanvasError: always.
+        """
+        raise CanvasError(self._blank_finalize_message)
 
     def content(
         self,

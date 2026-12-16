@@ -437,7 +437,56 @@ class TextCanvasErrorTest(unittest.TestCase):
             list(canv.content(trim_top=5))
 
 
+class FocusAreaTest(unittest.TestCase):
+    """The focus area that Canvas.finalize() records."""
+
+    def test_finalize_records_the_area_of_a_selectable_widget_in_focus(self) -> None:
+        """Only a selectable widget rendered in focus records its area."""
+        selectable = urwid.SelectableIcon("x")
+        for description, widget, focus, expected in (
+            ("selectable in focus", selectable, True, (0, 0, 4, 2)),
+            ("selectable out of focus", selectable, False, None),
+            ("unselectable in focus", urwid.Text("x"), True, None),
+        ):
+            with self.subTest(description):
+                canv = urwid.CompositeCanvas(urwid.SolidCanvas(" ", 4, 2))
+                canv.finalize(widget, (4, 2), focus)
+                self.assertEqual(expected, canv.focus_area)
+
+    def test_finalize_keeps_the_area_a_widget_inside_recorded(self) -> None:
+        """The innermost selectable widget's area wins over the enclosing widget's."""
+        canv = urwid.CompositeCanvas(urwid.SolidCanvas(" ", 4, 2))
+        canv.coords["focus"] = (1, 1, (2, 1))
+        canv.finalize(urwid.SelectableIcon("x"), (4, 2), True)
+        self.assertEqual((1, 1, 2, 1), canv.focus_area)
+
+    def test_an_area_with_nothing_left_is_none(self) -> None:
+        """An empty area reads as None and keeps an enclosing widget from recording its own."""
+        for description, area in (("no columns", (1, 1, (0, 1))), ("no rows", (1, 1, (2, 0)))):
+            with self.subTest(description):
+                canv = urwid.CompositeCanvas(urwid.SolidCanvas(" ", 4, 2))
+                canv.coords["focus"] = area
+                self.assertIsNone(canv.focus_area)
+                canv.finalize(urwid.SelectableIcon("x"), (4, 2), True)
+                self.assertIsNone(canv.focus_area, "an enclosing widget recorded its own area over the removed one")
+
+
 class BlankCanvasTest(unittest.TestCase):
+    def test_a_widget_rendering_the_shared_blank_canvas_raises(self) -> None:
+        """The shared blank canvas is never finalized as the canvas a widget rendered."""
+
+        class RendersBlank(urwid.Widget):
+            _sizing = frozenset((urwid.FIXED,))
+
+            def render(self, size: tuple[()], focus: bool = False) -> urwid.Canvas:
+                return canvas.blank_canvas
+
+        for focus in (False, True):
+            with self.subTest(focus=focus):
+                with self.assertRaises(urwid.CanvasError):
+                    RendersBlank().render((), focus=focus)
+                self.assertIsNone(canvas.blank_canvas.widget_info)
+
     def test_cols_and_rows_are_unknown(self):
         blank = urwid.BlankCanvas()
         with self.assertRaises(NotImplementedError):
