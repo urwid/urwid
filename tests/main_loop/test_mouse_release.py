@@ -94,6 +94,29 @@ class MainLoopMouseReleaseTest(unittest.TestCase):
             widget.log,
         )
 
+    def test_a_wheel_step_starts_no_drag(self) -> None:
+        """A press of a wheel button refuses a subscription, and a press of a side button takes one."""
+
+        class EveryPress(SubscribingWidget):
+            """A widget subscribing on a press of any button."""
+
+            def mouse_event(
+                self,
+                size: tuple[int, int],
+                event: str,
+                button: int,
+                col: int,
+                row: int,
+                focus: bool,
+            ) -> bool:
+                if event.endswith("mouse press"):
+                    self.subscribed.append(urwid.get_running_loop().subscribe_mouse_release(self.ended, "drag"))
+                return True
+
+        loop, widget = subscribing_loop(EveryPress())
+        loop.process_input([("mouse press", button, 2, 0) for button in (4, 5, 6, 7, 8)])
+        self.assertEqual([False, False, False, False, True], widget.subscribed)
+
     def test_each_event_ends_only_the_drag_subscribed_before_it(self) -> None:
         loop, widget = subscribing_loop()
         first_release, second_press = ("mouse release", 1, 3, 2), ("mouse press", 1, 4, 0)

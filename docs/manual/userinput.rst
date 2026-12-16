@@ -645,6 +645,8 @@ the loop stops or is paused. The widget tells a release over itself from one
 elsewhere by whether its own ``mouse_event`` received it.
 Only a press or a release of the button that started the drag ends it, so a click of another button or a wheel
 step does not.
+A wheel step starts no drag: :meth:`MainLoop.subscribe_mouse_release` returns ``False`` for its press,
+since a terminal reports no release for the wheel.
 A release of button 0 ends every drag, since it does not say which button was released.
 In X10 mouse reports, such a release includes the release of a second button.
 On the FreeBSD console, it includes the release sent after a wheel step.

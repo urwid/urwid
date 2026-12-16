@@ -180,8 +180,8 @@ class MainLoop(_MainLoopRun):
         self._thread_calls: _ThreadCalls | typing.Literal[_NoThreadCalls.UNWATCHABLE] | None = None
         # subscribe_mouse_release() callbacks of the unfinished drag
         self._mouse_release_subscriptions: list[_MouseReleaseSubscription] = []
-        # the thread in which process_input() is dispatching a "mouse press", and its button:
-        # the one event subscribe_mouse_release() accepts
+        # the thread in which process_input() is dispatching a "mouse press" of a button other than the wheel,
+        # and its button: the one event subscribe_mouse_release() accepts
         self._dispatched_press: tuple[threading.Thread, int] | None = None
         # how many times _end_mouse_drag() ran: a dispatch that saw it run does not reopen subscribing
         self._drag_ends = 0

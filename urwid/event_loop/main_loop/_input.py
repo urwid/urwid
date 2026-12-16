@@ -31,6 +31,7 @@ from contextlib import contextmanager
 from urwid.command_map import Command, command_map
 from urwid.util import is_mouse_event
 from urwid.widget import MouseButton
+from urwid.widget.constants import _WHEEL_BUTTONS
 
 from ._common import _hold_callback
 from ._threads import _MainLoopThreads
@@ -110,14 +111,15 @@ class _MainLoopInput(_MainLoopThreads):
           and on entry to :meth:`paused`.
 
         A press or a release of another button, such as a wheel step or a click of a second button, does not end it.
+        A wheel step starts no drag, since a terminal reports no release for it.
         Events that *input_filter* drops do not end a drag.
         A bound method is held through a weak reference, so a widget removed during a drag is not kept alive.
         A bound method of an object that cannot be weakly referenced, and any other callable, is held strongly
         until the drag ends.
 
         :returns: ``True`` if the callback was subscribed,
-            ``False`` if this loop is not dispatching a ``"mouse press"`` in the calling thread,
-            since that is the one event that starts a drag.
+            ``False`` if this loop is not dispatching a ``"mouse press"`` of a button other than the wheel
+            in the calling thread, since that is the one event that starts a drag.
         """
         if self._dispatched_press is None:
             return False
@@ -185,7 +187,8 @@ class _MainLoopInput(_MainLoopThreads):
 
         A press ends the drags its button started, before the block, since their release was lost.
         A release ends them after the block, and a release of :attr:`MouseButton.UNKNOWN` ends every drag.
-        The block may subscribe again only for a press, and only those subscriptions wait for the next drag end.
+        The block may subscribe again only for a press of a button other than the wheel,
+        and only those subscriptions wait for the next drag end.
         When the block raises, the subscriptions a release would call stay subscribed.
         """
         press = release = False
@@ -206,7 +209,8 @@ class _MainLoopInput(_MainLoopThreads):
             self._call_mouse_release_subscriptions(pending, mouse_key)
         # pylint: disable-next=no-member  # MainLoop.__init__ assigns it
         dispatched_press, drag_ends = self._dispatched_press, self._drag_ends
-        self._dispatched_press = (threading.current_thread(), button) if press else None
+        starts_drag = press and button not in _WHEEL_BUTTONS
+        self._dispatched_press = (threading.current_thread(), button) if starts_drag else None
         try:
             yield
         except BaseException:

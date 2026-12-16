@@ -118,6 +118,17 @@ class MouseButton(enum.IntEnum):
         return None
 
 
+# Mouse wheel buttons, vertical and horizontal: they send no release, so they never start or follow a drag.
+_WHEEL_BUTTONS: typing.Final = frozenset(
+    (
+        MouseButton.WHEEL_UP,
+        MouseButton.WHEEL_DOWN,
+        MouseButton.WHEEL_LEFT,
+        MouseButton.WHEEL_RIGHT,
+    )
+)
+
+
 class ValidationMessage(typing.NamedTuple):
     """One finding of a validator about a whole value, such as the text of an :class:`Edit`."""
 

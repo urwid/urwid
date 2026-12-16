@@ -27,7 +27,7 @@ import typing
 
 from urwid.util import is_mouse_press
 
-from ..constants import MouseButton
+from ..constants import _WHEEL_BUTTONS
 
 
 class _Track(typing.Protocol):
@@ -52,17 +52,6 @@ class _Track(typing.Protocol):
     def thumb_travel(self) -> int:
         """Track cells the thumb does not cover, which are the cells it can move by."""
         ...
-
-
-# Mouse wheel buttons, vertical and horizontal: they send no release, so they never start or follow a drag.
-_WHEEL_BUTTONS: typing.Final = frozenset(
-    (
-        MouseButton.WHEEL_UP,
-        MouseButton.WHEEL_DOWN,
-        MouseButton.WHEEL_LEFT,
-        MouseButton.WHEEL_RIGHT,
-    )
-)
 
 
 class _PressTracker:
