@@ -367,6 +367,11 @@ class Screen(BaseScreen):
         When the view's size now differs from *size*, as after an attached screen was started on its own,
         the new size is reported to the main loop.
 
+        .. important::
+            An override calls ``super().draw_screen()``.
+            This method records the last frame, which the resize reports and the screens attached later depend on.
+            Without it, no ``"window resize"`` reaches the main loop.
+
         :raises Exception: the failure to draw a screen, which :meth:`screen_failed` raises again by default.
         """
         self._last = (size, canvas)
