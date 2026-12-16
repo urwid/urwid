@@ -37,7 +37,7 @@ import weakref
 
 from tornado import ioloop
 
-from ._asyncio_tasks import run_then_clean_up
+from ._asyncio_tasks import run_then_clean_up, take_failure
 from .abstract_loop import EventLoop, ExitMainLoop
 
 if typing.TYPE_CHECKING:
@@ -165,7 +165,6 @@ class TornadoEventLoop(EventLoop):
         if inspect.iscoroutinefunction(callback):
             task = asyncio.get_running_loop().create_task(callback(*args, **kwargs))
             self._background_tasks.add(task)
-            task.add_done_callback(self._background_tasks.discard)
             task.add_done_callback(self._handle_task_exception)
             return None
         return callback(*args, **kwargs)
@@ -311,11 +310,11 @@ class TornadoEventLoop(EventLoop):
     def _handle_task_exception(self, task: asyncio.Task[typing.Any]) -> None:
         """Stop the loop if a background task scheduled from an ``async def`` callback failed.
 
+        A task no longer in :attr:`_background_tasks` was handled when the run ended, while this callback was queued.
+
         :param task: finished background task scheduled by :meth:`_run_callback`
         """
-        if task.cancelled():
-            return
-        if (exc := task.exception()) is not None:
+        if (exc := take_failure(self._background_tasks, task)) is not None:
             self._stop_after_error(exc)
 
     def handle_exit(self, f: Callable[_Spec, _T]) -> Callable[_Spec, _T | Literal[False] | None]:
@@ -346,9 +345,10 @@ class TornadoEventLoop(EventLoop):
         """
         run_then_clean_up(
             self._loop.start,
-            self._owned_asyncio_loop,
+            # Every IOLoop of the supported Tornado releases runs on an asyncio loop.
+            typing.cast("BaseAsyncIOLoop", self._loop).asyncio_loop,
+            owned=self._owned_asyncio_loop is not None,
             started=self._background_tasks,
-            on_failure=self._handle_task_exception,
             take_recorded=self._take_exc,
         )
 

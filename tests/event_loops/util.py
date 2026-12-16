@@ -928,3 +928,30 @@ class OwnedAsyncioLoopTestMixin:
             self.assertFalse(task.done())
             task.cancel()
             loop.run_until_complete(asyncio.gather(task, return_exceptions=True))
+
+    def test_a_callback_task_failing_as_the_run_stops_is_raised_by_that_run(self) -> None:
+        """A callback task that fails in the iteration the run stops in is raised by that run, not by the next one.
+
+        Its done callback is still queued when the loop stops.
+        """
+
+        async def stop_and_fail() -> None:
+            asyncio.get_running_loop().stop()
+            raise ValueError("failed as the run stopped")
+
+        def stop() -> typing.NoReturn:
+            raise urwid.ExitMainLoop
+
+        for name, (evl, _loop) in (
+            ("a loop it created", self._owned_event_loop()),
+            ("a given loop", (self.evl, self._asyncio_loop())),
+        ):
+            with self.subTest(name):
+                evl.alarm(0, stop_and_fail)
+                with self.assertRaisesRegex(ValueError, "failed as the run stopped"):
+                    evl.run()
+                ran: list[str] = []
+                evl.alarm(0.01, lambda: ran.append("alarm"))
+                evl.alarm(0.02, stop)
+                evl.run()
+                self.assertEqual(["alarm"], ran)

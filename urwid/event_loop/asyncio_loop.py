@@ -31,7 +31,7 @@ import threading
 import typing
 import weakref
 
-from ._asyncio_tasks import run_then_clean_up
+from ._asyncio_tasks import run_then_clean_up, take_failure
 from .abstract_loop import EventLoop, ExitMainLoop
 
 if typing.TYPE_CHECKING:
@@ -133,7 +133,6 @@ class AsyncioEventLoop(EventLoop):
         if inspect.iscoroutinefunction(callback):
             task = self._loop.create_task(callback(*args, **kwargs))
             self._background_tasks.add(task)
-            task.add_done_callback(self._background_tasks.discard)
             task.add_done_callback(self._background_task_done)
             return None
         return callback(*args, **kwargs)
@@ -148,10 +147,10 @@ class AsyncioEventLoop(EventLoop):
         so that finalizer runs at an unpredictable time (if at all before the process exits),
         leaving :meth:`run` blocked forever on an exception that already happened,
         including a plain :exc:`ExitMainLoop`.
+
+        A task no longer in :attr:`_background_tasks` was handled when the run ended, while this callback was queued.
         """
-        if task.cancelled():
-            return
-        if exc := task.exception():
+        if exc := take_failure(self._background_tasks, task):
             self._exception_handler(self._loop, {"exception": exc})
 
     def _entering_idle(self) -> None:
@@ -297,9 +296,9 @@ class AsyncioEventLoop(EventLoop):
 
         run_then_clean_up(
             run_forever,
-            self._loop if self._runner is not None else None,
+            self._loop,
+            owned=self._runner is not None,
             started=self._background_tasks,
-            on_failure=self._background_task_done,
             take_recorded=self._take_exc,
         )
 
