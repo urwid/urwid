@@ -31,7 +31,7 @@ import unicodedata
 
 import urwid.canvas
 from urwid.display import escape
-from urwid.display.common import AttrSpec, BaseScreen, _browser_href, attr_spec_to_css
+from urwid.display.common import AttrSpec, BaseScreen, TerminalProperties, _browser_href, _depth, attr_spec_to_css
 from urwid.str_util import calc_text_pos, calc_width, move_next_char
 from urwid.util import get_encoding
 
@@ -159,10 +159,10 @@ class BrowserScreen(BaseScreen):  # pylint: disable=abstract-method  # the subcl
         """Initialize an unstarted screen defaulting to true color."""
         super().__init__()
         self.has_color = True
-        self.colors = 2**24  # browsers render arbitrary RGB, so default to true color
         self.bright_is_bold = False  # ignored: the browser renders bold as requested
         self.has_underline = True  # ignored: the browser renders underline as requested
-        self._colour_index = _COLOUR_INDEX[self.colors]
+        self._colors: _depth.ColorCount = 16777216
+        self._colour_index = _COLOUR_INDEX[self._colors]
         # the rows the browser shows, by signature, so an unchanged row is sent as a reference
         self.last_screen: dict[_RowSignature, list[int]] = {}
         self.last_screen_width = 0
@@ -183,6 +183,41 @@ class BrowserScreen(BaseScreen):  # pylint: disable=abstract-method  # the subcl
             raise ValueError(f"Unknown cursor shape {shape!r}; expected one of {urwid.canvas.CURSOR_SHAPES}")
         self._cursor_shape = shape
 
+    @property
+    def colors(self) -> _depth.ColorCount:
+        """The number of colors the page draws named palette entries in.
+
+        Assigning it is :meth:`set_terminal_properties` with *colors*.
+        True color is the default, since a browser can render any RGB color directly.
+
+        :raises KeyError: an assigned count is not one of 1, 16, 88, 256 or 2**24.
+        """
+        return self._colors
+
+    @colors.setter
+    def colors(self, colors: int) -> None:
+        self.set_terminal_properties(colors=colors)
+
+    @property
+    def terminal_properties(self) -> TerminalProperties:
+        """The properties ANSI text is written with to look as the page shows it.
+
+        The color count is :attr:`colors`.
+        The other fields are what a browser draws: bold apart from bright colors, underline with its styles and color,
+        and hyperlinks.
+        The object is built at each read and is frozen, so a value read is a record of that moment.
+        Pass it to :func:`urwid.display.canvas_to_ansi` to write text as this screen draws it.
+        """
+        return TerminalProperties(
+            colors=self._colors,
+            has_underline=True,
+            fg_bright_is_bold=False,
+            bg_bright_is_blink=False,
+            back_color_erase=True,
+            underline_styles=True,
+            hyperlinks=True,
+        )
+
     def set_terminal_properties(
         self,
         colors: int | None = None,
@@ -199,7 +234,8 @@ class BrowserScreen(BaseScreen):  # pylint: disable=abstract-method  # the subcl
         """
         if colors is not None:
             self._colour_index = _COLOUR_INDEX[colors]
-            self.colors = colors
+            # the lookup above raised for any count but the supported ones
+            self._colors = typing.cast("_depth.ColorCount", colors)
         if bright_is_bold is not None:
             self.bright_is_bold = bright_is_bold
         if has_underline is not None:

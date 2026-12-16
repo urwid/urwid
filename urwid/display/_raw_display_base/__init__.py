@@ -29,7 +29,6 @@ from urwid.display._raw_display_base._base import _OriginRequestState as _Origin
 from urwid.display._raw_display_base._detection import (
     IS_WINDOWS,
     IS_WSL,
-    TerminalProperties,
     detect_term_colors,
     detect_terminal_properties,
     sends_incomplete_window_size_reports,
@@ -42,6 +41,7 @@ from urwid.display._raw_display_base._input import _STATUS_REPLY_TIMEOUT as _STA
 from urwid.display._raw_display_base._modes import _CURSOR_SHAPE_RESET as _CURSOR_SHAPE_RESET
 from urwid.display._raw_display_base._modes import _PROGRESS_REMOVE as _PROGRESS_REMOVE
 from urwid.display._raw_display_base._screen import Screen
+from urwid.display.common import TerminalProperties
 
 __all__ = (
     "IS_WINDOWS",

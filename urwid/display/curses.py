@@ -34,7 +34,7 @@ from contextlib import suppress
 from urwid import util
 
 from . import escape
-from .common import UNPRINTABLE_TRANS_TABLE, AttrSpec, BaseScreen, RealTerminal
+from .common import UNPRINTABLE_TRANS_TABLE, AttrSpec, BaseScreen, RealTerminal, TerminalProperties
 from .common._screen import HANG_UP_ERRNOS
 
 if typing.TYPE_CHECKING:
@@ -782,6 +782,31 @@ class Screen(BaseScreen, RealTerminal):
 
         self.last_bstate = next_state
         return result
+
+    @property
+    def terminal_properties(self) -> TerminalProperties:
+        """The properties ANSI text is written with to come closest to what the screen draws.
+
+        With colors the screen draws the 8 colors of its color pairs.
+        The value then gives 16 colors with the bright foreground drawn bold, as for any 8-color terminal.
+        Without colors it gives 1 color.
+        curses reports the colors at the start, so a read before the start gives 1 color.
+        Underline is drawn.
+        Underline styles and hyperlinks are not.
+        The object is built at each read and is frozen, so a value read is a record of that moment.
+
+        .. note::
+            The screen draws a bright foreground or background as its basic color, and adds no bold.
+            Text written with this value draws a bright foreground bold and a bright background bright,
+            so it differs from the screen there.
+        """
+        return TerminalProperties(
+            colors=16 if self.has_color else 1,
+            has_underline=True,
+            fg_bright_is_bold=self.has_color,
+            bg_bright_is_blink=False,
+            back_color_erase=True,
+        )
 
     def get_cols_rows(self) -> tuple[int, int]:
         """Return the terminal dimensions (num columns, num rows)."""

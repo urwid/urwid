@@ -4,6 +4,7 @@ import dataclasses
 import itertools
 import os
 import pathlib
+import re
 import shutil
 import signal
 import stat
@@ -570,6 +571,63 @@ class TestDrawnColors(unittest.TestCase):
                 self.screen.register_palette_entry("entry2", "default", "inherit")
                 change()
                 self.assertIn(expected, draw(self.screen, canvas))
+
+
+class TerminalPropertiesReadTest(unittest.TestCase):
+    """The public read of the terminal properties a raw screen draws with."""
+
+    def setUp(self) -> None:
+        """Build a screen for a fixed TERM, with the host terminfo database out of reach."""
+        self.enterContext(mock.patch.object(raw_detection, "_TERMINFO_SYSTEM_DIRS", ()))
+        self.environ = {"TERM": "xterm-256color"}
+        self.enterContext(mock.patch.dict(os.environ, self.environ, clear=True))
+        self.screen = urwid.display.raw.Screen()
+
+    def test_an_untouched_screen_has_what_the_environment_says(self) -> None:
+        """A screen told nothing reads what TERM, its terminfo entry and the environment say."""
+        self.assertEqual(detect_terminal_properties("xterm-256color", self.environ), self.screen.terminal_properties)
+
+    def test_a_change_gives_a_new_value_and_keeps_the_old_one(self) -> None:
+        """The application's changes are read, and a value read before a change keeps what it recorded."""
+        for description, change, field, value in (
+            ("set_terminal_properties()", lambda screen: screen.set_terminal_properties(colors=88), "colors", 88),
+            ("an assigned field attribute", lambda screen: setattr(screen, "hyperlinks", True), "hyperlinks", True),
+            (
+                "a terminal reply",
+                lambda screen: screen._raise_terminal_properties(None, True),  # pylint: disable=protected-access
+                "underline_styles",
+                True,
+            ),
+        ):
+            with self.subTest(description):
+                screen = urwid.display.raw.Screen()
+                before = screen.terminal_properties
+                recorded = dataclasses.asdict(before)
+
+                change(screen)
+
+                after = screen.terminal_properties
+                self.assertEqual(value, getattr(after, field))
+                self.assertIsNot(before, after)
+                self.assertEqual(recorded, dataclasses.asdict(before))
+
+    def test_text_written_with_it_has_the_colors_the_screen_draws(self) -> None:
+        """canvas_to_ansi() given the screen's properties writes each run in the colors the screen draws it in."""
+        canvas = runs_canvas([[(AttrSpec("#87afd7", "default", 2**24), None, b"a")]], 1)
+        rendition = re.compile(r"\x1b\[0;[0-9;:]*ma")
+        for colors in (16, 88, 256, 2**24):
+            with self.subTest(colors=colors):
+                self.screen.set_terminal_properties(colors=colors)
+                drawn = rendition.findall(draw(self.screen, canvas))
+
+                written = urwid.display.canvas_to_ansi(
+                    canvas,
+                    screen=self.screen,
+                    properties=self.screen.terminal_properties,
+                )
+
+                self.assertEqual(1, len(drawn))
+                self.assertEqual(drawn, rendition.findall(written))
 
 
 class UnderlineStylesDetectionTest(unittest.TestCase):

@@ -43,9 +43,9 @@ class HtmlSpanTest(unittest.TestCase):
         span = html_span("hi", aspec)
 
         self.assertEqual(
-            '<span style="color:#ffffff;background:#000000'
+            '<span style="color:#808080;background:#000000'
             ";text-decoration:underline line-through;font-weight:bold;font-style:italic"
-            ';animation:urwid-blink 1s step-start infinite;opacity:0.5">hi</span>',
+            ';animation:urwid-blink 1s step-start infinite">hi</span>',
             span,
         )
 

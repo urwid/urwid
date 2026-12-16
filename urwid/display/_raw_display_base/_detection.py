@@ -22,7 +22,6 @@
 
 from __future__ import annotations
 
-import dataclasses
 import os
 import pathlib
 import platform
@@ -34,6 +33,9 @@ import typing
 
 from urwid.display import _sgr
 from urwid.display.common import _depth
+
+# also bound here for unpickling: pickles written by earlier releases name the class in this module
+from urwid.display.common._terminal_properties import TerminalProperties
 
 if typing.TYPE_CHECKING:
     from collections.abc import Iterable, Mapping, Sequence
@@ -145,25 +147,6 @@ _TERMINFO_COLORS_INDEX = 13  # position of "colors" among the predefined numeric
 _TERMINFO_MAX_SIZE = 32768  # bytes read from an entry: the largest entry ncurses accepts
 # Minimum terminfo "colors" value -> the colour count it allows; 8-colour terminals use bold for the bright half.
 _TERMINFO_COLOR_COUNTS: Sequence[tuple[int, _ColorCount]] = ((16777216, 16777216), (256, 256), (88, 88), (8, 16))
-
-
-@dataclasses.dataclass(frozen=True, slots=True, weakref_slot=True)
-class TerminalProperties:
-    """The properties of a terminal that a raw screen draws with.
-
-    :func:`detect_terminal_properties` takes them from TERM, its terminfo entry and the environment; it never turns
-    on :attr:`hyperlinks`, since no query for OSC 8 support exists.
-    """
-
-    colors: _ColorCount
-    has_underline: bool
-    fg_bright_is_bold: bool
-    bg_bright_is_blink: bool
-    back_color_erase: bool
-    underline_styles: bool = False
-    hyperlinks: bool = False
-    #: the terminal takes palette colors from fbterm's own ``CSI 1;n }`` and ``CSI 2;n }`` and draws no true color
-    fbterm_colors: bool = False
 
 
 # iTerm2 3.5.6 to 3.5.10 send a window size report without its final "t",
