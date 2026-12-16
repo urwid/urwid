@@ -1,0 +1,593 @@
+# Urwid screen that draws one view on several screens
+#    Copyright (C) 2026  urwid contributors
+#
+#    This library is free software; you can redistribute it and/or
+#    modify it under the terms of the GNU Lesser General Public
+#    License as published by the Free Software Foundation; either
+#    version 2.1 of the License, or (at your option) any later version.
+#
+#    This library is distributed in the hope that it will be useful,
+#    but WITHOUT ANY WARRANTY; without even the implied warranty of
+#    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+#    Lesser General Public License for more details.
+#
+#    You should have received a copy of the GNU Lesser General Public
+#    License along with this library; if not, write to the Free Software
+#    Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
+#
+# Urwid web site: https://urwid.org/
+"""A screen that draws one view on every screen attached to it, and merges their input."""
+
+from __future__ import annotations
+
+import typing
+import weakref
+
+from urwid import signals, str_util, util
+from urwid.canvas import CanvasCombine, CanvasJoin, CompositeCanvas, SolidCanvas
+from urwid.display.common import INPUT_DESCRIPTORS_CHANGED, BaseScreen, PixelMouseEvent
+from urwid.event_loop.abstract_loop import ExitMainLoop
+
+if typing.TYPE_CHECKING:
+    from collections.abc import Callable, Hashable, Iterable
+
+    from urwid.canvas import Canvas
+    from urwid.display.common import PaletteEntrySpecs
+    from urwid.event_loop import EventLoop
+    from urwid.util import StoppingContext
+
+    _Input = str | tuple[str, int, int, int]
+    _InputCallback = Callable[[list[_Input], list[int]], typing.Any]
+    # (name, foreground, background, ...), (name, like_other_name) or (name, PaletteEntrySpecs)
+    _PaletteEntry = tuple[typing.Any, ...]
+
+__all__ = ("Screen",)
+
+# drawn outside the view on a larger screen, as tmux does
+_MIDDLE_DOT: typing.Final = "·"
+
+
+class _Shown(typing.NamedTuple):
+    """The part of the view one attached screen was drawn with last, in view coordinates."""
+
+    left: int
+    top: int
+    cols: int
+    rows: int
+
+
+class Screen(BaseScreen):
+    """Screen that draws one view on every screen attached to it, and merges their input.
+
+    :class:`~urwid.MainLoop` uses it as its one screen.
+    Every attached screen shows the same view, and any of them can give input.
+    Screens attach and detach while the main loop runs.
+
+    - The view has the smallest size of the attached screens that are started.
+    - A screen that reports 0 columns or 0 rows is left out of that size and not drawn, until it reports a size.
+    - A screen of that size gets the same canvas.
+    - A larger screen shows the view at the top left and the fill character in the rest.
+    - A smaller screen shows the part of the view :meth:`view_origin` chooses.
+      A cursor outside that part is not shown, and a mouse event is moved by the part's corner.
+    - An attached screen that is stopped on its own is left out until it is started again.
+
+    A screen can attach when it takes its input through ``hook_event_loop()``,
+    as the raw, WebSocket and LCD screens and :class:`urwid.testing.ScriptedScreen` do.
+    The curses screen cannot.
+    A WebSocket screen whose page is gone stays attached and keeps its size:
+    the owner of its transport detaches it when the connection closes.
+
+    Every method is called on the thread that runs the event loop.
+
+    The supported ways to extend it in a subclass:
+
+    - override :meth:`draw_screen` to act on every frame before the screens are drawn;
+    - override :meth:`get_cols_rows` for another view size, such as a minimum;
+    - override :meth:`view_origin` to choose the part of the view a smaller screen shows;
+    - override :meth:`screen_failed` for a policy on a failing screen;
+    - read :attr:`screens`.
+
+    >>> from urwid import Filler, MainLoop, Text
+    >>> from urwid.testing import ScriptedScreen
+    >>> multi = Screen(fill=".")
+    >>> wide, narrow = ScriptedScreen(size=(8, 2), inputs=None), ScriptedScreen(size=(6, 1), inputs=None)
+    >>> multi.attach(wide)
+    >>> multi.attach(narrow)
+    >>> loop = MainLoop(Filler(Text("hello world"), valign="top"), screen=multi)
+    >>> with loop.start():
+    ...     loop.draw_screen()
+    >>> wide.last_text, narrow.last_text
+    (['hello ..', '........'], ['hello '])
+    """
+
+    def __init__(self, *, size: tuple[int, int] = (80, 24), fill: str | None = None) -> None:
+        """Create a screen with no screen attached.
+
+        :param size: ``(cols, rows)`` of the view while no started screen with a size is attached.
+        :param fill: the one-column character drawn outside the view on a larger screen;
+            ``None`` for the middle dot, or ``"."`` where urwid's target encoding cannot encode it.
+        :raises ValueError: *fill* is not exactly one column wide.
+        """
+        if fill is not None and str_util.calc_width(fill, 0, len(fill)) != 1:
+            raise ValueError(f"the fill must be one column wide, got {fill!r}")
+        super().__init__()
+        self._size = size
+        self._fill = fill
+        self._screens: list[BaseScreen] = []
+        # the part of the view each screen was drawn with last; a mouse event is read in it
+        self._shown: dict[BaseScreen, _Shown] = {}
+        self._event_loop: EventLoop | None = None
+        self._callback: _InputCallback | None = None
+        # the size and canvas of the last frame, drawn on a screen that attaches while started
+        self._last: tuple[tuple[int, int], Canvas] | None = None
+        self._mouse_tracking: bool | None = None
+        self._signal_handler_setter: Callable[..., typing.Any] | None = None
+        self._resize_alarm: typing.Any = None
+        # the screen whose failed stop screen_failed() handles: a detach there does not stop it again
+        self._failed_stop: BaseScreen | None = None
+        # the view size the last "window resize" since the last frame was passed for, which the main loop now holds
+        self._resize_passed: tuple[int, int] | None = None
+        # the alarm that ends the main loop after ExitMainLoop; no input is routed while it is pending
+        self._exit_alarm: typing.Any = None
+
+    @property
+    def screens(self) -> tuple[BaseScreen, ...]:
+        """Return the attached screens, in the order they were attached."""
+        return tuple(self._screens)
+
+    def attach(self, screen: BaseScreen) -> None:
+        """Attach *screen*, so that it shows the view and gives input.
+
+        It gets the whole palette; entries it had before stay.
+        It shows the view from the next frame on, and its input reaches the main loop.
+        While this screen is started, *screen* is started too and drawn with the last frame at once.
+        The main loop learns of the view's size when the attach changes it.
+        A failure on *screen* goes to :meth:`screen_failed`; *screen* stays attached.
+
+        :raises ValueError: *screen* is attached already.
+        :raises TypeError: *screen* takes no input through ``hook_event_loop()``, as the curses screen.
+        :raises Exception: the failure to start or draw *screen*, which :meth:`screen_failed` raises again by default.
+        """
+        if screen in self._screens:
+            raise ValueError(f"{screen!r} is attached already")
+        if not hasattr(screen, "hook_event_loop") or not hasattr(screen, "unhook_event_loop"):
+            raise TypeError(f"{screen!r} cannot attach: it takes no input through hook_event_loop()")
+        screen.register_palette(list(self.palette.items()))
+        if self._signal_handler_setter is not None and hasattr(screen, "signal_handler_setter"):
+            typing.cast("typing.Any", screen).signal_handler_setter = self._signal_handler_setter
+        self._screens.append(screen)
+        # weak arguments: an attached screen keeps nothing of this screen alive
+        signals.connect_signal(screen, INPUT_DESCRIPTORS_CHANGED, _rehook, weak_args=(self, screen))
+        self._hook(screen)
+        if not self.started:
+            return
+        try:
+            screen.start()
+            if self._mouse_tracking is not None:
+                screen.set_mouse_tracking(self._mouse_tracking)
+            if self._last is not None:
+                self._draw_on(screen, *self._last)
+        except Exception as exc:  # noqa: BLE001  # the policy is screen_failed()'s
+            self.screen_failed(screen, exc)
+        self._report_resize()
+
+    def detach(self, screen: BaseScreen) -> None:
+        """Detach *screen*, which stops showing the view.
+
+        Its input is no longer read, and it is stopped.
+        The main loop learns of the view's size when the detach changes it.
+        It keeps its palette.
+        A screen whose failed stop :meth:`screen_failed` is handling is not stopped again.
+
+        :raises ValueError: *screen* is not attached.
+        :raises Exception: whatever stopping *screen* raises, once it is detached.
+        """
+        if screen not in self._screens:
+            raise ValueError(f"{screen!r} is not attached")
+        self._screens.remove(screen)
+        self._shown.pop(screen, None)
+        signals.disconnect_signal(screen, INPUT_DESCRIPTORS_CHANGED, _rehook, weak_args=(self, screen))
+        if self._event_loop is not None:
+            typing.cast("typing.Any", screen).unhook_event_loop(self._event_loop)
+        try:
+            if screen.started and screen is not self._failed_stop:
+                screen.stop()
+        finally:
+            self._report_resize()
+
+    def view_origin(
+        self,
+        screen: BaseScreen,
+        screen_size: tuple[int, int],
+        size: tuple[int, int],
+        canvas: Canvas,
+    ) -> tuple[int, int]:
+        """Return the top left corner of the part of the view that a screen smaller than the view shows.
+
+        The default is the top left corner of the view.
+        A subclass may follow the cursor or :attr:`~urwid.Canvas.focus_area` instead.
+        The corner returned is moved inside the view.
+
+        :param screen: the attached screen being drawn.
+        :param screen_size: its ``(cols, rows)``; at least one is smaller than the view's.
+        :param size: the view's ``(cols, rows)``.
+        :param canvas: the view.
+        :returns: ``(left, top)`` in the view's columns and rows.
+        """
+        return 0, 0
+
+    def screen_failed(self, screen: BaseScreen, exc: Exception) -> None:
+        """Handle *exc*, raised by the attached *screen* while it was started, drawn or stopped.
+
+        The default raises *exc* again, as a single screen would.
+        A subclass may detach *screen* and return: the other screens are then still served.
+
+        :raises Exception: *exc*, by default.
+        """
+        raise exc
+
+    # BaseScreen
+
+    def start(self, *args: typing.Any, **kwargs: typing.Any) -> StoppingContext:
+        """Start this screen and every attached screen, as :meth:`BaseScreen.start`.
+
+        Each attached screen starts with the arguments its own last start recorded.
+
+        :raises TypeError: arguments were given, which would mean something else to each screen.
+            Nothing is recorded, so a later start without arguments is not refused.
+        :raises Exception: the failure to start a screen, which :meth:`screen_failed` raises again by default.
+        """
+        if args or kwargs:
+            raise TypeError("a multi-screen starts each screen as that screen was started last: give no arguments")
+        return super().start()
+
+    def _start(self, *args: typing.Any, **kwargs: typing.Any) -> None:
+        """Start every attached screen, each with the arguments its own last start recorded."""
+        for screen in tuple(self._screens):
+            try:
+                screen.start()
+            except Exception as exc:  # noqa: BLE001  # the policy is screen_failed()'s
+                self.screen_failed(screen, exc)
+
+    def _stop(self) -> None:
+        """Stop every attached screen, also after one of them failed.
+
+        The errors are raised once every screen was tried.
+
+        :raises Exception: the one error :meth:`screen_failed` raised again.
+        :raises ExceptionGroup: the errors, when more than one screen failed.
+        """
+        errors: list[Exception] = []
+        for screen in tuple(self._screens):
+            if not screen.started:
+                continue
+            try:
+                screen.stop()
+            except Exception as exc:  # noqa: BLE001  # the policy is screen_failed()'s
+                self._failed_stop = screen
+                try:
+                    self.screen_failed(screen, exc)
+                except Exception as raised:  # noqa: BLE001  # every screen gets its stop first
+                    errors.append(raised)
+                finally:
+                    self._failed_stop = None
+        if len(errors) == 1:
+            raise errors[0]
+        if errors:
+            raise ExceptionGroup("screens failed to stop", errors)
+
+    def get_cols_rows(self) -> tuple[int, int]:
+        """Return the view's ``(cols, rows)``.
+
+        They are the smallest columns and rows of the attached screens that are started.
+        A screen that reports 0 columns or 0 rows, such as a terminal without a window size, is left out.
+        With none left, it is the size this screen was made with.
+        """
+        sizes = [size for screen in self._screens if screen.started and 0 not in (size := screen.get_cols_rows())]
+        if not sizes:
+            return self._size
+        return min(cols for cols, _rows in sizes), min(rows for _cols, rows in sizes)
+
+    def set_mouse_tracking(self, enable: bool = True) -> None:
+        """Set the mouse tracking of every attached screen, and of the screens attached later."""
+        self._mouse_tracking = enable
+        for screen in self._screens:
+            screen.set_mouse_tracking(enable)
+
+    def set_input_timeouts(self, *args: typing.Any, **kwargs: typing.Any) -> None:
+        """Set the input timeouts of the attached screens that have them."""
+        for screen in self._screens:
+            if hasattr(screen, "set_input_timeouts"):
+                screen.set_input_timeouts(*args, **kwargs)
+
+    def clear(self) -> None:
+        """Make every attached screen draw its whole frame again at the next draw."""
+        for screen in self._screens:
+            screen.clear()
+
+    @property
+    def signal_handler_setter(self) -> Callable[..., typing.Any] | None:
+        """Return the function the attached screens set their signal handlers with."""
+        return self._signal_handler_setter
+
+    @signal_handler_setter.setter
+    def signal_handler_setter(self, setter: Callable[..., typing.Any]) -> None:
+        self._signal_handler_setter = setter
+        for screen in self._screens:
+            if hasattr(screen, "signal_handler_setter"):
+                typing.cast("typing.Any", screen).signal_handler_setter = setter
+
+    # palette: a change reaches the attached screens as the resolved entry, which each draws at its own depth
+
+    def register_palette_entry(self, name: Hashable, *args: typing.Any, **kwargs: typing.Any) -> None:
+        """Register a palette entry here and on every attached screen, as :meth:`BaseScreen.register_palette_entry`."""
+        super().register_palette_entry(name, *args, **kwargs)
+        self._forward((name,))
+
+    def register_palette(self, palette: Iterable[_PaletteEntry], *, replace: bool = False) -> None:
+        """Register palette entries here and on every attached screen, as :meth:`BaseScreen.register_palette`.
+
+        The entries registered before an invalid one reach the attached screens too.
+
+        :raises ScreenError: an entry is invalid, as for :meth:`BaseScreen.register_palette`.
+        """
+        palette = list(palette)
+        try:
+            super().register_palette(palette, replace=replace)
+        finally:
+            # the longer entries went through register_palette_entry() already
+            self._forward(item[0] for item in palette if len(item) == 2 and item[0] in self.palette)
+
+    def remove_palette_entry(self, name: Hashable) -> None:
+        """Remove a palette entry here and on the attached screens that have it.
+
+        :raises ScreenError: no entry is registered as *name* here.
+        """
+        super().remove_palette_entry(name)
+        for screen in self._screens:
+            if name in screen.palette:
+                screen.remove_palette_entry(name)
+
+    def _forward(self, names: Iterable[Hashable]) -> None:
+        """Register the entries *names* of this palette on every attached screen."""
+        entries: list[tuple[Hashable, PaletteEntrySpecs]] = [(name, self.palette[name]) for name in names]
+        if not entries:
+            return
+        for screen in self._screens:
+            screen.register_palette(entries)
+
+    # drawing
+
+    def draw_screen(self, size: tuple[int, int], canvas: Canvas) -> None:
+        """Draw *canvas*, the view, on every attached screen that is started, fitted to that screen's size.
+
+        A screen that reports 0 columns or 0 rows is not drawn.
+        It is drawn again from the first frame after it reports a size.
+        A failure on a screen goes to :meth:`screen_failed`.
+        When the view's size now differs from *size*, as after an attached screen was started on its own,
+        the new size is reported to the main loop.
+
+        .. important::
+            An override calls ``super().draw_screen()``.
+            This method records the last frame, which the resize reports and the screens attached later depend on.
+            Without it, no ``"window resize"`` reaches the main loop.
+
+        :raises Exception: the failure to draw a screen, which :meth:`screen_failed` raises again by default.
+        """
+        self._last = (size, canvas)
+        self._resize_passed = None
+        for screen in tuple(self._screens):
+            if not screen.started:
+                continue
+            try:
+                self._draw_on(screen, size, canvas)
+            except Exception as exc:  # noqa: BLE001  # the policy is screen_failed()'s
+                self.screen_failed(screen, exc)
+        if self.get_cols_rows() != size:
+            self._report_resize()
+
+    def _draw_on(self, screen: BaseScreen, size: tuple[int, int], canvas: Canvas) -> None:
+        """Draw the view *canvas* of *size* on *screen*, fitted to the size *screen* reports now.
+
+        Nothing is drawn on a screen that reports 0 columns or 0 rows, and its mouse events are dropped.
+        """
+        cols, rows = size
+        screen_size = screen_cols, screen_rows = screen.get_cols_rows()
+        if 0 in screen_size:
+            self._shown[screen] = _Shown(0, 0, 0, 0)
+            return
+        if screen_size == size:
+            self._shown[screen] = _Shown(0, 0, cols, rows)
+            screen.draw_screen(size, canvas)
+            return
+        shown_cols, shown_rows = min(cols, screen_cols), min(rows, screen_rows)
+        left = top = 0
+        if shown_cols < cols or shown_rows < rows:
+            left, top = self.view_origin(screen, screen_size, size, canvas)
+            left = max(0, min(left, cols - shown_cols))
+            top = max(0, min(top, rows - shown_rows))
+        fitted = CompositeCanvas(canvas)
+        if shown_cols < cols:
+            fitted.pad_trim_left_right(-left, -(cols - shown_cols - left))
+        if shown_rows < rows:
+            fitted.pad_trim_top_bottom(-top, -(rows - shown_rows - top))
+        # a trim moves the cursor and keeps one that ends outside the part shown
+        if (cursor := fitted.cursor) is not None and not (0 <= cursor[0] < shown_cols and 0 <= cursor[1] < shown_rows):
+            fitted.cursor = None
+        fill = self._fill_character()
+        if shown_cols < screen_cols:
+            right = SolidCanvas(fill, screen_cols - shown_cols, shown_rows)
+            fitted = CanvasJoin([(fitted, None, True, shown_cols), (right, None, False, screen_cols - shown_cols)])
+        if shown_rows < screen_rows:
+            below = SolidCanvas(fill, screen_cols, screen_rows - shown_rows)
+            fitted = CanvasCombine([(fitted, None, True), (below, None, False)])
+        self._shown[screen] = _Shown(left, top, shown_cols, shown_rows)
+        screen.draw_screen(screen_size, fitted)
+
+    def _fill_character(self) -> str:
+        """Return the fill character.
+
+        It is chosen at each draw, since the target encoding can change after construction.
+        """
+        if self._fill is not None:
+            return self._fill
+        try:
+            _MIDDLE_DOT.encode(util.get_encoding())
+        except (UnicodeEncodeError, LookupError):
+            return "."
+        return _MIDDLE_DOT
+
+    # input
+
+    def get_input(self, raw_keys: bool = False) -> list[_Input] | tuple[list[_Input], list[int]]:
+        """Return no input: the input of the attached screens comes through :meth:`hook_event_loop` only."""
+        return ([], []) if raw_keys else []
+
+    def hook_event_loop(self, event_loop: EventLoop, callback: _InputCallback) -> None:
+        """Hand the input of every attached screen to *callback*, each screen through *event_loop*.
+
+        :param event_loop: the event loop the main loop runs on.
+        :param callback: takes the keys and mouse events of one batch, and its raw key codes.
+        """
+        self._event_loop = event_loop
+        self._callback = callback
+        for screen in self._screens:
+            self._hook(screen)
+
+    def unhook_event_loop(self, event_loop: EventLoop) -> None:
+        """Stop reading the input of the attached screens.
+
+        A size report and an end of the main loop that are still pending are dropped.
+        """
+        for screen in self._screens:
+            typing.cast("typing.Any", screen).unhook_event_loop(event_loop)
+        for alarm in (self._resize_alarm, self._exit_alarm):
+            if alarm is not None:
+                event_loop.remove_alarm(alarm)
+        self._resize_alarm = self._exit_alarm = None
+        self._event_loop = None
+        self._callback = None
+
+    def _hook(self, screen: BaseScreen) -> None:
+        """Connect *screen* to the event loop with a callback that knows it serves *screen*."""
+        if self._event_loop is None:
+            return
+        # weak: a hooked screen keeps nothing of this screen alive
+        multi = weakref.ref(self)
+
+        def from_screen(keys: list[_Input], raw: list[int]) -> None:
+            if (alive := multi()) is not None:
+                alive._input(screen, keys, raw)  # pylint: disable=protected-access
+
+        typing.cast("typing.Any", screen).hook_event_loop(self._event_loop, from_screen)
+
+    def _input(self, screen: BaseScreen, keys: list[_Input], raw: list[int]) -> None:
+        """Pass a batch of *screen* to the main loop, in its order.
+
+        - A mouse event is read in the part of the view *screen* was drawn with last:
+          one on the fill is dropped, another is moved by the part's corner.
+          So the input of one screen never depends on a resize of another that is not drawn yet.
+        - ``"window resize"`` is passed when the view's size differs from the size the main loop last learned,
+          at the place of the screen's own resize in the batch, or first.
+          The size is read when the batch is routed: a screen such as the WebSocket screen reports a new size
+          only from the batch after its resize, and that batch then starts with the resize.
+          So the input after a change of size is laid out at the new size, and an unchanged size is not reported.
+          A mouse event after the resize is dropped, as on the raw display: it was aimed at a frame of the old size.
+        - :exc:`~urwid.ExitMainLoop` from the main loop's callback is raised again from an alarm.
+          A WebSocket screen takes it from its input as the end of its own session only,
+          and the main loop is meant to end for every screen.
+          No input is routed until the main loop ends.
+        """
+        callback = self._callback
+        if callback is None or self._exit_alarm is not None:
+            return
+        shown = self._shown.get(screen)
+        passed: list[_Input] = []
+        resize_at: int | None = None
+        for key in keys:
+            if key == "window resize":
+                if resize_at is None:
+                    resize_at = len(passed)
+                continue
+            if shown is None or not util.is_mouse_event(key):
+                passed.append(key)
+                continue
+            event, button, col, row = typing.cast("tuple[str, int, int, int]", key)[:4]
+            if col >= shown.cols or row >= shown.rows:
+                continue
+            if isinstance(key, PixelMouseEvent):
+                passed.append(
+                    PixelMouseEvent(event, button, col + shown.left, row + shown.top, pixel_offset=key.pixel_offset)
+                )
+            else:
+                passed.append((event, button, col + shown.left, row + shown.top))
+        if self._take_size_change():
+            at = 0 if resize_at is None else resize_at
+            # a mouse event after the resize was aimed at a frame of the old size, as on the raw display
+            passed = [*passed[:at], "window resize", *(key for key in passed[at:] if not util.is_mouse_event(key))]
+        if not passed and not raw:
+            return
+        try:
+            callback(passed, raw)
+        except ExitMainLoop:
+            if self._event_loop is None:
+                raise
+            multi = weakref.ref(self)
+
+            def exit_main_loop() -> None:
+                if (alive := multi()) is not None:
+                    alive._exit_alarm = None  # pylint: disable=protected-access
+                raise ExitMainLoop
+
+            self._exit_alarm = self._event_loop.alarm(0, exit_main_loop)
+
+    def _take_size_change(self) -> bool:
+        """Return whether a ``"window resize"`` is due now.
+
+        A resize that is due is recorded as passed.
+        It is due when the view's size differs from the size the main loop last learned:
+        the size of the last resize passed since the last frame, or else the size of that frame.
+        None is due before the first frame or while stopped: the main loop reads the size for both.
+        """
+        if self._last is None or not self.started:
+            return False
+        known = self._resize_passed if self._resize_passed is not None else self._last[0]
+        if (size := self.get_cols_rows()) == known:
+            return False
+        self._resize_passed = size
+        return True
+
+    def _report_resize(self) -> None:
+        """Report a change of the view's size from an alarm.
+
+        The main loop gets a ``"window resize"`` when one is due by :meth:`_take_size_change`,
+        and none while an end of the main loop is pending.
+        A draw follows an alarm, so the new size is drawn.
+        """
+        if self._event_loop is None or self._callback is None or self._resize_alarm is not None:
+            return
+        multi = weakref.ref(self)
+
+        def report() -> None:
+            if (alive := multi()) is None:
+                return
+            # pylint: disable=protected-access  # the screen's own alarm, kept off the screen for the weak reference
+            alive._resize_alarm = None
+            callback = alive._callback
+            if callback is not None and alive._exit_alarm is None and alive._take_size_change():
+                callback(["window resize"], [])
+
+        self._resize_alarm = self._event_loop.alarm(0, report)
+
+
+def _rehook(multi: Screen, screen: BaseScreen) -> None:
+    """Connect the attached *screen* to the event loop again after its input descriptors changed.
+
+    A module-level function with weak arguments, so that *screen* keeps nothing of *multi* alive.
+    """
+    # pylint: disable=protected-access  # the screen's own handler, kept off the screen for the weak arguments
+    if multi._event_loop is None or screen not in multi._screens:
+        return
+    typing.cast("typing.Any", screen).unhook_event_loop(multi._event_loop)
+    multi._hook(screen)
+    multi._report_resize()

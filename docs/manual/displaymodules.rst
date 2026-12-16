@@ -596,6 +596,54 @@ in place, a limit on failed logins, and a :class:`GuardedEventLoop` per session.
 .. _websocket_tornado.py: https://github.com/urwid/urwid/blob/master/examples/websocket_tornado.py
 
 
+.. _multi-display:
+
+Several Screens at Once ``display.multi``
+-----------------------------------------
+
+A :class:`MainLoop` has one screen.
+:class:`display.multi.Screen` is a screen that draws the same view on every screen attached to it,
+so one application can be shown in a terminal and in browser pages at once.
+There is one widget tree and one focus, and any attached screen can give input.
+
+.. code-block:: python
+
+    screen = urwid.display.multi.Screen()
+    screen.attach(urwid.display.raw.Screen())
+    loop = urwid.MainLoop(widget, palette, screen=screen)
+    # later, for each WebSocket connection:
+    screen.attach(urwid.display.websocket.Screen(transport))
+
+* Screens attach and detach while the main loop runs.
+  A screen that attaches gets the palette, is started, and is drawn with the current frame at once.
+* The view has the smallest number of columns and of rows of the attached screens that are started.
+  A screen that reports 0 columns or 0 rows, such as a terminal without a window size, is left out and not drawn.
+  Once it reports a size, it counts again and is drawn from the next frame on.
+  A larger screen shows the view at the top left and middle dots in the rest, as tmux does.
+  The dot is ``.`` where the target encoding has no middle dot, and the ``fill`` argument sets another character.
+* An attached screen that its owner stops, for example to hand that terminal to another program,
+  is left out until it is started again. The other screens go on.
+* The input of all screens reaches the main loop in the order it arrives.
+  A mouse event is read in the part of the view the screen shows,
+  and :exc:`ExitMainLoop` raised for a key of any screen ends the main loop.
+* The main loop learns of a resize when the view's size changes, and only then:
+  a larger screen that grows, or a screen that attaches without shrinking the view, does not make it lay out again.
+  The resize comes before the input that follows it, so that input is handled at the new size.
+  A mouse event that follows it is dropped, as on the raw display, because it was aimed at a frame of the old size.
+* A screen can attach when it takes its input through ``hook_event_loop()``:
+  the raw display, the WebSocket display and :class:`urwid.testing.ScriptedScreen`.
+  The curses display cannot.
+* A WebSocket screen whose connection closed stays attached and keeps its size,
+  so the code that owns the connection detaches it when the connection closes.
+
+A subclass changes the behaviour through its documented extension points:
+:meth:`~display.multi.Screen.view_origin` chooses the part of the view a smaller screen shows,
+:meth:`~display.multi.Screen.screen_failed` decides what happens when an attached screen fails,
+and overriding :meth:`~display.multi.Screen.get_cols_rows` sets another view size.
+
+The websocket_tornado.py_ example attaches the terminal too when it is started with ``--terminal``.
+
+
 CGI Web Display Module ``display.web``
 --------------------------------------
 
