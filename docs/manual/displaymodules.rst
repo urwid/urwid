@@ -646,6 +646,10 @@ There is one widget tree and one focus, and any attached screen can give input.
   Otherwise the signal keys of a watcher's terminal are the caller's set-up.
 * An attached screen that its owner stops, for example to hand that terminal to another program,
   is left out until it is started again. The other screens go on.
+  When a mouse drag may have started on that screen, every unfinished drag ends, as at :meth:`MainLoop.paused`:
+  each :meth:`MainLoop.subscribe_mouse_release` callback is called with ``None``.
+  An application that hands over a screen whose input does not pass through the multi-screen
+  calls :meth:`MainLoop.end_mouse_drag` itself.
   While no screen that sets the view's size is started with a size, the view keeps the size it had,
   so the view is not laid out again at another size.
 * An attached multi-screen sets the view's size with the size its own screens set.
@@ -687,6 +691,7 @@ There is one widget tree and one focus, and any attached screen can give input.
 A subclass changes the behaviour through its documented extension points:
 :meth:`~display.multi.Screen.view_origin` chooses the part of the view a smaller screen shows,
 :meth:`~display.multi.Screen.screen_failed` decides what happens when an attached screen fails,
+also in its own input callbacks and when it gives its size,
 and overriding :meth:`~display.multi.Screen.get_cols_rows` sets another view size.
 
 The websocket_tornado.py_ example attaches the terminal too when it is started with ``--terminal``.

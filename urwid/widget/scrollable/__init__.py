@@ -23,6 +23,8 @@
 
 from __future__ import annotations
 
+from urwid.util import _WHEEL_BUTTONS as _WHEEL_BUTTONS
+
 from ._geometry import _ScrollbarLayout as _ScrollbarLayout
 from ._horizontal_bar import HorizontalScrollBar
 from ._listbox import _listbox_ends_visible as _listbox_ends_visible
@@ -35,7 +37,6 @@ from ._options import _both_scrollbar_arguments as _both_scrollbar_arguments
 from ._options import _BothScrollBarOptions as _BothScrollBarOptions
 from ._options import _scrollbar_arguments as _scrollbar_arguments
 from ._options import _ScrollBarOptions as _ScrollBarOptions
-from ._press import _WHEEL_BUTTONS as _WHEEL_BUTTONS
 from ._protocol import SCROLL_LINE_DOWN as SCROLL_LINE_DOWN
 from ._protocol import SCROLL_LINE_UP as SCROLL_LINE_UP
 from ._protocol import SCROLL_PAGE_DOWN as SCROLL_PAGE_DOWN

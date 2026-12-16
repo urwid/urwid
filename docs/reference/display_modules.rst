@@ -107,6 +107,7 @@ Several screens
 .. autoclass:: Screen
     :members: screens, attach, detach, view_origin, screen_failed, get_cols_rows, draw_screen, erase_frame,
         terminal_default_colors, set_title, set_progress, bell, notify, copy_to_clipboard, notify_resize
+    :inherited-members: BaseScreen
 
 ANSI text
 ---------

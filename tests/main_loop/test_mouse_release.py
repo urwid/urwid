@@ -94,6 +94,29 @@ class MainLoopMouseReleaseTest(unittest.TestCase):
             widget.log,
         )
 
+    def test_a_wheel_step_starts_no_drag(self) -> None:
+        """A press of a wheel button refuses a subscription, and a press of a side button takes one."""
+
+        class EveryPress(SubscribingWidget):
+            """A widget subscribing on a press of any button."""
+
+            def mouse_event(
+                self,
+                size: tuple[int, int],
+                event: str,
+                button: int,
+                col: int,
+                row: int,
+                focus: bool,
+            ) -> bool:
+                if event.endswith("mouse press"):
+                    self.subscribed.append(urwid.get_running_loop().subscribe_mouse_release(self.ended, "drag"))
+                return True
+
+        loop, widget = subscribing_loop(EveryPress())
+        loop.process_input([("mouse press", button, 2, 0) for button in (4, 5, 6, 7, 8)])
+        self.assertEqual([False, False, False, False, True], widget.subscribed)
+
     def test_each_event_ends_only_the_drag_subscribed_before_it(self) -> None:
         loop, widget = subscribing_loop()
         first_release, second_press = ("mouse release", 1, 3, 2), ("mouse press", 1, 4, 0)
@@ -244,6 +267,25 @@ class MainLoopMouseReleaseTest(unittest.TestCase):
                 self.assertEqual([("dispatch", PRESS), ("drag ended", None)], widget.log)
             loop.process_input([RELEASE])
         self.assertEqual([("dispatch", PRESS), ("drag ended", None), ("dispatch", RELEASE)], widget.log)
+
+    def test_end_mouse_drag_ends_the_drag_with_none(self) -> None:
+        """end_mouse_drag() ends the drag while the loop runs on, and a release after it calls nothing."""
+        loop, widget = subscribing_loop()
+        with loop.start():
+            loop.process_input([PRESS])
+            loop.end_mouse_drag()
+            self.assertEqual([("dispatch", PRESS), ("drag ended", None)], widget.log)
+            loop.process_input([RELEASE])
+        self.assertEqual([("dispatch", PRESS), ("drag ended", None), ("dispatch", RELEASE)], widget.log)
+
+    def test_the_protected_name_warns_and_ends_the_drag(self) -> None:
+        """_end_mouse_drag() warns that it is deprecated and ends the drag as end_mouse_drag() does."""
+        loop, widget = subscribing_loop()
+        with loop.start():
+            loop.process_input([PRESS])
+            with self.assertWarnsRegex(DeprecationWarning, "end_mouse_drag"):
+                loop._end_mouse_drag()  # pylint: disable=protected-access  # the deprecated name under test
+        self.assertEqual([("dispatch", PRESS), ("drag ended", None)], widget.log)
 
     def test_stop_inside_a_press_dispatch_ends_subscribing(self) -> None:
         results: list[bool] = []

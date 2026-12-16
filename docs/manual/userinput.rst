@@ -641,10 +641,15 @@ another widget. A widget that has to know when its drag ends calls
 :meth:`MainLoop.subscribe_mouse_release` from its ``mouse_event`` for the
 press. The callback is called once: after the release is dispatched, before the
 next press when the terminal did not report the release, or with ``None`` when
-the loop stops or is paused. The widget tells a release over itself from one
+the loop stops or is paused and at :meth:`MainLoop.end_mouse_drag`.
+Under a :class:`display.multi.Screen`, every unfinished drag ends with ``None``
+when an attached screen a drag may have started on stops or is detached.
+The widget tells a release over itself from one
 elsewhere by whether its own ``mouse_event`` received it.
 Only a press or a release of the button that started the drag ends it, so a click of another button or a wheel
 step does not.
+A wheel step starts no drag: :meth:`MainLoop.subscribe_mouse_release` returns ``False`` for its press,
+since a terminal reports no release for the wheel.
 A release of button 0 ends every drag, since it does not say which button was released.
 In X10 mouse reports, such a release includes the release of a second button.
 On the FreeBSD console, it includes the release sent after a wheel step.

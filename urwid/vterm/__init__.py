@@ -35,6 +35,7 @@ from urwid.canvas.term import (
     TermCharset,
     TermModes,
 )
+from urwid.util import _WHEEL_BUTTONS as _MOUSE_WHEEL_BUTTONS
 from urwid.vterm._conpty import ConPtyTransport
 from urwid.vterm._input import _ALTERNATE_SCROLL_KEYS as _ALTERNATE_SCROLL_KEYS
 from urwid.vterm._input import _ALTERNATE_SCROLL_LINES as _ALTERNATE_SCROLL_LINES
@@ -42,7 +43,6 @@ from urwid.vterm._input import _FOCUS_REPORTS as _FOCUS_REPORTS
 from urwid.vterm._input import _MOUSE_BUTTON_CODES as _MOUSE_BUTTON_CODES
 from urwid.vterm._input import _MOUSE_COORDINATE_LIMITS as _MOUSE_COORDINATE_LIMITS
 from urwid.vterm._input import _MOUSE_UNREPORTED_TRACKING_MODES as _MOUSE_UNREPORTED_TRACKING_MODES
-from urwid.vterm._input import _MOUSE_WHEEL_BUTTONS as _MOUSE_WHEEL_BUTTONS
 from urwid.vterm._input import _MOUSE_X10_BUTTONS as _MOUSE_X10_BUTTONS
 from urwid.vterm._input import _PASTE_KEYS as _PASTE_KEYS
 from urwid.vterm._input import _mouse_report as _mouse_report

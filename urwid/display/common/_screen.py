@@ -89,8 +89,9 @@ HANG_UP_ERRNOS: typing.Final = frozenset((errno.EIO, errno.ENXIO, errno.EPIPE))
 # signals sent by BaseScreen
 UPDATE_PALETTE_ENTRY = "update palette entry"
 INPUT_DESCRIPTORS_CHANGED = "input descriptors changed"
-# signal sent by display.multi.Screen
+# signals sent by display.multi.Screen
 STARTED_SCREENS_CHANGED = "started screens changed"
+MOUSE_DRAG_INTERRUPTED = "mouse drag interrupted"
 
 
 class RealTerminal:
