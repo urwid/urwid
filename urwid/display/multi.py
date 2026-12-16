@@ -36,7 +36,7 @@ from urwid.display.escape import _checked_progress
 from urwid.event_loop.abstract_loop import ExitMainLoop
 
 if typing.TYPE_CHECKING:
-    from collections.abc import Callable, Hashable, Iterable
+    from collections.abc import Callable, Hashable, Iterable, Iterator
 
     from urwid.canvas import Canvas
     from urwid.display.common import PaletteEntrySpecs
@@ -54,6 +54,9 @@ __all__ = ("STARTED_SCREENS_CHANGED", "Screen")
 # drawn outside the view on a larger screen, as tmux does
 _MIDDLE_DOT: typing.Final = "·"
 
+# the multi-screen each screen is attached to; weak both ways, so that neither side keeps the other alive
+_HOLDERS: typing.Final[weakref.WeakKeyDictionary[BaseScreen, weakref.ref[Screen]]] = weakref.WeakKeyDictionary()
+
 
 class _Shown(typing.NamedTuple):
     """The part of the view one attached screen was drawn with last, in view coordinates."""
@@ -70,10 +73,14 @@ class Screen(BaseScreen):
     :class:`~urwid.MainLoop` uses it as its one screen.
     Every attached screen shows the same view, and any of them can give input.
     Screens attach and detach while the main loop runs.
+    A screen is attached to one multi-screen at a time, and no multi-screen holds itself at any depth.
 
     - The view has the smallest size of the attached screens that are started,
       except those attached with ``ignore_size``.
       While no screen that sets the size is started with a size, the view keeps its size.
+    - An attached multi-screen none of whose own screens sets its size is left out of that size,
+      unless it overrides :meth:`get_cols_rows`.
+      It is then drawn at the view's size.
     - A screen that reports 0 columns or 0 rows is left out of that size and not drawn, until it reports a size.
     - A screen of that size gets the same canvas.
     - A larger screen shows the view at the top left and the fill character in the rest.
@@ -84,6 +91,7 @@ class Screen(BaseScreen):
     A screen can attach when it takes its input through ``hook_event_loop()``,
     as the raw, WebSocket and LCD screens and :class:`urwid.testing.ScriptedScreen` do.
     The curses screen cannot.
+    A screen attached with ``read_only`` is drawn, and its keys and mouse events are dropped.
     A WebSocket screen whose page is gone stays attached and keeps its size:
     the owner of its transport detaches it when the connection closes.
 
@@ -132,6 +140,8 @@ class Screen(BaseScreen):
         self._screens: list[BaseScreen] = []
         # the attached screens that do not set the view's size, each until its detach
         self._size_ignored: set[BaseScreen] = set()
+        # the attached screens whose input is dropped, each until its detach
+        self._read_only: set[BaseScreen] = set()
         # the part of the view each screen was drawn with last; a mouse event is read in it
         self._shown: dict[BaseScreen, _Shown] = {}
         self._event_loop: EventLoop | None = None
@@ -161,27 +171,43 @@ class Screen(BaseScreen):
         """Return the attached screens, in the order they were attached."""
         return tuple(self._screens)
 
-    def attach(self, screen: BaseScreen, *, ignore_size: bool = False) -> None:
-        """Attach *screen*, so that it shows the view and gives input.
+    def attach(self, screen: BaseScreen, *, ignore_size: bool = False, read_only: bool = False) -> None:
+        """Attach *screen*, so that it shows the view.
 
         It gets the whole palette; entries it had before stay.
         It gets the last title and progress set, as :meth:`set_title` and :meth:`set_progress` describe;
         a failure there is logged, and the attach goes on.
-        It shows the view from the next frame on, and its input reaches the main loop.
+        It shows the view from the next frame on.
+        Its input reaches the main loop, unless *read_only* is given.
         While this screen is started, *screen* is started too and drawn with the last frame at once.
         The main loop learns of the view's size when the attach changes it.
         A failure on *screen* goes to :meth:`screen_failed`; *screen* stays attached.
 
         With *ignore_size*, *screen* never changes the view's size, as a tmux client with ``ignore-size``.
         It is drawn and read like any other attached screen.
-        The flag holds until *screen* is detached.
 
-        :raises ValueError: *screen* is attached already.
+        With *read_only*, *screen* only watches, as a tmux client with ``read-only``.
+        Its keys, mouse events and raw key codes are dropped.
+        Its mouse tracking is switched off at the attach and whenever this screen starts it.
+        It is also switched off when *screen* tells of a start of its own, as the raw display does.
+        Its own resize is handled as for any attached screen.
+        While a focused :class:`~urwid.Terminal` holds the signal keys of the attached terminals, it holds them
+        on *screen* too.
+        Such a key then arrives as input and is dropped.
+        Otherwise the signal keys of a watching terminal are the caller's set-up.
+
+        Each flag holds until *screen* is detached.
+
+        :raises ValueError: *screen* is attached already, to this or to another multi-screen.
+            Also raised when *screen* is this screen, or a multi-screen that holds it at any depth.
         :raises TypeError: *screen* takes no input through ``hook_event_loop()``, as the curses screen.
         :raises Exception: the failure to start or draw *screen*, which :meth:`screen_failed` raises again by default.
         """
-        if screen in self._screens:
+        if (holder := _HOLDERS.get(screen)) is not None and holder() is not None:
             raise ValueError(f"{screen!r} is attached already")
+        # pylint: disable-next=protected-access  # the same class, one level down
+        if screen is self or (isinstance(screen, Screen) and self in screen._descendants()):
+            raise ValueError(f"{screen!r} holds this screen: attaching it would make a cycle")
         if not hasattr(screen, "hook_event_loop") or not hasattr(screen, "unhook_event_loop"):
             raise TypeError(f"{screen!r} cannot attach: it takes no input through hook_event_loop()")
         screen.register_palette(list(self.palette.items()))
@@ -190,8 +216,11 @@ class Screen(BaseScreen):
         for name, (args, kwargs) in self._kept_features.items():
             self._pass_on(screen, name, *args, **kwargs)
         self._screens.append(screen)
+        _HOLDERS[screen] = weakref.ref(self)
         if ignore_size:
             self._size_ignored.add(screen)
+        if read_only:
+            self._read_only.add(screen)
         self._update_resize_notifiers()
         # weak arguments: an attached screen keeps nothing of this screen alive
         signals.connect_signal(screen, INPUT_DESCRIPTORS_CHANGED, _rehook, weak_args=(self, screen))
@@ -203,7 +232,9 @@ class Screen(BaseScreen):
                 return
             try:
                 screen.start()
-                if self._mouse_tracking is not None:
+                if read_only:
+                    screen.set_mouse_tracking(False)
+                elif self._mouse_tracking is not None:
                     screen.set_mouse_tracking(self._mouse_tracking)
                 if self._last is not None:
                     self._draw_on(screen, *self._last)
@@ -227,7 +258,9 @@ class Screen(BaseScreen):
         if screen not in self._screens:
             raise ValueError(f"{screen!r} is not attached")
         self._screens.remove(screen)
+        del _HOLDERS[screen]
         self._size_ignored.discard(screen)
+        self._read_only.discard(screen)
         self._update_resize_notifiers()
         self._shown.pop(screen, None)
         signals.disconnect_signal(screen, INPUT_DESCRIPTORS_CHANGED, _rehook, weak_args=(self, screen))
@@ -243,14 +276,19 @@ class Screen(BaseScreen):
             self._screens_changed(always=True)
 
     def _real_terminals(self, *, started: bool = True) -> tuple[RealTerminal, ...]:
-        """Return the started terminals of the attached screens, in the order of :attr:`screens`, each once.
+        """Return the started terminals of the attached screens, in the order of :attr:`screens`.
 
         With *started* false, the stopped ones count too.
         """
-        # a screen attached to two nested multi-screens is reached twice
         # pylint: disable-next=protected-access  # BaseScreen's own method, called on each attached screen
-        terminals = (terminal for screen in self._screens for terminal in screen._real_terminals(started=started))
-        return tuple(dict.fromkeys(terminals))
+        return tuple(terminal for screen in self._screens for terminal in screen._real_terminals(started=started))
+
+    def _descendants(self) -> Iterator[BaseScreen]:
+        """Yield the attached screens, and those of each attached multi-screen, at every depth."""
+        for screen in self._screens:
+            yield screen
+            if isinstance(screen, Screen):
+                yield from screen._descendants()  # pylint: disable=protected-access  # the same class
 
     def _screens_changed(self, *, always: bool = False) -> None:
         """Send STARTED_SCREENS_CHANGED when the attached screens that are started changed since it was last sent.
@@ -315,6 +353,9 @@ class Screen(BaseScreen):
             for screen in tuple(self._screens):
                 try:
                     screen.start()
+                    if screen in self._read_only:
+                        # also a nested multi-screen, which tells of no start
+                        screen.set_mouse_tracking(False)
                 except Exception as exc:  # noqa: BLE001  # the policy is screen_failed()'s
                     self.screen_failed(screen, exc)
         finally:
@@ -353,26 +394,42 @@ class Screen(BaseScreen):
         They are the smallest columns and rows of the attached screens that are started,
         except those attached with ``ignore_size``.
         A screen that reports 0 columns or 0 rows, such as a terminal without a window size, is left out.
+        An attached multi-screen is left out while none of its own screens sets its size,
+        unless it overrides this method.
         With none left, the view keeps the size the main loop last learned:
         the size of the last ``"window resize"`` passed since the last frame, or else the size of that frame.
         Before the first frame, it is the size this screen was made with.
         """
-        sizes = [
-            size
-            for screen in self._screens
-            if screen.started and screen not in self._size_ignored and 0 not in (size := screen.get_cols_rows())
-        ]
-        if sizes:
+        if sizes := self._set_sizes():
             return min(cols for cols, _rows in sizes), min(rows for _cols, rows in sizes)
         if self._resize_passed is not None:
             return self._resize_passed
         return self._size if self._last is None else self._last[0]
 
+    def _set_sizes(self) -> list[tuple[int, int]]:
+        """Return the sizes of the attached screens that set the view's size.
+
+        They are the screens :meth:`get_cols_rows` counts.
+        A multi-screen none of whose own screens sets its size is not one of them.
+        """
+        return [
+            size
+            for screen in self._screens
+            if screen.started
+            and screen not in self._size_ignored
+            and not _is_unsized(screen)
+            and 0 not in (size := screen.get_cols_rows())
+        ]
+
     def set_mouse_tracking(self, enable: bool = True) -> None:
-        """Set the mouse tracking of every attached screen, and of the screens attached later."""
+        """Set the mouse tracking of every attached screen, and of the screens attached later.
+
+        A screen attached with ``read_only`` keeps its mouse tracking off.
+        """
         self._mouse_tracking = enable
         for screen in self._screens:
-            screen.set_mouse_tracking(enable)
+            if screen not in self._read_only:
+                screen.set_mouse_tracking(enable)
 
     def set_input_timeouts(self, *args: typing.Any, **kwargs: typing.Any) -> None:
         """Set the input timeouts of the attached screens that have them."""
@@ -597,9 +654,10 @@ class Screen(BaseScreen):
         """Draw the view *canvas* of *size* on *screen*, fitted to the size *screen* reports now.
 
         Nothing is drawn on a screen that reports 0 columns or 0 rows, and its mouse events are dropped.
+        An attached multi-screen none of whose own screens sets its size is drawn at *size*, which it then keeps.
         """
         cols, rows = size
-        screen_size = screen_cols, screen_rows = screen.get_cols_rows()
+        screen_size = screen_cols, screen_rows = size if _is_unsized(screen) else screen.get_cols_rows()
         if 0 in screen_size:
             self._shown[screen] = _Shown(0, 0, 0, 0)
             return
@@ -704,6 +762,8 @@ class Screen(BaseScreen):
           A WebSocket screen takes it from its input as the end of its own session only,
           and the main loop is meant to end for every screen.
           No input is routed until the main loop ends.
+        - The keys, mouse events and raw key codes of a screen attached with ``read_only`` are dropped.
+          Its resize is passed as above.
         """
         callback = self._callback
         if callback is None or self._exit_alarm is not None:
@@ -728,6 +788,9 @@ class Screen(BaseScreen):
                 )
             else:
                 passed.append((event, button, col + shown.left, row + shown.top))
+        if screen in self._read_only:
+            passed.clear()
+            raw = raw[:0]
         if self._take_size_change():
             at = 0 if resize_at is None else resize_at
             # a mouse event after the resize was aimed at a frame of the old size, as on the raw display
@@ -797,6 +860,9 @@ def _rehook(multi: Screen, screen: BaseScreen) -> None:
         return
     # a stop, or a start that failed
     multi._screens_changed()
+    if screen in multi._read_only and screen.started:
+        # a raw display turns the mouse tracking it had before on again at each start
+        screen.set_mouse_tracking(False)
     if multi._event_loop is None:
         return
     typing.cast("typing.Any", screen).unhook_event_loop(multi._event_loop)
@@ -807,6 +873,17 @@ def _rehook(multi: Screen, screen: BaseScreen) -> None:
 def _inner_screens_changed(multi: Screen) -> None:
     """Send STARTED_SCREENS_CHANGED from *multi* when an attached multi-screen sent it.
 
+    Report a change of the view size of *multi* too, since the attached multi-screen may now set it or no longer set it.
     A module-level function with a weak argument, so that the attached multi-screen keeps nothing of *multi* alive.
     """
     signals.emit_signal(multi, STARTED_SCREENS_CHANGED)
+    multi._report_resize()  # pylint: disable=protected-access  # the screen's own handler
+
+
+def _is_unsized(screen: BaseScreen) -> bool:
+    """Return whether *screen* is a multi-screen none of whose own screens sets its size.
+
+    A subclass that overrides :meth:`Screen.get_cols_rows` sets its size itself, so it is never unsized.
+    """
+    # pylint: disable-next=protected-access  # the same class, one level down
+    return isinstance(screen, Screen) and type(screen).get_cols_rows is Screen.get_cols_rows and not screen._set_sizes()

@@ -615,6 +615,8 @@ There is one widget tree and one focus, and any attached screen can give input.
     screen.attach(urwid.display.websocket.Screen(transport))
 
 * Screens attach and detach while the main loop runs.
+  A screen is attached to one multi-screen at a time, nested ones included,
+  and an attach that would put a multi-screen inside itself is refused.
   A screen that attaches gets the palette, is started, and is drawn with the current frame at once.
 * The view has the smallest number of columns and of rows of the attached screens that are started.
   A screen that reports 0 columns or 0 rows, such as a terminal without a window size, is left out and not drawn.
@@ -626,10 +628,21 @@ There is one widget tree and one focus, and any attached screen can give input.
   A viewer next to an operator's terminal then does not shrink the view.
   It is drawn and read like any other screen.
   Its own resize only changes how it is drawn.
+* A screen attached with ``attach(screen, read_only=True)`` only watches, as a tmux client with ``read-only``.
+  It is drawn like any other screen.
+  Its own resize counts.
+  Its keys, mouse events and raw key codes are dropped.
+  Its mouse tracking is switched off, so a watcher's terminal keeps its own text selection.
+  The two flags are independent: a watcher that must not change the view's size gets both.
+  While a focused :class:`Terminal` holds the signal keys of the attached terminals, it holds a watcher's too.
+  Otherwise the signal keys of a watcher's terminal are the caller's set-up.
 * An attached screen that its owner stops, for example to hand that terminal to another program,
   is left out until it is started again. The other screens go on.
   While no screen that sets the view's size is started with a size, the view keeps the size it had,
   so the view is not laid out again at another size.
+* An attached multi-screen sets the view's size with the size its own screens set.
+  While none of them sets a size, it is left out of the view's size and is drawn at the view's size.
+  A subclass that overrides :meth:`~display.multi.Screen.get_cols_rows` sets the size that method returns.
 * :meth:`MainLoop.paused` and :meth:`MainLoop.pause` erase the frame of each started screen
   that draws in the normal buffer, as they do for such a screen alone, before they stop them all.
 * The input of all screens reaches the main loop in the order it arrives.
