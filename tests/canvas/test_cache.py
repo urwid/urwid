@@ -141,6 +141,46 @@ class CanvasCacheTest(unittest.TestCase):
         self.assertEqual({}, urwid.CanvasCache._children)
 
 
+class CanvasCacheFocusAreaTest(unittest.TestCase):
+    """The focus area of canvases the cache serves."""
+
+    def setUp(self) -> None:
+        """Start with an empty cache."""
+        urwid.CanvasCache.clear()
+
+    def tearDown(self) -> None:
+        """Leave no cached canvas to the next test."""
+        urwid.CanvasCache.clear()
+
+    def test_the_focus_area_is_cached_with_its_focus_flag(self) -> None:
+        """A canvas rendered in focus keeps its area when the cache serves it again.
+
+        A canvas rendered out of focus has none.
+        """
+        button = urwid.Button("ok")
+        pile = urwid.Pile([urwid.Text("title"), button])
+
+        first = pile.render((10,), focus=True)
+        unfocused = pile.render((10,), focus=False)
+        again = pile.render((10,), focus=True)
+
+        self.assertIs(first, again)
+        self.assertEqual((2, 1, 6, 1), again.focus_area)
+        self.assertIsNone(unfocused.focus_area)
+
+    def test_a_cached_child_gives_its_area_to_a_new_parent_canvas(self) -> None:
+        """A parent rendered after its child was cached gets the child's area."""
+        button = urwid.Button("ok")
+        child = button.render((10,), focus=True)
+        pile = urwid.Pile([urwid.Text("title"), button])
+
+        canv = pile.render((10,), focus=True)
+
+        self.assertIs(child, button.render((10,), focus=True))
+        self.assertEqual((2, 1, 6, 1), canv.focus_area)
+        self.assertEqual((2, 0, 6, 1), child.focus_area)
+
+
 class CachedSizeTest(unittest.TestCase):
     """Widget.cached_size reads the size of the newest cached canvas of a widget."""
 

@@ -4,6 +4,7 @@ import copyreg
 import gc
 import pickle
 import sys
+import typing
 import unittest
 import warnings
 import weakref
@@ -28,6 +29,142 @@ class WidgetWrapTest(unittest.TestCase):
         wrap._w = urwid.Text("gone")
         self.assertFalse(wrap.selectable())
         self.assertEqual([b"gone"], wrap.render(()).text)
+
+
+class _SelectableBox(urwid.WidgetWrap[urwid.Text]):
+    """A selectable widget without a cursor."""
+
+    def selectable(self) -> bool:
+        return True
+
+    def keypress(self, size: tuple[int], key: str) -> str | None:
+        return key
+
+
+class _ButtonWithAPopUp(urwid.PopUpLauncher[urwid.Button]):
+    """A button that opens a pop-up with a button in it."""
+
+    def __init__(self) -> None:
+        super().__init__(urwid.Button("open"))
+
+    def create_pop_up(self) -> urwid.Filler[urwid.Button]:
+        return urwid.Filler(urwid.Button("in pop-up"))
+
+    def get_pop_up_parameters(self) -> dict[str, int]:
+        return {"left": 2, "top": 1, "overlay_width": 14, "overlay_height": 1}
+
+
+def _list_box(widgets: list[urwid.Widget], focus_position: int) -> urwid.ListBox:
+    """Return a ListBox of *widgets* with the focus at *focus_position*."""
+    list_box = urwid.ListBox(urwid.SimpleFocusListWalker(widgets))
+    list_box.focus_position = focus_position
+    return list_box
+
+
+def _pop_up(*, opened: bool) -> urwid.PopUpTarget:
+    """Return a pop-up target around a launcher, with its pop-up open when *opened*."""
+    launcher = _ButtonWithAPopUp()
+    if opened:
+        launcher.open_pop_up()
+    return urwid.PopUpTarget(urwid.Filler(launcher, valign="top"))
+
+
+def _filler_of_pile(widgets: list[urwid.Widget], focus_position: int) -> urwid.Filler:
+    """Return a top-aligned Filler around a Pile of *widgets* with the focus at *focus_position*."""
+    pile = urwid.Pile(widgets)
+    pile.focus_position = focus_position
+    return urwid.Filler(pile, valign="top")
+
+
+class FocusAreaTest(unittest.TestCase):
+    """The focus area of canvases rendered by widgets."""
+
+    def test_the_canvas_records_the_area_of_the_focused_widget(self) -> None:
+        """The area is that of the innermost selectable widget rendered in focus, in the coordinates of the view."""
+        multi_line_edit = urwid.Edit("", "1\n2\n3\n4\n5", multiline=True, edit_pos=0)
+        cases: tuple[
+            tuple[
+                str,
+                typing.Callable[[], urwid.Widget],
+                tuple[int, ...],
+                bool,
+                tuple[int, ...] | None,
+            ],
+            ...,
+        ] = (
+            ("Button: its label", lambda: urwid.Button("ok"), (10,), True, (2, 0, 6, 1)),
+            ("Pile", lambda: urwid.Pile([urwid.Text("title"), urwid.Button("ok")]), (10,), True, (2, 1, 6, 1)),
+            ("Columns", lambda: urwid.Columns([urwid.Text("x"), urwid.Button("ok")]), (20,), True, (12, 0, 6, 1)),
+            ("LineBox", lambda: urwid.LineBox(urwid.Edit()), (10,), True, (1, 1, 8, 1)),
+            ("Padding", lambda: urwid.Padding(urwid.Edit(), left=3), (10,), True, (3, 0, 7, 1)),
+            ("Filler", lambda: urwid.Filler(urwid.Edit(), valign="middle"), (10, 5), True, (0, 2, 10, 1)),
+            (
+                "ListBox, selectable focus row",
+                lambda: _list_box([urwid.Button(str(i)) for i in range(10)], 7),
+                (10, 4),
+                True,
+                (2, 1, 6, 1),
+            ),
+            (
+                "ListBox, unselectable focus row: the ListBox",
+                lambda: _list_box([urwid.Text(str(i)) for i in range(10)], 7),
+                (10, 4),
+                True,
+                (0, 0, 10, 4),
+            ),
+            (
+                "Pile, unselectable focus row: the Pile",
+                lambda: _filler_of_pile([urwid.Text("title"), urwid.Button("ok")], 0),
+                (10, 3),
+                True,
+                (0, 0, 10, 2),
+            ),
+            (
+                "Overlay",
+                lambda: urwid.Overlay(urwid.Edit(), urwid.SolidFill("."), "center", 6, "middle", None),
+                (10, 5),
+                True,
+                (2, 2, 6, 1),
+            ),
+            ("pop-up closed: the launcher", lambda: _pop_up(opened=False), (20, 5), True, (2, 0, 16, 1)),
+            ("pop-up open: the pop-up", lambda: _pop_up(opened=True), (20, 5), True, (4, 1, 10, 1)),
+            (
+                "trim shifts the area",
+                lambda: _filler_of_pile([urwid.Edit(str(i)) for i in range(5)], 4),
+                (10, 2),
+                True,
+                (0, 1, 10, 1),
+            ),
+            (
+                "trim cuts the area",
+                lambda: urwid.Pile(
+                    [urwid.BoxAdapter(urwid.Filler(multi_line_edit, valign="top"), 2), urwid.Text("below")]
+                ),
+                (10,),
+                True,
+                (0, 0, 10, 2),
+            ),
+            (
+                "trim removes the area",
+                lambda: _filler_of_pile([urwid.Text("a"), urwid.Text("b"), _SelectableBox(urwid.Text("box"))], 2),
+                (10, 2),
+                True,
+                None,
+            ),
+            ("no focus", lambda: urwid.Pile([urwid.Button("ok")]), (10,), False, None),
+            ("unselectable content", lambda: urwid.Pile([urwid.Text("a"), urwid.Text("b")]), (10,), True, None),
+            (
+                "selectable widget without a cursor",
+                lambda: urwid.Pile([urwid.Text("title"), _SelectableBox(urwid.Text("box"))]),
+                (10,),
+                True,
+                (0, 1, 10, 1),
+            ),
+        )
+        for description, make, size, focus, expected in cases:
+            with self.subTest(description):
+                canv = make().render(size, focus=focus)
+                self.assertEqual(expected, canv.focus_area)
 
 
 class WidgetPickleTest(unittest.TestCase):

@@ -242,6 +242,7 @@ class CompositeCanvas(Canvas):
 
         self.coords = self.translate_coords(0, -top)
         self._drop_cursor_outside_rows()
+        self._cut_focus_area()
 
     def trim_end(self, end: int) -> None:
         """Trim lines from the bottom of the canvas.
@@ -262,10 +263,25 @@ class CompositeCanvas(Canvas):
         else:
             self.shards = shards_trim_rows(self.shards, self.rows() - end)
         self._drop_cursor_outside_rows()
+        self._cut_focus_area()
 
     def _drop_cursor_outside_rows(self) -> None:
         if (cursor := self.get_cursor()) is not None and not 0 <= cursor[1] < self.rows():
             self.cursor = None
+
+    def _cut_focus_area(self) -> None:
+        """Cut the focus area to the part of it left on this canvas.
+
+        An area with nothing left keeps no columns or rows rather than being dropped.
+        """
+        if (focus := self.coords.get("focus")) is None:
+            return
+        x, y, (cols, rows) = focus
+        left = min(max(x, 0), self.cols())
+        top = min(max(y, 0), self.rows())
+        right = max(min(x + cols, self.cols()), left)
+        bottom = max(min(y + rows, self.rows()), top)
+        self.coords["focus"] = (left, top, (right - left, bottom - top))
 
     def _shards_without_rows(self) -> list[tuple[int, list[_CView]]]:
         # An empty shard list has no width, so a canvas trimmed to no rows keeps one blank shard of no rows.
@@ -310,6 +326,8 @@ class CompositeCanvas(Canvas):
 
         self.coords = self.translate_coords(left, 0)
         self.shards = shards
+        if left < 0 or right < 0:
+            self._cut_focus_area()
 
     def pad_trim_top_bottom(self, top: int, bottom: int) -> None:
         """

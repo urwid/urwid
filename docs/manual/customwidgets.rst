@@ -165,6 +165,27 @@ then this method must move the cursor to that position and return ``True``.
    :lines: 7-
 
 
+.. _custom-widgets-focus-area:
+
+The Area of the Focused Widget
+------------------------------
+
+A canvas records where the focused widget is drawn, as :attr:`Canvas.focus_area`.
+A widget needs no code for this, and a widget without a cursor gets an area as well.
+A program can use the area to show or scroll to the focused part of a view that does not fit the screen.
+
+When a selectable widget is rendered in focus, the canvas it returns records the widget's own area,
+unless a widget inside it recorded one already.
+The area is therefore the one of the innermost selectable widget in focus.
+For a :class:`Button` it is the label, without the ``<`` and ``>`` around it.
+A selectable container whose focus widget is not selectable, such as a :class:`ListBox` of :class:`Text` rows,
+gives its own area.
+
+Containers move the area with the canvas it came from, as they move the cursor.
+A trim cuts the area to the part left on the canvas, and :attr:`Canvas.focus_area` is ``None``
+when nothing of it is left.
+
+
 Widget Metaclass
 ----------------
 

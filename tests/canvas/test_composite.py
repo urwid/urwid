@@ -350,6 +350,37 @@ class CompositeCanvasTrimTest(unittest.TestCase):
                 trim(canv)
                 self.assertEqual(expected, canv.cursor)
 
+    def test_trims_cut_the_focus_area(self) -> None:
+        """Each trim cuts the area to the part left on the canvas, and a pad moves it."""
+        for description, area, trim, expected in (
+            ("trim above the area", (0, 2, (3, 2)), lambda c: c.trim(1), (0, 1, 3, 2)),
+            ("trim into the area", (0, 2, (3, 2)), lambda c: c.trim(3), (0, 0, 3, 1)),
+            ("trim below the area", (0, 1, (3, 2)), lambda c: c.trim(0, 2), (0, 1, 3, 1)),
+            ("trim_end into the area", (0, 2, (3, 2)), lambda c: c.trim_end(2), (0, 2, 3, 1)),
+            ("trim left into the area", (1, 0, (2, 5)), lambda c: c.pad_trim_left_right(-2, 0), (0, 0, 1, 5)),
+            ("trim right into the area", (1, 0, (2, 5)), lambda c: c.pad_trim_left_right(0, -1), (1, 0, 1, 5)),
+            ("trim top and bottom", (0, 1, (3, 3)), lambda c: c.pad_trim_top_bottom(-2, -2), (0, 0, 3, 1)),
+            ("pad shifts the area", (1, 1, (1, 1)), lambda c: c.pad_trim_left_right(2, 1), (3, 1, 1, 1)),
+            ("pad top shifts the area", (1, 1, (1, 1)), lambda c: c.pad_trim_top_bottom(2, 1), (1, 3, 1, 1)),
+            ("trim removes the area", (0, 0, (3, 2)), lambda c: c.trim(2), None),
+            ("trim_end removes the area", (0, 3, (3, 2)), lambda c: c.trim_end(2), None),
+            ("trim left removes the area", (0, 0, (1, 5)), lambda c: c.pad_trim_left_right(-1, 0), None),
+            ("trim to no rows", (0, 0, (3, 5)), lambda c: c.trim(0, 0), None),
+        ):
+            with self.subTest(description):
+                canv = urwid.CompositeCanvas(urwid.SolidCanvas(" ", 3, 5))
+                canv.coords["focus"] = area
+                trim(canv)
+                self.assertEqual(expected, canv.focus_area)
+
+    def test_a_cut_area_stays_cut_when_the_canvas_is_stacked(self) -> None:
+        """The rows a trim removed do not come back as the rows of the canvas below."""
+        canv = urwid.CompositeCanvas(urwid.SolidCanvas("x", 3, 5))
+        canv.coords["focus"] = (0, 0, (3, 5))
+        canv.trim_end(3)
+        combined = urwid.CanvasCombine([(canv, None, True), (urwid.SolidCanvas("y", 3, 2), None, False)])
+        self.assertEqual((0, 0, 3, 2), combined.focus_area)
+
     def test_mutation_on_finalized_canvas_raises(self) -> None:
         widget = urwid.SolidFill(" ")
         for description, mutate in (
@@ -509,6 +540,18 @@ class CanvasCombineTest(unittest.TestCase):
         self.assertEqual(3, combined.rows())
         self.assertEqual(3, combined.cols())
         self.assertEqual([b"top", b"mid", b"bot"], combined.text)
+
+    def test_moves_the_focus_area_with_its_canvas(self) -> None:
+        """Stacking and joining move the area to where its canvas lands."""
+        top = urwid.CompositeCanvas(urwid.SolidCanvas("t", 3, 2))
+        focused = urwid.CompositeCanvas(urwid.SolidCanvas("f", 3, 2))
+        focused.coords["focus"] = (1, 0, (2, 1))
+
+        combined = urwid.CanvasCombine([(top, None, False), (focused, None, True)])
+        joined = urwid.CanvasJoin([(top, None, False, 4), (focused, None, True, 3)])
+
+        self.assertEqual((1, 2, 2, 1), combined.focus_area)
+        self.assertEqual((5, 0, 2, 1), joined.focus_area)
 
     def test_shortcuts_are_attributed_to_the_stacked_canvas_position(self) -> None:
         top = urwid.Text("top").render(())
