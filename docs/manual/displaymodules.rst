@@ -676,6 +676,23 @@ The screenshots in this documentation are not made with this module.
 They are taken from xterm, driven by xdotool.
 
 
+An SVG Image of a Canvas
+------------------------
+
+:func:`display.canvas_to_svg` writes one rendered canvas as an SVG image, laid out as a terminal lays it out:
+
+* Every character is placed in its own cell, and a wide character takes two.
+  A single character is squeezed or stretched to its cells,
+  so a glyph from a wider fallback font does not overlap the next one.
+* The box-drawing characters and the block elements are drawn as shapes, so borders and bars join between rows
+  whatever the font.
+* Colors and text attributes are resolved as for :func:`display.canvas_to_html`,
+  and the terminal's default colors are arguments.
+
+The fonts are named, not included: the program that draws the SVG needs fonts with every character it shows,
+or draws an empty box for the characters none of them has.
+
+
 LCD Display Module ``display.lcd``
 ----------------------------------
 
