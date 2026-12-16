@@ -264,10 +264,8 @@ def running(terminal: urwid.Terminal, example: pathlib.Path, canvas: urwid.Canva
     """
     if not terminal.terminated:
         return
-    text = "\n".join(
-        b"".join(run for _, _, run in row).decode("utf-8", "replace").rstrip() for row in canvas.content()
-    )
-    raise RuntimeError(f"{example} exited with status {terminal.exit_status}; its last screen:\n{text.rstrip()}")
+    text = "\n".join(line.rstrip() for line in str(canvas).splitlines()).rstrip()
+    raise RuntimeError(f"{example} exited with status {terminal.exit_status}; its last screen:\n{text}")
 
 
 def draw(svg: str, png: pathlib.Path, config: Config) -> None:
