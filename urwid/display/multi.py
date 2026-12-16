@@ -36,7 +36,7 @@ from urwid.display.escape import _checked_progress
 from urwid.event_loop.abstract_loop import ExitMainLoop
 
 if typing.TYPE_CHECKING:
-    from collections.abc import Callable, Hashable, Iterable
+    from collections.abc import Callable, Hashable, Iterable, Iterator
 
     from urwid.canvas import Canvas
     from urwid.display.common import PaletteEntrySpecs
@@ -54,6 +54,9 @@ __all__ = ("STARTED_SCREENS_CHANGED", "Screen")
 # drawn outside the view on a larger screen, as tmux does
 _MIDDLE_DOT: typing.Final = "·"
 
+# the multi-screen each screen is attached to; weak both ways, so that neither side keeps the other alive
+_HOLDERS: typing.Final[weakref.WeakKeyDictionary[BaseScreen, weakref.ref[Screen]]] = weakref.WeakKeyDictionary()
+
 
 class _Shown(typing.NamedTuple):
     """The part of the view one attached screen was drawn with last, in view coordinates."""
@@ -70,6 +73,7 @@ class Screen(BaseScreen):
     :class:`~urwid.MainLoop` uses it as its one screen.
     Every attached screen shows the same view, and any of them can give input.
     Screens attach and detach while the main loop runs.
+    A screen is attached to one multi-screen at a time, and no multi-screen holds itself at any depth.
 
     - The view has the smallest size of the attached screens that are started,
       except those attached with ``ignore_size``.
@@ -194,12 +198,16 @@ class Screen(BaseScreen):
 
         Each flag holds until *screen* is detached.
 
-        :raises ValueError: *screen* is attached already.
+        :raises ValueError: *screen* is attached already, to this or to another multi-screen.
+            Also raised when *screen* is this screen, or a multi-screen that holds it at any depth.
         :raises TypeError: *screen* takes no input through ``hook_event_loop()``, as the curses screen.
         :raises Exception: the failure to start or draw *screen*, which :meth:`screen_failed` raises again by default.
         """
-        if screen in self._screens:
+        if (holder := _HOLDERS.get(screen)) is not None and holder() is not None:
             raise ValueError(f"{screen!r} is attached already")
+        # pylint: disable-next=protected-access  # the same class, one level down
+        if screen is self or (isinstance(screen, Screen) and self in screen._descendants()):
+            raise ValueError(f"{screen!r} holds this screen: attaching it would make a cycle")
         if not hasattr(screen, "hook_event_loop") or not hasattr(screen, "unhook_event_loop"):
             raise TypeError(f"{screen!r} cannot attach: it takes no input through hook_event_loop()")
         screen.register_palette(list(self.palette.items()))
@@ -208,6 +216,7 @@ class Screen(BaseScreen):
         for name, (args, kwargs) in self._kept_features.items():
             self._pass_on(screen, name, *args, **kwargs)
         self._screens.append(screen)
+        _HOLDERS[screen] = weakref.ref(self)
         if ignore_size:
             self._size_ignored.add(screen)
         if read_only:
@@ -249,6 +258,7 @@ class Screen(BaseScreen):
         if screen not in self._screens:
             raise ValueError(f"{screen!r} is not attached")
         self._screens.remove(screen)
+        del _HOLDERS[screen]
         self._size_ignored.discard(screen)
         self._read_only.discard(screen)
         self._update_resize_notifiers()
@@ -266,14 +276,19 @@ class Screen(BaseScreen):
             self._screens_changed(always=True)
 
     def _real_terminals(self, *, started: bool = True) -> tuple[RealTerminal, ...]:
-        """Return the started terminals of the attached screens, in the order of :attr:`screens`, each once.
+        """Return the started terminals of the attached screens, in the order of :attr:`screens`.
 
         With *started* false, the stopped ones count too.
         """
-        # a screen attached to two nested multi-screens is reached twice
         # pylint: disable-next=protected-access  # BaseScreen's own method, called on each attached screen
-        terminals = (terminal for screen in self._screens for terminal in screen._real_terminals(started=started))
-        return tuple(dict.fromkeys(terminals))
+        return tuple(terminal for screen in self._screens for terminal in screen._real_terminals(started=started))
+
+    def _descendants(self) -> Iterator[BaseScreen]:
+        """Yield the attached screens, and those of each attached multi-screen, at every depth."""
+        for screen in self._screens:
+            yield screen
+            if isinstance(screen, Screen):
+                yield from screen._descendants()  # pylint: disable=protected-access  # the same class
 
     def _screens_changed(self, *, always: bool = False) -> None:
         """Send STARTED_SCREENS_CHANGED when the attached screens that are started changed since it was last sent.

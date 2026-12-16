@@ -1115,6 +1115,47 @@ class MultiScreenTest(unittest.TestCase):
 
         self.assertEqual([], self.batches)
 
+    def test_a_screen_attaches_once(self) -> None:
+        """A screen attached anywhere, or an attach that would make a cycle, is refused.
+
+        A detach frees the screen to attach elsewhere.
+        """
+        a, b, c, s = "outer", "middle", "inner", "screen"
+        for name, setup, refused, message in (
+            ("to the same multi-screen", [(a, s)], (a, s), "attached already"),
+            ("to two multi-screens", [(a, s)], (b, s), "attached already"),
+            ("to a nested one after the outer one", [(a, s), (a, b)], (b, s), "attached already"),
+            ("to the outer one after a nested one", [(b, s), (a, b)], (a, s), "attached already"),
+            ("a multi-screen to itself", [], (a, a), "cycle"),
+            ("the outer one to a nested one", [(a, b)], (b, a), "cycle"),
+            ("the outermost one two levels down", [(a, b), (b, c)], (c, a), "cycle"),
+        ):
+            with self.subTest(name):
+                screens = {a: multi.Screen(), b: multi.Screen(), c: multi.Screen(), s: scripted(20, 5)}
+                for holder, attached in setup:
+                    typing.cast("multi.Screen", screens[holder]).attach(screens[attached])
+                holder, attached = refused
+                with self.assertRaisesRegex(ValueError, message):
+                    typing.cast("multi.Screen", screens[holder]).attach(screens[attached])
+
+        first, second = multi.Screen(), multi.Screen()
+        screen = scripted(20, 5)
+        first.attach(screen)
+        first.detach(screen)
+        second.attach(screen)
+        self.assertEqual((screen,), second.screens)
+
+    @unittest.skipUnless(sys.implementation.name == "cpython", "needs reference counting to free the multi-screen")
+    def test_a_screen_of_a_freed_multi_screen_attaches_again(self) -> None:
+        """A multi-screen that is freed without a detach leaves its screens free to attach elsewhere."""
+        screen = scripted(20, 5)
+        multi.Screen().attach(screen)
+
+        other = multi.Screen()
+        other.attach(screen)
+
+        self.assertEqual((screen,), other.screens)
+
     def test_input_descriptors_changed_hooks_the_screen_again(self) -> None:
         """INPUT_DESCRIPTORS_CHANGED of an attached screen hooks it again, with a callback that still works."""
         screen = multi.Screen()

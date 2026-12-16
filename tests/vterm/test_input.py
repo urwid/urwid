@@ -1001,19 +1001,15 @@ class TermMouseTest(TermTestBase):
         self.assertEqual(before, stopped_tty.signal_keys)
 
     def test_tty_signal_keys_of_a_multi_screen_in_a_multi_screen(self) -> None:
-        """Take the keys of the terminals of a multi-screen attached to another one, each terminal once."""
-        for shared in (False, True):
-            with self.subTest(the_same_terminal_in_both=shared):
-                inner_tty, outer_tty = self.fake_tty(), self.fake_tty()
-                inner_screen = self._screen_on(inner_tty).screen
-                inner = urwid.display.multi.Screen()
-                inner.attach(inner_screen)
-                attached = [inner, self._screen_on(outer_tty).screen] + ([inner_screen] if shared else [])
-                on_multi = self._terminal_under(self._multi_on(*attached))
-                on_multi.change_focus(True)
-                self.assertEqual([(0, 0, 0, 0, 0)] * 2, [inner_tty.signal_keys, outer_tty.signal_keys])
-                on_multi.change_focus(False)
-                self.assertEqual([(3, 28, 17, 19, 26)] * 2, [inner_tty.signal_keys, outer_tty.signal_keys])
+        """Take the keys of the terminals of a multi-screen attached to another one."""
+        inner_tty, outer_tty = self.fake_tty(), self.fake_tty()
+        inner = urwid.display.multi.Screen()
+        inner.attach(self._screen_on(inner_tty).screen)
+        on_multi = self._terminal_under(self._multi_on(inner, self._screen_on(outer_tty).screen))
+        on_multi.change_focus(True)
+        self.assertEqual([(0, 0, 0, 0, 0)] * 2, [inner_tty.signal_keys, outer_tty.signal_keys])
+        on_multi.change_focus(False)
+        self.assertEqual([(3, 28, 17, 19, 26)] * 2, [inner_tty.signal_keys, outer_tty.signal_keys])
 
     def test_tty_signal_keys_given_back_when_a_later_take_fails(self) -> None:
         """Give back the keys already taken when taking those of a later terminal fails."""

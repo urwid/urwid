@@ -615,6 +615,8 @@ There is one widget tree and one focus, and any attached screen can give input.
     screen.attach(urwid.display.websocket.Screen(transport))
 
 * Screens attach and detach while the main loop runs.
+  A screen is attached to one multi-screen at a time, nested ones included,
+  and an attach that would put a multi-screen inside itself is refused.
   A screen that attaches gets the palette, is started, and is drawn with the current frame at once.
 * The view has the smallest number of columns and of rows of the attached screens that are started.
   A screen that reports 0 columns or 0 rows, such as a terminal without a window size, is left out and not drawn.
