@@ -267,6 +267,14 @@ Signal Names
    has changed.  :class:`MainLoop` handles this signal by updating
    the file descriptors being watched by its event loop.
 
+.. data:: display.multi.STARTED_SCREENS_CHANGED
+   :annotation: = 'started screens changed'
+
+   sent by :class:`display.multi.Screen`, with no arguments, after each attach and detach,
+   and when the set of its started attached screens changes,
+   also inside an attached multi-screen.
+   A focused :class:`Terminal` widget under it follows the terminals that start and are detached.
+
 
 Command Names
 -------------

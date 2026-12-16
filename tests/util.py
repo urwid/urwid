@@ -274,7 +274,7 @@ def external_loop(
     screen.tty_signal_keys.return_value = None
     screen._tty_fileno.return_value = None
     # the started terminals a Terminal widget takes the signal keys of: the screen itself while started
-    screen._real_terminals.side_effect = lambda: (screen,) if screen.started else ()
+    screen._real_terminals.side_effect = lambda *, started=True: (screen,) if screen.started or not started else ()
     return urwid.MainLoop(
         widget if widget is not None else urwid.SolidFill(),
         screen=screen,

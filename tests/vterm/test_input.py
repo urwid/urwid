@@ -1078,6 +1078,117 @@ class TermMouseTest(TermTestBase):
             on_multi.change_focus(True)
         self.assertIn("closed", "".join(getattr(raised.exception, "__notes__", ())))
 
+    def test_a_terminal_attached_while_focused_gives_its_keys_up(self) -> None:
+        """Take the keys of a terminal that attaches to the multi-screen while the widget has the focus."""
+        first_tty, late_tty = self.fake_tty(), self.fake_tty()
+        loop = self._multi_on(self._screen_on(first_tty).screen)
+        on_multi = self._terminal_under(loop)
+        on_multi.change_focus(True)
+        typing.cast("urwid.display.multi.Screen", loop.screen).attach(self._screen_on(late_tty).screen)
+        self.assertEqual((0, 0, 0, 0, 0), late_tty.signal_keys)
+        on_multi.change_focus(False)
+        self.assertEqual([(3, 28, 17, 19, 26)] * 2, [first_tty.signal_keys, late_tty.signal_keys])
+
+    def test_a_terminal_started_without_a_signal_gives_its_keys_up_at_the_next_frame(self) -> None:
+        """Take the keys of an attached terminal that started without telling, when the next frame is drawn."""
+        late_tty = self.fake_tty()
+        late = self._screen_on(late_tty).screen
+        late.started = False
+        loop = self._multi_on(self._screen_on(self.fake_tty()).screen, late)
+        on_multi = self._terminal_under(loop)
+        on_multi.change_focus(True)
+        late.started = True
+        before = late_tty.signal_keys
+        loop.screen.draw_screen((10, 5), urwid.SolidCanvas(" ", 10, 5))
+        self.assertEqual(((3, 28, 17, 19, 26), (0, 0, 0, 0, 0)), (before, late_tty.signal_keys))
+
+    def test_a_terminal_stopped_while_attached_keeps_its_take(self) -> None:
+        """Keep the take of an attached terminal that stopped, so its keys stay off when it starts without telling."""
+        stopped_tty = self.fake_tty()
+        stopped = self._screen_on(stopped_tty).screen
+        loop = self._multi_on(stopped)
+        on_multi = self._terminal_under(loop)
+        on_multi.change_focus(True)
+        stopped.started = False
+        typing.cast("urwid.display.multi.Screen", loop.screen).attach(self._screen_on(self.fake_tty()).screen)
+        stopped.started = True
+        self.assertEqual((0, 0, 0, 0, 0), stopped_tty.signal_keys)
+        on_multi.change_focus(False)
+        self.assertEqual((3, 28, 17, 19, 26), stopped_tty.signal_keys)
+
+    def test_a_terminal_attached_to_an_inner_multi_screen_gives_its_keys_up(self) -> None:
+        """Take the keys of a terminal that attaches to a multi-screen inside the one the widget took keys through."""
+        late_tty = self.fake_tty()
+        inner = urwid.display.multi.Screen()
+        on_multi = self._terminal_under(self._multi_on(inner, self._screen_on(self.fake_tty()).screen))
+        on_multi.change_focus(True)
+        inner.attach(self._screen_on(late_tty).screen)
+        self.assertEqual((0, 0, 0, 0, 0), late_tty.signal_keys)
+        on_multi.change_focus(False)
+        self.assertEqual((3, 28, 17, 19, 26), late_tty.signal_keys)
+
+    def test_no_connection_is_left_after_the_last_give_back(self) -> None:
+        """Connect to the multi-screen while a widget holds keys through it, and only then."""
+        loop = self._multi_on(self._screen_on(self.fake_tty()).screen)
+        first, second = self._terminal_under(loop), self._terminal_under(loop)
+
+        def connected() -> int:
+            handlers = getattr(loop.screen, "_urwid_signals", {}).get(urwid.display.multi.STARTED_SCREENS_CHANGED, ())
+            return len(handlers)
+
+        self.assertEqual(0, connected())
+        first.change_focus(True)
+        second.change_focus(True)
+        self.assertEqual(1, connected())
+        first.change_focus(False)
+        self.assertEqual(1, connected())
+        second.change_focus(False)
+        self.assertEqual(0, connected())
+
+    @unittest.skipUnless(sys.implementation.name == "cpython", "relies on reference counting freeing the objects")
+    def test_a_followed_multi_screen_and_its_widget_are_freed(self) -> None:
+        """Keep neither the multi-screen nor the widget alive by following it."""
+        loop = self._multi_on(self._screen_on(self.fake_tty()).screen)
+        transport = mock.create_autospec(urwid.TerminalTransport, instance=True)
+        on_multi = urwid.Terminal(transport=transport, main_loop=loop)
+        on_multi.change_focus(True)
+        screen, widget = weakref.ref(loop.screen), weakref.ref(on_multi)
+        del loop, on_multi, transport
+        gc.collect()
+        self.assertIsNone(screen())
+        self.assertIsNone(widget())
+        # a widget collected while it has the keys gives nothing back: a later take and give-back on the tty does
+        restore = self._terminal_under(self._multi_on(self._screen_on(self.tty).screen))
+        restore.change_focus(True)
+        restore.change_focus(False)
+
+    @unittest.skipUnless(sys.implementation.name == "cpython", "relies on reference counting freeing the widget")
+    def test_a_widget_collected_while_it_follows_leaves_no_connection(self) -> None:
+        """Connect once to a multi-screen whose follower was collected, and disconnect at the last give-back."""
+        loop = self._multi_on(self._screen_on(self.tty).screen)
+        transport = mock.create_autospec(urwid.TerminalTransport, instance=True)
+        collected = urwid.Terminal(transport=transport, main_loop=loop)
+        collected.change_focus(True)
+        del collected
+        gc.collect()
+        follower = self._terminal_under(loop)
+        follower.change_focus(True)
+        handlers = getattr(loop.screen, "_urwid_signals", {}).get(urwid.display.multi.STARTED_SCREENS_CHANGED, ())
+        self.assertEqual(1, len(handlers))
+        follower.change_focus(False)
+        handlers = getattr(loop.screen, "_urwid_signals", {}).get(urwid.display.multi.STARTED_SCREENS_CHANGED, ())
+        self.assertEqual(0, len(handlers))
+
+    def test_a_terminated_widget_takes_and_follows_nothing(self) -> None:
+        """Take no keys and follow no screen for a widget that already ended."""
+        late_tty = self.fake_tty()
+        loop = self._multi_on(self._screen_on(self.fake_tty()).screen)
+        ended = self._terminal_under(loop)
+        ended.terminate()
+        self.assertEqual((), urwid.vterm._session.SIGNAL_KEYS.take_through(ended, loop.screen))
+        typing.cast("urwid.display.multi.Screen", loop.screen).attach(self._screen_on(late_tty).screen)
+        self.assertEqual((3, 28, 17, 19, 26), late_tty.signal_keys)
+
     def test_focus_leaves_tty_signal_keys_on_request(self) -> None:
         """Leave the tty signal keys alone with pass_signal_keys=False, focused or not."""
         self.restart(pass_signal_keys=False)
@@ -1183,3 +1294,67 @@ class TermSignalKeysRestartTest(unittest.TestCase):
             [(before[0][0], b"\x00", before[0][2]), (before[1][0], before[1][1], b"\x05")],
             [keys(slave) for slave in slaves],
         )
+
+    def _raw_screens(self, count: int) -> tuple[list[urwid.display.raw.Screen], list[int]]:
+        """Return *count* raw screens, each on its own pseudo-terminal, and the descriptors of those terminals."""
+        screens, slaves = [], []
+        for _ in range(count):
+            try:
+                master, slave = pty.openpty()
+            except OSError as exc:
+                raise unittest.SkipTest(f"no pseudo-terminal available: {exc}") from exc
+            self.addCleanup(os.close, master)
+            tty_in = os.fdopen(slave, "rb", buffering=0)
+            self.addCleanup(tty_in.close)
+            tty_out = open(os.devnull, "w")  # noqa: SIM115
+            self.addCleanup(tty_out.close)
+            screen = urwid.display.raw.Screen(input=tty_in, output=tty_out, bracketed_paste_mode=False)
+            self.addCleanup(screen.stop)
+            screens.append(screen)
+            slaves.append(slave)
+        return screens, slaves
+
+    @staticmethod
+    def _intr(slave: int) -> bytes:
+        """Return the interrupt key of the terminal *slave* is open on."""
+        return termios.tcgetattr(slave)[tty.CC][termios.VINTR]
+
+    def _focused_under(self, multi: urwid.display.multi.Screen) -> urwid.Terminal:
+        """Return a Terminal over a mock transport under a loop on *multi*, with the focus."""
+        loop = urwid.MainLoop(urwid.SolidFill(), screen=multi, event_loop=urwid.SelectEventLoop(), handle_mouse=False)
+        term = urwid.Terminal(transport=mock.create_autospec(urwid.TerminalTransport, instance=True), main_loop=loop)
+        self.addCleanup(term.terminate)
+        term.change_focus(True)
+        return term
+
+    def test_a_terminal_detached_while_focused_keeps_its_keys_when_started_alone(self) -> None:
+        """Leave the keys of a detached terminal alone when it starts again on its own."""
+        (kept, detached), (_kept_slave, slave) = self._raw_screens(2)
+        multi = urwid.display.multi.Screen()
+        with mock.patch.dict(os.environ, {"TERM": "xterm"}):  # keeps the gpm helper off
+            for screen in (kept, detached):
+                screen.start()
+                multi.attach(screen)
+            intr = b"\x03"
+            self._focused_under(multi)
+            self.assertEqual(b"\x00", self._intr(slave))
+            multi.detach(detached)
+            self.assertEqual(intr, self._intr(slave))
+            detached.start()
+            self.assertEqual(intr, self._intr(slave))
+
+    def test_a_terminal_started_or_restarted_on_its_own_while_focused_gives_its_keys_up(self) -> None:
+        """Turn the keys off for an attached terminal stopped and started again on its own, and for one started late."""
+        (restarted, late), (restarted_slave, late_slave) = self._raw_screens(2)
+        multi = urwid.display.multi.Screen()
+        with mock.patch.dict(os.environ, {"TERM": "xterm"}):  # keeps the gpm helper off
+            restarted.start()
+            multi.attach(restarted)
+            multi.attach(late)
+            self._focused_under(multi)
+            restarted.stop()
+            self.assertEqual(b"\x03", self._intr(restarted_slave))
+            restarted.start()
+            self.assertEqual(b"\x00", self._intr(restarted_slave))
+            late.start()
+            self.assertEqual(b"\x00", self._intr(late_slave))
