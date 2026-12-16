@@ -621,8 +621,15 @@ There is one widget tree and one focus, and any attached screen can give input.
   Once it reports a size, it counts again and is drawn from the next frame on.
   A larger screen shows the view at the top left and middle dots in the rest, as tmux does.
   The dot is ``.`` where the target encoding has no middle dot, and the ``fill`` argument sets another character.
+* A screen attached with ``attach(screen, ignore_size=True)`` never changes the view's size,
+  as a tmux client with ``ignore-size``.
+  A viewer next to an operator's terminal then does not shrink the view.
+  It is drawn and read like any other screen.
+  Its own resize only changes how it is drawn.
 * An attached screen that its owner stops, for example to hand that terminal to another program,
   is left out until it is started again. The other screens go on.
+  While no screen that sets the view's size is started with a size, the view keeps the size it had,
+  so the view is not laid out again at another size.
 * :meth:`MainLoop.paused` and :meth:`MainLoop.pause` erase the frame of each started screen
   that draws in the normal buffer, as they do for such a screen alone, before they stop them all.
 * The input of all screens reaches the main loop in the order it arrives.

@@ -71,7 +71,9 @@ class Screen(BaseScreen):
     Every attached screen shows the same view, and any of them can give input.
     Screens attach and detach while the main loop runs.
 
-    - The view has the smallest size of the attached screens that are started.
+    - The view has the smallest size of the attached screens that are started,
+      except those attached with ``ignore_size``.
+      While no screen that sets the size is started with a size, the view keeps its size.
     - A screen that reports 0 columns or 0 rows is left out of that size and not drawn, until it reports a size.
     - A screen of that size gets the same canvas.
     - A larger screen shows the view at the top left and the fill character in the rest.
@@ -116,7 +118,8 @@ class Screen(BaseScreen):
     def __init__(self, *, size: tuple[int, int] = (80, 24), fill: str | None = None) -> None:
         """Create a screen with no screen attached.
 
-        :param size: ``(cols, rows)`` of the view while no started screen with a size is attached.
+        :param size: ``(cols, rows)`` of the view until a started attached screen sets it,
+            as :meth:`get_cols_rows` describes.
         :param fill: the one-column character drawn outside the view on a larger screen;
             ``None`` for the middle dot, or ``"."`` where urwid's target encoding cannot encode it.
         :raises ValueError: *fill* is not exactly one column wide.
@@ -127,6 +130,8 @@ class Screen(BaseScreen):
         self._size = size
         self._fill = fill
         self._screens: list[BaseScreen] = []
+        # the attached screens that do not set the view's size, each until its detach
+        self._size_ignored: set[BaseScreen] = set()
         # the part of the view each screen was drawn with last; a mouse event is read in it
         self._shown: dict[BaseScreen, _Shown] = {}
         self._event_loop: EventLoop | None = None
@@ -156,7 +161,7 @@ class Screen(BaseScreen):
         """Return the attached screens, in the order they were attached."""
         return tuple(self._screens)
 
-    def attach(self, screen: BaseScreen) -> None:
+    def attach(self, screen: BaseScreen, *, ignore_size: bool = False) -> None:
         """Attach *screen*, so that it shows the view and gives input.
 
         It gets the whole palette; entries it had before stay.
@@ -166,6 +171,10 @@ class Screen(BaseScreen):
         While this screen is started, *screen* is started too and drawn with the last frame at once.
         The main loop learns of the view's size when the attach changes it.
         A failure on *screen* goes to :meth:`screen_failed`; *screen* stays attached.
+
+        With *ignore_size*, *screen* never changes the view's size, as a tmux client with ``ignore-size``.
+        It is drawn and read like any other attached screen.
+        The flag holds until *screen* is detached.
 
         :raises ValueError: *screen* is attached already.
         :raises TypeError: *screen* takes no input through ``hook_event_loop()``, as the curses screen.
@@ -181,6 +190,8 @@ class Screen(BaseScreen):
         for name, (args, kwargs) in self._kept_features.items():
             self._pass_on(screen, name, *args, **kwargs)
         self._screens.append(screen)
+        if ignore_size:
+            self._size_ignored.add(screen)
         self._update_resize_notifiers()
         # weak arguments: an attached screen keeps nothing of this screen alive
         signals.connect_signal(screen, INPUT_DESCRIPTORS_CHANGED, _rehook, weak_args=(self, screen))
@@ -216,6 +227,7 @@ class Screen(BaseScreen):
         if screen not in self._screens:
             raise ValueError(f"{screen!r} is not attached")
         self._screens.remove(screen)
+        self._size_ignored.discard(screen)
         self._update_resize_notifiers()
         self._shown.pop(screen, None)
         signals.disconnect_signal(screen, INPUT_DESCRIPTORS_CHANGED, _rehook, weak_args=(self, screen))
@@ -338,14 +350,23 @@ class Screen(BaseScreen):
     def get_cols_rows(self) -> tuple[int, int]:
         """Return the view's ``(cols, rows)``.
 
-        They are the smallest columns and rows of the attached screens that are started.
+        They are the smallest columns and rows of the attached screens that are started,
+        except those attached with ``ignore_size``.
         A screen that reports 0 columns or 0 rows, such as a terminal without a window size, is left out.
-        With none left, it is the size this screen was made with.
+        With none left, the view keeps the size the main loop last learned:
+        the size of the last ``"window resize"`` passed since the last frame, or else the size of that frame.
+        Before the first frame, it is the size this screen was made with.
         """
-        sizes = [size for screen in self._screens if screen.started and 0 not in (size := screen.get_cols_rows())]
-        if not sizes:
-            return self._size
-        return min(cols for cols, _rows in sizes), min(rows for _cols, rows in sizes)
+        sizes = [
+            size
+            for screen in self._screens
+            if screen.started and screen not in self._size_ignored and 0 not in (size := screen.get_cols_rows())
+        ]
+        if sizes:
+            return min(cols for cols, _rows in sizes), min(rows for _cols, rows in sizes)
+        if self._resize_passed is not None:
+            return self._resize_passed
+        return self._size if self._last is None else self._last[0]
 
     def set_mouse_tracking(self, enable: bool = True) -> None:
         """Set the mouse tracking of every attached screen, and of the screens attached later."""
