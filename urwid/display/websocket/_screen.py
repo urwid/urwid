@@ -77,6 +77,8 @@ class Transport(typing.Protocol):
         """Send *text* to the page as one text message, without blocking.
 
         It may drop the text when the connection is already closing.
+        It does not drop a frame while the connection stays open, since the next frame may refer to its rows.
+        An adapter whose messages wait to be written calls :meth:`Screen.pause_writing` instead.
         """
 
     def close(self) -> None:
@@ -167,6 +169,7 @@ class Screen(BrowserScreen):
     whose handler calls :meth:`close`.
 
     Call every method from the thread that runs the event loop.
+    An adapter whose server library runs on another thread hands its calls over with the event loop's thread-safe call.
 
     .. important::
         Do not use :meth:`~urwid.MainLoop.paused` with this screen: there is no terminal to hand over.
@@ -232,6 +235,13 @@ class Screen(BrowserScreen):
         # the alarm that hands the pending input to the main loop, while one is scheduled
         self._delivery: typing.Any = None
         self._closed = False
+        # set by pause_writing() and cleared by resume_writing(): frames are kept instead of sent
+        self._writing_paused = False
+        # the newest frame drawn while writing is paused, sent at the resume
+        self._kept_frame: tuple[tuple[int, int], Canvas] | None = None
+        # the title and the progress changed while writing is paused, sent at the resume
+        self._title_due = False
+        self._progress_due = False
 
     @property
     def closed(self) -> bool:
@@ -269,6 +279,10 @@ class Screen(BrowserScreen):
         if self._progress is not None or self._progress_shown:
             self._send_progress()
 
+    def _stop(self) -> None:
+        """Drop the frame kept while writing is paused."""
+        self._kept_frame = None
+
     def set_title(self, title: str | None) -> None:
         """Set the title of the page, which the browser shows in its tab or window.
 
@@ -284,7 +298,14 @@ class Screen(BrowserScreen):
             self._send_title()
 
     def _send_title(self) -> None:
-        """Ask the page to show the title :meth:`set_title` asked for, or its own title."""
+        """Ask the page to show the title :meth:`set_title` asked for, or its own title.
+
+        While writing is paused, it is sent at the resume instead.
+        """
+        if self._writing_paused:
+            self._title_due = True
+            return
+        self._title_due = False
         self._send({"type": "title", "title": self._title})
         self._title_shown = self._title is not None and not self._closed
 
@@ -347,7 +368,14 @@ class Screen(BrowserScreen):
             self._send_progress()
 
     def _send_progress(self) -> None:
-        """Ask the page to show the progress :meth:`set_progress` asked for, or to remove it."""
+        """Ask the page to show the progress :meth:`set_progress` asked for, or to remove it.
+
+        While writing is paused, it is sent at the resume instead.
+        """
+        if self._writing_paused:
+            self._progress_due = True
+            return
+        self._progress_due = False
         state, percent = (None, 0) if self._progress is None else self._progress
         self._send({"type": "progress", "state": state, "percent": percent})
         self._progress_shown = self._progress is not None and not self._closed
@@ -377,12 +405,52 @@ class Screen(BrowserScreen):
         """Send the rows of *canvas* that the page does not show yet.
 
         Nothing is sent once the session is closed.
+        While writing is paused, *canvas* is kept instead, in place of the one kept before.
 
         :raises ValueError: *canvas* does not have the number of rows given by *size*.
         """
         if self._closed:
             return
+        if self._writing_paused:
+            # the check rendering makes, so a wrong canvas fails at the draw that gave it
+            if canvas.rows() != size[1]:
+                raise ValueError(size[1])
+            self._kept_frame = (size, canvas)
+            return
         self._transport.send("".join(self._render_rows(size, canvas)))
+
+    def pause_writing(self) -> None:
+        """Keep the frames instead of sending them, until :meth:`resume_writing`.
+
+        An adapter calls it when the messages its library has not written yet pass a high mark.
+        Only the newest frame is kept.
+        A title or a progress set while paused is sent at the resume.
+        The bell, a notification and a clipboard copy are still sent.
+        A second call in a row does nothing.
+        """
+        self._writing_paused = True
+
+    def resume_writing(self) -> None:
+        """Send frames again, and what was held while paused.
+
+        An adapter calls it when the messages its library has not written yet fall below a low mark.
+        The title and the progress changed while paused are sent first.
+        The kept frame is then rendered against what the page shows and sent at once.
+        Nothing is sent for a screen that is stopped or closed.
+        A second call in a row does nothing.
+
+        :raises ValueError: the kept canvas no longer has the number of rows of its size.
+        """
+        self._writing_paused = False
+        kept, self._kept_frame = self._kept_frame, None
+        if not self.started or self._closed:
+            return
+        if self._title_due:
+            self._send_title()
+        if self._progress_due:
+            self._send_progress()
+        if kept is not None:
+            self._transport.send("".join(self._render_rows(*kept)))
 
     def hook_event_loop(
         self,
@@ -542,6 +610,7 @@ class Screen(BrowserScreen):
         # the page is gone with the connection
         self._title_shown = False
         self._progress_shown = False
+        self._kept_frame = None
         self._pending = []
         self._resize_sizes = []
         self._transport.close()

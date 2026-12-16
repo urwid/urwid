@@ -146,8 +146,14 @@ TITLE: typing.Final = "Urwid WebSocket demo"
 WEBSOCKET_PATH: typing.Final = "ws"
 # UTF-8 takes at most 4 bytes per character
 MAX_MESSAGE_BYTES: typing.Final = urwid_websocket.MAX_MESSAGE_LENGTH * 4
-# screen updates handed to Tornado and not yet written to the socket; a page that stops reading is closed
+# messages not yet written at which the screen pauses its frames
+PAUSE_UNWRITTEN_UPDATES: typing.Final = 8
+# messages not yet written at which the screen sends its frames again
+RESUME_UNWRITTEN_UPDATES: typing.Final = 2
+# messages not yet written at which the session is closed
 MAX_UNWRITTEN_UPDATES: typing.Final = 32
+# seconds the screen may stay paused before the session is closed
+MAX_PAUSED_SECONDS: typing.Final = 30.0
 # random bytes in a token the example creates
 NEW_TOKEN_BYTES: typing.Final = 32
 # a token file larger than this is refused rather than read
@@ -547,23 +553,28 @@ class PageHandler(tornado.web.RequestHandler):  # pylint: disable=abstract-metho
 class Connection:
     """Transport of a :class:`~urwid.display.websocket.Screen` over a Tornado WebSocket."""
 
-    __slots__ = ("__weakref__", "_closing", "_handler", "_unwritten")
+    __slots__ = ("__weakref__", "_closing", "_handler", "_pause_timer", "_paused", "_unwritten")
 
-    def __init__(self, handler: tornado.websocket.WebSocketHandler) -> None:
-        """Send through *handler*."""
+    def __init__(self, handler: SessionHandler) -> None:
+        """Send through *handler*, whose screen this connection pauses and resumes."""
         self._handler = handler
         self._unwritten = 0
         # set once a page that does not read its updates is being disconnected
         self._closing = False
+        # set while the screen keeps its frames because too many messages wait to be written
+        self._paused = False
+        # the timeout that closes the session when the screen stays paused, while it is paused
+        self._pause_timer: object | None = None
 
     def send(self, text: str) -> None:
-        """Hand *text* to Tornado, or close the session when the page does not read its updates."""
+        """Hand *text* to Tornado, or close the session when the page does not read its updates.
+
+        At ``PAUSE_UNWRITTEN_UPDATES`` messages not yet written, the screen keeps only its newest frame.
+        """
         if self._closing:
             return
         if self._unwritten >= MAX_UNWRITTEN_UPDATES:
-            self._closing = True
-            LOG.warning("Closing a session whose page does not read its screen updates")
-            self._handler.close(1008, "updates not read")
+            self._disconnect()
             return
         try:
             written = self._handler.write_message(text)
@@ -571,14 +582,51 @@ class Connection:
             return
         self._unwritten += 1
         written.add_done_callback(self._written)
+        if not self._paused and self._unwritten >= PAUSE_UNWRITTEN_UPDATES:
+            self._paused = True
+            self._pause_timer = tornado.ioloop.IOLoop.current().call_later(MAX_PAUSED_SECONDS, self._paused_too_long)
+            self._screen().pause_writing()
 
     def close(self) -> None:
         """Close the WebSocket."""
         self._handler.close()
 
+    def _paused_too_long(self) -> None:
+        """Close the session whose screen stayed paused for ``MAX_PAUSED_SECONDS``.
+
+        A session whose WebSocket closed in the meantime is left as it is.
+        """
+        self._pause_timer = None
+        if self._handler.ws_connection is not None:
+            self._disconnect()
+
+    def _disconnect(self) -> None:
+        """Close the session of a page that does not read its updates."""
+        self._closing = True
+        LOG.warning("Closing a session whose page does not read its screen updates")
+        self._handler.close(1008, "updates not read")
+
+    def _screen(self) -> urwid_websocket.Screen:
+        """Return the screen that sends through this connection.
+
+        :raises RuntimeError: the handler has no screen, which it makes before anything is sent.
+        """
+        if (screen := self._handler.screen) is None:
+            raise RuntimeError("the session sends before it has a screen")
+        return screen
+
     def _written(self, written: asyncio.Future[None]) -> None:
-        """Count one update as written, also when the connection closed before it was."""
+        """Count one update as written, also when the connection closed before it was.
+
+        At ``RESUME_UNWRITTEN_UPDATES`` messages not yet written, the screen sends its frames again.
+        """
         self._unwritten -= 1
+        if self._paused and self._unwritten <= RESUME_UNWRITTEN_UPDATES:
+            self._paused = False
+            if self._pause_timer is not None:
+                tornado.ioloop.IOLoop.current().remove_timeout(self._pause_timer)
+                self._pause_timer = None
+            self._screen().resume_writing()
         if not written.cancelled():
             written.exception()  # a closed connection is reported by on_close
 

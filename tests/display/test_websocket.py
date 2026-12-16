@@ -10,7 +10,8 @@ import unittest
 from unittest import mock
 
 import urwid
-from urwid.display import websocket
+from urwid import testing
+from urwid.display import multi, websocket
 
 if typing.TYPE_CHECKING:
     from collections.abc import Callable
@@ -498,6 +499,151 @@ class DrawTest(unittest.TestCase):
         """Only the canvas cursor shapes are accepted."""
         with self.assertRaises(ValueError):
             self.screen.set_cursor_shape("beam")  # type: ignore[arg-type]
+
+
+class FlowControlTest(unittest.TestCase):
+    """pause_writing() and resume_writing(), which an adapter calls as its unwritten messages rise and fall."""
+
+    def setUp(self) -> None:
+        """Start a screen of 5 by 2 characters."""
+        self.transport = FakeTransport()
+        self.screen = websocket.Screen(self.transport, cols=5, rows=2)
+        self.screen.start()
+        self.addCleanup(self.screen.stop)
+
+    def test_one_frame_at_the_resume_for_the_frames_drawn_while_paused(self) -> None:
+        """Send at the resume the frame of a screen that drew only the first and the last frame.
+
+        Nothing is sent while paused.
+        """
+        first, last = urwid.Text("ab\ncd").render((5,)), urwid.Text("ab\nxy").render((5,))
+        self.screen.draw_screen((5, 2), first)
+        self.screen.pause_writing()
+        for text in ("12\n34", "56\n78", "ab\n00"):
+            self.screen.draw_screen((5, 2), urwid.Text(text).render((5,)))
+        self.screen.draw_screen((5, 2), last)
+        self.assertEqual(1, len(self.transport.sent))
+
+        self.screen.resume_writing()
+
+        unpaused = FakeTransport()
+        reference = websocket.Screen(unpaused, cols=5, rows=2)
+        with reference.start():
+            reference.draw_screen((5, 2), first)
+            reference.draw_screen((5, 2), last)
+        self.assertEqual(unpaused.sent, self.transport.sent)
+        self.assertTrue(self.transport.sent[1].startswith("<0\n"))
+
+    def test_calls_in_a_row(self) -> None:
+        """A second pause or resume in a row changes nothing, and a draw after the resume is sent at once."""
+        self.screen.pause_writing()
+        self.screen.pause_writing()
+        self.screen.draw_screen((5, 2), urwid.Text("ab\ncd").render((5,)))
+        self.screen.resume_writing()
+        self.assertEqual(1, len(self.transport.sent))
+        # a second resume finds nothing kept, and a second pause before it left the screen paused only once
+        self.screen.resume_writing()
+        self.assertEqual(1, len(self.transport.sent))
+
+        self.screen.draw_screen((5, 2), urwid.Text("ef\ngh").render((5,)))
+        self.assertEqual(2, len(self.transport.sent))
+
+    def test_a_paused_draw_checks_the_rows(self) -> None:
+        """A canvas without the rows of its size fails at the draw that gives it, as when the screen sends."""
+        self.screen.pause_writing()
+        with self.assertRaises(ValueError):
+            self.screen.draw_screen((5, 3), urwid.Text("ab\ncd").render((5,)))
+
+    def test_resize_and_clear_while_paused(self) -> None:
+        """Send at the resume the newest frame in full, after a resize or a clear()."""
+        for name in ("resize", "clear"):
+            with self.subTest(name):
+                self.transport.sent.clear()
+                self.screen.clear()
+                self.screen.draw_screen((5, 2), urwid.Text("ab\ncd").render((5,)))
+                self.screen.pause_writing()
+                if name == "clear":
+                    self.screen.clear()
+                    self.screen.draw_screen((5, 2), urwid.Text("ab\ncd").render((5,)))
+                else:
+                    self.screen.draw_screen((5, 1), urwid.Text("ab").render((5,)))
+                    self.screen.draw_screen((7, 2), urwid.Text("ab\ncd").render((7,)))
+                self.screen.resume_writing()
+
+                resumed = self.transport.sent[-1]
+                self.assertNotIn("<", resumed)
+                self.assertEqual(2, resumed.count("\n\n"))
+                self.assertIn("\x01ab     \n" if name == "resize" else "\x01ab   \n", resumed)
+
+    def test_stop_close_and_restart_while_paused(self) -> None:
+        """Drop the kept frame at a stop or a close, and stay paused through a restart."""
+        for name in ("stop", "close", "restart", "restart without a draw"):
+            with self.subTest(name):
+                transport = FakeTransport()
+                screen = websocket.Screen(transport, cols=5, rows=2)
+                screen.start()
+                self.addCleanup(screen.stop)
+                screen.pause_writing()
+                screen.draw_screen((5, 2), urwid.Text("ab\ncd").render((5,)))
+                screen.set_title("held")
+                if name == "close":
+                    screen.close()
+                else:
+                    screen.stop()
+                if name.startswith("restart"):
+                    screen.start()
+                if name == "restart":
+                    screen.draw_screen((5, 2), urwid.Text("ef\ngh").render((5,)))
+                    self.assertEqual([], transport.sent)
+                screen.resume_writing()
+
+                frames = [text for text in transport.sent if not text.startswith("{")]
+                self.assertEqual(1 if name == "restart" else 0, len(frames))
+                self.assertTrue(all("ef" in frame for frame in frames))
+                if name in {"stop", "close"}:
+                    # neither the kept frame nor the title held for the resume reaches a page that is gone
+                    self.assertEqual([], transport.sent)
+
+    def test_title_and_progress_wait_for_the_resume(self) -> None:
+        """Send the title and the progress set while paused once at the resume, before the frame.
+
+        A bell is sent while paused.
+        """
+        self.screen.pause_writing()
+        self.screen.set_title("one")
+        self.screen.set_title("two")
+        self.screen.set_progress("normal", percent=10)
+        self.screen.set_progress("normal", percent=50)
+        self.screen.bell()
+        self.screen.draw_screen((5, 2), urwid.Text("ab\ncd").render((5,)))
+        self.assertEqual(['{"type": "bell"}'], self.transport.sent)
+
+        self.screen.resume_writing()
+
+        self.assertEqual(
+            [
+                {"type": "bell"},
+                {"type": "title", "title": "two"},
+                {"type": "progress", "state": "normal", "percent": 50},
+            ],
+            [json.loads(text) for text in self.transport.sent[:3]],
+        )
+        self.assertEqual(4, len(self.transport.sent))
+        self.assertFalse(self.transport.sent[3].startswith("{"))
+
+    def test_a_paused_page_under_a_multi_screen(self) -> None:
+        """The other screens of a multi-screen are drawn at every frame while one page is paused."""
+        page = websocket.Screen(FakeTransport(), cols=5, rows=2)
+        other = testing.ScriptedScreen(size=(5, 2), inputs=None)
+        screen = multi.Screen()
+        screen.attach(page)
+        screen.attach(other)
+        with screen.start():
+            page.pause_writing()
+            for text in ("ab\ncd", "ef\ngh"):
+                screen.draw_screen((5, 2), urwid.Text(text).render((5,)))
+            self.assertEqual(["ef   ", "gh   "], other.last_text)
+            self.assertEqual(2, other.draw_count)
 
 
 class TitleTest(unittest.TestCase):
