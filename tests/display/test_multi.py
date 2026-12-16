@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import gc
 import json
 import sys
@@ -703,6 +704,170 @@ class MultiScreenTest(unittest.TestCase):
         self.event_loop.run_until_idle()
         self.assertEqual((20, 5), loop.screen_size)
         self.assertEqual(["hello world".ljust(20), *[" " * 20] * 4], small.last_text)
+
+    def test_a_screen_that_ignores_the_size(self) -> None:
+        """A screen attached with ignore_size shows the view at the size the others set, and its mouse is read in it."""
+        screen = Offset((2, 1), fill=".")
+        terminal, small, large = scripted(6, 3), scripted(3, 2), scripted(8, 4)
+        screen.attach(terminal)
+        screen.attach(small, ignore_size=True)
+        screen.attach(large, ignore_size=True)
+        widget = urwid.Filler(urwid.Text(["abcdef", "\nghijkl", "\nmnopqr"]), valign="top")
+        loop = self.started(screen, widget, handle_mouse=True)
+        self.batches.clear()
+
+        self.assertEqual((6, 3), loop.screen_size)
+        self.assertEqual(["abcdef", "ghijkl", "mnopqr"], terminal.last_text)
+        self.assertEqual(["ijk", "opq"], small.last_text)
+        self.assertEqual(["abcdef..", "ghijkl..", "mnopqr..", "........"], large.last_text)
+
+        deliver(small, [("mouse press", 1, 1, 1)])
+        deliver(large, [("mouse press", 1, 7, 1), ("mouse press", 1, 5, 2)])
+        self.assertEqual([[("mouse press", 1, 3, 2)], [("mouse press", 1, 5, 2)]], self.batches)
+
+    def test_a_screen_that_ignores_the_size_is_drawn_at_its_new_size(self) -> None:
+        """Its own resize reaches no main loop, and a real event loop draws it at its new size at once."""
+
+        def resize(event_loop: urwid.EventLoop, ignoring: ScriptedScreen) -> None:
+            self.batches.clear()
+            ignoring.size = (8, 4)
+            event_loop.alarm(0, lambda: deliver(ignoring, ["window resize"]))
+
+        def check(screen: multi.Screen, ignoring: ScriptedScreen) -> None:
+            self.assertEqual([], self.batches)
+            self.assertEqual((6, 3), screen.get_cols_rows())
+            self.assertEqual(["hello ..", "world ..", "      ..", "........"], ignoring.last_text)
+
+        async def under_asyncio(screen: multi.Screen, ignoring: ScriptedScreen) -> None:
+            loop = urwid.MainLoop(
+                urwid.Filler(urwid.Text("hello world"), valign="top"),
+                screen=screen,
+                event_loop=urwid.AsyncioEventLoop(),
+                input_filter=self.record,
+            )
+            with loop.start():
+                await asyncio.sleep(1)
+                resize(loop.event_loop, ignoring)
+                await asyncio.sleep(1)
+                check(screen, ignoring)
+
+        for name in ("select", "asyncio"):
+            with self.subTest(name):
+                screen = multi.Screen(fill=".")
+                ignoring = scripted(3, 2)
+                screen.attach(scripted(6, 3))
+                screen.attach(ignoring, ignore_size=True)
+                if name == "select":
+                    self.started(screen)
+                    resize(self.event_loop, ignoring)
+                    self.event_loop.run_until_idle()
+                    check(screen, ignoring)
+                else:
+                    with asyncio.Runner(loop_factory=urwid.testing.VirtualClockAsyncioLoop) as runner:
+                        runner.run(under_asyncio(screen, ignoring))
+
+    def test_attaching_a_screen_that_ignores_the_size_reports_no_resize(self) -> None:
+        """Attaching and detaching it changes no view size, while STARTED_SCREENS_CHANGED is sent as for any."""
+        screen = multi.Screen()
+        screen.attach(scripted(20, 5))
+        loop = self.started(screen)
+        self.batches.clear()
+        sent: list[None] = []
+        urwid.connect_signal(screen, multi.STARTED_SCREENS_CHANGED, lambda: sent.append(None))
+
+        ignoring = scripted(10, 3)
+        screen.attach(ignoring, ignore_size=True)
+        self.event_loop.run_until_idle()
+        self.assertEqual((20, 5), loop.screen_size)
+        screen.detach(ignoring)
+        self.event_loop.run_until_idle()
+
+        self.assertEqual([], self.batches)
+        self.assertEqual([None, None], sent)
+
+    def test_only_screens_that_ignore_the_size(self) -> None:
+        """With only screens that ignore the size attached, the view has the size the multi-screen was made with."""
+        screen = multi.Screen(size=(30, 7))
+        screen.attach(scripted(10, 3), ignore_size=True)
+        screen.attach(scripted(50, 9), ignore_size=True)
+        loop = self.started(screen)
+
+        self.assertEqual((30, 7), loop.screen_size)
+        self.assertEqual((30, 7), screen.get_cols_rows())
+
+    def test_the_view_keeps_its_size_while_no_screen_sets_it(self) -> None:
+        """A stop, start, detach or zero size of the screen that sets the size leaves the view as it was."""
+        screen = multi.Screen()
+        terminal, viewer = scripted(20, 5), scripted(40, 9)
+        screen.attach(terminal)
+        screen.attach(viewer, ignore_size=True)
+        loop = self.started(screen)
+        self.batches.clear()
+
+        for name, change in (
+            ("stopped", terminal.stop),
+            ("started again", terminal.start),
+            ("reporting a zero size", lambda: setattr(terminal, "size", (0, 0))),
+            ("detached", lambda: screen.detach(terminal)),
+        ):
+            with self.subTest(name):
+                change()
+                self.event_loop.alarm(0, lambda: deliver(viewer, ["x"]))
+                self.event_loop.run_until_idle()
+                self.assertEqual((20, 5), screen.get_cols_rows())
+                self.assertEqual((20, 5), loop.screen_size)
+                self.assertEqual(
+                    ["hello world".ljust(20), *[" " * 20] * 4], [line[:20] for line in viewer.last_text[:5]]
+                )
+
+        self.assertEqual([["x"]] * 4, self.batches)
+
+    def test_the_view_keeps_a_size_passed_before_the_next_frame(self) -> None:
+        """A screen that grows and stops before the next frame leaves the view at the size the main loop learned."""
+        screen = multi.Screen()
+        terminal, viewer = scripted(20, 5), scripted(40, 9)
+        screen.attach(terminal)
+        screen.attach(viewer, ignore_size=True)
+        self.started(screen)
+        self.batches.clear()
+
+        terminal.size = (30, 6)
+        deliver(terminal, ["window resize"])
+        terminal.stop()
+        deliver(viewer, ["x"])
+
+        self.assertEqual([["window resize"], ["x"]], self.batches)
+        self.assertEqual((30, 6), screen.get_cols_rows())
+
+    def test_ignore_size_ends_with_the_detach(self) -> None:
+        """A screen attached again without the flag sets the view's size."""
+        screen = multi.Screen()
+        screen.attach(scripted(20, 5))
+        again = scripted(10, 3)
+        screen.attach(again, ignore_size=True)
+        screen.detach(again)
+        screen.attach(again)
+
+        with screen.start():
+            self.assertEqual((10, 3), screen.get_cols_rows())
+
+    def test_nested_multi_screens_and_ignore_size(self) -> None:
+        """A multi-screen attached with ignore_size sets no size; one inside a counting one ignores the size there."""
+        for name, outer_ignores, expected in (
+            ("the inner multi-screen ignores the size", True, (20, 5)),
+            ("a screen inside the inner multi-screen ignores it", False, (20, 5)),
+        ):
+            with self.subTest(name):
+                inner = multi.Screen(size=(30, 7))
+                inner_screen = scripted(10, 3)
+                inner.attach(inner_screen, ignore_size=not outer_ignores)
+                outer = multi.Screen()
+                outer.attach(scripted(20, 5))
+                outer.attach(inner, ignore_size=outer_ignores)
+                loop = self.started(outer)
+
+                self.assertEqual(expected, loop.screen_size)
+                self.assertEqual(["hello worl", " " * 10, " " * 10], inner_screen.last_text)
 
     def test_input_descriptors_changed_hooks_the_screen_again(self) -> None:
         """INPUT_DESCRIPTORS_CHANGED of an attached screen hooks it again, with a callback that still works."""
