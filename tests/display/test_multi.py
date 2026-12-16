@@ -80,6 +80,52 @@ class Colored(ScriptedScreen):
         self.terminal_default_colors = colors
 
 
+class Reporting(ScriptedScreen):
+    """A scripted screen that records the terminal features it is asked for and the resizes it is told of."""
+
+    def __init__(self, *, fail: bool = False) -> None:
+        """Create an unscripted screen of 20 by 5 that raises ``OSError`` for each feature when *fail* is set."""
+        super().__init__(size=(20, 5), inputs=None)
+        self.fail = fail
+        self.calls: list[tuple[object, ...]] = []
+        self.resizes = 0
+
+    def _record(self, *call: object, running: bool = False) -> None:
+        """Record *call*, or fail.
+
+        A feature that needs a running screen raises, as the real screens do.
+        """
+        if running and not self.started:
+            raise RuntimeError("not running")
+        if self.fail:
+            raise OSError("feature failed")
+        self.calls.append(call)
+
+    def set_title(self, title: str | None) -> None:
+        """Record the title."""
+        self._record("set_title", title)
+
+    def set_progress(self, state: str | None, *, percent: int = 0) -> None:
+        """Record the progress."""
+        self._record("set_progress", state, percent)
+
+    def bell(self) -> None:
+        """Record the bell."""
+        self._record("bell", running=True)
+
+    def notify(self, title: str, body: str = "") -> None:
+        """Record the notification."""
+        self._record("notify", title, body, running=True)
+
+    def copy_to_clipboard(self, text: str) -> None:
+        """Record the text."""
+        self._record("copy_to_clipboard", text, running=True)
+
+    def notify_resize(self) -> None:
+        """Count the resize."""
+        self.resizes += 1
+
+
 class Tolerant(multi.Screen):
     """A multi-screen that detaches a failing screen and goes on."""
 
@@ -422,6 +468,75 @@ class MultiScreenTest(unittest.TestCase):
                 if name == "a stopped first screen":
                     screens[0].stop()
                 self.assertEqual(expected, screen.terminal_default_colors)
+
+    def test_terminal_features(self) -> None:
+        """Pass each feature on to the screens that have it.
+
+        A failing screen is logged, and the others still get the feature.
+        The title and the progress reach the stopped screens too.
+        The bell, a notification and a copy reach the started ones.
+        """
+        screen = multi.Screen()
+        failing, without, shown, stopped = Reporting(fail=True), scripted(20, 5), Reporting(), Reporting()
+        for attached in (failing, without, shown, stopped):
+            screen.attach(attached)
+        screen.start()
+        self.addCleanup(screen.stop)
+        stopped.stop()
+        with self.assertLogs(screen.logger, "ERROR") as logged:
+            screen.set_title("title")
+            screen.set_progress("normal", percent=40)
+            screen.set_progress("indeterminate")
+            screen.bell()
+            screen.notify("title", "body")
+            screen.copy_to_clipboard("text")
+        kept = [("set_title", "title"), ("set_progress", "normal", 40), ("set_progress", "indeterminate", 0)]
+        once = [("bell",), ("notify", "title", "body"), ("copy_to_clipboard", "text")]
+        self.assertEqual(kept + once, shown.calls)
+        self.assertEqual(kept, stopped.calls)
+        self.assertEqual(6, len(logged.records))
+        with self.assertRaises(ValueError):
+            screen.set_progress("normal", percent=101)
+        self.assertEqual(6, len(shown.calls))
+
+    def test_title_and_progress_given_to_a_screen_that_attaches(self) -> None:
+        """Give a screen that attaches the last title and progress set, None included, and nothing before any is set."""
+        screen = multi.Screen()
+        first = Reporting()
+        screen.attach(first)
+        self.assertEqual([], first.calls)
+        screen.set_title("title")
+        screen.set_progress("paused", percent=7)
+        late = Reporting()
+        screen.attach(late)
+        self.assertEqual([("set_title", "title"), ("set_progress", "paused", 7)], late.calls)
+        screen.detach(late)
+        screen.set_title(None)
+        screen.set_progress(None)
+        late.calls.clear()
+        screen.attach(late)
+        self.assertEqual([("set_title", None), ("set_progress", None, 0)], late.calls)
+
+    def test_a_failure_to_take_the_title_does_not_stop_an_attach(self) -> None:
+        """Log a screen that fails to take the kept title as it attaches, and attach it."""
+        screen = multi.Screen()
+        screen.set_title("title")
+        failing = Reporting(fail=True)
+        with self.assertLogs(screen.logger, "ERROR"):
+            screen.attach(failing)
+        self.assertEqual((failing,), screen.screens)
+
+    def test_notify_resize(self) -> None:
+        """A resize reaches the attached screens that take it, after an attach and a detach."""
+        screen = multi.Screen()
+        first, second = Reporting(), Reporting()
+        screen.attach(first)
+        screen.attach(scripted(20, 5))
+        screen.attach(second)
+        screen.notify_resize()
+        screen.detach(second)
+        screen.notify_resize()
+        self.assertEqual((2, 1), (first.resizes, second.resizes))
 
     def test_input_after_an_exit_is_not_routed(self) -> None:
         """After ExitMainLoop no input reaches the main loop, and unhooking drops the pending exit."""
