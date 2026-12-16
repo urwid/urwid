@@ -137,6 +137,7 @@ class Terminal(_TerminalInput):
 
         ``pass_signal_keys`` turns off the signal keys of the terminal the screen reads, such as :kbd:`Ctrl+C`,
         while the widget has the focus, so they reach the child as keys; see :meth:`change_focus`.
+        Under a :class:`display.multi.Screen` they are those of every started terminal attached to it.
         Set it to ``False`` to leave that terminal's keys as they are.
         On a Windows console only :kbd:`Ctrl+C` is such a key; :kbd:`Ctrl+Break` stays a signal.
 

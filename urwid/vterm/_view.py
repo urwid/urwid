@@ -29,7 +29,7 @@ import typing
 from urwid import event_loop
 from urwid.canvas import SolidCanvas
 from urwid.canvas.term import TermCanvas
-from urwid.display import RealTerminal
+from urwid.display import BaseScreen, RealTerminal
 from urwid.vterm import _session
 from urwid.vterm._session import _TerminalSession
 from urwid.vterm._transport import TransportClosedError
@@ -195,13 +195,22 @@ class _TerminalView(_TerminalSession):
         self._emit("title", title)
 
     def change_focus(self, has_focus: bool) -> None:
-        """Turn off the signal keys of the screen's terminal while this widget has the focus.
+        """Turn off the signal keys of the screen's terminals while this widget has the focus.
 
         The screen is the one of :attr:`main_loop`, or of the running :class:`MainLoop`.
         Without either, the keys are those of the terminal :data:`sys.stdin` is on.
+        The terminals of a :class:`display.multi.Screen` are its started attached terminals, all of them,
+        since input from any of them reaches this widget.
         A screen that is no terminal, such as the web display, has no keys to turn off,
         and a screen that has not started has not saved its own keys yet, so none are taken before it starts.
+        When taking the keys of one terminal fails, those already taken are given back.
         Nothing changes for a widget made to leave the signal keys alone.
+
+        :raises BaseException: the failure to take a terminal's keys, such as ``termios.error``,
+            or an interrupt during it.
+            A failure to give back the keys already taken is added to it as a note.
+        :raises Exception: the failure to give a terminal its keys back as the widget loses the focus.
+        :raises ExceptionGroup: the failures, when more than one terminal could not get its keys back.
         """
         if self.terminated:
             return
@@ -225,8 +234,26 @@ class _TerminalView(_TerminalSession):
         )
         if loop is None:
             self.old_tios = _session.SIGNAL_KEYS.take(self, None)
-        elif isinstance(loop.screen, RealTerminal) and loop.screen.started:
-            self.old_tios = _session.SIGNAL_KEYS.take(self, loop.screen)
+            return
+        screen = loop.screen
+        if isinstance(screen, BaseScreen):
+            # a protected member of the display package, which urwid.vterm is part of
+            terminals = screen._real_terminals()  # pylint: disable=protected-access
+        else:
+            # a screen of another kind is a terminal by its class alone
+            terminals = (screen,) if isinstance(screen, RealTerminal) and screen.started else ()
+        try:
+            for index, terminal in enumerate(terminals):
+                saved = _session.SIGNAL_KEYS.take(self, terminal)
+                if index == 0:
+                    self.old_tios = saved
+        except BaseException as exc:
+            # no terminal is left without its keys by a focus change that failed
+            try:
+                _session.SIGNAL_KEYS.give_back(self)
+            except Exception as failed:  # noqa: BLE001  # the take's failure is the one raised
+                exc.add_note(f"Giving back the signal keys already taken failed too: {failed!r}")
+            raise
 
     def render(self, size: tuple[int, int], focus: bool = False) -> TermCanvas | SolidCanvas:  # type: ignore[override]
         """Resize the terminal to *size*, read any pending child output, and return the terminal canvas.

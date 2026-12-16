@@ -1080,3 +1080,21 @@ class TerminalPropertiesTest(unittest.TestCase):
 
         self.assertEqual(typing.Literal[1, 16, 88, 256, 16777216], hints["colors"])
         self.assertEqual(bool, hints["fbterm_colors"])
+
+
+class RealTerminalsTest(unittest.TestCase):
+    """The started terminals whose signal keys a Terminal widget under a screen takes."""
+
+    def test_a_screen_is_its_own_terminal_while_started(self) -> None:
+        """A screen that is a terminal gives itself while started, and a screen that is none gives nothing."""
+
+        class TerminalScreen(ScriptedScreen, common.RealTerminal):
+            """A scripted screen that is a terminal."""
+
+        terminal, other = TerminalScreen(inputs=None), ScriptedScreen(inputs=None)
+        self.assertEqual((), terminal._real_terminals())
+        for screen in (terminal, other):
+            screen.start()
+            self.addCleanup(screen.stop)
+        self.assertEqual((terminal,), terminal._real_terminals())
+        self.assertEqual((), other._real_terminals())

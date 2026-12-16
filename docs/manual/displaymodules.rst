@@ -632,6 +632,11 @@ There is one widget tree and one focus, and any attached screen can give input.
   a larger screen that grows, or a screen that attaches without shrinking the view, does not make it lay out again.
   The resize comes before the input that follows it, so that input is handled at the new size.
   A mouse event that follows it is dropped, as on the raw display, because it was aimed at a frame of the old size.
+* A focused :class:`Terminal` widget turns off the signal keys, such as :kbd:`Ctrl+C`,
+  of every started attached terminal, since the input of any of them reaches it,
+  and gives them back when it loses the focus.
+  A terminal that attaches while the widget has the focus keeps its keys until the widget next takes the focus;
+  one that detaches gets its keys back when it is stopped.
 * A :class:`Terminal` widget's child that asks for the default colors gets those of the first attached terminal
   that knows them, see :attr:`~display.multi.Screen.terminal_default_colors`.
   Another attached terminal may draw other defaults.

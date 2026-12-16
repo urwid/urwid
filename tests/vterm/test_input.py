@@ -7,6 +7,7 @@ import os
 import stat
 import struct
 import sys
+import typing
 import unittest
 import weakref
 from unittest import mock
@@ -952,11 +953,130 @@ class TermMouseTest(TermTestBase):
         original = self.tty.signal_keys
         loop = external_loop()
         loop.screen = mock.Mock(spec=urwid.BaseScreen)
+        loop.screen._real_terminals.return_value = ()
         on_screen = self._terminal_under(loop)
         on_screen.change_focus(True)
         self.assertEqual(original, self.tty.signal_keys)
         on_screen.terminate()
         self.assertEqual(original, self.tty.signal_keys)
+
+    def _multi_on(self, *screens: urwid.display.BaseScreen) -> urwid.MainLoop:
+        """Return a loop over a multi-screen with *screens* attached."""
+        screen = urwid.display.multi.Screen()
+        for attached in screens:
+            screen.attach(attached)
+        return urwid.MainLoop(urwid.SolidFill(), screen=screen, event_loop=self.event_loop, handle_mouse=False)
+
+    def test_tty_signal_keys_of_the_terminals_of_a_multi_screen(self) -> None:
+        """Take the keys of every started terminal attached to a multi-screen, and give them all back."""
+        for count in (1, 2):
+            with self.subTest(terminals=count):
+                ttys = [self.fake_tty() for _ in range(count)]
+                for keys, attached_tty in enumerate(ttys, start=1):
+                    attached_tty.signal_keys = (keys,) * 5
+                on_multi = self._terminal_under(self._multi_on(*(self._screen_on(each).screen for each in ttys)))
+                on_multi.change_focus(True)
+                self.assertEqual([(0, 0, 0, 0, 0)] * count, [each.signal_keys for each in ttys])
+                self.assertEqual((1,) * 5, on_multi.old_tios)
+                on_multi.change_focus(False)
+                self.assertEqual([(keys,) * 5 for keys in range(1, count + 1)], [each.signal_keys for each in ttys])
+                on_multi.change_focus(True)
+                on_multi.terminate()
+                self.assertEqual([(keys,) * 5 for keys in range(1, count + 1)], [each.signal_keys for each in ttys])
+
+    def test_tty_signal_keys_of_a_multi_screen_leave_other_screens_alone(self) -> None:
+        """Take no keys through an attached screen that is no terminal, nor through a stopped one."""
+        terminal_tty, stopped_tty = self.fake_tty(), self.fake_tty()
+        stopped = self._screen_on(stopped_tty).screen
+        loop = self._multi_on(
+            urwid.testing.ScriptedScreen(size=(10, 5), inputs=None),
+            stopped,
+            self._screen_on(terminal_tty).screen,
+        )
+        stopped.started = False
+        on_multi = self._terminal_under(loop)
+        before = stopped_tty.signal_keys
+        on_multi.change_focus(True)
+        self.assertEqual((0, 0, 0, 0, 0), terminal_tty.signal_keys)
+        self.assertEqual(before, stopped_tty.signal_keys)
+
+    def test_tty_signal_keys_of_a_multi_screen_in_a_multi_screen(self) -> None:
+        """Take the keys of the terminals of a multi-screen attached to another one, each terminal once."""
+        for shared in (False, True):
+            with self.subTest(the_same_terminal_in_both=shared):
+                inner_tty, outer_tty = self.fake_tty(), self.fake_tty()
+                inner_screen = self._screen_on(inner_tty).screen
+                inner = urwid.display.multi.Screen()
+                inner.attach(inner_screen)
+                attached = [inner, self._screen_on(outer_tty).screen] + ([inner_screen] if shared else [])
+                on_multi = self._terminal_under(self._multi_on(*attached))
+                on_multi.change_focus(True)
+                self.assertEqual([(0, 0, 0, 0, 0)] * 2, [inner_tty.signal_keys, outer_tty.signal_keys])
+                on_multi.change_focus(False)
+                self.assertEqual([(3, 28, 17, 19, 26)] * 2, [inner_tty.signal_keys, outer_tty.signal_keys])
+
+    def test_tty_signal_keys_given_back_when_a_later_take_fails(self) -> None:
+        """Give back the keys already taken when taking those of a later terminal fails."""
+        first_tty, failing_tty = self.fake_tty(), self.fake_tty()
+        failing = self._screen_on(failing_tty).screen
+        failing.tty_signal_keys.side_effect = [(1, 2, 3, 4, 5), OSError(errno.EIO, "hung up")]
+        on_multi = self._terminal_under(self._multi_on(self._screen_on(first_tty).screen, failing))
+        original = first_tty.signal_keys
+        with self.assertRaises(OSError):
+            on_multi.change_focus(True)
+        self.assertEqual(original, first_tty.signal_keys)
+        self.assertNotIn(on_multi, urwid.vterm._session.SIGNAL_KEYS._holders)
+
+    def test_tty_signal_keys_given_back_to_each_terminal_when_one_fails(self) -> None:
+        """Give every terminal its keys back when giving them back to another one fails, then raise that failure."""
+        first_tty, failing_tty = self.fake_tty(), self.fake_tty()
+        failing = self._screen_on(failing_tty).screen
+        on_multi = self._terminal_under(self._multi_on(self._screen_on(first_tty).screen, failing))
+        original = first_tty.signal_keys
+        on_multi.change_focus(True)
+        failing.tty_signal_keys.side_effect = OSError(errno.EIO, "hung up")
+        with self.assertRaises(OSError):
+            on_multi.change_focus(False)
+        self.assertEqual(original, first_tty.signal_keys)
+
+    def test_tty_signal_keys_given_back_through_a_live_screen_on_the_tty(self) -> None:
+        """Give a tty its keys back through a live screen on it, when the other screen it was taken through is gone."""
+        original = self.tty.signal_keys
+        kept = self._screen_on(self.tty).screen
+        gone = self._screen_on(self.tty).screen
+        # a tuple, as on a real screen: a child mock would point back at its screen and keep it alive
+        kept._kept_signal_keys = gone._kept_signal_keys = (None,) * 5
+        loop = self._multi_on(kept, gone)
+        on_multi = self._terminal_under(loop)
+        on_multi.change_focus(True)
+        typing.cast("urwid.display.multi.Screen", loop.screen).detach(gone)
+        collected = weakref.ref(gone)
+        del gone
+        gc.collect()
+        self.assertIsNone(collected())
+        on_multi.change_focus(False)
+        self.assertEqual(original, self.tty.signal_keys)
+
+    def test_tty_signal_keys_given_back_raise_every_failure(self) -> None:
+        """Raise the failures of several terminals that could not get their keys back as one group."""
+        screens = [self._screen_on(self.fake_tty()).screen for _ in range(2)]
+        on_multi = self._terminal_under(self._multi_on(*screens))
+        on_multi.change_focus(True)
+        for screen in screens:
+            screen.tty_signal_keys.side_effect = OSError(errno.EIO, "hung up")
+        with self.assertRaises(ExceptionGroup) as raised:
+            on_multi.change_focus(False)
+        self.assertEqual(2, len(raised.exception.exceptions))
+
+    def test_a_failed_take_is_raised_when_giving_back_fails_too(self) -> None:
+        """Raise the failure of the take, with the failure to give back the keys already taken as a note."""
+        first, failing = self._screen_on(self.fake_tty()).screen, self._screen_on(self.fake_tty()).screen
+        first.tty_signal_keys.side_effect = [(1, 2, 3, 4, 5), (1, 2, 3, 4, 5), OSError(errno.EIO, "closed")]
+        failing.tty_signal_keys.side_effect = [(1, 2, 3, 4, 5), OSError(errno.EIO, "hung up")]
+        on_multi = self._terminal_under(self._multi_on(first, failing))
+        with self.assertRaisesRegex(OSError, "hung up") as raised:
+            on_multi.change_focus(True)
+        self.assertIn("closed", "".join(getattr(raised.exception, "__notes__", ())))
 
     def test_focus_leaves_tty_signal_keys_on_request(self) -> None:
         """Leave the tty signal keys alone with pass_signal_keys=False, focused or not."""
@@ -1018,3 +1138,48 @@ class TermSignalKeysRestartTest(unittest.TestCase):
             screen.stop()
             screen.start()
         self.assertEqual((intr, b"\x00", b"\x05"), keys())
+
+    def test_each_screen_under_a_multi_screen_keeps_what_its_application_kept(self) -> None:
+        """Give back the keys of every terminal of a multi-screen, with what each application kept itself."""
+        screens, slaves = [], []
+        for _ in range(2):
+            try:
+                master, slave = pty.openpty()
+            except OSError as exc:
+                raise unittest.SkipTest(f"no pseudo-terminal available: {exc}") from exc
+            self.addCleanup(os.close, master)
+            tty_in = os.fdopen(slave, "rb", buffering=0)
+            self.addCleanup(tty_in.close)
+            tty_out = open(os.devnull, "w")  # noqa: SIM115
+            self.addCleanup(tty_out.close)
+            screen = urwid.display.raw.Screen(input=tty_in, output=tty_out, bracketed_paste_mode=False)
+            self.addCleanup(screen.stop)
+            screens.append(screen)
+            slaves.append(slave)
+
+        def keys(slave: int) -> tuple[bytes, bytes, bytes]:
+            cc = termios.tcgetattr(slave)[tty.CC]
+            return cc[termios.VINTR], cc[termios.VQUIT], cc[termios.VSTART]
+
+        before = [keys(slave) for slave in slaves]
+        screens[0].tty_signal_keys(quit="undefined", keep=True)
+        screens[1].tty_signal_keys(start=b"\x05", keep=True)
+        multi = urwid.display.multi.Screen()
+        for screen in screens:
+            multi.attach(screen)
+        loop = urwid.MainLoop(urwid.SolidFill(), screen=multi, event_loop=urwid.SelectEventLoop(), handle_mouse=False)
+        term = urwid.Terminal(transport=mock.create_autospec(urwid.TerminalTransport, instance=True), main_loop=loop)
+        self.addCleanup(term.terminate)
+        with mock.patch.dict(os.environ, {"TERM": "xterm"}):  # keeps the gpm helper off
+            for screen in screens:
+                screen.start()
+            term.change_focus(True)
+            self.assertEqual([(b"\x00", b"\x00", b"\x00")] * 2, [keys(slave) for slave in slaves])
+            term.change_focus(False)
+            for screen in screens:
+                screen.stop()
+                screen.start()
+        self.assertEqual(
+            [(before[0][0], b"\x00", before[0][2]), (before[1][0], before[1][1], b"\x05")],
+            [keys(slave) for slave in slaves],
+        )
