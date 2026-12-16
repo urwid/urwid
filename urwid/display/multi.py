@@ -25,7 +25,13 @@ import weakref
 
 from urwid import signals, str_util, util
 from urwid.canvas import CanvasCombine, CanvasJoin, CompositeCanvas, SolidCanvas
-from urwid.display.common import INPUT_DESCRIPTORS_CHANGED, BaseScreen, PixelMouseEvent, RealTerminal
+from urwid.display.common import (
+    INPUT_DESCRIPTORS_CHANGED,
+    STARTED_SCREENS_CHANGED,
+    BaseScreen,
+    PixelMouseEvent,
+    RealTerminal,
+)
 from urwid.display.escape import _checked_progress
 from urwid.event_loop.abstract_loop import ExitMainLoop
 
@@ -43,7 +49,7 @@ if typing.TYPE_CHECKING:
     # (name, foreground, background, ...), (name, like_other_name) or (name, PaletteEntrySpecs)
     _PaletteEntry = tuple[typing.Any, ...]
 
-__all__ = ("Screen",)
+__all__ = ("STARTED_SCREENS_CHANGED", "Screen")
 
 # drawn outside the view on a larger screen, as tmux does
 _MIDDLE_DOT: typing.Final = "·"
@@ -89,6 +95,9 @@ class Screen(BaseScreen):
     - override :meth:`screen_failed` for a policy on a failing screen;
     - read :attr:`screens`.
 
+    It sends ``STARTED_SCREENS_CHANGED``, with no arguments, after each attach and detach,
+    and when the set of its started attached screens changes, also inside an attached multi-screen.
+
     >>> from urwid import Filler, MainLoop, Text
     >>> from urwid.testing import ScriptedScreen
     >>> multi = Screen(fill=".")
@@ -101,6 +110,8 @@ class Screen(BaseScreen):
     >>> wide.last_text, narrow.last_text
     (['hello ..', '........'], ['hello '])
     """
+
+    signals: typing.ClassVar[list[str]] = [*BaseScreen.signals, STARTED_SCREENS_CHANGED]
 
     def __init__(self, *, size: tuple[int, int] = (80, 24), fill: str | None = None) -> None:
         """Create a screen with no screen attached.
@@ -137,6 +148,8 @@ class Screen(BaseScreen):
         # notify_resize() of the attached screens that have it, replaced whole at each attach and detach,
         # since notify_resize() reads it from a signal handler or another thread
         self._resize_notifiers: tuple[Callable[[], None], ...] = ()
+        # the attached screens that were started when STARTED_SCREENS_CHANGED was last sent
+        self._started_screens: tuple[BaseScreen, ...] = ()
 
     @property
     def screens(self) -> tuple[BaseScreen, ...]:
@@ -171,18 +184,23 @@ class Screen(BaseScreen):
         self._update_resize_notifiers()
         # weak arguments: an attached screen keeps nothing of this screen alive
         signals.connect_signal(screen, INPUT_DESCRIPTORS_CHANGED, _rehook, weak_args=(self, screen))
+        if STARTED_SCREENS_CHANGED in getattr(type(screen), "signals", ()):
+            signals.connect_signal(screen, STARTED_SCREENS_CHANGED, _inner_screens_changed, weak_args=(self,))
         self._hook(screen)
-        if not self.started:
-            return
         try:
-            screen.start()
-            if self._mouse_tracking is not None:
-                screen.set_mouse_tracking(self._mouse_tracking)
-            if self._last is not None:
-                self._draw_on(screen, *self._last)
-        except Exception as exc:  # noqa: BLE001  # the policy is screen_failed()'s
-            self.screen_failed(screen, exc)
-        self._report_resize()
+            if not self.started:
+                return
+            try:
+                screen.start()
+                if self._mouse_tracking is not None:
+                    screen.set_mouse_tracking(self._mouse_tracking)
+                if self._last is not None:
+                    self._draw_on(screen, *self._last)
+            except Exception as exc:  # noqa: BLE001  # the policy is screen_failed()'s
+                self.screen_failed(screen, exc)
+            self._report_resize()
+        finally:
+            self._screens_changed(always=True)
 
     def detach(self, screen: BaseScreen) -> None:
         """Detach *screen*, which stops showing the view.
@@ -201,6 +219,8 @@ class Screen(BaseScreen):
         self._update_resize_notifiers()
         self._shown.pop(screen, None)
         signals.disconnect_signal(screen, INPUT_DESCRIPTORS_CHANGED, _rehook, weak_args=(self, screen))
+        if STARTED_SCREENS_CHANGED in getattr(type(screen), "signals", ()):
+            signals.disconnect_signal(screen, STARTED_SCREENS_CHANGED, _inner_screens_changed, weak_args=(self,))
         if self._event_loop is not None:
             typing.cast("typing.Any", screen).unhook_event_loop(self._event_loop)
         try:
@@ -208,16 +228,28 @@ class Screen(BaseScreen):
                 screen.stop()
         finally:
             self._report_resize()
+            self._screens_changed(always=True)
 
-    def _real_terminals(self) -> tuple[RealTerminal, ...]:
-        """Return the started terminals of the attached screens, in the order of :attr:`screens`, each once."""
+    def _real_terminals(self, *, started: bool = True) -> tuple[RealTerminal, ...]:
+        """Return the started terminals of the attached screens, in the order of :attr:`screens`, each once.
+
+        With *started* false, the stopped ones count too.
+        """
         # a screen attached to two nested multi-screens is reached twice
-        terminals = (
-            terminal
-            for screen in self._screens
-            for terminal in screen._real_terminals()  # pylint: disable=protected-access  # BaseScreen's own method
-        )
+        # pylint: disable-next=protected-access  # BaseScreen's own method, called on each attached screen
+        terminals = (terminal for screen in self._screens for terminal in screen._real_terminals(started=started))
         return tuple(dict.fromkeys(terminals))
+
+    def _screens_changed(self, *, always: bool = False) -> None:
+        """Send STARTED_SCREENS_CHANGED when the attached screens that are started changed since it was last sent.
+
+        With *always*, it is sent anyway, as after an attach or a detach.
+        """
+        started = tuple(screen for screen in self._screens if screen.started)
+        if not always and started == self._started_screens:
+            return
+        self._started_screens = started
+        signals.emit_signal(self, STARTED_SCREENS_CHANGED)
 
     def view_origin(
         self,
@@ -267,11 +299,14 @@ class Screen(BaseScreen):
 
     def _start(self, *args: typing.Any, **kwargs: typing.Any) -> None:
         """Start every attached screen, each with the arguments its own last start recorded."""
-        for screen in tuple(self._screens):
-            try:
-                screen.start()
-            except Exception as exc:  # noqa: BLE001  # the policy is screen_failed()'s
-                self.screen_failed(screen, exc)
+        try:
+            for screen in tuple(self._screens):
+                try:
+                    screen.start()
+                except Exception as exc:  # noqa: BLE001  # the policy is screen_failed()'s
+                    self.screen_failed(screen, exc)
+        finally:
+            self._screens_changed()
 
     def _stop(self) -> None:
         """Stop every attached screen, also after one of them failed.
@@ -523,6 +558,8 @@ class Screen(BaseScreen):
 
         :raises Exception: the failure to draw a screen, which :meth:`screen_failed` raises again by default.
         """
+        # a screen whose start sends no INPUT_DESCRIPTORS_CHANGED is picked up here
+        self._screens_changed()
         self._last = (size, canvas)
         self._resize_passed = None
         for screen in tuple(self._screens):
@@ -735,8 +772,20 @@ def _rehook(multi: Screen, screen: BaseScreen) -> None:
     A module-level function with weak arguments, so that *screen* keeps nothing of *multi* alive.
     """
     # pylint: disable=protected-access  # the screen's own handler, kept off the screen for the weak arguments
-    if multi._event_loop is None or screen not in multi._screens:
+    if screen not in multi._screens:
+        return
+    # a stop, or a start that failed
+    multi._screens_changed()
+    if multi._event_loop is None:
         return
     typing.cast("typing.Any", screen).unhook_event_loop(multi._event_loop)
     multi._hook(screen)
     multi._report_resize()
+
+
+def _inner_screens_changed(multi: Screen) -> None:
+    """Send STARTED_SCREENS_CHANGED from *multi* when an attached multi-screen sent it.
+
+    A module-level function with a weak argument, so that the attached multi-screen keeps nothing of *multi* alive.
+    """
+    signals.emit_signal(multi, STARTED_SCREENS_CHANGED)

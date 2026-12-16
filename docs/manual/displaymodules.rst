@@ -635,8 +635,11 @@ There is one widget tree and one focus, and any attached screen can give input.
 * A focused :class:`Terminal` widget turns off the signal keys, such as :kbd:`Ctrl+C`,
   of every started attached terminal, since the input of any of them reaches it,
   and gives them back when it loses the focus.
-  A terminal that attaches while the widget has the focus keeps its keys until the widget next takes the focus;
-  one that detaches gets its keys back when it is stopped.
+  While it has the focus, a terminal that attaches or starts gives its keys up as soon as the multi-screen learns of it:
+  at once for the raw display, which tells of its start, and at the next frame for a screen that does not.
+  One that detaches gets back what its application kept, so it keeps its keys when it starts again alone.
+* The multi-screen sends ``STARTED_SCREENS_CHANGED`` after each attach and detach,
+  and when the set of its started attached screens changes, also inside an attached multi-screen.
 * The terminal features that are no part of the view reach every attached screen that has them:
   :meth:`~display.multi.Screen.set_title` and :meth:`~display.multi.Screen.set_progress` also reach a stopped screen
   and a screen that attaches later, while :meth:`~display.multi.Screen.bell`,

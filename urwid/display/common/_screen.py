@@ -89,6 +89,8 @@ HANG_UP_ERRNOS: typing.Final = frozenset((errno.EIO, errno.ENXIO, errno.EPIPE))
 # signals sent by BaseScreen
 UPDATE_PALETTE_ENTRY = "update palette entry"
 INPUT_DESCRIPTORS_CHANGED = "input descriptors changed"
+# signal sent by display.multi.Screen
+STARTED_SCREENS_CHANGED = "started screens changed"
 
 
 class RealTerminal:
@@ -544,12 +546,13 @@ class BaseScreen(abc.ABC, metaclass=signals.MetaSignals):
         """
         return 80, 24
 
-    def _real_terminals(self) -> tuple[RealTerminal, ...]:
+    def _real_terminals(self, *, started: bool = True) -> tuple[RealTerminal, ...]:
         """Return the started terminals whose signal keys a :class:`~urwid.Terminal` widget under this screen takes.
 
         It is this screen when it is a :class:`RealTerminal` and started, and none otherwise.
+        With *started* false, a stopped terminal counts too.
         """
-        return (self,) if isinstance(self, RealTerminal) and self.started else ()
+        return (self,) if isinstance(self, RealTerminal) and (self.started or not started) else ()
 
     def register_palette(self, palette: Iterable[PaletteEntry], *, replace: bool = False) -> None:
         """Register a set of palette entries.

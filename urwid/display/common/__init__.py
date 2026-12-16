@@ -144,6 +144,7 @@ from urwid.display.common._mouse_event import PixelMouseEvent
 from urwid.display.common._screen import (
     INPUT_DESCRIPTORS_CHANGED,
     IS_WINDOWS,
+    STARTED_SCREENS_CHANGED,
     UNPRINTABLE_C1_TRANS_TABLE,
     UNPRINTABLE_TRANS_TABLE,
     UPDATE_PALETTE_ENTRY,
@@ -179,6 +180,7 @@ __all__ = (
     "LIGHT_MAGENTA",
     "LIGHT_RED",
     "NO_HYPERLINK",
+    "STARTED_SCREENS_CHANGED",
     "UNPRINTABLE_C1_TRANS_TABLE",
     "UNPRINTABLE_TRANS_TABLE",
     "UPDATE_PALETTE_ENTRY",
