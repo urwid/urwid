@@ -617,6 +617,8 @@ There is one widget tree and one focus, and any attached screen can give input.
 * Screens attach and detach while the main loop runs.
   A screen that attaches gets the palette, is started, and is drawn with the current frame at once.
 * The view has the smallest number of columns and of rows of the attached screens that are started.
+  A screen that reports 0 columns or 0 rows, such as a terminal without a window size, is left out and not drawn.
+  Once it reports a size, it counts again and is drawn from the next frame on.
   A larger screen shows the view at the top left and middle dots in the rest, as tmux does.
   The dot is ``.`` where the target encoding has no middle dot, and the ``fill`` argument sets another character.
 * An attached screen that its owner stops, for example to hand that terminal to another program,

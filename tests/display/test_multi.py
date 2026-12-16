@@ -130,11 +130,18 @@ class MultiScreenTest(unittest.TestCase):
         return loop
 
     def test_view_size(self) -> None:
-        """The view has the smallest columns and rows of the started screens, and the given size without any."""
+        """The view has the smallest columns and rows of the started screens, and the given size without any.
+
+        A screen that reports 0 columns or 0 rows is left out.
+        """
         for name, sizes, expected in (
             ("none", [], (30, 7)),
             ("one", [(20, 5)], (20, 5)),
             ("several", [(20, 9), (40, 4), (25, 6)], (20, 4)),
+            ("one without a size", [(20, 5), (0, 0)], (20, 5)),
+            ("one without columns", [(20, 5), (0, 3)], (20, 5)),
+            ("one without rows", [(20, 5), (10, 0)], (20, 5)),
+            ("only one without a size", [(0, 0)], (30, 7)),
         ):
             with self.subTest(name):
                 screen = multi.Screen(size=(30, 7))
@@ -154,6 +161,37 @@ class MultiScreenTest(unittest.TestCase):
                 self.assertEqual((40, 4), screen.get_cols_rows())
                 second.size = (60, 3)
                 self.assertEqual((50, 3), screen.get_cols_rows())
+
+    def test_a_screen_without_a_size_is_not_drawn_until_it_has_one(self) -> None:
+        """A screen of 0 columns or rows gets no frame, and joins the view once it reports a size."""
+        screen = multi.Screen(fill=".")
+        unsized, sized = scripted(0, 0), scripted(40, 9)
+        screen.attach(unsized)
+        screen.attach(sized)
+        loop = self.started(screen)
+        self.batches.clear()
+
+        self.assertEqual(0, unsized.draw_count)
+        self.assertEqual((40, 9), loop.screen_size)
+
+        unsized.size = (20, 5)
+        # from the event loop, as a screen's input arrives, so that the loop draws when it goes idle
+        self.event_loop.alarm(0, lambda: deliver(unsized, ["window resize"]))
+        self.event_loop.run_until_idle()
+
+        self.assertEqual([["window resize"]], self.batches)
+        self.assertEqual((20, 5), (unsized.canvases[-1].cols(), unsized.canvases[-1].rows()))
+        # the larger screen now shows the 20 by 5 view with the fill around it
+        self.assertEqual(["." * 20] * 4, [line[20:] for line in sized.last_text[1:5]])
+        self.assertEqual(["." * 40] * 4, sized.last_text[5:])
+
+        # a drawn screen that loses its size again shows nothing, so its mouse events are dropped and its keys pass
+        unsized.size = (0, 0)
+        self.event_loop.alarm(0, lambda: deliver(unsized, ["window resize"]))
+        self.event_loop.run_until_idle()
+        self.batches.clear()
+        deliver(unsized, [("mouse press", 1, 1, 1), "x"])
+        self.assertEqual([["x"]], self.batches)
 
     def test_a_screen_of_the_view_size_gets_the_same_canvas(self) -> None:
         """A screen of the view's size is drawn with the canvas the main loop rendered, not a copy."""

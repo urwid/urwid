@@ -64,6 +64,7 @@ class Screen(BaseScreen):
     Screens attach and detach while the main loop runs.
 
     - The view has the smallest size of the attached screens that are started.
+    - A screen that reports 0 columns or 0 rows is left out of that size and not drawn, until it reports a size.
     - A screen of that size gets the same canvas.
     - A larger screen shows the view at the top left and the fill character in the rest.
     - A smaller screen shows the part of the view :meth:`view_origin` chooses.
@@ -102,7 +103,7 @@ class Screen(BaseScreen):
     def __init__(self, *, size: tuple[int, int] = (80, 24), fill: str | None = None) -> None:
         """Create a screen with no screen attached.
 
-        :param size: ``(cols, rows)`` of the view while no started screen is attached.
+        :param size: ``(cols, rows)`` of the view while no started screen with a size is attached.
         :param fill: the one-column character drawn outside the view on a larger screen;
             ``None`` for the middle dot, or ``"."`` where urwid's target encoding cannot encode it.
         :raises ValueError: *fill* is not exactly one column wide.
@@ -279,9 +280,10 @@ class Screen(BaseScreen):
         """Return the view's ``(cols, rows)``.
 
         They are the smallest columns and rows of the attached screens that are started.
-        With none started, it is the size this screen was made with.
+        A screen that reports 0 columns or 0 rows, such as a terminal without a window size, is left out.
+        With none left, it is the size this screen was made with.
         """
-        sizes = [screen.get_cols_rows() for screen in self._screens if screen.started]
+        sizes = [size for screen in self._screens if screen.started and 0 not in (size := screen.get_cols_rows())]
         if not sizes:
             return self._size
         return min(cols for cols, _rows in sizes), min(rows for _cols, rows in sizes)
@@ -359,6 +361,8 @@ class Screen(BaseScreen):
     def draw_screen(self, size: tuple[int, int], canvas: Canvas) -> None:
         """Draw *canvas*, the view, on every attached screen that is started, fitted to that screen's size.
 
+        A screen that reports 0 columns or 0 rows is not drawn.
+        It is drawn again from the first frame after it reports a size.
         A failure on a screen goes to :meth:`screen_failed`.
         When the view's size now differs from *size*, as after an attached screen was started on its own,
         the new size is reported to the main loop.
@@ -378,9 +382,15 @@ class Screen(BaseScreen):
             self._report_resize()
 
     def _draw_on(self, screen: BaseScreen, size: tuple[int, int], canvas: Canvas) -> None:
-        """Draw the view *canvas* of *size* on *screen*, fitted to the size *screen* reports now."""
+        """Draw the view *canvas* of *size* on *screen*, fitted to the size *screen* reports now.
+
+        Nothing is drawn on a screen that reports 0 columns or 0 rows, and its mouse events are dropped.
+        """
         cols, rows = size
         screen_size = screen_cols, screen_rows = screen.get_cols_rows()
+        if 0 in screen_size:
+            self._shown[screen] = _Shown(0, 0, 0, 0)
+            return
         if screen_size == size:
             self._shown[screen] = _Shown(0, 0, cols, rows)
             screen.draw_screen(size, canvas)
