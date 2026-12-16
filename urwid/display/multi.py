@@ -74,6 +74,9 @@ class Screen(BaseScreen):
     - The view has the smallest size of the attached screens that are started,
       except those attached with ``ignore_size``.
       While no screen that sets the size is started with a size, the view keeps its size.
+    - An attached multi-screen none of whose own screens sets its size is left out of that size,
+      unless it overrides :meth:`get_cols_rows`.
+      It is then drawn at the view's size.
     - A screen that reports 0 columns or 0 rows is left out of that size and not drawn, until it reports a size.
     - A screen of that size gets the same canvas.
     - A larger screen shows the view at the top left and the fill character in the rest.
@@ -353,20 +356,32 @@ class Screen(BaseScreen):
         They are the smallest columns and rows of the attached screens that are started,
         except those attached with ``ignore_size``.
         A screen that reports 0 columns or 0 rows, such as a terminal without a window size, is left out.
+        An attached multi-screen is left out while none of its own screens sets its size,
+        unless it overrides this method.
         With none left, the view keeps the size the main loop last learned:
         the size of the last ``"window resize"`` passed since the last frame, or else the size of that frame.
         Before the first frame, it is the size this screen was made with.
         """
-        sizes = [
-            size
-            for screen in self._screens
-            if screen.started and screen not in self._size_ignored and 0 not in (size := screen.get_cols_rows())
-        ]
-        if sizes:
+        if sizes := self._set_sizes():
             return min(cols for cols, _rows in sizes), min(rows for _cols, rows in sizes)
         if self._resize_passed is not None:
             return self._resize_passed
         return self._size if self._last is None else self._last[0]
+
+    def _set_sizes(self) -> list[tuple[int, int]]:
+        """Return the sizes of the attached screens that set the view's size.
+
+        They are the screens :meth:`get_cols_rows` counts.
+        A multi-screen none of whose own screens sets its size is not one of them.
+        """
+        return [
+            size
+            for screen in self._screens
+            if screen.started
+            and screen not in self._size_ignored
+            and not _is_unsized(screen)
+            and 0 not in (size := screen.get_cols_rows())
+        ]
 
     def set_mouse_tracking(self, enable: bool = True) -> None:
         """Set the mouse tracking of every attached screen, and of the screens attached later."""
@@ -597,9 +612,10 @@ class Screen(BaseScreen):
         """Draw the view *canvas* of *size* on *screen*, fitted to the size *screen* reports now.
 
         Nothing is drawn on a screen that reports 0 columns or 0 rows, and its mouse events are dropped.
+        An attached multi-screen none of whose own screens sets its size is drawn at *size*, which it then keeps.
         """
         cols, rows = size
-        screen_size = screen_cols, screen_rows = screen.get_cols_rows()
+        screen_size = screen_cols, screen_rows = size if _is_unsized(screen) else screen.get_cols_rows()
         if 0 in screen_size:
             self._shown[screen] = _Shown(0, 0, 0, 0)
             return
@@ -807,6 +823,17 @@ def _rehook(multi: Screen, screen: BaseScreen) -> None:
 def _inner_screens_changed(multi: Screen) -> None:
     """Send STARTED_SCREENS_CHANGED from *multi* when an attached multi-screen sent it.
 
+    Report a change of the view size of *multi* too, since the attached multi-screen may now set it or no longer set it.
     A module-level function with a weak argument, so that the attached multi-screen keeps nothing of *multi* alive.
     """
     signals.emit_signal(multi, STARTED_SCREENS_CHANGED)
+    multi._report_resize()  # pylint: disable=protected-access  # the screen's own handler
+
+
+def _is_unsized(screen: BaseScreen) -> bool:
+    """Return whether *screen* is a multi-screen none of whose own screens sets its size.
+
+    A subclass that overrides :meth:`Screen.get_cols_rows` sets its size itself, so it is never unsized.
+    """
+    # pylint: disable-next=protected-access  # the same class, one level down
+    return isinstance(screen, Screen) and type(screen).get_cols_rows is Screen.get_cols_rows and not screen._set_sizes()

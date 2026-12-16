@@ -9,6 +9,7 @@ import sys
 import typing
 import unittest
 import weakref
+from unittest import mock
 
 import urwid
 from tests.display.test_websocket import FakeTransport
@@ -868,6 +869,78 @@ class MultiScreenTest(unittest.TestCase):
 
                 self.assertEqual(expected, loop.screen_size)
                 self.assertEqual(["hello worl", " " * 10, " " * 10], inner_screen.last_text)
+
+    def test_a_nested_multi_screen_without_a_screen_that_sets_its_size(self) -> None:
+        """It is left out of the outer size and drawn at the outer view's size, whatever size it was made with.
+
+        When its last screen that sets the size goes or its first one comes,
+        the main loop learns of the new size before the next frame.
+        """
+        for name, change, before, after in (
+            ("only screens that ignore the size", None, (20, 5), (20, 5)),
+            ("its screen that sets the size stopped", "stop", (10, 3), (20, 5)),
+            ("its screen that sets the size detached", "detach", (10, 3), (20, 5)),
+            ("a screen that sets the size attached to it", "attach", (20, 5), (10, 3)),
+        ):
+            with self.subTest(name):
+                inner = multi.Screen(size=(8, 2), fill=".")
+                viewer = scripted(24, 6)
+                inner.attach(viewer, ignore_size=True)
+                counting = scripted(10, 3)
+                if change in {"stop", "detach"}:
+                    inner.attach(counting)
+                outer = multi.Screen(fill=".")
+                outer.attach(scripted(20, 5))
+                outer.attach(inner)
+                loop = self.started(outer)
+                self.assertEqual(before, loop.screen_size)
+                with mock.patch.object(outer, "draw_screen", wraps=outer.draw_screen) as draw_screen:
+                    if change == "stop":
+                        counting.stop()
+                    elif change == "detach":
+                        inner.detach(counting)
+                    elif change == "attach":
+                        inner.attach(counting)
+                    self.event_loop.run_until_idle()
+
+                self.assertEqual(after, loop.screen_size)
+                self.assertEqual(after, inner.get_cols_rows())
+                if change is not None:
+                    # one frame, of the new size: none of the old size is drawn before the main loop learns of it
+                    self.assertEqual([after], [call.args[0] for call in draw_screen.call_args_list])
+                if after == (20, 5):
+                    self.assertEqual("hello world".ljust(20) + "....", viewer.last_text[0])
+                    self.assertEqual("." * 24, viewer.last_text[5])
+
+    def test_a_nested_multi_screen_that_overrides_its_size(self) -> None:
+        """A nested subclass that overrides get_cols_rows() sets the size it returns, and is drawn once a frame."""
+
+        class Overriding(multi.Screen):
+            """A multi-screen whose size is bound by 30 by 8."""
+
+            def __init__(self, bound: Callable[[int, int], int]) -> None:
+                super().__init__(size=(8, 2))
+                self.bound = bound
+
+            def get_cols_rows(self) -> tuple[int, int]:
+                cols, rows = super().get_cols_rows()
+                return self.bound(cols, 30), self.bound(rows, 8)
+
+        for name, bound, expected in (("a minimum", max, (20, 5)), ("a maximum", min, (8, 2))):
+            with self.subTest(name):
+                inner = Overriding(bound)
+                viewer = scripted(40, 10)
+                inner.attach(viewer, ignore_size=True)
+                outer = multi.Screen()
+                outer.attach(scripted(20, 5))
+                outer.attach(inner)
+                loop = self.started(outer)
+                draws = viewer.draw_count
+                loop.draw_screen()
+                self.event_loop.run_until_idle()
+
+                self.assertEqual(expected, loop.screen_size)
+                self.assertEqual(draws + 1, viewer.draw_count)
 
     def test_input_descriptors_changed_hooks_the_screen_again(self) -> None:
         """INPUT_DESCRIPTORS_CHANGED of an attached screen hooks it again, with a callback that still works."""

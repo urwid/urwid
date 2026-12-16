@@ -630,6 +630,9 @@ There is one widget tree and one focus, and any attached screen can give input.
   is left out until it is started again. The other screens go on.
   While no screen that sets the view's size is started with a size, the view keeps the size it had,
   so the view is not laid out again at another size.
+* An attached multi-screen sets the view's size with the size its own screens set.
+  While none of them sets a size, it is left out of the view's size and is drawn at the view's size.
+  A subclass that overrides :meth:`~display.multi.Screen.get_cols_rows` sets the size that method returns.
 * :meth:`MainLoop.paused` and :meth:`MainLoop.pause` erase the frame of each started screen
   that draws in the normal buffer, as they do for such a screen alone, before they stop them all.
 * The input of all screens reaches the main loop in the order it arrives.
