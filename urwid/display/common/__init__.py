@@ -154,6 +154,7 @@ from urwid.display.common._screen import (
     ScreenError,
 )
 from urwid.display.common._screen import _layered as _layered
+from urwid.display.common._terminal_properties import TerminalProperties
 
 if typing.TYPE_CHECKING:
     from urwid.display.common._screen import PaletteEntry as PaletteEntry
@@ -192,5 +193,6 @@ __all__ = (
     "PixelMouseEvent",
     "RealTerminal",
     "ScreenError",
+    "TerminalProperties",
     "attr_spec_to_css",
 )

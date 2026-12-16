@@ -38,6 +38,7 @@ from .common import (
     PixelMouseEvent,
     RealTerminal,
     ScreenError,
+    TerminalProperties,
 )
 
 if typing.TYPE_CHECKING:
@@ -75,6 +76,7 @@ __all__: tuple[str, ...] = (
     "PixelMouseEvent",
     "RealTerminal",
     "ScreenError",
+    "TerminalProperties",
     "attr_spec_to_sgr",
     "canvas_to_ansi",
     "canvas_to_html",

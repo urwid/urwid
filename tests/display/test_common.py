@@ -1047,3 +1047,12 @@ class StartArgumentsTest(unittest.TestCase):
                     else:
                         screen.start(*args, **kwargs)
                 self.assertEqual(expected, screen.start_calls)
+
+
+class TerminalPropertiesTest(unittest.TestCase):
+    def test_annotations_resolve_at_run_time(self) -> None:
+        """typing.get_type_hints() resolves every field, as a serializer or the documentation needs."""
+        hints = typing.get_type_hints(common.TerminalProperties)
+
+        self.assertEqual(typing.Literal[1, 16, 88, 256, 16777216], hints["colors"])
+        self.assertEqual(bool, hints["fbterm_colors"])

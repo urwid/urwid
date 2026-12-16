@@ -209,7 +209,7 @@ a command-line mode of the same program:
   with the palette given as a mapping of names to :class:`AttrSpec`, or with the palette of a screen.
 * :func:`~urwid.display.canvas_to_ansi` writes the rows of a rendered canvas as lines, with the palette of a screen.
 
-Each takes the terminal as a :class:`~urwid.display.raw.TerminalProperties`, which
+Each takes the terminal as a :class:`~urwid.display.TerminalProperties`, which
 :func:`~urwid.display.raw.detect_terminal_properties` reads from ``TERM`` and the environment by default::
 
     >>> import urwid

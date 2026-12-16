@@ -30,10 +30,7 @@ RAW display
    .. automethod:: notify_resize
    .. automethod:: tty_signal_keys
 
-The terminal the screen draws for, which the ANSI text writers below take as well:
-
-.. autoclass:: TerminalProperties
-   :members:
+The terminal the screen draws for, as :class:`urwid.display.TerminalProperties` (see `ANSI text`_):
 
 .. autofunction:: detect_terminal_properties
 
@@ -104,6 +101,11 @@ ANSI text
 ---------
 
 .. currentmodule:: urwid.display
+
+The properties of the terminal the text is written for:
+
+.. autoclass:: TerminalProperties
+   :members:
 
 .. autofunction:: attr_spec_to_sgr
 

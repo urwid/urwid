@@ -33,7 +33,6 @@ import typing
 from urwid import _socketpair, signals
 from urwid.display import escape
 from urwid.display._raw_display_base._detection import (
-    TerminalProperties,
     _ColorCount,
     _environment_colors,
     detect_terminal_properties,
@@ -43,6 +42,7 @@ from urwid.display.common import (
     AttrSpec,
     BaseScreen,
     RealTerminal,
+    TerminalProperties,
 )
 
 if typing.TYPE_CHECKING:

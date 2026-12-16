@@ -30,9 +30,16 @@ import typing
 
 from urwid import util
 from urwid.display import _sgr, escape
-from urwid.display._raw_display_base import TerminalProperties, detect_terminal_properties
+from urwid.display._raw_display_base import detect_terminal_properties
 from urwid.display._raw_display_base._attributes import _ATTRSPEC_INDEX_BY_COLORS
-from urwid.display.common import UNPRINTABLE_C1_TRANS_TABLE, UNPRINTABLE_TRANS_TABLE, AttrSpec, _depth, _layered
+from urwid.display.common import (
+    UNPRINTABLE_C1_TRANS_TABLE,
+    UNPRINTABLE_TRANS_TABLE,
+    AttrSpec,
+    TerminalProperties,
+    _depth,
+    _layered,
+)
 
 if typing.TYPE_CHECKING:
     from collections.abc import Hashable, Iterable, Mapping
@@ -64,7 +71,7 @@ def attr_spec_to_sgr(aspec: AttrSpec, *, properties: TerminalProperties | None =
 
     The sequence starts with a reset, so it does not depend on what was written before it.
     The colors are first converted to the number of colors *properties* gives.
-    With :attr:`~urwid.display.raw.TerminalProperties.fbterm_colors`, a color is written as fbterm's own sequence,
+    With :attr:`~urwid.display.TerminalProperties.fbterm_colors`, a color is written as fbterm's own sequence,
     in at most 256 colors.
     The hyperlink of *aspec* is not part of the sequence.
 
@@ -72,7 +79,7 @@ def attr_spec_to_sgr(aspec: AttrSpec, *, properties: TerminalProperties | None =
     :param properties: the terminal to write for; :func:`~urwid.display.raw.detect_terminal_properties` by default.
 
     >>> from urwid import AttrSpec
-    >>> from urwid.display.raw import TerminalProperties
+    >>> from urwid.display import TerminalProperties
     >>> xterm = TerminalProperties(
     ...     colors=256, has_underline=True, fg_bright_is_bold=False, bg_bright_is_blink=False, back_color_erase=True
     ... )
@@ -159,7 +166,7 @@ def markup_to_ansi(
     :raises TypeError: both *palette* and *screen* are given.
 
     >>> from urwid import AttrSpec
-    >>> from urwid.display.raw import TerminalProperties
+    >>> from urwid.display import TerminalProperties
     >>> xterm = TerminalProperties(
     ...     colors=16, has_underline=True, fg_bright_is_bold=False, bg_bright_is_blink=False, back_color_erase=True
     ... )
@@ -217,7 +224,7 @@ def canvas_to_ansi(
     :raises ValueError: *colors* is not 1, 16, 88, 256 or 2**24.
 
     >>> from urwid import Text
-    >>> from urwid.display.raw import TerminalProperties
+    >>> from urwid.display import TerminalProperties
     >>> xterm = TerminalProperties(
     ...     colors=256, has_underline=True, fg_bright_is_bold=False, bg_bright_is_blink=False, back_color_erase=True
     ... )
