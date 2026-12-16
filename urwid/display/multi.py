@@ -217,7 +217,7 @@ class Screen(BaseScreen):
         return 0, 0
 
     def screen_failed(self, screen: BaseScreen, exc: Exception) -> None:
-        """Handle *exc*, raised by the attached *screen* while it was started, drawn or stopped.
+        """Handle *exc*, raised by the attached *screen* while it was started, drawn, erased or stopped.
 
         The default raises *exc* again, as a single screen would.
         A subclass may detach *screen* and return: the other screens are then still served.
@@ -304,6 +304,41 @@ class Screen(BaseScreen):
         """Make every attached screen draw its whole frame again at the next draw."""
         for screen in self._screens:
             screen.clear()
+
+    def erase_frame(self) -> None:
+        """Erase the frame of every attached screen that is started and has ``erase_frame()``.
+
+        A screen that draws in the normal buffer, such as the raw display without the alternate buffer,
+        then leaves its terminal as it was before the frame, ready to be handed to another program.
+        A failure on a screen goes to :meth:`screen_failed`.
+
+        :raises Exception: the failure to erase a screen's frame, which :meth:`screen_failed` raises again by default.
+        """
+        for screen in tuple(self._screens):
+            erase_frame = getattr(screen, "erase_frame", None)
+            if not screen.started or erase_frame is None:
+                continue
+            try:
+                erase_frame()
+            except Exception as exc:  # noqa: BLE001  # the policy is screen_failed()'s
+                self.screen_failed(screen, exc)
+
+    @property
+    def terminal_default_colors(self) -> tuple[str | None, str | None]:
+        """Return the default foreground and background colors of the first attached terminal that knows them.
+
+        The pair comes whole from the first screen in the order of :attr:`screens`
+        that is started, has ``terminal_default_colors`` and knows at least one of the two.
+        Without one, both are None.
+        They are the defaults of that one terminal.
+        Another attached terminal may draw other defaults.
+        They are read anew on each access, as the screens learn them from their terminals' replies.
+        """
+        for screen in self._screens:
+            colors: tuple[str | None, str | None] = getattr(screen, "terminal_default_colors", (None, None))
+            if screen.started and colors != (None, None):
+                return colors
+        return None, None
 
     @property
     def signal_handler_setter(self) -> Callable[..., typing.Any] | None:

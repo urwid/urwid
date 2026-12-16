@@ -623,6 +623,8 @@ There is one widget tree and one focus, and any attached screen can give input.
   The dot is ``.`` where the target encoding has no middle dot, and the ``fill`` argument sets another character.
 * An attached screen that its owner stops, for example to hand that terminal to another program,
   is left out until it is started again. The other screens go on.
+* :meth:`MainLoop.paused` and :meth:`MainLoop.pause` erase the frame of each started screen
+  that draws in the normal buffer, as they do for such a screen alone, before they stop them all.
 * The input of all screens reaches the main loop in the order it arrives.
   A mouse event is read in the part of the view the screen shows,
   and :exc:`ExitMainLoop` raised for a key of any screen ends the main loop.
@@ -630,6 +632,9 @@ There is one widget tree and one focus, and any attached screen can give input.
   a larger screen that grows, or a screen that attaches without shrinking the view, does not make it lay out again.
   The resize comes before the input that follows it, so that input is handled at the new size.
   A mouse event that follows it is dropped, as on the raw display, because it was aimed at a frame of the old size.
+* A :class:`Terminal` widget's child that asks for the default colors gets those of the first attached terminal
+  that knows them, see :attr:`~display.multi.Screen.terminal_default_colors`.
+  Another attached terminal may draw other defaults.
 * A screen can attach when it takes its input through ``hook_event_loop()``:
   the raw display, the WebSocket display and :class:`urwid.testing.ScriptedScreen`.
   The curses display cannot.

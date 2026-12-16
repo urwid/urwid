@@ -44,6 +44,8 @@ from .common import (
 if typing.TYPE_CHECKING:
     import types
 
+    # the modules bound lazily below and in __getattr__, so a type checker sees their contents
+    from . import curses, html_fragment, lcd, multi, web, websocket
     from ._html import canvas_to_html
     from ._svg import canvas_to_svg
 
@@ -118,11 +120,12 @@ def lazy_import(name: str, package: str | None = None) -> types.ModuleType:
     return module
 
 
-html_fragment = lazy_import(".html_fragment", "urwid.display")
-lcd = lazy_import(".lcd", "urwid.display")
-multi = lazy_import(".multi", "urwid.display")
-web = lazy_import(".web", "urwid.display")
-websocket = lazy_import(".websocket", "urwid.display")
+if not typing.TYPE_CHECKING:
+    html_fragment = lazy_import(".html_fragment", "urwid.display")
+    lcd = lazy_import(".lcd", "urwid.display")
+    multi = lazy_import(".multi", "urwid.display")
+    web = lazy_import(".web", "urwid.display")
+    websocket = lazy_import(".websocket", "urwid.display")
 
 
 def __getattr__(name: str) -> typing.Any:

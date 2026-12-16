@@ -7,6 +7,7 @@ from unittest import mock
 import urwid
 import urwid.ansi_parser
 import urwid.vterm
+from tests.display.test_multi import Colored
 from tests.vterm.util import DEFAULT, TermTestBase
 from urwid.util import set_temporary_encoding
 
@@ -407,6 +408,19 @@ class TermOscTest(TermTestBase):
         with mock.patch("urwid.event_loop.get_running_loop_or_none", return_value=loop):
             self.term.render(self.termsize, focus=False)
             screen.terminal_default_colors = (None, "rgb:ffff/ffff/ffff")
+            self.write("\\e]11;?\x07")
+            self.term.wait_and_feed()
+        self.assertEqual(bytes(self.pty.from_widget), b"\x1b]11;rgb:ffff/ffff/ffff\x07")
+
+    def test_display_default_colors_through_a_multi_screen(self) -> None:
+        """Answer a query with the background of the terminal attached to the multi-screen the loop draws on."""
+        self.restart(term="xterm-256color")
+        screen = urwid.display.multi.Screen()
+        screen.attach(Colored((None, "rgb:ffff/ffff/ffff")))
+        screen.start()
+        self.addCleanup(screen.stop)
+        with mock.patch("urwid.event_loop.get_running_loop_or_none", return_value=mock.Mock(screen=screen)):
+            self.term.render(self.termsize, focus=False)
             self.write("\\e]11;?\x07")
             self.term.wait_and_feed()
         self.assertEqual(bytes(self.pty.from_widget), b"\x1b]11;rgb:ffff/ffff/ffff\x07")
