@@ -789,6 +789,7 @@ def main() -> None:
     ]
 
     # use appropriate Screen class
+    screen: urwid.display.BaseScreen
     if urwid.display.web.is_web_request():
         screen = urwid.display.web.Screen()
     else:
