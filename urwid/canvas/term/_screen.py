@@ -32,7 +32,7 @@ from urwid.ansi_parser import (
     ParseState,
     attrspec_with_hyperlink,
 )
-from urwid.canvas import Canvas
+from urwid.canvas import CURSOR_SHAPES, Canvas
 from urwid.canvas.term._cells import (
     _BLANK,
     _BLANK_CELL,
@@ -163,6 +163,7 @@ class _ScreenCanvas(Canvas):
         "attrspec",
         "charset",
         "conformance_level",
+        "cursor_shapes",
         "display_default_colors",
         "has_focus",
         "height",
@@ -200,6 +201,7 @@ class _ScreenCanvas(Canvas):
         scroll_on_output: bool = True,
         term_type: TermType = "linux",
         scrollback: int = SCROLLBACK,
+        cursor_shapes: Literal["draw", "report"] = "draw",
     ) -> None:
         """Initialize an empty `width` by `height` canvas backing `widget`.
 
@@ -210,12 +212,23 @@ class _ScreenCanvas(Canvas):
             pseudoconsole, follows xterm too.
         :param scrollback: the most lines that scrolled off the top of the main screen kept to scroll back to.
             The oldest line is dropped when a new one would exceed it, and ``0`` keeps none.
+        :param cursor_shapes: what becomes of a cursor style the output sets with DECSCUSR.
+            ``"draw"`` draws the cursor cell in :meth:`content`, so any display shows it.
+            ``"report"`` leaves the cells as they are and gives the canvas the cursor with its
+            :attr:`~urwid.Canvas.cursor_shape`, for a display or a writer that draws cursor shapes,
+            such as :func:`urwid.display.canvas_to_svg`.
+            A cursor color set with OSC 12 is not reported, since a canvas cursor has no color.
         :raises ValueError: *scrollback* is negative.
+            *cursor_shapes* is not ``"draw"`` or ``"report"``.
         """
+        if cursor_shapes not in {"draw", "report"}:
+            raise ValueError(f"cursor_shapes must be 'draw' or 'report', not {cursor_shapes!r}")
         super().__init__()
 
         self.width, self.height = width, height
         self.widget = widget
+        #: What becomes of a cursor style DECSCUSR sets, see :meth:`__init__`.
+        self.cursor_shapes: typing.Final[Literal["draw", "report"]] = cursor_shapes
         self.modes: TermModes = widget.term_modes
         #: The terminal type the output is written for, see :meth:`__init__`.
         self.term_type: TermType = term_type
@@ -307,8 +320,19 @@ class _ScreenCanvas(Canvas):
             x = min(max(x, self.margin_left), self.margin_right)
         self.term_cursor = x, y
 
-        # with a cursor style set, content() draws the cursor and the display shows none
-        self.cursor = self._shown_cursor() if self.modes.cursor_style is None else None
+        style = self.modes.cursor_style
+        if style is None:
+            self.cursor = self._shown_cursor()
+            if self.cursor is not None:
+                self.cursor_shape = None
+        elif self.cursor_shapes == "report":
+            self.cursor = self._shown_cursor()
+            if self.cursor is not None:
+                # the styles DECSCUSR numbers from 1 are the shapes in their order
+                self.cursor_shape = CURSOR_SHAPES[style - 1]
+        else:
+            # content() draws the cursor, and the display shows none
+            self.cursor = None
 
     def _shown_cursor(self) -> tuple[int, int] | None:
         """Return the cursor's column and row in the view, or None while it is hidden, out of focus or scrolled away."""
@@ -1037,6 +1061,7 @@ class _ScreenCanvas(Canvas):
         While the reverse video mode (DECSCNM) is on, every line is yielded with its attributes in standout.
         After a DECSCUSR the shown cursor cell is drawn in reverse video for a block or a bar, or underlined for an
         underline, and the blinking styles are drawn steady.
+        With ``cursor_shapes="report"`` the cells are not changed for the cursor, and none of the following applies.
         A cell that is already in reverse video, or already underlined for an underline, is drawn without it.
         A cursor color set with xterm's OSC 12 is drawn as xterm draws it instead:
         the underline in that color, or for a block or a bar the cell in that color with its text in the color the
@@ -1053,7 +1078,7 @@ class _ScreenCanvas(Canvas):
         if self._palette or self._dynamic_colors:
             lines = self._recolored(lines)
         style = self.modes.cursor_style
-        if style is None or (shown := self._shown_cursor()) is None:
+        if style is None or self.cursor_shapes == "report" or (shown := self._shown_cursor()) is None:
             yield from lines
             return
         cursor_x, cursor_y = shown
