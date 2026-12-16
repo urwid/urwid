@@ -33,6 +33,24 @@ and one :class:`urwid.MainLoop`, all on the one Tornado event loop.
 The session ends when the page closes, when the user selects :guilabel:`Exit`,
 or when no input arrived for the idle timeout.
 
+With ``--terminal`` there is one application instead, shown on this terminal and on every browser page at once
+through a :class:`urwid.display.multi.Screen`.
+Each page attaches its screen when it connects, and is detached when its connection closes.
+:guilabel:`Exit` then ends the application and the server, and so does an exception in the application.
+It needs:
+
+- ``--token-file``, since a new token could not be shown while the application has the terminal;
+- the terminal on standard input and standard output, since the application reads its keys there and draws there;
+- standard error redirected away from the terminal, since the log would draw over the screen;
+- an urwid with :mod:`urwid.display.multi`.
+
+Started through its shebang or ``uv run --script``, the script gets the urwid release its metadata asks for.
+To use another urwid, such as a source checkout, run the script in one of these ways:
+
+- with ``python`` from an environment that has that urwid;
+- with ``uv run --active --script`` while such an environment is activated;
+- with ``PYTHONPATH=<urwid checkout>``.
+
 .. warning::
     This is an example of how to connect the screen to a server library, not a production server.
     Its TLS support only loads the certificate and key it is given, and it was not tested against real clients.
@@ -63,6 +81,7 @@ The example is as strict as Tornado allows:
 - A WebSocket message is limited in size, the number of sessions is limited,
   and a session whose page stops reading its screen updates is closed.
 - An exception in one session's application closes that session; the server and the other sessions go on.
+  With ``--terminal`` there is one application, and an exception in it stops the server.
 
 Behind a reverse proxy that terminates TLS and authenticates users, listen on ``127.0.0.1``,
 pass the public origin with ``--allowed-origin https://tui.example.org``,
@@ -75,8 +94,9 @@ To make a token file by hand::
 The script reads only the files named by its options, writes nothing but a new token file,
 prints the addresses to open and the login to standard output, and logs to standard error.
 It prints the password only for the token in its temporary directory, not for a token file.
-It exits with status 0 after Ctrl+C (``SIGINT``), ``SIGTERM`` or ``SIGHUP``,
-with status 1 when it cannot listen on the address, and with status 2 when an option is invalid.
+It exits with status 0 after Ctrl+C (``SIGINT``), ``SIGTERM`` or ``SIGHUP``, or with ``--terminal`` after
+:guilabel:`Exit`; with status 1 when it cannot listen on the address, or with ``--terminal`` after an exception in
+the application; and with status 2 when an option is invalid.
 """
 
 from __future__ import annotations
@@ -88,6 +108,7 @@ import collections
 import contextlib
 import dataclasses
 import hmac
+import importlib.util
 import ipaddress
 import logging
 import math
@@ -182,6 +203,8 @@ class Config:
     # the largest screen a page may report, in columns and rows
     max_cols: int
     max_rows: int
+    # one application, shown on this terminal and on every page
+    terminal: bool
 
 
 def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
@@ -228,6 +251,13 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         type=float,
         default=900.0,
         help="seconds without input before a session is closed (default: %(default)s)",
+    )
+    parser.add_argument(
+        "--terminal",
+        action="store_true",
+        help="show one application on this terminal and on every browser page at once; "
+        "needs --token-file, the terminal on standard input and output, "
+        "standard error redirected away from the terminal, and an urwid with urwid.display.multi",
     )
     parser.add_argument("--debug", action="store_true", help="log debug messages")
     return parser.parse_args(argv)
@@ -296,6 +326,19 @@ def build_config(args: argparse.Namespace, token_file: pathlib.Path) -> Config:
     # HTTP Basic authentication ends the user name at the first colon
     if not args.user or ":" in args.user or not args.user.isprintable():
         raise ValueError(f"--user must be printable, non-empty and without a colon: {args.user!r}")
+    if args.terminal and args.token_file is None:
+        raise ValueError("--terminal needs --token-file: a new token could not be shown while the terminal is in use")
+    if args.terminal and importlib.util.find_spec("urwid.display.multi") is None:
+        raise ValueError(
+            f"--terminal needs urwid.display.multi, which urwid {urwid.__version__} in "
+            f"{os.path.dirname(urwid.__file__)} does not have. "
+            "To use an urwid that has it, run the example with python from its environment, "
+            "with uv run --active --script once that environment is activated, or with PYTHONPATH=<urwid checkout>"
+        )
+    if args.terminal and not (sys.stdin.isatty() and sys.stdout.isatty()):
+        raise ValueError("--terminal needs the terminal on standard input and standard output, to read keys and draw")
+    if args.terminal and sys.stderr.isatty():
+        raise ValueError("--terminal needs standard error redirected away from the terminal, such as 2>server.log")
 
     tls = None
     if args.certfile is not None:
@@ -350,6 +393,7 @@ def build_config(args: argparse.Namespace, token_file: pathlib.Path) -> Config:
         idle_timeout=args.idle_timeout,
         max_cols=args.max_cols,
         max_rows=args.max_rows,
+        terminal=args.terminal,
     )
 
 
@@ -540,7 +584,10 @@ class Connection:
 
 
 class SessionHandler(tornado.websocket.WebSocketHandler):  # pylint: disable=abstract-method  # no streamed body
-    """One browser page: a screen and a main loop for as long as the WebSocket is open."""
+    """One browser page, for as long as the WebSocket is open.
+
+    It has a screen and a main loop of its own, or with ``--terminal`` a screen attached to the shared application.
+    """
 
     def __init__(
         self,
@@ -550,11 +597,16 @@ class SessionHandler(tornado.websocket.WebSocketHandler):  # pylint: disable=abs
         config: Config,
         limiter: LoginLimiter,
         sessions: set[SessionHandler],
+        shared: SharedApplication | None,
     ) -> None:
-        """Handle one WebSocket under the settings in *config*, joining the open *sessions* once it opens."""
+        """Handle one WebSocket under the settings in *config*, joining the open *sessions* once it opens.
+
+        With *shared*, the page shows that application instead of an application of its own.
+        """
         self.config = config
         self.limiter = limiter
         self.sessions = sessions
+        self.shared = shared
         self.screen: urwid_websocket.Screen | None = None
         self.main_loop: urwid.MainLoop | None = None
         self.idle_timer: object | None = None
@@ -583,6 +635,17 @@ class SessionHandler(tornado.websocket.WebSocketHandler):  # pylint: disable=abs
             return
         self.set_nodelay(True)
         self.sessions.add(self)
+        if self.shared is not None:
+            # the reports would change the one palette and focus line of every page
+            self.screen = urwid_websocket.Screen(
+                Connection(self),
+                max_cols=self.config.max_cols,
+                max_rows=self.config.max_rows,
+            )
+            self.shared.screen.attach(self.screen)
+            self._reset_idle_timer()
+            LOG.info("Page attached to the shared application, %d open", len(self.sessions))
+            return
         self.screen = urwid_websocket.Screen(
             Connection(self),
             max_cols=self.config.max_cols,
@@ -630,11 +693,14 @@ class SessionHandler(tornado.websocket.WebSocketHandler):  # pylint: disable=abs
         self._reset_idle_timer()
 
     def on_close(self) -> None:
-        """Stop the session's main loop, also when called again."""
+        """Stop the session's main loop, or detach its page from the shared application, also when called again."""
         io_loop = tornado.ioloop.IOLoop.current()
         if self.idle_timer is not None:
             io_loop.remove_timeout(self.idle_timer)
             self.idle_timer = None
+        # a closed page stays attached and keeps its size until its owner detaches it
+        if self.shared is not None and self.screen in self.shared.screen.screens:
+            self.shared.screen.detach(self.screen)
         if self.main_loop is not None:
             self.main_loop.stop()
             self.main_loop = None
@@ -660,12 +726,90 @@ class SessionHandler(tornado.websocket.WebSocketHandler):  # pylint: disable=abs
         self.idle_timer = io_loop.call_later(self.config.idle_timeout, self.close, 1000, "idle timeout")
 
 
-def build_widget(screen: urwid_websocket.Screen) -> tuple[urwid.Widget, urwid.Text]:
+class Feedback(typing.Protocol):
+    """The terminal features the buttons of the application use."""
+
+    def set_title(self, title: str | None) -> None:
+        """Show *title*, or the default title for ``None``."""
+
+    def bell(self) -> None:
+        """Ring the bell."""
+
+    def notify(self, title: str, body: str = "") -> None:
+        """Show a desktop notification."""
+
+    def copy_to_clipboard(self, text: str) -> None:
+        """Copy *text* to the clipboard."""
+
+    def set_progress(self, state: typing.Any, *, percent: int = 0) -> None:
+        """Show the progress of a task."""
+
+
+class Everywhere:
+    """The terminal features on every screen attached to a multi-screen that has them."""
+
+    __slots__ = ("__weakref__", "_screen")
+
+    def __init__(self, screen: urwid.display.BaseScreen) -> None:
+        """Forward to the screens attached to *screen*, a :class:`urwid.display.multi.Screen`."""
+        self._screen = screen
+
+    def _call(self, name: str, *args: typing.Any, **kwargs: typing.Any) -> None:
+        """Call the method *name* of every attached screen that has it."""
+        for attached in typing.cast("typing.Any", self._screen).screens:
+            if (method := getattr(attached, name, None)) is not None:
+                method(*args, **kwargs)
+
+    def set_title(self, title: str | None) -> None:
+        """Set the title on every screen."""
+        self._call("set_title", title)
+
+    def bell(self) -> None:
+        """Ring the bell on every screen."""
+        self._call("bell")
+
+    def notify(self, title: str, body: str = "") -> None:
+        """Notify on every screen."""
+        self._call("notify", title, body)
+
+    def copy_to_clipboard(self, text: str) -> None:
+        """Copy *text* on every screen."""
+        self._call("copy_to_clipboard", text)
+
+    def set_progress(self, state: typing.Any, *, percent: int = 0) -> None:
+        """Show the progress on every screen."""
+        self._call("set_progress", state, percent=percent)
+
+
+class SharedApplication:
+    """The one application of ``--terminal``, on this terminal and on every attached page."""
+
+    __slots__ = ("__weakref__", "main_loop", "screen")
+
+    def __init__(self, on_error: Callable[[Exception], object]) -> None:
+        """Build it for the terminal; *on_error* gets :exc:`urwid.ExitMainLoop` and the errors of the application."""
+        # imported here, so the mode without --terminal runs on an urwid without the multi-screen
+        from urwid.display import multi  # pylint: disable=import-outside-toplevel
+
+        self.screen = multi.Screen()
+        self.screen.attach(urwid.display.raw.Screen())
+        widget, _focus_line = build_widget(Everywhere(self.screen), shared=True)
+        self.main_loop = urwid.MainLoop(
+            widget,
+            PALETTES["dark"],
+            screen=self.screen,
+            event_loop=urwid.GuardedEventLoop(urwid.TornadoEventLoop(), on_error),
+        )
+
+
+def build_widget(screen: Feedback, *, shared: bool = False) -> tuple[urwid.Widget, urwid.Text]:
     """Return the widget of one session, and the line that shows whether the browser window has the focus.
 
+    With *shared*, it is the widget of the one application, and the title and the other features reach every screen.
     The name typed becomes the title of the browser tab.
     The buttons ring the bell, send a desktop notification, copy the name, and advance a progress bar.
-    Selecting :guilabel:`Exit` raises :exc:`urwid.ExitMainLoop`, which ends this session only.
+    Selecting :guilabel:`Exit` raises :exc:`urwid.ExitMainLoop`, which ends this session only,
+    or with *shared* the one application of every screen.
     """
     reply = urwid.Text("")
     focus_line = urwid.Text("")
@@ -696,11 +840,17 @@ def build_widget(screen: urwid_websocket.Screen) -> tuple[urwid.Widget, urwid.Te
     body = urwid.ListBox(
         urwid.SimpleFocusListWalker([name, reply, urwid.Divider(), *buttons, urwid.Divider(), focus_line])
     )
-    header = urwid.AttrMap(urwid.Text(f"{TITLE}: each browser tab is a session of its own"), "header")
+    what = "this terminal and every browser tab show one application" if shared else "each browser tab is a session"
+    header = urwid.AttrMap(urwid.Text(f"{TITLE}: {what}"), "header")
     return urwid.AttrMap(urwid.Frame(body, header=header), "body"), focus_line
 
 
-def make_app(config: Config, sessions: set[SessionHandler]) -> tornado.web.Application:
+def make_app(
+    config: Config,
+    sessions: set[SessionHandler],
+    *,
+    shared: SharedApplication | None = None,
+) -> tornado.web.Application:
     """Return the application that serves the page, its files and the WebSocket."""
     limiter = LoginLimiter()
     files = {name: (static.content_type, static.read()) for name, static in urwid_websocket.STATIC_FILES.items()}
@@ -713,7 +863,7 @@ def make_app(config: Config, sessions: set[SessionHandler]) -> tornado.web.Appli
             (
                 f"/{re.escape(WEBSOCKET_PATH)}",
                 SessionHandler,
-                {"config": config, "limiter": limiter, "sessions": sessions},
+                {"config": config, "limiter": limiter, "sessions": sessions, "shared": shared},
             ),
         ],
         websocket_max_message_size=MAX_MESSAGE_BYTES,
@@ -723,19 +873,35 @@ def make_app(config: Config, sessions: set[SessionHandler]) -> tornado.web.Appli
 
 
 async def serve(config: Config) -> int:
-    """Serve until ``SIGINT``, ``SIGTERM`` or ``SIGHUP``, or until cancelled, then close every session.
+    """Serve until a signal, or the end of the shared application of ``--terminal``, then close every session.
+
+    The signals are ``SIGINT``, ``SIGTERM`` and ``SIGHUP``; a cancellation ends it the same way.
 
     :returns: the process exit status: 0, or 1 when the server cannot listen on the address,
-        for example because the port is in use.
+        for example because the port is in use, or when the shared application raised an exception.
     """
     sessions: set[SessionHandler] = set()
+    stop = asyncio.Event()
+    shared: SharedApplication | None = None
+    failed = False
     try:
-        server = make_app(config, sessions).listen(config.port, config.host, ssl_options=config.tls)
+        if config.terminal:
+
+            def end_shared(exc: Exception) -> None:
+                nonlocal failed
+                if not isinstance(exc, urwid.ExitMainLoop):
+                    LOG.error("Stopping after an error in the shared application", exc_info=exc)
+                    failed = True
+                stop.set()
+
+            shared = SharedApplication(end_shared)
+        server = make_app(config, sessions, shared=shared).listen(config.port, config.host, ssl_options=config.tls)
     except OSError as exc:
         LOG.error("Cannot serve on %s port %d: %s", config.host, config.port, exc)  # noqa: TRY400  # no traceback needed
+        if shared is not None:
+            shared.main_loop.stop()
         return 1
     try:
-        stop = asyncio.Event()
         # Windows has no SIGHUP
         for signal_number in (signal.SIGINT, signal.SIGTERM, *([signal.SIGHUP] if hasattr(signal, "SIGHUP") else [])):
             # Windows has no signal handlers in asyncio: Ctrl+C cancels this coroutine there instead
@@ -750,6 +916,9 @@ async def serve(config: Config) -> int:
             sep="\n",
             flush=True,
         )
+        if shared is not None:
+            # after the addresses are printed: the application takes the terminal
+            shared.main_loop.start()
         await stop.wait()
     finally:
         LOG.info("Stopping: closing %d sessions", len(sessions))
@@ -760,7 +929,9 @@ async def serve(config: Config) -> int:
             session.close(1001, "server stopping")
             session.on_close()
         await server.close_all_connections()
-    return 0
+        if shared is not None:
+            shared.main_loop.stop()
+    return 1 if failed else 0
 
 
 def main(argv: Sequence[str] | None = None) -> int:

@@ -639,6 +639,8 @@ A subclass changes the behaviour through its documented extension points:
 :meth:`~display.multi.Screen.screen_failed` decides what happens when an attached screen fails,
 and overriding :meth:`~display.multi.Screen.get_cols_rows` sets another view size.
 
+The websocket_tornado.py_ example attaches the terminal too when it is started with ``--terminal``.
+
 
 CGI Web Display Module ``display.web``
 --------------------------------------
