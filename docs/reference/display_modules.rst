@@ -99,6 +99,14 @@ WebSocket display
 
 .. autodata:: MAX_PENDING_INPUT
 
+Several screens
+---------------
+
+.. module:: urwid.display.multi
+
+.. autoclass:: Screen
+    :members: screens, attach, detach, view_origin, screen_failed, get_cols_rows, draw_screen
+
 ANSI text
 ---------
 

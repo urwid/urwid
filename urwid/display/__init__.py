@@ -85,6 +85,7 @@ __all__: tuple[str, ...] = (
     "html_fragment",
     "lcd",
     "markup_to_ansi",
+    "multi",
     "raw",
     "web",
     "websocket",
@@ -117,6 +118,7 @@ def lazy_import(name: str, package: str | None = None) -> types.ModuleType:
 
 html_fragment = lazy_import(".html_fragment", "urwid.display")
 lcd = lazy_import(".lcd", "urwid.display")
+multi = lazy_import(".multi", "urwid.display")
 web = lazy_import(".web", "urwid.display")
 websocket = lazy_import(".websocket", "urwid.display")
 

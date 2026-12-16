@@ -1,0 +1,588 @@
+"""Tests for the screen that draws one view on several screens."""
+
+from __future__ import annotations
+
+import gc
+import json
+import sys
+import typing
+import unittest
+import weakref
+
+import urwid
+from tests.display.test_websocket import FakeTransport
+from urwid import util
+from urwid.display import multi, websocket
+from urwid.display.html_fragment import HtmlGenerator
+from urwid.testing import ScriptedScreen, VirtualClockEventLoop
+
+if typing.TYPE_CHECKING:
+    from collections.abc import Callable
+
+    _Input = str | tuple[str, int, int, int]
+
+
+def scripted(cols: int, rows: int) -> ScriptedScreen:
+    """Return an unscripted screen of *cols* by *rows*."""
+    return ScriptedScreen(size=(cols, rows), inputs=None)
+
+
+def key_message(name: str) -> str:
+    """Return the WebSocket message of a key."""
+    return json.dumps({"type": "key", "key": name})
+
+
+def deliver(screen: ScriptedScreen, keys: list[_Input]) -> None:
+    """Hand *keys* to the callback *screen* is hooked with, as the screen would."""
+    callback = screen._callback  # pylint: disable=protected-access  # the hook the multi-screen gave the screen
+    assert callback is not None
+    callback(keys, [])
+
+
+class Failing(ScriptedScreen):
+    """A scripted screen that fails on the calls named in *fail*."""
+
+    def __init__(self, *, size: tuple[int, int], fail: frozenset[str]) -> None:
+        """Create an unscripted screen of *size* that raises ``OSError`` in the methods named in *fail*."""
+        super().__init__(size=size, inputs=None)
+        self.fail = fail
+        self.stops = 0
+
+    def _start(self, *args: typing.Any, **kwargs: typing.Any) -> None:
+        if "start" in self.fail:
+            raise OSError("start failed")
+
+    def _stop(self) -> None:
+        self.stops += 1
+        if "stop" in self.fail:
+            raise OSError("stop failed")
+
+    def draw_screen(self, size: tuple[int, int], canvas: urwid.Canvas) -> None:
+        """Fail when *draw* is in :attr:`fail`, else record the frame."""
+        if "draw" in self.fail:
+            raise OSError("draw failed")
+        super().draw_screen(size, canvas)
+
+
+class Tolerant(multi.Screen):
+    """A multi-screen that detaches a failing screen and goes on."""
+
+    def __init__(self, **kwargs: typing.Any) -> None:
+        """Create it with no failure recorded."""
+        super().__init__(**kwargs)
+        self.failed: list[tuple[urwid.display.BaseScreen, Exception]] = []
+
+    def screen_failed(self, screen: urwid.display.BaseScreen, exc: Exception) -> None:
+        """Record the failure and detach *screen*."""
+        self.failed.append((screen, exc))
+        self.detach(screen)
+
+
+class Offset(multi.Screen):
+    """A multi-screen whose smaller screens show the part of the view at a fixed corner."""
+
+    def __init__(self, origin: tuple[int, int], **kwargs: typing.Any) -> None:
+        """Create it with *origin* as the corner of the part shown."""
+        super().__init__(**kwargs)
+        self.origin = origin
+
+    def view_origin(
+        self,
+        screen: urwid.display.BaseScreen,
+        screen_size: tuple[int, int],
+        size: tuple[int, int],
+        canvas: urwid.Canvas,
+    ) -> tuple[int, int]:
+        """Return the fixed corner."""
+        return self.origin
+
+
+class MultiScreenTest(unittest.TestCase):
+    """The multi-screen under a main loop on a virtual clock."""
+
+    def setUp(self) -> None:
+        """Make the event loop and an empty record of the input the main loop got."""
+        self.event_loop = VirtualClockEventLoop()
+        self.batches: list[list[_Input]] = []
+
+    def record(self, keys: list[_Input], raw: list[int]) -> list[_Input]:
+        """Record a batch the main loop got, and pass it on."""
+        self.batches.append(list(keys))
+        return keys
+
+    def started(
+        self,
+        screen: multi.Screen,
+        widget: urwid.Widget | None = None,
+        **kwargs: typing.Any,
+    ) -> urwid.MainLoop:
+        """Start a main loop on *screen*, draw the first frame, and stop it at the end of the test."""
+        loop = urwid.MainLoop(
+            widget or urwid.Filler(urwid.Text("hello world"), valign="top"),
+            screen=screen,
+            event_loop=self.event_loop,
+            input_filter=self.record,
+            **kwargs,
+        )
+        loop.start()
+        self.addCleanup(loop.stop)
+        self.event_loop.run_until_idle()
+        return loop
+
+    def test_view_size(self) -> None:
+        """The view has the smallest columns and rows of the started screens, and the given size without any."""
+        for name, sizes, expected in (
+            ("none", [], (30, 7)),
+            ("one", [(20, 5)], (20, 5)),
+            ("several", [(20, 9), (40, 4), (25, 6)], (20, 4)),
+        ):
+            with self.subTest(name):
+                screen = multi.Screen(size=(30, 7))
+                for cols, rows in sizes:
+                    attached = scripted(cols, rows)
+                    screen.attach(attached)
+                with screen.start():
+                    self.assertEqual(expected, screen.get_cols_rows())
+
+        with self.subTest("after a resize of each"):
+            screen = multi.Screen()
+            first, second = scripted(20, 9), scripted(40, 4)
+            screen.attach(first)
+            screen.attach(second)
+            with screen.start():
+                first.size = (50, 9)
+                self.assertEqual((40, 4), screen.get_cols_rows())
+                second.size = (60, 3)
+                self.assertEqual((50, 3), screen.get_cols_rows())
+
+    def test_a_screen_of_the_view_size_gets_the_same_canvas(self) -> None:
+        """A screen of the view's size is drawn with the canvas the main loop rendered, not a copy."""
+        screen = multi.Screen()
+        same = scripted(20, 3)
+        screen.attach(same)
+        screen.attach(scripted(30, 5))
+        self.started(screen)
+
+        canvas = urwid.SolidCanvas("x", 20, 3)
+        screen.draw_screen((20, 3), canvas)
+
+        self.assertIs(canvas, same.canvases[-1])
+
+    def test_fitting(self) -> None:
+        """A larger screen shows the fill around the view; a smaller one shows the part view_origin() chooses."""
+        widget = urwid.Filler(urwid.Text(["abcdef", "\nghijkl", "\nmnopqr"]), valign="top")
+        for name, origin, size, expected in (
+            ("larger", (0, 0), (8, 4), ["abcdef..", "ghijkl..", "mnopqr..", "........"]),
+            ("smaller, top left", (0, 0), (3, 2), ["abc", "ghi"]),
+            ("smaller, at an offset", (2, 1), (3, 2), ["ijk", "opq"]),
+            ("smaller, offset cut to the view", (9, 9), (3, 2), ["jkl", "pqr"]),
+        ):
+            with self.subTest(name):
+                screen = Offset(origin, fill=".")
+                other = scripted(*size)
+                screen.attach(other)
+                loop = self.started(screen, widget)
+                loop.screen_size = (6, 3)
+                loop.draw_screen()
+                self.assertEqual(expected, other.last_text)
+
+    def test_cursor(self) -> None:
+        """A cursor inside the part shown is moved with it; one outside is not shown."""
+        for name, origin, expected in (
+            ("outside", (0, 0), None),
+            ("inside, moved", (2, 1), (1, 0)),
+        ):
+            with self.subTest(name):
+                screen = Offset(origin)
+                small = scripted(3, 2)
+                screen.attach(small)
+                self.started(screen)
+                canvas = urwid.CompositeCanvas(urwid.SolidCanvas("x", 6, 3))
+                canvas.cursor = (3, 1)
+                screen.draw_screen((6, 3), canvas)
+                self.assertEqual(expected, small.canvases[-1].cursor)
+
+    def test_mouse(self) -> None:
+        """A mouse event on the fill or after a resize is dropped; one in a part is moved by the part's corner."""
+        screen = Offset((2, 1))
+        large, small = scripted(10, 5), scripted(3, 2)
+        screen.attach(large)
+        screen.attach(small)
+        loop = self.started(screen, handle_mouse=True)
+        loop.screen_size = (6, 3)
+        loop.draw_screen()
+        self.batches.clear()
+
+        # the frame was drawn larger than the view: the resize comes first, and the click on the old frame is dropped
+        deliver(large, [("mouse press", 1, 5, 2)])
+        self.assertEqual([["window resize"]], self.batches)
+        self.batches.clear()
+
+        deliver(large, [("mouse press", 1, 7, 1), ("mouse press", 1, 1, 4), ("mouse press", 1, 5, 2)])
+        deliver(small, [("mouse press", 1, 1, 1)])
+        pixel = urwid.display.PixelMouseEvent("mouse press", 1, 0, 0, pixel_offset=(3, 4))
+        deliver(small, [pixel])
+
+        self.assertEqual(
+            [[("mouse press", 1, 5, 2)], [("mouse press", 1, 3, 2)], [("mouse press", 1, 2, 1)]],
+            self.batches,
+        )
+        moved = self.batches[-1][0]
+        self.assertIsInstance(moved, urwid.display.PixelMouseEvent)
+        self.assertEqual((3, 4), typing.cast("urwid.display.PixelMouseEvent", moved).pixel_offset)
+
+    def test_input_is_merged_in_order(self) -> None:
+        """The batches of every screen reach the main loop in the order they arrive, each in its own order."""
+        screen = multi.Screen()
+        first, second = scripted(20, 5), scripted(20, 5)
+        screen.attach(first)
+        screen.attach(second)
+        self.started(screen)
+        self.batches.clear()
+
+        deliver(first, ["a", "b"])
+        deliver(second, ["c"])
+        deliver(first, ["d"])
+
+        self.assertEqual([["a", "b"], ["c"], ["d"]], self.batches)
+
+    def test_window_resize(self) -> None:
+        """A screen's "window resize" is passed when the view's size changed, and dropped when it did not."""
+        screen = multi.Screen()
+        small, large = scripted(20, 5), scripted(40, 9)
+        screen.attach(small)
+        screen.attach(large)
+        self.started(screen)
+
+        for name, change, expected in (
+            ("larger screen grows", lambda: setattr(large, "size", (50, 10)), [["x"]]),
+            ("smaller screen grows", lambda: setattr(small, "size", (30, 6)), [["window resize", "x"]]),
+        ):
+            with self.subTest(name):
+                self.batches.clear()
+                change()
+                deliver(large if "larger" in name else small, ["window resize", "x"])
+                self.assertEqual(expected, self.batches)
+                self.event_loop.run_until_idle()
+
+    def test_a_resize_reported_late_comes_before_the_next_input(self) -> None:
+        """A size read after the screen's own resize is passed once, first in the next batch."""
+        screen = multi.Screen()
+        page = scripted(20, 5)
+        screen.attach(page)
+        self.started(screen)
+        self.batches.clear()
+
+        # a WebSocket screen reports its old size while it delivers its resize, and the new one afterwards
+        deliver(page, ["window resize"])
+        page.size = (30, 6)
+        deliver(page, ["a"])
+        deliver(page, ["b"])
+
+        self.assertEqual([["window resize", "a"], ["b"]], self.batches)
+
+    def test_a_resize_is_passed_where_the_screen_reported_it(self) -> None:
+        """A resize after other keys keeps its place, and a size changed back is reported again."""
+        screen = multi.Screen()
+        page = scripted(20, 5)
+        screen.attach(page)
+        self.started(screen)
+        self.batches.clear()
+
+        page.size = (30, 6)
+        deliver(page, ["a", "window resize", "b"])
+        page.size = (20, 5)
+        deliver(page, ["window resize", "c"])
+
+        self.assertEqual([["a", "window resize", "b"], ["window resize", "c"]], self.batches)
+
+    def test_an_unchanged_view_size_is_not_reported(self) -> None:
+        """Attaching a larger screen, or a stop and a start, does not tell the main loop of a resize."""
+        screen = multi.Screen()
+        screen.attach(scripted(20, 5))
+        loop = self.started(screen)
+        self.batches.clear()
+
+        screen.attach(scripted(40, 9))
+        self.event_loop.run_until_idle()
+        loop.stop()
+        loop.start()
+        self.event_loop.run_until_idle()
+
+        self.assertEqual([], self.batches)
+
+    def test_no_resize_is_reported_during_a_pause(self) -> None:
+        """While the main loop is paused, a detach or input reports no size: the resume reads it."""
+        screen = multi.Screen()
+        first, second = scripted(20, 5), scripted(10, 3)
+        screen.attach(first)
+        screen.attach(second)
+        loop = self.started(screen)
+        self.batches.clear()
+
+        resume = loop.pause()
+        screen.detach(second)
+        self.event_loop.run_until_idle()
+        deliver(first, ["a"])
+        resume()
+        self.event_loop.run_until_idle()
+
+        self.assertEqual([["a"]], self.batches)
+        self.assertEqual((20, 5), (first.canvases[-1].cols(), first.canvases[-1].rows()))
+
+    def test_input_after_an_exit_is_not_routed(self) -> None:
+        """After ExitMainLoop no input reaches the main loop, and unhooking drops the pending exit."""
+
+        def unhandled(key: _Input) -> None:
+            raise urwid.ExitMainLoop
+
+        screen = multi.Screen()
+        page = scripted(20, 5)
+        screen.attach(page)
+        loop = self.started(screen, unhandled_input=unhandled)
+        self.batches.clear()
+
+        deliver(page, ["a"])
+        deliver(page, ["b"])
+        self.assertEqual([["a"]], self.batches)
+
+        screen.unhook_event_loop(self.event_loop)
+        screen.hook_event_loop(self.event_loop, loop._update)  # pylint: disable=protected-access
+        self.event_loop.run_until_idle()  # raises ExitMainLoop if the exit outlived the unhook
+        deliver(page, ["c"])
+        self.assertEqual([["a"], ["c"]], self.batches)
+
+    def test_exit_main_loop_from_a_websocket_key_ends_the_main_loop(self) -> None:
+        """A key on a WebSocket screen that raises ExitMainLoop ends the main loop and leaves the page open."""
+
+        def unhandled(key: _Input) -> None:
+            if key == "f8":
+                raise urwid.ExitMainLoop
+
+        screen = multi.Screen()
+        transport = FakeTransport()
+        page = websocket.Screen(transport, cols=30, rows=6)
+        screen.attach(scripted(50, 10))
+        screen.attach(page)
+        loop = urwid.MainLoop(
+            urwid.Filler(urwid.Edit("name: ")),
+            screen=screen,
+            event_loop=self.event_loop,
+            unhandled_input=unhandled,
+        )
+        self.event_loop.alarm(0.1, lambda: page.feed(key_message("a")))
+        self.event_loop.alarm(0.2, lambda: page.feed(key_message("f8")))
+
+        loop.run()
+
+        self.assertFalse(page.closed)
+        self.assertEqual(0, transport.close_count)
+
+    def test_palette(self) -> None:
+        """A screen attached before, the multi-screen and one attached later end with the same palette."""
+        screen = multi.Screen()
+        early = scripted(20, 5)
+        screen.attach(early)
+        screen.register_palette([("a", "light red", "black"), ("b", "a")])
+        screen.register_palette_entry("c", "yellow", "black", "bold", "#fa0", "g19")
+        late = scripted(20, 5)
+        screen.attach(late)
+
+        for name in ("a", "b", "c"):
+            with self.subTest(entry=name):
+                self.assertEqual(screen.palette[name], early.palette[name])
+                self.assertEqual(screen.palette[name], late.palette[name])
+
+        with self.subTest("removal"):
+            screen.remove_palette_entry("b")
+            self.assertNotIn("b", early.palette)
+            self.assertNotIn("b", late.palette)
+
+        with self.subTest("an invalid entry after a copy"), self.assertRaises(urwid.display.ScreenError):
+            screen.register_palette([("d", "a"), ("e", "unknown")])
+        with self.subTest("the copy before the invalid entry"):
+            self.assertEqual(screen.palette["d"], early.palette["d"])
+
+        with self.subTest("replace"):
+            screen.register_palette([("a", "dark green", "black")], replace=True)
+            self.assertEqual(["a"], [name for name in early.palette if name is not None])
+            self.assertEqual(screen.palette["a"], late.palette["a"])
+
+    def test_attach_and_detach(self) -> None:
+        """An attach while started starts and draws the screen at once; a detach stops it; both resize the view."""
+        screen = multi.Screen()
+        first = scripted(30, 6)
+        screen.attach(first)
+        loop = self.started(screen)
+        self.assertEqual((30, 6), loop.screen_size)
+
+        second = scripted(20, 5)
+        screen.attach(second)
+        self.assertTrue(second.started)
+        self.assertTrue(second.canvases, "drawn with the last frame at the attach")
+        self.event_loop.run_until_idle()
+        self.assertEqual((20, 5), loop.screen_size)
+        self.assertEqual(["hello world".ljust(20), *[" " * 20] * 4], second.last_text)
+
+        screen.detach(second)
+        self.assertFalse(second.started)
+        self.assertEqual((first,), screen.screens)
+        self.event_loop.run_until_idle()
+        self.assertEqual((30, 6), loop.screen_size)
+
+        deliver_after = scripted(20, 5)
+        with self.subTest("attached while stopped, started with the multi-screen"):
+            loop.stop()
+            screen.attach(deliver_after)
+            self.assertFalse(deliver_after.started)
+            loop.start()
+            self.event_loop.run_until_idle()
+            self.assertTrue(deliver_after.started)
+            self.assertEqual((20, 5), loop.screen_size)
+
+    def test_a_screen_attached_during_a_pause_gets_its_input(self) -> None:
+        """A screen attached while the main loop is paused is hooked, so its input arrives after the resume."""
+        screen = multi.Screen()
+        screen.attach(scripted(30, 6))
+        loop = self.started(screen)
+        resume = loop.pause()
+        later = scripted(30, 6)
+        screen.attach(later)
+        resume()
+        self.event_loop.run_until_idle()
+        self.batches.clear()
+
+        deliver(later, ["z"])
+
+        self.assertEqual([["z"]], self.batches)
+
+    def test_fill(self) -> None:
+        """The fill is the middle dot, "." without it in the target encoding, or the character given."""
+        for name, fill, encoding, expected in (
+            ("middle dot", None, "utf-8", "·"),
+            ("no middle dot in the encoding", None, "ascii", "."),
+            ("given", "#", "utf-8", "#"),
+        ):
+            with self.subTest(name), util.set_temporary_encoding(encoding):
+                screen = multi.Screen(fill=fill)
+                larger = scripted(4, 1)
+                screen.attach(larger)
+                screen.start()
+                self.addCleanup(screen.stop)
+                screen.draw_screen((2, 1), urwid.SolidCanvas("x", 2, 1))
+                self.assertEqual(["xx" + expected * 2], larger.last_text)
+
+        for fill in ("中", "ab", ""):
+            with self.subTest(refused=fill), self.assertRaises(ValueError):
+                multi.Screen(fill=fill)
+
+    def test_a_screen_stopped_and_started_on_its_own(self) -> None:
+        """A screen its owner stops is left out of the size and the draws, and counts again once started."""
+        screen = multi.Screen()
+        small, large = scripted(20, 5), scripted(40, 9)
+        screen.attach(small)
+        screen.attach(large)
+        loop = self.started(screen)
+        drawn = small.draw_count
+
+        small.stop()
+        self.event_loop.run_until_idle()
+        self.assertEqual((40, 9), loop.screen_size)
+        self.assertEqual(drawn, small.draw_count)
+
+        small.start()
+        loop.draw_screen()
+        self.event_loop.run_until_idle()
+        self.assertEqual((20, 5), loop.screen_size)
+        self.assertEqual(["hello world".ljust(20), *[" " * 20] * 4], small.last_text)
+
+    def test_input_descriptors_changed_hooks_the_screen_again(self) -> None:
+        """INPUT_DESCRIPTORS_CHANGED of an attached screen hooks it again, with a callback that still works."""
+        screen = multi.Screen()
+        attached = scripted(20, 5)
+        screen.attach(attached)
+        self.started(screen)
+        before = attached._callback  # pylint: disable=protected-access
+
+        urwid.emit_signal(attached, urwid.display.common.INPUT_DESCRIPTORS_CHANGED)
+        self.batches.clear()
+        deliver(attached, ["q"])
+
+        self.assertIsNot(before, attached._callback)  # pylint: disable=protected-access
+        self.assertEqual([["q"]], self.batches)
+
+    def test_failing_screen(self) -> None:
+        """A failing screen raises by default; a screen_failed() that detaches it lets the others go on."""
+        for call in ("start", "draw", "stop"):
+            with self.subTest(call, screen_failed="default"):
+                screen = multi.Screen()
+                screen.attach(Failing(size=(20, 5), fail=frozenset({call})))
+                with self.assertRaisesRegex(OSError, f"{call} failed"):
+                    screen.start()
+                    screen.draw_screen((20, 5), urwid.SolidCanvas("x", 20, 5))
+                    screen.stop()
+
+            with self.subTest(call, screen_failed="detach"):
+                screen = Tolerant()
+                bad = Failing(size=(20, 5), fail=frozenset({call}))
+                good = scripted(20, 5)
+                screen.attach(bad)
+                screen.attach(good)
+                screen.start()
+                screen.draw_screen((20, 5), urwid.SolidCanvas("x", 20, 5))
+                screen.stop()
+                self.assertEqual([bad], [failed for failed, _exc in screen.failed])
+                self.assertEqual((good,), screen.screens)
+                self.assertTrue(good.canvases)
+                self.assertFalse(good.started)
+                self.assertEqual(1, bad.stops, "stopped once, never again by the detach")
+
+        with self.subTest("several fail to stop"):
+            screen = multi.Screen()
+            for _ in range(2):
+                screen.attach(Failing(size=(20, 5), fail=frozenset({"stop"})))
+            screen.start()
+            with self.assertRaises(ExceptionGroup) as raised:
+                screen.stop()
+            self.assertEqual(2, len(raised.exception.exceptions))
+            self.assertEqual([1, 1], [typing.cast("Failing", attached).stops for attached in screen.screens])
+
+        with self.subTest("attach while started"):
+            screen = multi.Screen()
+            screen.start()
+            self.addCleanup(screen.stop)
+            with self.assertRaisesRegex(OSError, "start failed"):
+                screen.attach(Failing(size=(20, 5), fail=frozenset({"start"})))
+
+    def test_refused_calls(self) -> None:
+        """A screen without input hooks, an attach twice, an unknown detach and start arguments are refused."""
+        screen = multi.Screen()
+        attached = scripted(20, 5)
+        screen.attach(attached)
+        refused: list[tuple[str, type[Exception], Callable[[], object]]] = [
+            ("no input hooks", TypeError, lambda: screen.attach(HtmlGenerator())),
+            ("attached already", ValueError, lambda: screen.attach(attached)),
+            ("not attached", ValueError, lambda: screen.detach(scripted(20, 5))),
+            ("start arguments", TypeError, lambda: screen.start(alternate_buffer=False)),
+        ]
+        for name, error, call in refused:
+            with self.subTest(name), self.assertRaises(error):
+                call()
+        self.assertEqual((attached,), screen.screens)
+        with screen.start():
+            self.assertTrue(attached.started, "a refused start leaves the next one free")
+
+    @unittest.skipUnless(sys.implementation.name == "cpython", "relies on reference counting to free at once")
+    def test_an_attached_screen_keeps_nothing_of_the_multi_screen_alive(self) -> None:
+        """An attached screen, also while it is hooked, holds nothing strong to the multi-screen."""
+        screen = multi.Screen()
+        attached = scripted(20, 5)
+        screen.attach(attached)
+        screen.hook_event_loop(self.event_loop, lambda keys, raw: None)
+        freed = weakref.ref(screen)
+
+        del screen
+        gc.collect()
+
+        self.assertIsNone(freed())
+        self.assertIsNotNone(attached._callback)  # pylint: disable=protected-access  # still hooked
