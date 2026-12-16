@@ -563,11 +563,13 @@ class _ModesScreen(_AttributesScreen):  # pylint: disable=abstract-method  # a p
         The reply answers for the size in columns and rows the query was sent at.
         It is dropped when the terminal has another size now, as a resize may have come before the terminal read the
         query; the check after that resize asks again.
+        No cell size is taken from fewer pixels than cells, such as the 0 by 0 of a terminal that does not know them,
+        nor for a terminal of 0 columns or rows.
         """
         if self._text_area_asked_for is None or self._read_cols_rows() != self._text_area_asked_for:
             return
         cols, rows = self._text_area_asked_for
-        if width >= cols and height >= rows:
+        if cols and rows and width >= cols and height >= rows:
             self._reported_cell_size = width // cols, height // rows
             if self._mouse_pixels is _MousePixels.OFF and self._mouse_tracking_enabled:
                 self._enable_mouse_pixels()

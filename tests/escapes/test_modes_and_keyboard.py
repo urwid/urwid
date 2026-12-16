@@ -253,6 +253,8 @@ class ReadKeyboardQueryReplyTest(unittest.TestCase):
             (b"[48;65535;65535;0;0t", ("window size report", 65535, 65535)),
             # the text area in pixels, height first, as VTE 0.84 answers CSI 14 t
             (b"[4;408;640t", ("text area report", 640, 408)),
+            # a size in pixels the terminal does not know, as urwid's Terminal answers
+            (b"[4;0;0t", ("text area report", 0, 0)),
             (b"P>|XTerm(390)\x1b\\", ("terminal version", "XTerm(390)")),
             (b"P>|\x1b\\", ("terminal version", "")),
             (b"P1+r636f6c6f7273=323536\x1b\\", ("terminal capabilities", (("colors", "256"),))),
@@ -344,6 +346,7 @@ class ReadKeyboardQueryReplyTest(unittest.TestCase):
             b"[4;408t",
             b"[4;408;640;1t",
             b"[4;0;640t",
+            b"[4;408;0t",
             b"[4;408:1;640t",
             b"[4;408;65536t",
         ):

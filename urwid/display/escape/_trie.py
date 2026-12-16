@@ -778,10 +778,13 @@ class KeyqueueTrie:
     ) -> tuple[_TextAreaReport, int] | None:
         """Interpret the reply to a text area size query (CSI 4 ; height ; width t) at *start*.
 
-        A size of 0 or above 65535 makes the reply invalid, as for an in-band resize notification.
+        A size of 0 by 0 stands for a size in pixels the terminal does not know, as urwid's :class:`~urwid.Terminal`
+        answers.
+        It is a reply all the same, so the query's answer is not taken as a key.
+        Any other size of 0, and a size above 65535, makes the reply invalid, as for an in-band resize notification.
 
-        :returns: ``('text area report', width, height)`` in pixels and the position after the reply,
-            or None when the codes at *start* are not such a reply.
+        :returns: ``('text area report', width, height)`` in pixels, both 0 when unknown, and the position after the
+            reply, or None when the codes at *start* are not such a reply.
         :raises MoreInputRequired: the codes end in the middle of a sequence and *more_available* is set.
         """
         if (split := self._split_csi_at(codes, start, more_available, b"[4;", (ord("t"),))) is None:
@@ -790,7 +793,8 @@ class KeyqueueTrie:
         if len(fields) != 2 or not all(len(field) == 1 and field[0] for field in fields):
             return None
         height, width = int(fields[0][0]), int(fields[1][0])
-        if not (0 < height <= _WINDOW_SIZE_MAX and 0 < width <= _WINDOW_SIZE_MAX):
+        unknown = height == width == 0
+        if not unknown and not (0 < height <= _WINDOW_SIZE_MAX and 0 < width <= _WINDOW_SIZE_MAX):
             return None
         return ("text area report", width, height), end
 
