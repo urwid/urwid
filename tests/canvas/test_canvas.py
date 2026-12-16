@@ -438,6 +438,21 @@ class TextCanvasErrorTest(unittest.TestCase):
 
 
 class BlankCanvasTest(unittest.TestCase):
+    def test_a_widget_rendering_the_shared_blank_canvas_raises(self) -> None:
+        """The shared blank canvas is never finalized as the canvas a widget rendered."""
+
+        class RendersBlank(urwid.Widget):
+            _sizing = frozenset((urwid.FIXED,))
+
+            def render(self, size: tuple[()], focus: bool = False) -> urwid.Canvas:
+                return canvas.blank_canvas
+
+        for focus in (False, True):
+            with self.subTest(focus=focus):
+                with self.assertRaises(urwid.CanvasError):
+                    RendersBlank().render((), focus=focus)
+                self.assertIsNone(canvas.blank_canvas.widget_info)
+
     def test_cols_and_rows_are_unknown(self):
         blank = urwid.BlankCanvas()
         with self.assertRaises(NotImplementedError):

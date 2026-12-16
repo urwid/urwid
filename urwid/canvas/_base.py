@@ -560,6 +560,27 @@ class BlankCanvas(Canvas):
 
     __slots__ = ()
 
+    _blank_finalize_message: typing.ClassVar[str] = (
+        "A BlankCanvas cannot be the canvas a widget rendered; return a SolidCanvas of spaces instead."
+    )
+
+    def finalize(
+        self,
+        widget: AbstractWidget,
+        size: tuple[()] | tuple[int] | tuple[int, int],
+        focus: bool,
+    ) -> typing.NoReturn:
+        """Raise :exc:`CanvasError`.
+
+        A BlankCanvas cannot be the canvas a widget rendered.
+        A finalized canvas knows its own size, which a BlankCanvas does not.
+        :data:`blank_canvas` is shared by every composite canvas, so finalizing it would change all of them.
+        A widget that draws nothing returns a :class:`SolidCanvas` of spaces instead.
+
+        :raises CanvasError: always.
+        """
+        raise CanvasError(self._blank_finalize_message)
+
     def content(
         self,
         trim_left: int = 0,
