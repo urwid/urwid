@@ -26,6 +26,7 @@ import weakref
 from urwid import signals, str_util, util
 from urwid.canvas import CanvasCombine, CanvasJoin, CompositeCanvas, SolidCanvas
 from urwid.display.common import INPUT_DESCRIPTORS_CHANGED, BaseScreen, PixelMouseEvent, RealTerminal
+from urwid.display.escape import _checked_progress
 from urwid.event_loop.abstract_loop import ExitMainLoop
 
 if typing.TYPE_CHECKING:
@@ -33,6 +34,7 @@ if typing.TYPE_CHECKING:
 
     from urwid.canvas import Canvas
     from urwid.display.common import PaletteEntrySpecs
+    from urwid.display.escape._sequences import ProgressState
     from urwid.event_loop import EventLoop
     from urwid.util import StoppingContext
 
@@ -77,7 +79,7 @@ class Screen(BaseScreen):
     A WebSocket screen whose page is gone stays attached and keeps its size:
     the owner of its transport detaches it when the connection closes.
 
-    Every method is called on the thread that runs the event loop.
+    Every method is called on the thread that runs the event loop, except :meth:`notify_resize`.
 
     The supported ways to extend it in a subclass:
 
@@ -129,6 +131,12 @@ class Screen(BaseScreen):
         self._resize_passed: tuple[int, int] | None = None
         # the alarm that ends the main loop after ExitMainLoop; no input is routed while it is pending
         self._exit_alarm: typing.Any = None
+        # the last call of each kept feature, set_title() and set_progress(), given again to a screen that attaches;
+        # a None passed on once one was set, so a screen attached again does not keep an older value
+        self._kept_features: dict[str, tuple[tuple[typing.Any, ...], dict[str, typing.Any]]] = {}
+        # notify_resize() of the attached screens that have it, replaced whole at each attach and detach,
+        # since notify_resize() reads it from a signal handler or another thread
+        self._resize_notifiers: tuple[Callable[[], None], ...] = ()
 
     @property
     def screens(self) -> tuple[BaseScreen, ...]:
@@ -139,6 +147,8 @@ class Screen(BaseScreen):
         """Attach *screen*, so that it shows the view and gives input.
 
         It gets the whole palette; entries it had before stay.
+        It gets the last title and progress set, as :meth:`set_title` and :meth:`set_progress` describe;
+        a failure there is logged, and the attach goes on.
         It shows the view from the next frame on, and its input reaches the main loop.
         While this screen is started, *screen* is started too and drawn with the last frame at once.
         The main loop learns of the view's size when the attach changes it.
@@ -155,7 +165,10 @@ class Screen(BaseScreen):
         screen.register_palette(list(self.palette.items()))
         if self._signal_handler_setter is not None and hasattr(screen, "signal_handler_setter"):
             typing.cast("typing.Any", screen).signal_handler_setter = self._signal_handler_setter
+        for name, (args, kwargs) in self._kept_features.items():
+            self._pass_on(screen, name, *args, **kwargs)
         self._screens.append(screen)
+        self._update_resize_notifiers()
         # weak arguments: an attached screen keeps nothing of this screen alive
         signals.connect_signal(screen, INPUT_DESCRIPTORS_CHANGED, _rehook, weak_args=(self, screen))
         self._hook(screen)
@@ -185,6 +198,7 @@ class Screen(BaseScreen):
         if screen not in self._screens:
             raise ValueError(f"{screen!r} is not attached")
         self._screens.remove(screen)
+        self._update_resize_notifiers()
         self._shown.pop(screen, None)
         signals.disconnect_signal(screen, INPUT_DESCRIPTORS_CHANGED, _rehook, weak_args=(self, screen))
         if self._event_loop is not None:
@@ -349,6 +363,96 @@ class Screen(BaseScreen):
             if screen.started and colors != (None, None):
                 return colors
         return None, None
+
+    # the features of a terminal that are no part of the view, up to notify_resize(): each attached screen that has
+    # the method gets the call, and one that fails is logged, while the others still get it
+
+    def set_title(self, title: str | None) -> None:
+        """Set the title on every attached screen that shows one.
+
+        Each screen that has ``set_title()`` gets it, whether started or not, and a screen that attaches later
+        gets the last title set, None included.
+        A screen that fails to set it is logged as an error, and the other screens still get it.
+
+        :param title: the title, or None to give each screen back the title it had before.
+        """
+        no_keywords: dict[str, typing.Any] = {}
+        self._kept_features["set_title"] = ((title,), no_keywords)
+        for screen in tuple(self._screens):
+            self._pass_on(screen, "set_title", title)
+
+    def set_progress(self, state: ProgressState | None, *, percent: int = 0) -> None:
+        """Show the progress of a task on every attached screen that shows one.
+
+        Each screen that has ``set_progress()`` gets it, whether started or not, and a screen that attaches later
+        gets the last progress set, None included.
+        A screen that fails to show it is logged as an error, and the other screens still get it.
+
+        :param state: ``"normal"``, ``"error"`` or ``"paused"`` with *percent*, ``"indeterminate"`` for a task whose
+            progress is not known, or None to remove the progress.
+        :param percent: how much of the task is done, from 0 to 100; ``"indeterminate"`` and None ignore it.
+        :raises TypeError: *percent* is not an integer, for a state that takes it.
+        :raises ValueError: *percent* is outside 0 to 100, for a state that takes it.
+            Also raised when *state* is none of the states.
+        """
+        _checked_progress(state, percent)
+        self._kept_features["set_progress"] = ((state,), {"percent": percent})
+        for screen in tuple(self._screens):
+            self._pass_on(screen, "set_progress", state, percent=percent)
+
+    def bell(self) -> None:
+        """Ring the bell of every started attached screen that has one.
+
+        A screen that fails to ring it is logged as an error, and the other screens still ring.
+        """
+        self._pass_on_started("bell")
+
+    def notify(self, title: str, body: str = "") -> None:
+        """Show a desktop notification with *title* and *body* through every started attached screen that can.
+
+        A screen that fails to show it is logged as an error, and the other screens still show it.
+        """
+        self._pass_on_started("notify", title, body)
+
+    def copy_to_clipboard(self, text: str) -> None:
+        """Copy *text* to the clipboard through every started attached screen that can.
+
+        A screen that fails to copy it is logged as an error, and the other screens still copy it.
+        """
+        self._pass_on_started("copy_to_clipboard", text)
+
+    def _pass_on_started(self, name: str, *args: typing.Any) -> None:
+        """Call the method *name* with *args* on every started attached screen."""
+        for screen in tuple(self._screens):
+            if screen.started:
+                self._pass_on(screen, name, *args)
+
+    def _pass_on(self, screen: BaseScreen, name: str, *args: typing.Any, **kwargs: typing.Any) -> None:
+        """Call the method *name* of *screen* when it has one, logging a failure."""
+        method = getattr(screen, name, None)
+        if method is None:
+            return
+        try:
+            method(*args, **kwargs)
+        except Exception:
+            self.logger.exception(f"{screen!r} failed to {name.replace('_', ' ')}")
+
+    def notify_resize(self) -> None:
+        """Tell every attached screen that has ``notify_resize()`` that its terminal's size may have changed.
+
+        Call it from any thread or from a signal handler, such as the program's own ``SIGWINCH`` handler.
+        It only calls those screens' ``notify_resize()``, which record the resize for their own input loop.
+        """
+        for notify in self._resize_notifiers:
+            notify()
+
+    def _update_resize_notifiers(self) -> None:
+        """Record the ``notify_resize()`` of the attached screens that have it, for :meth:`notify_resize`."""
+        self._resize_notifiers = tuple(
+            typing.cast("typing.Any", screen).notify_resize
+            for screen in self._screens
+            if hasattr(screen, "notify_resize")
+        )
 
     @property
     def signal_handler_setter(self) -> Callable[..., typing.Any] | None:
