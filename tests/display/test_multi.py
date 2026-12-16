@@ -12,6 +12,7 @@ import weakref
 from unittest import mock
 
 import urwid
+from tests.display import test_websocket
 from tests.display.test_websocket import FakeTransport
 from urwid import util
 from urwid.display import multi, websocket
@@ -941,6 +942,178 @@ class MultiScreenTest(unittest.TestCase):
 
                 self.assertEqual(expected, loop.screen_size)
                 self.assertEqual(draws + 1, viewer.draw_count)
+
+    def test_a_read_only_screen_gives_no_input(self) -> None:
+        """Keys, mouse events and raw codes of a read-only screen reach nothing; another screen's do."""
+        screen = multi.Screen()
+        watcher, operator = scripted(20, 5), scripted(20, 5)
+        screen.attach(watcher, read_only=True)
+        screen.attach(operator)
+        self.started(screen, handle_mouse=True)
+        callback = screen._callback  # pylint: disable=protected-access  # the main loop's, to see the raw codes
+        assert callback is not None
+        with mock.patch.object(screen, "_callback", wraps=callback) as main_loop:
+            for attached in (watcher, operator):
+                attached_callback = attached._callback  # pylint: disable=protected-access
+                assert attached_callback is not None
+                attached_callback(["a", ("mouse press", 1, 2, 1), "f5"], [97, 27])
+
+        self.assertEqual(
+            [mock.call(["a", ("mouse press", 1, 2, 1), "f5"], [97, 27])],
+            main_loop.call_args_list,
+        )
+
+    def test_a_read_only_screen_resizes(self) -> None:
+        """Its resize is passed, also in one batch with a key, and a batch of only dropped input calls nothing."""
+        screen = multi.Screen()
+        watcher = scripted(20, 5)
+        screen.attach(scripted(40, 9))
+        screen.attach(watcher, read_only=True)
+        loop = self.started(screen)
+        self.batches.clear()
+
+        deliver(watcher, ["x", ("mouse press", 1, 0, 0)])
+        self.assertEqual([], self.batches)
+        watcher.size = (30, 6)
+        with mock.patch.object(screen, "draw_screen", wraps=screen.draw_screen) as draw_screen:
+            self.event_loop.alarm(0, lambda: deliver(watcher, ["x", "window resize", "y"]))
+            self.event_loop.run_until_idle()
+
+        self.assertEqual([["window resize"]], self.batches)
+        self.assertEqual((30, 6), loop.screen_size)
+        # the resize came with the batch: no frame of the old size was drawn before it
+        self.assertEqual([(30, 6)], [call.args[0] for call in draw_screen.call_args_list])
+
+    def test_a_read_only_websocket_page(self) -> None:
+        """A key message is accepted and dropped, a resize resizes, and a mouse message is dropped by the page."""
+        screen = multi.Screen()
+        page = websocket.Screen(FakeTransport(), cols=40, rows=9)
+        screen.attach(scripted(30, 6))
+        screen.attach(page, read_only=True)
+        loop = self.started(screen, handle_mouse=True)
+        self.batches.clear()
+
+        page.feed(test_websocket.mouse("mouse press", 1, 2, 1))
+        self.assertEqual([], page._pending)  # pylint: disable=protected-access  # the page dropped the click itself
+        page.feed(key_message("a"))
+        self.event_loop.run_until_idle()
+        self.assertEqual([], self.batches)
+
+        page.feed(test_websocket.resize(20, 5))
+        self.event_loop.run_until_idle()
+        page.feed(key_message("b"))
+        self.event_loop.run_until_idle()
+
+        self.assertEqual([["window resize"]], self.batches)
+        self.assertEqual((20, 5), loop.screen_size)
+
+    def test_mouse_tracking_of_a_read_only_screen(self) -> None:
+        """A read-only screen gets its mouse tracking switched off at the attach, and never on; the others get it."""
+        screen = multi.Screen()
+        before, operator = scripted(20, 5), scripted(20, 5)
+        screen.attach(before, read_only=True)
+        screen.attach(operator)
+        self.started(screen, handle_mouse=True)
+        after = scripted(20, 5)
+        with (
+            mock.patch.object(before, "set_mouse_tracking") as before_tracking,
+            mock.patch.object(operator, "set_mouse_tracking") as operator_tracking,
+            mock.patch.object(after, "set_mouse_tracking") as after_tracking,
+        ):
+            screen.attach(after, read_only=True)
+            screen.set_mouse_tracking(True)
+
+        before_tracking.assert_not_called()
+        after_tracking.assert_called_once_with(False)
+        operator_tracking.assert_called_once_with(True)
+
+    def test_a_read_only_screen_that_tracked_the_mouse_before(self) -> None:
+        """A screen that turns its earlier mouse tracking on again at each start has it off once attached read-only.
+
+        This holds when it restarts on its own, and for a nested multi-screen attached read-only while stopped.
+        """
+
+        class Remembering(ScriptedScreen):
+            """A scripted screen that keeps its mouse tracking across a stop, as the raw display does."""
+
+            def __init__(self) -> None:
+                super().__init__(size=(20, 5), inputs=None)
+                self.tracking = False
+
+            def set_mouse_tracking(self, enable: bool = True) -> None:
+                self.tracking = enable
+
+            def _start(self, *args: typing.Any, **kwargs: typing.Any) -> None:
+                super()._start(*args, **kwargs)
+                urwid.emit_signal(self, urwid.display.common.INPUT_DESCRIPTORS_CHANGED)
+
+        for name, nested, started_first in (
+            ("attached while started", False, True),
+            ("attached while stopped", False, False),
+            ("in a nested multi-screen attached while stopped", True, False),
+        ):
+            with self.subTest(name):
+                screen = multi.Screen()
+                screen.attach(scripted(20, 5))
+                watcher = Remembering()
+                watcher.set_mouse_tracking(True)
+                attached: urwid.display.BaseScreen = watcher
+                if nested:
+                    attached = multi.Screen()
+                    attached.attach(watcher)
+                    attached.set_mouse_tracking(True)
+                if started_first:
+                    self.started(screen, handle_mouse=True)
+                    screen.attach(attached, read_only=True)
+                else:
+                    screen.attach(attached, read_only=True)
+                    self.started(screen, handle_mouse=True)
+                self.assertFalse(watcher.tracking)
+                if nested:
+                    # the nested multi-screen keeps it off for the screens attached to it later
+                    later = Remembering()
+                    attached.attach(later)
+                    self.assertFalse(later.tracking)
+                    continue
+
+                # a restart on its own, with the tracking it had before
+                watcher.stop()
+                watcher.tracking = True
+                watcher.start()
+                self.assertFalse(watcher.tracking)
+
+    def test_read_only_ends_with_the_detach_and_goes_with_ignore_size(self) -> None:
+        """A screen attached again without the flag gives input; with both flags it neither gives input nor sizes."""
+        screen = multi.Screen()
+        screen.attach(scripted(20, 5))
+        both, again = scripted(10, 3), scripted(20, 5)
+        screen.attach(both, read_only=True, ignore_size=True)
+        screen.attach(again, read_only=True)
+        screen.detach(again)
+        screen.attach(again)
+        loop = self.started(screen)
+        self.batches.clear()
+
+        deliver(both, ["a"])
+        deliver(again, ["b"])
+
+        self.assertEqual((20, 5), loop.screen_size)
+        self.assertEqual([["b"]], self.batches)
+
+    def test_a_nested_read_only_multi_screen(self) -> None:
+        """All input of the screens of a multi-screen attached read-only is dropped at the outer one."""
+        inner = multi.Screen()
+        inner_screen = scripted(20, 5)
+        inner.attach(inner_screen)
+        outer = multi.Screen()
+        outer.attach(scripted(20, 5))
+        outer.attach(inner, read_only=True)
+        self.started(outer)
+        self.batches.clear()
+
+        deliver(inner_screen, ["a", ("mouse press", 1, 0, 0)])
+
+        self.assertEqual([], self.batches)
 
     def test_input_descriptors_changed_hooks_the_screen_again(self) -> None:
         """INPUT_DESCRIPTORS_CHANGED of an attached screen hooks it again, with a callback that still works."""

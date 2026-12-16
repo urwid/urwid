@@ -626,6 +626,14 @@ There is one widget tree and one focus, and any attached screen can give input.
   A viewer next to an operator's terminal then does not shrink the view.
   It is drawn and read like any other screen.
   Its own resize only changes how it is drawn.
+* A screen attached with ``attach(screen, read_only=True)`` only watches, as a tmux client with ``read-only``.
+  It is drawn like any other screen.
+  Its own resize counts.
+  Its keys, mouse events and raw key codes are dropped.
+  Its mouse tracking is switched off, so a watcher's terminal keeps its own text selection.
+  The two flags are independent: a watcher that must not change the view's size gets both.
+  While a focused :class:`Terminal` holds the signal keys of the attached terminals, it holds a watcher's too.
+  Otherwise the signal keys of a watcher's terminal are the caller's set-up.
 * An attached screen that its owner stops, for example to hand that terminal to another program,
   is left out until it is started again. The other screens go on.
   While no screen that sets the view's size is started with a size, the view keeps the size it had,
