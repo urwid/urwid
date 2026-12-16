@@ -8,6 +8,7 @@ import typing
 import unittest
 import warnings
 import weakref
+from unittest import mock
 
 import urwid
 from tests.event_loops.util import (
@@ -15,7 +16,7 @@ from tests.event_loops.util import (
     ClosingSocketPair,
     EventLoopTestMixin,
     MainLoopTestMixin,
-    OwnedAsyncioLoopTestMixin,
+    CallbackTaskTestMixin,
 )
 
 try:
@@ -31,7 +32,7 @@ else:
     IS_WINDOWS,
     "Windows is temporary not supported by TornadoEventLoop due to race conditions.",
 )
-class TornadoEventLoopTest(unittest.TestCase, EventLoopTestMixin, MainLoopTestMixin, OwnedAsyncioLoopTestMixin):
+class TornadoEventLoopTest(unittest.TestCase, EventLoopTestMixin, MainLoopTestMixin, CallbackTaskTestMixin):
     run_inside_other_asyncio_loop_refused = True
 
     def setUp(self):
@@ -47,15 +48,15 @@ class TornadoEventLoopTest(unittest.TestCase, EventLoopTestMixin, MainLoopTestMi
         """Return the asyncio loop under the IOLoop of `evl`, or of the test's event loop."""
         return (evl or self.evl)._loop.asyncio_loop  # pylint: disable=protected-access
 
-    def _owned_event_loop(self) -> tuple[urwid.TornadoEventLoop, asyncio.AbstractEventLoop]:
-        """Return an event loop that created its asyncio loop, and that loop, closed at the end of the test."""
+    def _owned_event_loop(self) -> urwid.TornadoEventLoop:
+        """Return an event loop that created its asyncio loop, closed at the end of the test."""
         self.addCleanup(asyncio.set_event_loop, None)
         evl = urwid.TornadoEventLoop()
         created = self._asyncio_loop(evl)
         self.addCleanup(created.close)
         # Closes the IOLoop too, which drops Tornado's record of the asyncio loop.
         self.addCleanup(evl.__del__)  # pylint: disable=unnecessary-dunder-call
-        return evl, created
+        return evl
 
     _expected_idle_handle = None
 
@@ -147,6 +148,43 @@ class TornadoEventLoopTest(unittest.TestCase, EventLoopTestMixin, MainLoopTestMi
             asyncio.get_event_loop()
         # Tornado keeps a record per asyncio loop until the IOLoop is closed.
         self.assertNotIn(created, IOLoop._ioloop_for_asyncio)  # pylint: disable=protected-access
+
+    def test_finalizer_cancels_the_tasks_of_the_created_loop(self) -> None:
+        """run() leaves the tasks of the created loop pending; the finalizer cancels them before it closes the loop.
+
+        A failure in a cancelled task, one an ``async def`` callback started included, goes to the exception handler.
+        """
+        self.addCleanup(asyncio.set_event_loop, None)
+        evl = urwid.TornadoEventLoop()
+        created = self._asyncio_loop(evl)
+        self.addCleanup(created.close)
+        handler = mock.Mock()
+        created.set_exception_handler(handler)
+
+        async def forever() -> None:
+            await asyncio.sleep(3600)
+
+        async def fail_when_cancelled() -> None:
+            try:
+                await asyncio.sleep(3600)
+            except asyncio.CancelledError:
+                raise ValueError("cleanup") from None
+
+        def stop() -> typing.NoReturn:
+            raise urwid.ExitMainLoop
+
+        task = created.create_task(forever())
+        evl.alarm(0, fail_when_cancelled)
+        evl.alarm(0.01, stop)
+        evl.run()
+        self.assertEqual(2, len(asyncio.all_tasks(created)))
+
+        evl.__del__()  # pylint: disable=unnecessary-dunder-call
+
+        self.assertTrue(task.cancelled())
+        self.assertTrue(created.is_closed())
+        handler.assert_called_once()
+        self.assertIsInstance(handler.call_args.args[1]["exception"], ValueError)
 
     def test_finalizer_closes_a_created_loop_that_is_no_longer_current(self) -> None:
         """Close the created loop and keep the thread's current loop once another loop is current."""

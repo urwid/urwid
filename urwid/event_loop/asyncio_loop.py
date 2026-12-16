@@ -31,7 +31,7 @@ import threading
 import typing
 import weakref
 
-from ._asyncio_tasks import run_then_clean_up, take_failure
+from ._asyncio_tasks import run_and_raise, take_failure
 from .abstract_loop import EventLoop, ExitMainLoop
 
 if typing.TYPE_CHECKING:
@@ -97,8 +97,8 @@ class AsyncioEventLoop(EventLoop):
         ``Runner.close()`` runs the owned loop to cancel its tasks and waits for its executor's jobs.
         It does so only in the thread that ran the loop last, with no other asyncio loop running there.
         Elsewhere, such as in a cycle collection on another thread, only the owned loop is closed, without waiting.
-        Its async generators are then not finalized.
-        The tasks left by a run were cancelled when it returned, so only a task created since then is left pending.
+        Its pending tasks are then not cancelled, and asyncio logs them as destroyed while pending,
+        and its async generators are not finalized.
         """
         # In a reference cycle the loop's own finalizer can run first and close the loop already.
         if self._runner is None or self._loop.is_closed():
@@ -277,10 +277,6 @@ class AsyncioEventLoop(EventLoop):
         Exit the loop when any callback raises an exception.
         If ExitMainLoop is raised, exit cleanly.
 
-        On the loop this instance created, the tasks still pending are then cancelled and run until they finish,
-        as :func:`asyncio.run` does.
-        The loop stays open for the next run.
-
         :raises BaseException: the exception that stopped the loop, once the loop has been left.
         """
         # The handler stops the loop on any exception, so it must not stay on a loop shared with other code.
@@ -294,10 +290,9 @@ class AsyncioEventLoop(EventLoop):
             finally:
                 self._loop.set_exception_handler(previous_handler)
 
-        run_then_clean_up(
+        run_and_raise(
             run_forever,
             self._loop,
-            owned=self._runner is not None,
             started=self._background_tasks,
             take_recorded=self._take_exc,
         )

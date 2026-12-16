@@ -16,7 +16,7 @@
 #    Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 #
 # Urwid web site: https://urwid.org/
-"""Handle the tasks an asyncio based urwid event loop leaves behind when its run ends."""
+"""Handle the tasks of an asyncio based urwid event loop: their failures, and the cleanup of a loop it created."""
 
 from __future__ import annotations
 
@@ -28,7 +28,7 @@ from .abstract_loop import ExitMainLoop
 if typing.TYPE_CHECKING:
     from collections.abc import Callable, MutableSet
 
-__all__ = ("cancel_tasks", "run_then_clean_up", "take_failure")
+__all__ = ("cancel_tasks", "run_and_raise", "take_failure")
 
 
 def take_failure(
@@ -46,44 +46,27 @@ def take_failure(
     return None if task.cancelled() else task.exception()
 
 
-def cancel_tasks(
-    loop: asyncio.AbstractEventLoop,
-    *,
-    started: MutableSet[asyncio.Task[typing.Any]],
-    take_recorded: Callable[[], BaseException | None],
-) -> None:
+def cancel_tasks(loop: asyncio.AbstractEventLoop, *, started: MutableSet[asyncio.Task[typing.Any]]) -> None:
     """Cancel the tasks of `loop` and run it until they are done.
 
-    This is what :func:`asyncio.run` does before it returns.
-    Nothing is done while `loop` runs, or while another asyncio loop runs in this thread:
-    the tasks then belong to that run.
-    The loop stays open, so it can be run again.
+    This is what :meth:`asyncio.Runner.close` does before it closes its loop.
+    `loop` must not run, and no other asyncio loop may run in this thread.
 
     A done callback can stop the loop before every task is done, so the loop is run again until they are.
     A task that ends with an exception other than its cancellation is passed to the loop's exception handler.
-    So is a failure the event loop records while the tasks finish, such as one of a callback that comes due then.
 
     :param loop: the asyncio loop to clean up.
     :param started: the tasks the event loop started for its ``async def`` callbacks.
-        It is emptied once the cleanup starts, so their failures go to the loop's exception handler.
-    :param take_recorded: returns the failure the event loop recorded since it was last called, and forgets it.
+        It is emptied first, so that their done callbacks leave their failures to the loop's exception handler.
     """
-    if loop.is_running():
-        return
-    try:
-        asyncio.get_running_loop()
-    except RuntimeError:
-        tasks = asyncio.all_tasks(loop)
-    else:
-        return
     started.clear()
-    if not tasks:
+    if not (tasks := asyncio.all_tasks(loop)):
         return
     for task in tasks:
         task.cancel()
     finished = asyncio.gather(*tasks, return_exceptions=True)
-    # The callback runs one iteration after the tasks finish, possibly after run_forever() returned or raised,
-    # as when an interrupt left the tasks to finish in a later run: it reports then, but stops only this cleanup.
+    # The callback runs one iteration after the tasks finish, possibly after run_forever() raised,
+    # as when an interrupt left the tasks to finish later: it reports then, but stops only this cleanup.
     cleaning = True
 
     def finish(_finished: asyncio.Future[list[typing.Any]]) -> None:
@@ -92,7 +75,7 @@ def cancel_tasks(
                 continue
             loop.call_exception_handler(
                 {
-                    "message": "unhandled exception in a task cancelled when the urwid event loop stopped",
+                    "message": "unhandled exception in a task cancelled when the urwid event loop was finalized",
                     "exception": exc,
                     "task": task,
                 }
@@ -106,39 +89,32 @@ def cancel_tasks(
             loop.run_forever()
     finally:
         cleaning = False
-        if (late := take_recorded()) is not None:
-            loop.call_exception_handler(
-                {"message": "an exception raised while the tasks left by the run were cancelled", "exception": late}
-            )
 
 
-def run_then_clean_up(
+def run_and_raise(
     run: Callable[[], object],
     loop: asyncio.AbstractEventLoop,
     *,
-    owned: bool,
     started: MutableSet[asyncio.Task[typing.Any]],
     take_recorded: Callable[[], BaseException | None],
 ) -> None:
-    """Call `run`, then handle the tasks the run left behind.
+    """Call `run`, then raise the failure that stopped it.
 
     Steps, once `run` returns or raises:
 
     - The failure the run recorded is taken out, so nothing is left for the next run.
     - A task in `started` that finished in the iteration the run stopped in still has its done callback queued:
       it is taken out of `started`, and its failure is raised by this run as if the callback had run.
-    - On a loop the event loop created, the tasks left are cancelled by :func:`cancel_tasks`.
+      A second failure goes to the loop's exception handler.
 
-    An exception that leaves `run` or the cleanup, such as an interrupt, gets the failure at the end of its
-    context chain.
+    An exception that leaves `run`, such as an interrupt, gets the failure at the end of its context chain.
 
     :param run: runs the event loop until it is asked to exit.
     :param loop: the asyncio loop the event loop runs on.
-    :param owned: the event loop created `loop`.
     :param started: the tasks the event loop started for its ``async def`` callbacks;
         their done callback skips a task that is no longer in it.
-    :param take_recorded: as for :func:`cancel_tasks`.
-    :raises BaseException: the failure that stopped the run, once the cleanup is done.
+    :param take_recorded: returns the failure the event loop recorded since it was last called, and forgets it.
+    :raises BaseException: the failure that stopped the run.
     """
     exc: BaseException | None = None
     try:
@@ -148,7 +124,8 @@ def run_then_clean_up(
             exc = take_recorded()
             for task in [task for task in started if task.done()]:
                 failure = take_failure(started, task)
-                if failure is None or isinstance(failure, ExitMainLoop):
+                # An interrupt such as KeyboardInterrupt leaves run_forever() itself.
+                if not isinstance(failure, Exception) or isinstance(failure, ExitMainLoop):
                     continue
                 if exc is None:
                     exc = failure
@@ -159,15 +136,16 @@ def run_then_clean_up(
                             "exception": failure,
                         }
                     )
-            if owned:
-                cancel_tasks(loop, started=started, take_recorded=take_recorded)
     except BaseException as interrupt:
         if exc is not None:
             # At the end of the chain: a second interrupt already has the first one as its context.
             last: BaseException = interrupt
-            while last.__context__ is not None and last.__context__ is not exc:
-                last = last.__context__
-            last.__context__ = exc
+            seen = {id(interrupt)}
+            while (context := last.__context__) is not None and context is not exc and id(context) not in seen:
+                seen.add(id(context))
+                last = context
+            if context is None:
+                last.__context__ = exc
         raise
     if exc is not None:
         raise exc.with_traceback(exc.__traceback__)

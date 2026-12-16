@@ -17,14 +17,14 @@ from tests.event_loops.util import (
     ClosingSocketPair,
     EventLoopTestMixin,
     MainLoopTestMixin,
-    OwnedAsyncioLoopTestMixin,
+    CallbackTaskTestMixin,
 )
 from tests.util import external_loop
 from urwid.event_loop import main_loop as main_loop_module
 
 
 @unittest.skipIf(IS_WINDOWS, "Windows is temporary not supported by AsyncioEventLoop.")
-class AsyncioEventLoopTest(unittest.TestCase, EventLoopTestMixin, MainLoopTestMixin, OwnedAsyncioLoopTestMixin):
+class AsyncioEventLoopTest(unittest.TestCase, EventLoopTestMixin, MainLoopTestMixin, CallbackTaskTestMixin):
     run_inside_other_asyncio_loop_refused = True
 
     def setUp(self):
@@ -39,12 +39,12 @@ class AsyncioEventLoopTest(unittest.TestCase, EventLoopTestMixin, MainLoopTestMi
         """Return the loop of the runner the event loop wraps."""
         return self.loop
 
-    def _owned_event_loop(self) -> tuple[urwid.AsyncioEventLoop, asyncio.AbstractEventLoop]:
-        """Return an event loop that created its asyncio loop, and that loop, closed at the end of the test."""
+    def _owned_event_loop(self) -> urwid.AsyncioEventLoop:
+        """Return an event loop that created its asyncio loop, closed at the end of the test."""
         evl = urwid.AsyncioEventLoop()
         # The finalizer closes the runner, and tolerates a loop the instance's own finalizer closed first.
         self.addCleanup(evl.__del__)  # pylint: disable=unnecessary-dunder-call
-        return evl, evl._loop  # pylint: disable=protected-access
+        return evl
 
     def test_check_run_without_the_base_event_loop_check(self) -> None:
         """A loop that is not a BaseEventLoop, such as uvloop's, is refused in the two cases asyncio refuses."""
