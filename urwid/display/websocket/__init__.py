@@ -11,6 +11,9 @@ An adapter written for the server library connects it to one WebSocket connectio
 - It passes every message from the browser to :meth:`Screen.feed`,
   and closes the connection when that raises :exc:`InvalidMessageError`.
 - It calls :meth:`~urwid.MainLoop.stop` when the connection closes.
+- It counts the messages its library has not written yet.
+  At a high mark it calls :meth:`Screen.pause_writing`, and at a low mark :meth:`Screen.resume_writing`.
+  A slow page then gets fewer frames instead of a growing queue of them.
 
 The screen sends through a :class:`Transport`, which the adapter implements over its connection.
 Several sessions run on one event loop, each with its own screen and main loop.

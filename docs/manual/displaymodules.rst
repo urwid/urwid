@@ -522,6 +522,14 @@ Instead, a small adapter written for the server library you use connects one
   and closes the connection when that raises
   :exc:`display.websocket.InvalidMessageError`.
 * It calls :meth:`MainLoop.stop` when the connection closes.
+* It counts the messages its library has not written yet.
+  At a high mark it calls :meth:`display.websocket.Screen.pause_writing`,
+  and at a low mark :meth:`display.websocket.Screen.resume_writing`.
+  While paused, the screen keeps only its newest frame.
+  At the resume it sends that frame, built against what the page shows.
+  A slow page or a burst of draws then gives fewer frames instead of a growing queue.
+  The title and the progress wait for the resume as well.
+  The bell, a notification and a clipboard copy are sent at once.
 
 The screen is at most :data:`display.websocket.MAX_COLS` columns by
 :data:`display.websocket.MAX_ROWS` rows, 223 each by default, the largest size
