@@ -752,3 +752,47 @@ class MainLoopTestMixin:
             worker.join(10)
 
         self.assertEqual([True], outcome)
+
+
+class CallbackTaskTestMixin:
+    """Tests of an event loop that runs ``async def`` callbacks as asyncio tasks."""
+
+    def _owned_event_loop(self) -> urwid.EventLoop:
+        """Return an event loop that created its asyncio loop, closed at the end of the test."""
+        raise NotImplementedError
+
+    def test_a_callback_task_failing_as_the_run_stops_is_raised_by_that_run(self) -> None:
+        """A callback task that fails in the iteration the run stops in is raised by that run, not by the next one.
+
+        Its done callback is still queued when the loop stops.
+        """
+
+        async def stop_and_fail() -> None:
+            asyncio.get_running_loop().stop()
+            raise ValueError("failed as the run stopped")
+
+        def stop() -> typing.NoReturn:
+            raise urwid.ExitMainLoop
+
+        async def interrupt() -> typing.NoReturn:
+            raise KeyboardInterrupt
+
+        for name, evl in (("a loop it created", self._owned_event_loop()), ("a given loop", self.evl)):
+            with self.subTest(name, raised="KeyboardInterrupt"):
+                evl.alarm(0, interrupt)
+                with self.assertRaises(KeyboardInterrupt) as raised:
+                    evl.run()
+                self.assertIsNot(raised.exception, raised.exception.__context__)
+                evl.alarm(0, stop)
+                evl.run()
+
+        for name, evl in (("a loop it created", self._owned_event_loop()), ("a given loop", self.evl)):
+            with self.subTest(name, raised="ValueError"):
+                evl.alarm(0, stop_and_fail)
+                with self.assertRaisesRegex(ValueError, "failed as the run stopped"):
+                    evl.run()
+                ran: list[str] = []
+                evl.alarm(0.01, lambda: ran.append("alarm"))
+                evl.alarm(0.02, stop)
+                evl.run()
+                self.assertEqual(["alarm"], ran)

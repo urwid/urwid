@@ -261,6 +261,11 @@ This event loop integrates with Python's asyncio module.
     evl = urwid.AsyncioEventLoop()  # the running asyncio loop, or a new SelectorEventLoop of its own
     loop = urwid.MainLoop(widget, event_loop=evl)
 
+A loop of its own is closed when the ``AsyncioEventLoop`` is finalized.
+On the thread that ran it last, its pending tasks are cancelled first, as :meth:`asyncio.Runner.close` does.
+:meth:`~AsyncioEventLoop.run` returning leaves the tasks of any loop alone,
+and a loop that was passed in, or found running, is left to its owner.
+
 .. note::
 
     Run blocking work in a thread or a process with :meth:`AsyncioEventLoop.run_in_executor`,
@@ -383,6 +388,10 @@ This event loop integrates with Tornado.
 
     evl = urwid.TornadoEventLoop()  # uses Tornado's current IOLoop, or the one passed in
     loop = urwid.MainLoop(widget, event_loop=evl)
+
+Outside a running asyncio loop and without an IOLoop passed in, it creates an asyncio loop of its own.
+That loop is closed when the ``TornadoEventLoop`` is finalized on the thread that created it.
+Its pending tasks are cancelled first, as :meth:`asyncio.Runner.close` does.
 
 .. note::
 
