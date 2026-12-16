@@ -130,7 +130,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     screen = urwid.display.raw.Screen(alternate_buffer=False, erase_on_exit=args.erase_on_exit)
 
     def add_tasks() -> None:
-        tasks.extend(Task(name, steps) for name, steps in itertools.islice(kinds, 3))
+        tasks.extend(itertools.starmap(Task, itertools.islice(kinds, 3)))
         for task in tasks[:RUNNING_AT_ONCE]:
             task.started = True
 
