@@ -594,9 +594,9 @@ class TerminalPropertiesReadTest(unittest.TestCase):
             ("an assigned field attribute", lambda screen: setattr(screen, "hyperlinks", True), "hyperlinks", True),
             (
                 "a terminal reply",
-                lambda screen: screen._raise_terminal_properties(2**24, False),  # pylint: disable=protected-access
-                "colors",
-                2**24,
+                lambda screen: screen._raise_terminal_properties(None, True),  # pylint: disable=protected-access
+                "underline_styles",
+                True,
             ),
         ):
             with self.subTest(description):
