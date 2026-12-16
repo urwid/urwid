@@ -869,7 +869,14 @@ class _TerminalSession(Widget):  # pylint: disable=abstract-method  # _TerminalV
         self._watch_loop = self._watch_handle = self._watch_activation = self._watch_stop_handle = None
 
     def wait_and_feed(self, timeout: float = 1.0) -> None:
-        """Block up to *timeout* seconds for pty output, then read and process whatever has arrived."""
+        """Block up to *timeout* seconds for pty output, then read and process whatever has arrived.
+
+        A terminated widget returns at once, as :meth:`feed` does, since its transport is closed.
+        So a loop that waits for output checks :attr:`terminated`, or it would not wait.
+        """
+        if self.terminated:
+            self.feed()
+            return
         with selectors.DefaultSelector() as selector:
             selector.register(self._io().fileno(), selectors.EVENT_READ)
 

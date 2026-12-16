@@ -475,6 +475,15 @@ class TransportResizeOrderTest(TransportTestBase):
             self.retry()
         self.assertEqual([b"a", b"b"], self.transport.events)
 
+    def test_wait_and_feed_after_the_end_returns(self) -> None:
+        """A terminated widget waits for nothing and reads nothing, as feed() does."""
+        self.term.render(self.size)
+        self.term.terminate()
+
+        self.term.wait_and_feed(0.01)
+
+        self.assertTrue(self.term.terminated)
+
     def test_terminate_drops_the_held_size(self) -> None:
         """Give no held size once the session is ended."""
         self.term.render((41, 10))
