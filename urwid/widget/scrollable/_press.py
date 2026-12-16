@@ -25,9 +25,7 @@ from __future__ import annotations
 
 import typing
 
-from urwid.util import is_mouse_press
-
-from ..constants import _WHEEL_BUTTONS
+from urwid.util import _WHEEL_BUTTONS, is_mouse_press
 
 
 class _Track(typing.Protocol):

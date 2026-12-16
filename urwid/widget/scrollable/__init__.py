@@ -23,7 +23,8 @@
 
 from __future__ import annotations
 
-from ..constants import _WHEEL_BUTTONS as _WHEEL_BUTTONS
+from urwid.util import _WHEEL_BUTTONS as _WHEEL_BUTTONS
+
 from ._geometry import _ScrollbarLayout as _ScrollbarLayout
 from ._horizontal_bar import HorizontalScrollBar
 from ._listbox import _listbox_ends_visible as _listbox_ends_visible

@@ -30,9 +30,8 @@ from contextlib import contextmanager
 
 from urwid import _deprecation
 from urwid.command_map import Command, command_map
-from urwid.util import is_mouse_event
+from urwid.util import _WHEEL_BUTTONS, is_mouse_event
 from urwid.widget import MouseButton
-from urwid.widget.constants import _WHEEL_BUTTONS
 
 from ._common import _hold_callback
 from ._threads import _MainLoopThreads

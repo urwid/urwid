@@ -815,6 +815,11 @@ def is_mouse_press(ev: str) -> bool:
     return "press" in ev
 
 
+# the mouse buttons of the wheel, MouseButton.WHEEL_UP to WHEEL_RIGHT: a terminal reports a step with no release,
+# so a wheel press starts no drag
+_WHEEL_BUTTONS: typing.Final = frozenset(range(4, 8))
+
+
 # Former metaclass, now an alias of `type`: `metaclass=MetaSuper` keeps working, and so does a base list naming it last.
 # The name will be removed in version 7.0.
 MetaSuper = type

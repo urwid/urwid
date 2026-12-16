@@ -33,6 +33,7 @@ from urwid.display.common import (
 )
 from urwid.event_loop.abstract_loop import ExitMainLoop
 from urwid.event_loop.guarded_loop import GuardedEventLoop
+from urwid.util import _WHEEL_BUTTONS
 
 from ._view import _MultiScreenView
 
@@ -43,10 +44,6 @@ if typing.TYPE_CHECKING:
 
     from ._attached import _Input
     from ._view import _InputCallback
-
-
-# the mouse buttons of the wheel, whose press starts no drag in the main loop
-_WHEEL_BUTTONS: typing.Final = range(4, 8)
 
 
 class _ScreenEventLoop(GuardedEventLoop):

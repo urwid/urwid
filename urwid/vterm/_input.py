@@ -37,6 +37,7 @@ from urwid.display.escape import (
     PrivateMode,
     _mouse_button,
 )
+from urwid.util import _WHEEL_BUTTONS
 from urwid.vterm._keys import (
     _C1_KEYS,
     _KITTY_KEYBOARD_REPORTING_FLAGS,
@@ -68,8 +69,6 @@ _MOUSE_BUTTON_CODES: typing.Final = {
         *(MouseBit.EXTRA_BUTTON + n for n in range(4)),
     )
 }
-#: the wheel buttons, whose release xterm does not report
-_MOUSE_WHEEL_BUTTONS: typing.Final = frozenset(range(MouseButton.WHEEL_UP, MouseButton.BACK))
 #: the keys that frame pasted text, which is sent as typed in a legacy terminal whatever the keyboard flags
 _PASTE_KEYS: typing.Final = frozenset(("begin paste", "end paste"))
 
@@ -275,7 +274,7 @@ class _TerminalInput(_TerminalView):
                 if button not in _MOUSE_X10_BUTTONS:
                     return True
                 code = 0
-            elif button not in _MOUSE_WHEEL_BUTTONS:
+            elif button not in _WHEEL_BUTTONS:
                 self._pressed_button = button
         elif action == "mouse drag":
             if x10 or modes.mouse_tracking == PrivateMode.MOUSE_REPORTING:
@@ -286,7 +285,7 @@ class _TerminalInput(_TerminalView):
             # an X10 report from the parent's terminal does not say which button was released
             button = button or self._pressed_button
             self._pressed_button = 0
-            if x10 or button in _MOUSE_WHEEL_BUTTONS:
+            if x10 or button in _WHEEL_BUTTONS:
                 return True
         else:
             return False

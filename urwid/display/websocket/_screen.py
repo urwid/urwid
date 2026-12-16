@@ -17,6 +17,7 @@ from urwid.display._browser._render import _MODIFIERS
 from urwid.display.common import PixelMouseEvent
 from urwid.display.escape import _checked_progress
 from urwid.event_loop.abstract_loop import ExitMainLoop
+from urwid.util import _WHEEL_BUTTONS
 
 if typing.TYPE_CHECKING:
     from collections.abc import Callable, Mapping
@@ -56,8 +57,6 @@ _BROWSER_DIR: typing.Final = _browser.ASSET_DIR.relative_to(_ASSET_DIR).as_posix
 _MOUSE_EVENTS: typing.Final = frozenset({"mouse press", "mouse release", "mouse drag"})
 # the button numbers the page script sends: left, middle, right, the four wheel directions and the two side buttons
 _MOUSE_BUTTONS: typing.Final = range(1, 10)
-# the wheel directions, which a browser reports many times a second while the wheel turns
-_WHEEL_BUTTONS: typing.Final = range(4, 8)
 
 
 # what feed() hands to the main loop: a key name, a mouse event, or a colour scheme report
@@ -523,6 +522,7 @@ class Screen(BrowserScreen):
                 # a queued key name never starts with the (event, button) pair
                 if name == "mouse drag" and self._pending and self._pending[-1][:2] == (event, button):
                     self._pending[-1] = mouse
+                # a browser reports many wheel steps a second while the wheel turns: those past the limit are dropped
                 elif not (button in _WHEEL_BUTTONS and len(self._pending) >= MAX_PENDING_INPUT):
                     self._queue(mouse)
             case {"type": "focus", "focused": bool() as focused} if len(data) == 2:
