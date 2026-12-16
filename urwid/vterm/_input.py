@@ -42,9 +42,11 @@ from urwid.vterm._keys import (
     _C1_KEYS,
     _KITTY_KEYBOARD_REPORTING_FLAGS,
     _LEGACY_KEYS,
+    _MODIFY_OTHER_KEYS_LEVEL_1,
     KEY_TRANSLATIONS,
     KEY_TRANSLATIONS_DECCKM,
     _kitty_key_report,
+    _modify_other_keys_report,
     _xterm_key_sequence,
 )
 from urwid.vterm._view import _TerminalView
@@ -306,6 +308,8 @@ class _TerminalInput(_TerminalView):
 
         While the flags the child set with the kitty keyboard protocol change key reports, the keys are sent in that
         protocol, except for pasted text, which is sent as a legacy terminal sends it.
+        Otherwise, while the child set xterm's modifyOtherKeys, a modified key is sent as xterm sends it:
+        at level 1 only when its legacy form is missing or loses the modifier, from level 2 on always.
         Otherwise, while a pseudoconsole has win32-input-mode set, the named keys and the modifier combinations no
         legacy key carries are sent as console input records, and pasted text again as a legacy terminal sends it.
         """
@@ -319,7 +323,11 @@ class _TerminalInput(_TerminalView):
             sent = _kitty_key_report(key, flags)
         else:
             sent = self._legacy_key_sequence(key)
-            if self.term_modes.win32_input and typed:
+            level = self.term_modes.modify_other_keys
+            reported = level > 1 or (level == 1 and (sent is None or key in _MODIFY_OTHER_KEYS_LEVEL_1))
+            if reported and typed and (report := _modify_other_keys_report(key)) is not None:
+                sent = report
+            elif self.term_modes.win32_input and typed:
                 sent = _win32_key_records(key, sent)
 
         # ENTER transmits both a carriage return and linefeed in LF/NL mode.

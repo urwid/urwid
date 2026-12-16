@@ -115,6 +115,8 @@ _KITTY_KEYBOARD_ALL_FLAGS: typing.Final = ~KittyKeyboardFlag(0)
 
 #: the entries a screen's keyboard flag stack keeps, as in kitty; a push onto a full stack drops the oldest entry
 _KITTY_KEYBOARD_STACK_LIMIT: typing.Final = 8
+#: the number of xterm's modifyOtherKeys resource in XTMODKEYS and XTQMODKEYS
+_MODIFY_OTHER_KEYS: typing.Final = 4
 
 
 class _ModesCanvas(_EditingCanvas):
@@ -323,6 +325,7 @@ class _ModesCanvas(_EditingCanvas):
         modes.keypad_application = False
         modes.cursor_style = None
         modes.left_right_margins = False
+        modes.modify_other_keys = 0
         self.reset_scroll()
         self.reset_margins()
         self.csi_set_attr([0])
@@ -370,6 +373,24 @@ class _ModesCanvas(_EditingCanvas):
 
         for mode in modes:
             self.set_mode(mode, flag, qmark, reset)
+
+    def csi_modify_keys(self, marker: bytes, params: Sequence[int | None]) -> None:
+        """Set or report xterm's modifyOtherKeys level, the one key modifier resource kept (XTMODKEYS, XTQMODKEYS).
+
+        - ``CSI > 4 ; Pv m`` sets the level to *Pv*, and ``CSI > 4 m`` or an empty *Pv* sets it to 0.
+          As in xterm, any value is kept and reported, and every level from 2 on sends the keys as level 2.
+        - ``CSI ? 4 m`` is answered with ``CSI > 4 ; Pv m``.
+
+        Another resource is neither set nor reported, and ``CSI > m`` leaves the level as it is, as in xterm.
+
+        :param marker: the private marker that selects the sequence: ``>`` or ``?``.
+        :param params: the parameters after it, None for an empty one.
+        """
+        if marker == b">":
+            if params and params[0] == _MODIFY_OTHER_KEYS:
+                self.modes.modify_other_keys = (params[1] if len(params) > 1 else None) or 0
+        elif _MODIFY_OTHER_KEYS in params:
+            self.widget.respond(f"{CSI}>{_MODIFY_OTHER_KEYS:d};{self.modes.modify_other_keys:d}m")
 
     def csi_keyboard_flags(self, marker: bytes, params: Sequence[int | None]) -> None:
         """Act on a kitty keyboard protocol sequence for the flag stack of the screen shown.

@@ -107,6 +107,8 @@ class TermModes:
     left_right_margins: bool = False
     # win32-input-mode (9001), which only the "conpty" terminal type sets: keys are sent as console input records
     win32_input: bool = False
+    # xterm's modifyOtherKeys level, which CSI > 4 ; Pv m sets: modified keys are sent as CSI 27 ; m ; code ~ from 1 on
+    modify_other_keys: int = 0
 
     def reset(self) -> None:
         """Reset every mode flag to its terminal-startup default."""
@@ -133,6 +135,7 @@ class TermModes:
         self.iso_protection = False
         self.left_right_margins = False
         self.win32_input = False
+        self.modify_other_keys = 0
 
         self.keyboard_flags = []
 
