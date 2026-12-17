@@ -93,8 +93,13 @@ class NumEdit(Edit):
             if ch.upper() in self._allowed:
                 return True
 
-            return self._allow_negative and ch == "-" and self.edit_pos == 0 and "-" not in self.edit_text
+            return self._allow_negative and ch == "-" and self.edit_pos == 0 and "-" not in self._text()
         return False
+
+    def _text(self) -> str:
+        """Return the edit text as ``str``, decoding the bytes a bytes caption gives it."""
+        text: str | bytes = self.edit_text
+        return text.decode("ascii", "replace") if isinstance(text, bytes) else text
 
     def _has_number(self) -> bool:
         """Return whether the edit text holds a digit, not only a sign or decimal separator.
@@ -102,13 +107,15 @@ class NumEdit(Edit):
         Typing a negative or fractional number passes through states such as ``-``, ``.`` and
         ``-.``; those hold no number yet, like the empty text, so ``value()`` must not parse them.
         """
-        return any(char.isalnum() for char in self.edit_text)
+        return any(char.isalnum() for char in self._text())
 
     def _valid_insert(self, text: str | bytes, result_text: str | bytes) -> bool:
         """Return whether *result_text* is allowed characters, after one leading ``-`` with *allow_negative*."""
+        if isinstance(result_text, bytes):
+            result_text = result_text.decode("ascii", "replace")  # a replaced byte is not a digit
         if self._allow_negative and result_text[:1] == "-":
             result_text = result_text[1:]
-        return all(char.upper() in self._allowed for char in typing.cast("str", result_text))
+        return all(char.upper() in self._allowed for char in result_text)
 
     def keypress(
         self,
@@ -153,14 +160,12 @@ class NumEdit(Edit):
             restored = self._command_map[key] in {Command.UNDO, Command.REDO}
             if not unhandled and not restored and self._trim_leading_zeros:
                 # trim leading zeros after the sign, but keep the zero of "0" and "0.5"
-                sign = int(self.edit_text.startswith("-"))
-                while (
-                    self.edit_pos > sign
-                    and self.edit_text[sign : sign + 1] == "0"
-                    and self.edit_text[sign + 1 : sign + 2].isalnum()
-                ):
+                text = self._text()
+                sign = int(text.startswith("-"))
+                while self.edit_pos > sign and text[sign : sign + 1] == "0" and text[sign + 1 : sign + 2].isalnum():
                     self.set_edit_pos(self.edit_pos - 1)
                     self.set_edit_text(self.edit_text[:sign] + self.edit_text[sign + 1 :])
+                    text = text[:sign] + text[sign + 1 :]
 
         return unhandled
 

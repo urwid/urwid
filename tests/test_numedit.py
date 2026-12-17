@@ -5,6 +5,7 @@ import unittest
 from decimal import Decimal
 from itertools import product
 
+from urwid.command_map import CommandMap
 from urwid.numedit import FloatEdit, IntegerEdit, NumEdit
 
 
@@ -121,6 +122,42 @@ class IntegerEditNumericDefaultTest(unittest.TestCase):
         ):
             with self.subTest(default=type(default).__name__, base=base), self.assertRaises(ValueError):
                 IntegerEdit(default=default, base=base)
+
+
+class IntegerEditBytesCaptionTest(unittest.TestCase):
+    def test_typing_with_bytes_caption(self):
+        for caption in ("", b""):
+            for default, base, allow_negative, keys, expected, value in (
+                (0, 10, False, ("end", "7"), "7", 7),
+                ("0f", 16, False, ("end", "a"), "0fa", 250),
+                (None, 10, True, ("-", "0", "5"), "-5", -5),
+                (None, 10, True, ("5", "home", "-", "home", "-"), "-5", -5),
+            ):
+                with self.subTest(caption=caption, keys=keys):
+                    edit = IntegerEdit(caption, default, base=base, allow_negative=allow_negative)
+                    for key in keys:
+                        edit.keypress((10,), key)
+                    typed_expected = expected.encode("ascii") if isinstance(caption, bytes) else expected
+                    self.assertEqual(typed_expected, edit.edit_text)
+                    self.assertEqual(Decimal(value), edit.value())
+                    self.assertEqual(value, int(edit))
+
+    def test_yank_with_bytes_caption(self):
+        class ReadlineIntegerEdit(IntegerEdit):
+            _command_map = CommandMap()
+            _command_map.bind_readline()
+
+        for caption, killed, expected in (
+            ("", "-42", "-42"),
+            (b"", b"-42", b"-42"),
+            ("", "4x", ""),
+            (b"", b"4x", b""),
+        ):
+            with self.subTest(caption=caption, killed=killed):
+                edit = ReadlineIntegerEdit(caption, allow_negative=True)
+                edit.kill_buffer = [killed]
+                edit.keypress((10,), "ctrl y")
+                self.assertEqual(expected, edit.edit_text)
 
 
 class FloatEditNoPreservePrecicionTest(unittest.TestCase):
