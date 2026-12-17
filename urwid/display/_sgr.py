@@ -343,9 +343,10 @@ def sgi_params_to_attrspec(
         'default' for the terminal default, 'inherit' for the color of the enclosing attribute.
         With 'inherit', SGR 22/23/24/25/27/29/55 turn their settings off ('no-bold') rather than leaving them to the
         enclosing attribute, and SGR 0 leaves every setting to it again.
-    :param bright_is_bold: whether bold also selects the bright variant of a basic foreground when the attribute
-        uses only the 16 basic colors, as on a terminal that draws bold text in bright colors; if false, bold stays
-        a setting of its own.
+    :param bright_is_bold: whether bold also selects the bright variant of a foreground SGR 30-37 set,
+        as on a terminal that draws bold text in bright colors, whatever the other colors are.
+        A palette entry SGR 38;5 set stays as it is, as in xterm.
+        If false, bold stays a setting of its own.
     :returns: the resulting :class:`~urwid.AttrSpec`, or ``None`` for "no attributes".
 
     >>> sgi_params_to_attrspec([31], None)
@@ -388,15 +389,16 @@ def sgi_params_to_attrspec(
             if part.startswith(_SETTING_OFF_PREFIX)
         )
 
-        # an 88-color entry above 15 is no 256-color entry, so it is taken as its RGB value
-        previous_fg, previous_bg, _previous_line = (_depth.promote(channel) for channel in _depth.channels(previous))
+        # an 88-color entry above 15 is no 256-color entry, so it is taken as its RGB value;
+        # the bold brightening applied below is undone, so it is reapplied or dropped with the new bold state,
+        # while a bright color SGR 90-97 set stays
+        previous_fg, previous_bg, _previous_line = (
+            _depth.promote(channel) for channel in _depth.channels(previous, bold_undone=True)
+        )
         unset_kinds = {_depth.Kind.DEFAULT, _depth.Kind.INHERIT}
         fg = None if previous_fg.kind in unset_kinds else previous_fg.number
         fg_rgb = previous_fg.kind is _depth.Kind.RGB
         fg_index = previous_fg.kind is _depth.Kind.INDEX_256
-        # undo the bold brightening applied below, so it can be reapplied or dropped with the new bold state
-        if bright_is_bold and fg is not None and fg >= 8 and previous.colors == 16 and "bold" in attributes:
-            fg -= 8
 
         bg = None if previous_bg.kind in unset_kinds else previous_bg.number
         bg_rgb = previous_bg.kind is _depth.Kind.RGB
@@ -471,18 +473,10 @@ def sgi_params_to_attrspec(
             attributes.clear()
             turned_off.clear()
 
-    # the color mode of the channels left set, not of a color a later parameter replaced or reset
-    fg_index = fg_index and fg is not None
-    bg_index = bg_index and bg is not None
-    if (fg_rgb and fg is not None) or (bg_rgb and bg is not None) or underline_color.kind is _depth.Kind.RGB:
-        colors = 16777216  # 2 ** 24
-    elif fg_index or bg_index or underline_color.kind is _depth.Kind.INDEX_256:
-        colors = 256
-    else:
-        colors = 16
-
-    if bright_is_bold and "bold" in attributes and colors == 16 and fg is not None and fg < 8:
+    brightened = False
+    if bright_is_bold and "bold" in attributes and not (fg_rgb or fg_index) and fg is not None and fg < 8:
         fg += 8
+        brightened = True
 
     def _channel(req_color: int | None, rgb: bool, index: bool) -> _depth.Channel:
         if req_color is None:
@@ -511,11 +505,13 @@ def sgi_params_to_attrspec(
     ):
         return None
 
-    # the settings, parsed once; the colors are set as channels, so no color mode changes them
-    settings = AttrSpec(
-        ",".join((unset_color, *sorted(attributes))),
-        unset_color,
-        16777216 if colors == 16777216 else 256,  # 2 ** 24
-        hyperlink=hyperlink,
+    # the settings, parsed once; the colors are set as channels, so no color mode changes them,
+    # and an RGB channel left set makes the result a true color specification
+    settings = AttrSpec(",".join((unset_color, *sorted(attributes))), unset_color, hyperlink=hyperlink)
+    return _depth.replace_channels(
+        settings,
+        foreground=foreground,
+        background=background,
+        underline=underline_color,
+        bold_brightened=brightened,
     )
-    return _depth.replace_channels(settings, foreground=foreground, background=background, underline=underline_color)

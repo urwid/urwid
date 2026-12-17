@@ -169,7 +169,10 @@ class SgiParamsToAttrspecTest(unittest.TestCase):
                 self.assertEqual(expected, attr)
 
     def test_color_mode_is_that_of_the_colors_left(self) -> None:
-        """Brighten bold and keep basic colors basic by the colors in effect, not by a color replaced or reset."""
+        """Brighten a bold SGR 30-37 color beside any other color, and keep basic colors basic, as in xterm.
+
+        The colors in effect decide, not a color replaced or reset.
+        """
         for steps, expected in (
             ([[38, 5, 208, 1, 31]], AttrSpec("light red,bold", "default")),
             ([[38, 2, 1, 2, 3, 1, 31]], AttrSpec("light red,bold", "default")),
@@ -177,6 +180,11 @@ class SgiParamsToAttrspecTest(unittest.TestCase):
             ([[48, 5, 70], [31], [49], [1]], AttrSpec("light red,bold", "default")),
             ([[31, 48, 5, 146]], AttrSpec("dark red", "h146", 256)),
             ([[38, 5, 1, 1]], AttrSpec("h1,bold", "default", 256)),
+            ([[38, 5, 2, 1, 48, 5, 93]], AttrSpec("h2,bold", "h93", 256)),
+            ([[32, 1, 48, 5, 93]], AttrSpec("light green,bold", "h93", 256)),
+            ([[32, 1, 48, 2, 1, 2, 3]], AttrSpec("light green,bold", "#010203", 2**24)),
+            ([[32, 1, (58, 5, 200)]], AttrSpec("light green,bold", "default", underline_color="h200")),
+            ([[32, 1, 48, 5, 93], [22]], AttrSpec("dark green", "h93", 256)),
         ):
             with self.subTest(steps=steps):
                 attr = None
@@ -276,6 +284,18 @@ class SgiParamsToAttrspecTest(unittest.TestCase):
                 AttrSpec("light red,bold,underline", "default"),
             ),
             ("default: bold brightening goes with bold", "default", [[1, 31], [22]], AttrSpec("dark red", "default")),
+            (
+                "default: SGR 91 stays bright when bold ends",
+                "default",
+                [[91, 1], [22]],
+                AttrSpec("light red", "default"),
+            ),
+            (
+                "default: SGR 92 stays bright beside a later palette background",
+                "default",
+                [[92, 1], [48, 5, 93]],
+                AttrSpec("light green,bold", "h93"),
+            ),
             ("default: italics kept across a color", "default", [[3], [31]], AttrSpec("dark red,italics", "default")),
             (
                 "default: strikethrough kept across a color",
@@ -291,6 +311,12 @@ class SgiParamsToAttrspecTest(unittest.TestCase):
                 "inherit",
                 [[31, 1], [22]],
                 AttrSpec("dark red,no-bold,no-faint", "inherit"),
+            ),
+            (
+                "inherit: SGR 91 stays bright when bold ends",
+                "inherit",
+                [[91, 1], [22]],
+                AttrSpec("light red,no-bold,no-faint", "inherit"),
             ),
             (
                 "inherit: SGR 1 turns bold on again",

@@ -81,6 +81,9 @@ _UNDERLINE_STYLE_SHIFT = 72
 _UNDERLINE_STYLE_MASK = 0b111 << _UNDERLINE_STYLE_SHIFT
 # overline, above the underline style; its off bit, _SETTING_OFF_SHIFT higher, is bit 84
 _OVERLINE = 1 << 75
+# bold made the basic foreground bright, so the color is the dark one once bold ends;
+# a record of how SGR set the color, left out of equality, the hash and every description
+_BOLD_BRIGHTENED = 1 << 76
 _SETTINGS_OFF_MASK = (
     _STANDOUT | _UNDERLINE | _BOLD | _BLINK | _ITALICS | _STRIKETHROUGH | _FAINT | _OVERLINE
 ) << _SETTING_OFF_SHIFT
@@ -461,7 +464,7 @@ class AttrSpec:
         spec.__value = value
         spec.__underline_color = underline_color
         spec.__hyperlink = hyperlink
-        spec.__hash_value = hash((AttrSpec, value, hyperlink))
+        spec.__hash_value = hash((AttrSpec, value & ~_BOLD_BRIGHTENED, hyperlink))
         return spec
 
     @property
@@ -954,7 +957,7 @@ class AttrSpec:
         """Return whether `other` is an :class:`AttrSpec` with the same value, hyperlink and underline color."""
         return (
             isinstance(other, AttrSpec)
-            and self.__value == other._value
+            and (self.__value & ~_BOLD_BRIGHTENED) == (other._value & ~_BOLD_BRIGHTENED)
             and self.__hyperlink == other.hyperlink
             and self.underline_color == other.underline_color
         )

@@ -148,11 +148,5 @@ def attrspec_with_hyperlink(
         return AttrSpec(unset_color, unset_color, hyperlink=link)
     if link is None and attrspec.foreground == attrspec.background == unset_color and attrspec.underline_color is None:
         return None
-    return AttrSpec(
-        attrspec.foreground,
-        attrspec.background,
-        # the mode the spec was made for, not the colors it needs, so a 24-bit spec stays equal to itself
-        _depth.declared_mode(attrspec),
-        hyperlink=link,
-        underline_color=attrspec.underline_color,
-    )
+    # the stored channels and settings, so a later SGR still knows whether bold brightened the foreground
+    return _depth.replace_channels(attrspec, hyperlink=link)
