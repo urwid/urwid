@@ -33,7 +33,7 @@ class LineSplittingTest(unittest.TestCase):
         lines = parse_ansi_line("one\r\ntwo\n\rthree")
         self.assertEqual(["one", "two", "three"], [line.text for line in lines])
 
-    def test_lone_cr_and_lf_are_independent_splits(self) -> None:
+    def test_two_lfs_are_independent_splits(self) -> None:
         # two identical line-end characters in a row are two separate
         # splits, not a collapsed pair (only \r\n / \n\r collapse)
         lines = parse_ansi_line("a\n\nb")
@@ -55,7 +55,7 @@ class LineSplittingTest(unittest.TestCase):
         self.assertEqual("", lines[0].text)
 
     def test_no_content_lost(self) -> None:
-        original = "abc\ndef\r\nghi\rjkl"
+        original = "abc\ndef\r\nghi\n\rjkl"
         lines = parse_ansi_line(original)
         # every printable character from the input appears somewhere in the
         # returned lines (only the line-end bytes themselves are consumed
@@ -684,11 +684,37 @@ class AnsiParserScreenModeTest(unittest.TestCase):
         self.assertEqual("", result.text)
 
     def test_bare_cr_overwrites_current_row(self) -> None:
-        # progress-bar-style in-place redraw: a bare \r (not part of a
-        # \r\n / \n\r pair) resolves onto a single row, not two
-        result = parse_ansi_text("progress: 10%\rprogress: 20%")
-        self.assertEqual("progress: 20%", result.text)
-        self.assertNotIn("\n", result.text)
+        """Return to column 0 of the same row at a bare CR in both modes, wherever the input is split."""
+        red = AttrSpec("dark red", "inherit")
+        cases = {
+            "progress redraw": ("progress: 10%\rprogress: 20%", ["progress: 20%"], [None]),
+            "overwrite a prefix": ("abc\rX", ["Xbc"], [None]),
+            "then a line end": ("abc\rX\ny", ["Xbc", "y"], [None, None]),
+            "two in a row": ("abc\r\rX", ["Xbc"], [None]),
+            "CR then CRLF": ("abc\r\r\nX", ["abc", "X"], [None, None]),
+            "inside a CSI": ("\x1b[31\rmX", ["X"], [red]),
+        }
+        for one_line in (True, False):
+            for label, (text, rows, attrs) in cases.items():
+                for split in range(len(text) + 1):
+                    with self.subTest(label, one_line=one_line, split=split):
+                        parser = AnsiParser(one_line=one_line)
+                        parser.feed(text[:split])
+                        parser.feed(text[split:])
+                        lines = parser.finalize()
+                        if one_line:
+                            self.assertEqual(rows, [line.text for line in lines])
+                            self.assertEqual(attrs, [line.attrib[0][0] for line in lines])
+                        else:
+                            self.assertEqual("\n".join(rows), lines[0].text)
+                            self.assertEqual(attrs[0], lines[0].attrib[0][0])
+
+    def test_bare_cr_keeps_the_side_channels_of_the_line(self) -> None:
+        """Keep the BEL count and the title of a line across a bare CR in one_line mode, and reset them at its end."""
+        lines = parse_ansi_line("a\x07\x1b]0;t\x07\rb\nc")
+        self.assertEqual(["b", "c"], [line.text for line in lines])
+        self.assertEqual([1, 0], [line.bel for line in lines])
+        self.assertEqual(["t", None], [line.title for line in lines])
 
     def test_crlf_and_lfcr_are_genuine_newlines(self) -> None:
         result = parse_ansi_text("one\r\ntwo\n\rthree")

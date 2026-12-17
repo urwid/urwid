@@ -135,14 +135,17 @@ class AnsiParser(_VTParser[str]):
     treated, and in whether the side channels (``bel``, ``title``, ``leds``, ``skipped``) are reset per line or
     aggregated over the whole input:
 
-    * ``one_line=True``: a line-end sequence (``\n``, ``\r``, ``\r\n`` or ``\n\r``, the latter two pairs
-      collapsing into a single event; VT and FF too, see below) is a **structural split point**, not discarded
-      data -- the moment one is seen, the current row is completed into a :class:`ParsedLine` and pushed onto an
+    * ``one_line=True``: a line-end sequence (``\n``, ``\r\n`` or ``\n\r``, the two pairs collapsing into a
+      single event; VT and FF too, see below) is a **structural split point**, not discarded data --
+      the moment one is seen, the current row is completed into a :class:`ParsedLine` and pushed onto an
       internal completed-lines queue, and a fresh row is started for what follows, carrying the SGR/colour state
-      (:attr:`ParsedLine.last_attr`) forward but resetting the per-line side channels. Vertical cursor movement
-      (``CSI n A/B/E/F/d`` and ``CSI r;c H``/``f``) is meaningless outside a single line, so it is stripped and
-      logged as a :class:`SkippedOp` rather than reinterpreted. An escape sequence in progress at a line end
-      continues on the next line, as in a terminal, so the attributes it sets apply there.
+      (:attr:`ParsedLine.last_attr`) forward but resetting the per-line side channels.
+      A **bare** ``\r`` moves to column 0 of the same line, as in the other mode, so text after it overwrites
+      the line: ``"progress: 10%\rprogress: 20%"`` gives one line, ``'progress: 20%'``.
+      Vertical cursor movement (``CSI n A/B/E/F/d`` and ``CSI r;c H``/``f``) is meaningless outside a single line,
+      so it is stripped and logged as a :class:`SkippedOp` rather than reinterpreted.
+      An escape sequence in progress at a line end or at a bare ``\r`` continues after it, as in a terminal,
+      so the attributes it sets apply there.
       A line end inside an OSC string is the exception, as described below.
     * ``one_line=False`` (the default): a full newline (``\n``, or a collapsed ``\r\n``/``\n\r`` pair) genuinely
       moves to a fresh row, resetting the column, while everything keeps accumulating in the same persistent grid
@@ -303,15 +306,10 @@ class AnsiParser(_VTParser[str]):
             if text[:1] == _LINE_END_PAIR.get(pending):
                 self._padding_budget += _PADDING_PER_CHARACTER
                 text = text[1:]
-                if not self._one_line and pending == "\r":
-                    # \r\n split across a feed() call boundary: the bare CR
-                    # half was already applied (column reset) when it was
-                    # first seen, so only the row advance is still owed
-                    self._newline()
-                # in one_line mode the split point was already handled in
-                # full when the first half was seen; a pending "\n" in
-                # screen mode needs no further action either, for the same
-                # reason
+                if pending == "\r":
+                    # \r\n split across a feed() call boundary: the bare CR half already moved to column 0,
+                    # so only the line end is still owed; a pending "\n" was a full line end already
+                    self._line_end()
 
         i = 0
         n = len(text)
@@ -334,24 +332,14 @@ class AnsiParser(_VTParser[str]):
                     i += 1
                     continue
                 self._last_char = self._repeat_char = None
-                if self._one_line:
-                    # an escape sequence in progress continues on the next line, as in a terminal
-                    self._complete_line()
-                    if i + 1 < n and text[i + 1] == _LINE_END_PAIR[ch]:
-                        self._padding_budget += _PADDING_PER_CHARACTER
-                        i += 2
-                    else:
-                        if i + 1 == n:
-                            self._pending_line_end = ch
-                        i += 1
-                    continue
+                # an escape sequence in progress continues after a line end or a carriage return, as in a terminal
                 if i + 1 < n and text[i + 1] == _LINE_END_PAIR[ch]:
                     self._padding_budget += _PADDING_PER_CHARACTER
-                    self._newline()
+                    self._line_end()
                     i += 2
                     continue
                 if ch == "\n":
-                    self._newline()
+                    self._line_end()
                 else:
                     self._col = 0
                 if i + 1 == n:
@@ -460,6 +448,13 @@ class AnsiParser(_VTParser[str]):
             self._padding_budget -= cost
             self._ensure_row(row)
         self._row = row
+
+    def _line_end(self) -> None:
+        """Complete the line in one_line mode, else move to column 0 of the next row."""
+        if self._one_line:
+            self._complete_line()
+        else:
+            self._newline()
 
     def _newline(self) -> None:
         self._row += 1
@@ -867,11 +862,11 @@ class AnsiParser(_VTParser[str]):
 def parse_ansi_line(text: str, previous_attr: AttrSpec | ParsedLine | None = None) -> tuple[ParsedLine, ...]:
     r"""Feed ``text`` through a fresh :class:`AnsiParser` (``one_line=True``) and return its finalised result.
 
-    Returns one :class:`ParsedLine` per line found in ``text`` (split on ``\n``/``\r``/``\r\n``/``\n\r``, VT
-    and FF), plus a trailing entry for a final unterminated fragment, if any -- never fewer than one element, even for
+    Returns one :class:`ParsedLine` per line found in ``text`` (split on ``\n``/``\r\n``/``\n\r``, VT and FF),
+    plus a trailing entry for a final unterminated fragment, if any -- never fewer than one element, even for
     empty input. Line ends are structural split points, not stripped content, except inside an OSC string, where
-    they are ignored; other control characters and escape sequences are not part of the text, see
-    :class:`AnsiParser`.
+    they are ignored. A bare ``\r`` moves to column 0 of the same line, so the text after it overwrites the line.
+    Other control characters and escape sequences are not part of the text, see :class:`AnsiParser`.
 
     :param text: the text to parse.
     :param previous_attr: SGR/colour state to seed the parser with, as if it were carried over from a
@@ -884,6 +879,8 @@ def parse_ansi_line(text: str, previous_attr: AttrSpec | ParsedLine | None = Non
     ['']
     >>> [line.text for line in parse_ansi_line("a\nb")]
     ['a', 'b']
+    >>> [line.text for line in parse_ansi_line("5%\r100%\ndone")]
+    ['100%', 'done']
     """
     parser = AnsiParser(previous_attr, one_line=True)
     parser.feed(text)

@@ -56,13 +56,13 @@ class ANSIText(WidgetWrap[Text]):
     Pass ``one_line=True`` to restrict this widget to a single physical line of resolved text; see
     :class:`~urwid.ansi_parser.AnsiParser`'s ``one_line`` flag for the underlying parsing semantics. In this mode,
     line ends and vertical cursor movement are treated as meaningless outside a single line (stripped/split rather
-    than resolved into rows): since the underlying parser always
-    returns a ``tuple[ParsedLine, ...]`` in this mode (line ends, VT and FF outside an OSC string are structural
-    split points, never silently discarded), constructing an :class:`ANSIText` directly from text containing an
-    embedded line end only surfaces the *first* resulting line -- no data is lost (the full split is always
-    computed), but only the first line is exposed by this widget instance. Use :meth:`from_lines` to turn arbitrary
-    multi-line (or arbitrarily chunked) raw text into a complete sequence of :class:`ANSIText` instances, in either
-    mode.
+    than resolved into rows). A bare ``\r`` still overwrites the line in place, as in the default mode.
+    Since the underlying parser always returns a ``tuple[ParsedLine, ...]`` in this mode
+    (line ends, VT and FF outside an OSC string are structural split points, never silently discarded),
+    constructing an :class:`ANSIText` directly from text containing an embedded line end only surfaces the *first*
+    resulting line -- no data is lost (the full split is always computed), but only the first line is exposed by
+    this widget instance. Use :meth:`from_lines` to turn arbitrary multi-line (or arbitrarily chunked) raw text into
+    a complete sequence of :class:`ANSIText` instances, in either mode.
 
     >>> ANSIText("hello")
     <ANSIText fixed/flow widget 'hello'>
@@ -70,6 +70,8 @@ class ANSIText(WidgetWrap[Text]):
     'a\nb'
     >>> ANSIText("a\nb", one_line=True).text
     'a'
+    >>> ANSIText("abc\rX", one_line=True).text
+    'Xbc'
     """
 
     def __init__(
