@@ -389,6 +389,11 @@ class TermResponsesTest(TermTestBase):
                 rf"\e[38;5;100;48;5;7m\eP$qm{ST}",
                 b"\x1bP1$r0;38;5;100;48;5;7m\x1b\\",
             ),
+            (
+                "DECRQSS reports a basic colour beside a 256-colour one as set",
+                rf"\e[31;48;5;146m\eP$qm{ST}",
+                b"\x1bP1$r0;31;48;5;146m\x1b\\",
+            ),
             ("DECRQSS reports a true-colour SGR", rf"\e[48;2;1;2;3m\eP$qm{ST}", b"\x1bP1$r0;48;2;1;2;3m\x1b\\"),
             ("DECRQSS leaves the hyperlink out of SGR", rf"\e]8;;http://x{ST}\eP$qm{ST}", b"\x1bP1$r0m\x1b\\"),
             ("DECRQSS reports the scrolling region", rf"\e[2;5r\eP$qr{ST}", b"\x1bP1$r2;5r\x1b\\"),

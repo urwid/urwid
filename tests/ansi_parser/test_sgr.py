@@ -145,7 +145,7 @@ class SgiParamsToAttrspecTest(unittest.TestCase):
         """Keep the settings and the other color when an extended color ends in a 0, and reset on a final SGR 0."""
         previous = sgi_params_to_attrspec([1, 44], None)
         for params, expected in (
-            ([38, 5, 0], AttrSpec("h0,bold", "h4", 256)),
+            ([38, 5, 0], AttrSpec("h0,bold", "dark blue", 256)),
             ([38, 2, 1, 2, 0], AttrSpec("#010200,bold", "dark blue", 16777216)),
             ([1, 0], None),
             ([38, 5, 1, 0], None),
@@ -166,6 +166,22 @@ class SgiParamsToAttrspecTest(unittest.TestCase):
                 attr = None
                 for params in steps:
                     attr = sgi_params_to_attrspec(params, attr, unset_color="inherit", bright_is_bold=False)
+                self.assertEqual(expected, attr)
+
+    def test_color_mode_is_that_of_the_colors_left(self) -> None:
+        """Brighten bold and keep basic colors basic by the colors in effect, not by a color replaced or reset."""
+        for steps, expected in (
+            ([[38, 5, 208, 1, 31]], AttrSpec("light red,bold", "default")),
+            ([[38, 2, 1, 2, 3, 1, 31]], AttrSpec("light red,bold", "default")),
+            ([[38, 5, 208], [1, 31]], AttrSpec("light red,bold", "default")),
+            ([[48, 5, 70], [31], [49], [1]], AttrSpec("light red,bold", "default")),
+            ([[31, 48, 5, 146]], AttrSpec("dark red", "h146", 256)),
+            ([[38, 5, 1, 1]], AttrSpec("h1,bold", "default", 256)),
+        ):
+            with self.subTest(steps=steps):
+                attr = None
+                for params in steps:
+                    attr = sgi_params_to_attrspec(params, attr)
                 self.assertEqual(expected, attr)
 
     def test_palette_entries_beside_true_color_keep_their_slots(self) -> None:
@@ -493,7 +509,7 @@ class RawDisplayRoundTripTest(unittest.TestCase):
         line = parse_ansi_text("\x1b]8;;https://urwid.org\x1b\\\x1b[1;31m\x1b[2;4}x\x1b[1;}y")
         self.assertEqual(
             [
-                (AttrSpec("h1,bold", "h4", 256, hyperlink=link), 1),
+                (AttrSpec("dark red,bold", "h4", 256, hyperlink=link), 1),
                 (AttrSpec("h0,bold", "h4", 256, hyperlink=link), 1),
             ],
             line.attrib,
