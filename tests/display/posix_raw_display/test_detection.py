@@ -554,12 +554,44 @@ class TestNotify(unittest.TestCase):
             ("iTerm2 by TERM_PROGRAM", {"TERM_PROGRAM": "iTerm.app"}, b"", "\x1b]9;Build: done; 3 tests\x1b\\"),
             ("iTerm2 and a subcommand", {"TERM_PROGRAM": "iTerm.app"}, b"", "\x1b]9; 4;1: done; 3 tests\x1b\\"),
             ("no answer", None, b"\x1bP>|XTerm(407)\x1b\\", "\x1b]777;notify;Build;done; 3 tests\x1b\\"),
+            # tmux 3.6 forwards only its passthrough, with each ESC inside doubled
+            (
+                "tmux by its version",
+                None,
+                b"\x1bP>|tmux 3.6\x1b\\",
+                "\x1bPtmux;\x1b\x1b]777;notify;Build;done; 3 tests\x1b\x1b\\\x1b\\",
+            ),
         ):
             with self.subTest(label):
                 s, written = self._screen(environ=environ)
                 s.parse_input(None, None, [*replies, *self.DEVICE_ATTRIBUTES])
 
                 s.notify("4;1" if "subcommand" in label else "Build", "done; 3 tests")
+
+                self.assertEqual([expected], written)
+
+    def test_tmux_passthrough_by_term(self):
+        """A TERM naming tmux wraps the sequence without a version reply; one naming screen does not.
+
+        tmux does not answer the OSC 99 query; the case with its answer checks that two sequences share one wrap.
+        A version reply naming another terminal wins over TERM.
+        """
+        for term, replies, expected in (
+            (
+                "tmux-256color",
+                b"\x1b]99;i=urwid:p=?;p=title,body\x1b\\",
+                f"\x1bPtmux;\x1b\x1b]99;i=urwid{self.PID}-1:d=0;Build\x1b\x1b\\"
+                f"\x1b\x1b]99;i=urwid{self.PID}-1:p=body;done\x1b\x1b\\\x1b\\",
+            ),
+            ("screen.xterm-256color", b"", "\x1b]777;notify;Build;done\x1b\\"),
+            ("tmux-256color", b"\x1bP>|foot(1.20.2)\x1b\\", "\x1b]777;notify;Build;done\x1b\\"),
+        ):
+            with self.subTest(term=term, replies=replies):
+                s, written = self._screen()
+                s.term = term
+                s.parse_input(None, None, [*replies, *self.DEVICE_ATTRIBUTES])
+
+                s.notify("Build", "done")
 
                 self.assertEqual([expected], written)
 
