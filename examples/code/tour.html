@@ -5,12 +5,12 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>tour.py &#8212; Urwid 5.3.1</title>
+    <title>tour.py &#8212; Urwid 5.4.0</title>
     <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=03e43079" />
     <link rel="stylesheet" type="text/css" href="../../_static/classic.css?v=65f223dd" />
     <link rel="stylesheet" type="text/css" href="../../_static/urwid_theme.css?v=de5f08c4" />
     
-    <script src="../../_static/documentation_options.js?v=f8739c50"></script>
+    <script src="../../_static/documentation_options.js?v=d250e987"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     
@@ -32,7 +32,7 @@
         <li class="right" >
           <a href="../index.html" title="Example Programs"
              accesskey="P">previous</a> |</li>
-        <li class="nav-item nav-item-0"><a href="../../index.html">Urwid 5.3.1</a> &#187;</li>
+        <li class="nav-item nav-item-0"><a href="../../index.html">Urwid 5.4.0</a> &#187;</li>
           <li class="nav-item nav-item-1"><a href="../index.html" accesskey="U">Example Programs</a> &#187;</li>
         <li class="nav-item nav-item-this"><a href="">tour.py</a></li> 
       </ul>
@@ -836,50 +836,51 @@
 <span class="linenos">789</span>    <span class="p">]</span>
 <span class="linenos">790</span>
 <span class="linenos">791</span>    <span class="c1"># use appropriate Screen class</span>
-<span class="linenos">792</span>    <span class="k">if</span> <span class="n">urwid</span><span class="o">.</span><span class="n">display</span><span class="o">.</span><span class="n">web</span><span class="o">.</span><span class="n">is_web_request</span><span class="p">():</span>
-<span class="linenos">793</span>        <span class="n">screen</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">display</span><span class="o">.</span><span class="n">web</span><span class="o">.</span><span class="n">Screen</span><span class="p">()</span>
-<span class="linenos">794</span>    <span class="k">else</span><span class="p">:</span>
-<span class="linenos">795</span>        <span class="n">screen</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">display</span><span class="o">.</span><span class="n">raw</span><span class="o">.</span><span class="n">Screen</span><span class="p">()</span>
-<span class="linenos">796</span>
-<span class="linenos">797</span>    <span class="k">def</span><span class="w"> </span><span class="nf">unhandled</span><span class="p">(</span><span class="n">key</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="linenos">798</span>        <span class="k">if</span> <span class="n">key</span> <span class="o">==</span> <span class="s2">"f8"</span><span class="p">:</span>
-<span class="linenos">799</span>            <span class="k">raise</span> <span class="n">urwid</span><span class="o">.</span><span class="n">ExitMainLoop</span>
-<span class="linenos">800</span>
-<span class="linenos">801</span>    <span class="n">urwid</span><span class="o">.</span><span class="n">command_map</span><span class="o">.</span><span class="n">bind</span><span class="p">(</span><span class="n">Command</span><span class="o">.</span><span class="n">NEXT_TAB</span><span class="p">,</span> <span class="s2">"meta right"</span><span class="p">)</span>
-<span class="linenos">802</span>    <span class="n">urwid</span><span class="o">.</span><span class="n">command_map</span><span class="o">.</span><span class="n">bind</span><span class="p">(</span><span class="n">Command</span><span class="o">.</span><span class="n">PREVIOUS_TAB</span><span class="p">,</span> <span class="s2">"meta left"</span><span class="p">)</span>
-<span class="linenos">803</span>    <span class="c1"># pop_ups=True adds the PopUpTarget that shows the open DropDown and ActionMenu lists.</span>
-<span class="linenos">804</span>    <span class="n">urwid</span><span class="o">.</span><span class="n">MainLoop</span><span class="p">(</span><span class="n">frame</span><span class="p">,</span> <span class="n">palette</span><span class="p">,</span> <span class="n">screen</span><span class="p">,</span> <span class="n">unhandled_input</span><span class="o">=</span><span class="n">unhandled</span><span class="p">,</span> <span class="n">pop_ups</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
-<span class="linenos">805</span>
+<span class="linenos">792</span>    <span class="n">screen</span><span class="p">:</span> <span class="n">urwid</span><span class="o">.</span><span class="n">display</span><span class="o">.</span><span class="n">BaseScreen</span>
+<span class="linenos">793</span>    <span class="k">if</span> <span class="n">urwid</span><span class="o">.</span><span class="n">display</span><span class="o">.</span><span class="n">web</span><span class="o">.</span><span class="n">is_web_request</span><span class="p">():</span>
+<span class="linenos">794</span>        <span class="n">screen</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">display</span><span class="o">.</span><span class="n">web</span><span class="o">.</span><span class="n">Screen</span><span class="p">()</span>
+<span class="linenos">795</span>    <span class="k">else</span><span class="p">:</span>
+<span class="linenos">796</span>        <span class="n">screen</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">display</span><span class="o">.</span><span class="n">raw</span><span class="o">.</span><span class="n">Screen</span><span class="p">()</span>
+<span class="linenos">797</span>
+<span class="linenos">798</span>    <span class="k">def</span><span class="w"> </span><span class="nf">unhandled</span><span class="p">(</span><span class="n">key</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="linenos">799</span>        <span class="k">if</span> <span class="n">key</span> <span class="o">==</span> <span class="s2">"f8"</span><span class="p">:</span>
+<span class="linenos">800</span>            <span class="k">raise</span> <span class="n">urwid</span><span class="o">.</span><span class="n">ExitMainLoop</span>
+<span class="linenos">801</span>
+<span class="linenos">802</span>    <span class="n">urwid</span><span class="o">.</span><span class="n">command_map</span><span class="o">.</span><span class="n">bind</span><span class="p">(</span><span class="n">Command</span><span class="o">.</span><span class="n">NEXT_TAB</span><span class="p">,</span> <span class="s2">"meta right"</span><span class="p">)</span>
+<span class="linenos">803</span>    <span class="n">urwid</span><span class="o">.</span><span class="n">command_map</span><span class="o">.</span><span class="n">bind</span><span class="p">(</span><span class="n">Command</span><span class="o">.</span><span class="n">PREVIOUS_TAB</span><span class="p">,</span> <span class="s2">"meta left"</span><span class="p">)</span>
+<span class="linenos">804</span>    <span class="c1"># pop_ups=True adds the PopUpTarget that shows the open DropDown and ActionMenu lists.</span>
+<span class="linenos">805</span>    <span class="n">urwid</span><span class="o">.</span><span class="n">MainLoop</span><span class="p">(</span><span class="n">frame</span><span class="p">,</span> <span class="n">palette</span><span class="p">,</span> <span class="n">screen</span><span class="p">,</span> <span class="n">unhandled_input</span><span class="o">=</span><span class="n">unhandled</span><span class="p">,</span> <span class="n">pop_ups</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
 <span class="linenos">806</span>
-<span class="linenos">807</span><span class="k">def</span><span class="w"> </span><span class="nf">check_port</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">urwid</span><span class="o">.</span><span class="n">ValidationMessage</span> <span class="o">|</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-<span class="linenos">808</span><span class="w">    </span><span class="sd">"""Return what is wrong with *text* as a TCP port number, or ``None`` for an empty or usable one."""</span>
-<span class="linenos">809</span>    <span class="k">if</span> <span class="ow">not</span> <span class="n">text</span><span class="p">:</span>
-<span class="linenos">810</span>        <span class="k">return</span> <span class="kc">None</span>
-<span class="linenos">811</span>    <span class="k">if</span> <span class="ow">not</span> <span class="n">text</span><span class="o">.</span><span class="n">isdecimal</span><span class="p">()</span> <span class="ow">or</span> <span class="nb">int</span><span class="p">(</span><span class="n">text</span><span class="p">)</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">PORTS</span><span class="p">:</span>
-<span class="linenos">812</span>        <span class="k">return</span> <span class="s2">"not a port number"</span>
-<span class="linenos">813</span>    <span class="k">if</span> <span class="nb">int</span><span class="p">(</span><span class="n">text</span><span class="p">)</span> <span class="ow">in</span> <span class="n">PRIVILEGED_PORTS</span><span class="p">:</span>
-<span class="linenos">814</span>        <span class="k">return</span> <span class="n">urwid</span><span class="o">.</span><span class="n">ValidationMessage</span><span class="p">(</span><span class="n">urwid</span><span class="o">.</span><span class="n">Severity</span><span class="o">.</span><span class="n">WARNING</span><span class="p">,</span> <span class="s2">"a privileged port"</span><span class="p">)</span>
-<span class="linenos">815</span>    <span class="k">return</span> <span class="kc">None</span>
-<span class="linenos">816</span>
+<span class="linenos">807</span>
+<span class="linenos">808</span><span class="k">def</span><span class="w"> </span><span class="nf">check_port</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">urwid</span><span class="o">.</span><span class="n">ValidationMessage</span> <span class="o">|</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="linenos">809</span><span class="w">    </span><span class="sd">"""Return what is wrong with *text* as a TCP port number, or ``None`` for an empty or usable one."""</span>
+<span class="linenos">810</span>    <span class="k">if</span> <span class="ow">not</span> <span class="n">text</span><span class="p">:</span>
+<span class="linenos">811</span>        <span class="k">return</span> <span class="kc">None</span>
+<span class="linenos">812</span>    <span class="k">if</span> <span class="ow">not</span> <span class="n">text</span><span class="o">.</span><span class="n">isdecimal</span><span class="p">()</span> <span class="ow">or</span> <span class="nb">int</span><span class="p">(</span><span class="n">text</span><span class="p">)</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">PORTS</span><span class="p">:</span>
+<span class="linenos">813</span>        <span class="k">return</span> <span class="s2">"not a port number"</span>
+<span class="linenos">814</span>    <span class="k">if</span> <span class="nb">int</span><span class="p">(</span><span class="n">text</span><span class="p">)</span> <span class="ow">in</span> <span class="n">PRIVILEGED_PORTS</span><span class="p">:</span>
+<span class="linenos">815</span>        <span class="k">return</span> <span class="n">urwid</span><span class="o">.</span><span class="n">ValidationMessage</span><span class="p">(</span><span class="n">urwid</span><span class="o">.</span><span class="n">Severity</span><span class="o">.</span><span class="n">WARNING</span><span class="p">,</span> <span class="s2">"a privileged port"</span><span class="p">)</span>
+<span class="linenos">816</span>    <span class="k">return</span> <span class="kc">None</span>
 <span class="linenos">817</span>
-<span class="linenos">818</span><span class="k">def</span><span class="w"> </span><span class="nf">complete_colour</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">pos</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">int</span><span class="p">]]:</span>
-<span class="linenos">819</span><span class="w">    </span><span class="sd">"""Return the colours that start with the text before the cursor, none for an empty field."""</span>
-<span class="linenos">820</span>    <span class="n">prefix</span> <span class="o">=</span> <span class="n">text</span><span class="p">[:</span><span class="n">pos</span><span class="p">]</span>
-<span class="linenos">821</span>    <span class="k">return</span> <span class="p">[(</span><span class="n">name</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">name</span><span class="p">))</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">COLOURS</span> <span class="k">if</span> <span class="n">name</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="n">prefix</span><span class="p">)]</span> <span class="k">if</span> <span class="n">prefix</span> <span class="k">else</span> <span class="p">[]</span>
-<span class="linenos">822</span>
+<span class="linenos">818</span>
+<span class="linenos">819</span><span class="k">def</span><span class="w"> </span><span class="nf">complete_colour</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">pos</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">int</span><span class="p">]]:</span>
+<span class="linenos">820</span><span class="w">    </span><span class="sd">"""Return the colours that start with the text before the cursor, none for an empty field."""</span>
+<span class="linenos">821</span>    <span class="n">prefix</span> <span class="o">=</span> <span class="n">text</span><span class="p">[:</span><span class="n">pos</span><span class="p">]</span>
+<span class="linenos">822</span>    <span class="k">return</span> <span class="p">[(</span><span class="n">name</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">name</span><span class="p">))</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">COLOURS</span> <span class="k">if</span> <span class="n">name</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="n">prefix</span><span class="p">)]</span> <span class="k">if</span> <span class="n">prefix</span> <span class="k">else</span> <span class="p">[]</span>
 <span class="linenos">823</span>
-<span class="linenos">824</span><span class="k">def</span><span class="w"> </span><span class="nf">setup</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="linenos">825</span><span class="w">    </span><span class="sd">"""Run the tour as a web request when applicable, otherwise as a standalone program."""</span>
-<span class="linenos">826</span>    <span class="n">urwid</span><span class="o">.</span><span class="n">display</span><span class="o">.</span><span class="n">web</span><span class="o">.</span><span class="n">set_preferences</span><span class="p">(</span><span class="s2">"Urwid Tour"</span><span class="p">)</span>
-<span class="linenos">827</span>    <span class="c1"># try to handle short web requests quickly</span>
-<span class="linenos">828</span>    <span class="k">if</span> <span class="n">urwid</span><span class="o">.</span><span class="n">display</span><span class="o">.</span><span class="n">web</span><span class="o">.</span><span class="n">handle_short_request</span><span class="p">():</span>
-<span class="linenos">829</span>        <span class="k">return</span>
-<span class="linenos">830</span>
-<span class="linenos">831</span>    <span class="n">main</span><span class="p">()</span>
-<span class="linenos">832</span>
+<span class="linenos">824</span>
+<span class="linenos">825</span><span class="k">def</span><span class="w"> </span><span class="nf">setup</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="linenos">826</span><span class="w">    </span><span class="sd">"""Run the tour as a web request when applicable, otherwise as a standalone program."""</span>
+<span class="linenos">827</span>    <span class="n">urwid</span><span class="o">.</span><span class="n">display</span><span class="o">.</span><span class="n">web</span><span class="o">.</span><span class="n">set_preferences</span><span class="p">(</span><span class="s2">"Urwid Tour"</span><span class="p">)</span>
+<span class="linenos">828</span>    <span class="c1"># try to handle short web requests quickly</span>
+<span class="linenos">829</span>    <span class="k">if</span> <span class="n">urwid</span><span class="o">.</span><span class="n">display</span><span class="o">.</span><span class="n">web</span><span class="o">.</span><span class="n">handle_short_request</span><span class="p">():</span>
+<span class="linenos">830</span>        <span class="k">return</span>
+<span class="linenos">831</span>
+<span class="linenos">832</span>    <span class="n">main</span><span class="p">()</span>
 <span class="linenos">833</span>
-<span class="linenos">834</span><span class="k">if</span> <span class="vm">__name__</span> <span class="o">==</span> <span class="s2">"__main__"</span> <span class="ow">or</span> <span class="n">urwid</span><span class="o">.</span><span class="n">display</span><span class="o">.</span><span class="n">web</span><span class="o">.</span><span class="n">is_web_request</span><span class="p">():</span>
-<span class="linenos">835</span>    <span class="n">setup</span><span class="p">()</span>
+<span class="linenos">834</span>
+<span class="linenos">835</span><span class="k">if</span> <span class="vm">__name__</span> <span class="o">==</span> <span class="s2">"__main__"</span> <span class="ow">or</span> <span class="n">urwid</span><span class="o">.</span><span class="n">display</span><span class="o">.</span><span class="n">web</span><span class="o">.</span><span class="n">is_web_request</span><span class="p">():</span>
+<span class="linenos">836</span>    <span class="n">setup</span><span class="p">()</span>
 </pre></div>
 </div>
 </section>
@@ -937,7 +938,7 @@
         <li class="right" >
           <a href="../index.html" title="Example Programs"
              >previous</a> |</li>
-        <li class="nav-item nav-item-0"><a href="../../index.html">Urwid 5.3.1</a> &#187;</li>
+        <li class="nav-item nav-item-0"><a href="../../index.html">Urwid 5.4.0</a> &#187;</li>
           <li class="nav-item nav-item-1"><a href="../index.html" >Example Programs</a> &#187;</li>
         <li class="nav-item nav-item-this"><a href="">tour.py</a></li> 
       </ul>

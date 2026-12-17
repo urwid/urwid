@@ -5,12 +5,12 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Display Modules &#8212; Urwid 5.3.1</title>
+    <title>Display Modules &#8212; Urwid 5.4.0</title>
     <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=03e43079" />
     <link rel="stylesheet" type="text/css" href="../_static/classic.css?v=65f223dd" />
     <link rel="stylesheet" type="text/css" href="../_static/urwid_theme.css?v=de5f08c4" />
     
-    <script src="../_static/documentation_options.js?v=f8739c50"></script>
+    <script src="../_static/documentation_options.js?v=d250e987"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     
@@ -32,7 +32,7 @@
         <li class="right" >
           <a href="mainloop.html" title="Main Loop"
              accesskey="P">previous</a> |</li>
-        <li class="nav-item nav-item-0"><a href="../index.html">Urwid 5.3.1</a> &#187;</li>
+        <li class="nav-item nav-item-0"><a href="../index.html">Urwid 5.4.0</a> &#187;</li>
           <li class="nav-item nav-item-1"><a href="index.html" accesskey="U">Urwid Manual</a> &#187;</li>
         <li class="nav-item nav-item-this"><a href="">Display Modules</a></li> 
       </ul>
@@ -601,6 +601,14 @@ session stops the event loop, and with it every session.</p></li>
 and closes the connection when that raises
 <a class="reference internal" href="../reference/display_modules.html#urwid.display.websocket.InvalidMessageError" title="urwid.display.websocket.InvalidMessageError"><code class="xref py py-exc docutils literal notranslate"><span class="pre">display.websocket.InvalidMessageError</span></code></a>.</p></li>
 <li><p>It calls <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.stop" title="urwid.MainLoop.stop"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.stop()</span></code></a> when the connection closes.</p></li>
+<li><p>It counts the messages its library has not written yet.
+At a high mark it calls <a class="reference internal" href="../reference/display_modules.html#urwid.display.websocket.Screen.pause_writing" title="urwid.display.websocket.Screen.pause_writing"><code class="xref py py-meth docutils literal notranslate"><span class="pre">display.websocket.Screen.pause_writing()</span></code></a>,
+and at a low mark <a class="reference internal" href="../reference/display_modules.html#urwid.display.websocket.Screen.resume_writing" title="urwid.display.websocket.Screen.resume_writing"><code class="xref py py-meth docutils literal notranslate"><span class="pre">display.websocket.Screen.resume_writing()</span></code></a>.
+While paused, the screen keeps only its newest frame.
+At the resume it sends that frame, built against what the page shows.
+A slow page or a burst of draws then gives fewer frames instead of a growing queue.
+The title and the progress wait for the resume as well.
+The bell, a notification and a clipboard copy are sent at once.</p></li>
 </ul>
 <p>The screen is at most <a class="reference internal" href="../reference/display_modules.html#urwid.display.websocket.MAX_COLS" title="urwid.display.websocket.MAX_COLS"><code class="xref py py-data docutils literal notranslate"><span class="pre">display.websocket.MAX_COLS</span></code></a> columns by
 <a class="reference internal" href="../reference/display_modules.html#urwid.display.websocket.MAX_ROWS" title="urwid.display.websocket.MAX_ROWS"><code class="xref py py-data docutils literal notranslate"><span class="pre">display.websocket.MAX_ROWS</span></code></a> rows, 223 each by default, the largest size
@@ -668,6 +676,99 @@ Whoever builds a production service is responsible for its TLS, which covers:</p
 <p>The same holds for authentication beyond the single shared token of the example.</p>
 </div>
 </section>
+<section id="several-screens-at-once-display-multi">
+<span id="multi-display"></span><h3>Several Screens at Once <code class="docutils literal notranslate"><span class="pre">display.multi</span></code><a class="headerlink" href="#several-screens-at-once-display-multi" title="Link to this heading">¶</a></h3>
+<p>A <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop" title="urwid.MainLoop"><code class="xref py py-class docutils literal notranslate"><span class="pre">MainLoop</span></code></a> has one screen.
+<a class="reference internal" href="../reference/display_modules.html#urwid.display.multi.Screen" title="urwid.display.multi.Screen"><code class="xref py py-class docutils literal notranslate"><span class="pre">display.multi.Screen</span></code></a> is a screen that draws the same view on every screen attached to it,
+so one application can be shown in a terminal and in browser pages at once.
+There is one widget tree and one focus, and any attached screen can give input.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">screen</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">display</span><span class="o">.</span><span class="n">multi</span><span class="o">.</span><span class="n">Screen</span><span class="p">()</span>
+<span class="n">screen</span><span class="o">.</span><span class="n">attach</span><span class="p">(</span><span class="n">urwid</span><span class="o">.</span><span class="n">display</span><span class="o">.</span><span class="n">raw</span><span class="o">.</span><span class="n">Screen</span><span class="p">())</span>
+<span class="n">loop</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">MainLoop</span><span class="p">(</span><span class="n">widget</span><span class="p">,</span> <span class="n">palette</span><span class="p">,</span> <span class="n">screen</span><span class="o">=</span><span class="n">screen</span><span class="p">)</span>
+<span class="c1"># later, for each WebSocket connection:</span>
+<span class="n">screen</span><span class="o">.</span><span class="n">attach</span><span class="p">(</span><span class="n">urwid</span><span class="o">.</span><span class="n">display</span><span class="o">.</span><span class="n">websocket</span><span class="o">.</span><span class="n">Screen</span><span class="p">(</span><span class="n">transport</span><span class="p">))</span>
+</pre></div>
+</div>
+<ul class="simple">
+<li><p>Screens attach and detach while the main loop runs.
+A screen is attached to one multi-screen at a time, nested ones included,
+and an attach that would put a multi-screen inside itself is refused.
+A screen that attaches gets the palette, is started, and is drawn with the current frame at once.</p></li>
+<li><p>The view has the smallest number of columns and of rows of the attached screens that are started.
+A screen that reports 0 columns or 0 rows, such as a terminal without a window size, is left out and not drawn.
+Once it reports a size, it counts again and is drawn from the next frame on.
+A larger screen shows the view at the top left and middle dots in the rest, as tmux does.
+The dot is <code class="docutils literal notranslate"><span class="pre">.</span></code> where the target encoding has no middle dot, and the <code class="docutils literal notranslate"><span class="pre">fill</span></code> argument sets another character.</p></li>
+<li><p>A screen attached with <code class="docutils literal notranslate"><span class="pre">attach(screen,</span> <span class="pre">ignore_size=True)</span></code> never changes the view’s size,
+as a tmux client with <code class="docutils literal notranslate"><span class="pre">ignore-size</span></code>.
+A viewer next to an operator’s terminal then does not shrink the view.
+It is drawn and read like any other screen.
+Its own resize only changes how it is drawn.</p></li>
+<li><p>A screen attached with <code class="docutils literal notranslate"><span class="pre">attach(screen,</span> <span class="pre">read_only=True)</span></code> only watches, as a tmux client with <code class="docutils literal notranslate"><span class="pre">read-only</span></code>.
+It is drawn like any other screen.
+Its own resize counts.
+Its keys, mouse events and raw key codes are dropped.
+Its mouse tracking is switched off, so a watcher’s terminal keeps its own text selection.
+The two flags are independent: a watcher that must not change the view’s size gets both.
+While a focused <a class="reference internal" href="../reference/widget.html#urwid.Terminal" title="urwid.Terminal"><code class="xref py py-class docutils literal notranslate"><span class="pre">Terminal</span></code></a> holds the signal keys of the attached terminals, it holds a watcher’s too.
+Otherwise the signal keys of a watcher’s terminal are the caller’s set-up.</p></li>
+<li><p>An attached screen that its owner stops, for example to hand that terminal to another program,
+is left out until it is started again. The other screens go on.
+When a mouse drag may have started on that screen, every unfinished drag ends, as at <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.paused" title="urwid.MainLoop.paused"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.paused()</span></code></a>:
+each <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.subscribe_mouse_release" title="urwid.MainLoop.subscribe_mouse_release"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.subscribe_mouse_release()</span></code></a> callback is called with <code class="docutils literal notranslate"><span class="pre">None</span></code>.
+An application that hands over a screen whose input does not pass through the multi-screen
+calls <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.end_mouse_drag" title="urwid.MainLoop.end_mouse_drag"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.end_mouse_drag()</span></code></a> itself.
+While no screen that sets the view’s size is started with a size, the view keeps the size it had,
+so the view is not laid out again at another size.</p></li>
+<li><p>An attached multi-screen sets the view’s size with the size its own screens set.
+While none of them sets a size, it is left out of the view’s size and is drawn at the view’s size.
+A subclass that overrides <a class="reference internal" href="../reference/display_modules.html#urwid.display.multi.Screen.get_cols_rows" title="urwid.display.multi.Screen.get_cols_rows"><code class="xref py py-meth docutils literal notranslate"><span class="pre">get_cols_rows()</span></code></a> sets the size that method returns.</p></li>
+<li><p><a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.paused" title="urwid.MainLoop.paused"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.paused()</span></code></a> and <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.pause" title="urwid.MainLoop.pause"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.pause()</span></code></a> erase the frame of each started screen
+that draws in the normal buffer, as they do for such a screen alone, before they stop them all.</p></li>
+<li><p>The input of all screens reaches the main loop in the order it arrives.
+A mouse event is read in the part of the view the screen shows,
+and <a class="reference internal" href="../reference/exceptions.html#urwid.ExitMainLoop" title="urwid.ExitMainLoop"><code class="xref py py-exc docutils literal notranslate"><span class="pre">ExitMainLoop</span></code></a> raised for a key of any screen ends the main loop.</p></li>
+<li><p>The main loop learns of a resize when the view’s size changes, and only then:
+a larger screen that grows, or a screen that attaches without shrinking the view, does not make it lay out again.
+The resize comes before the input that follows it, so that input is handled at the new size.
+A mouse event that follows it is dropped, as on the raw display, because it was aimed at a frame of the old size.</p></li>
+<li><p>A focused <a class="reference internal" href="../reference/widget.html#urwid.Terminal" title="urwid.Terminal"><code class="xref py py-class docutils literal notranslate"><span class="pre">Terminal</span></code></a> widget turns off the signal keys, such as <kbd class="kbd docutils literal notranslate">Ctrl</kbd>+<kbd class="kbd docutils literal notranslate">C</kbd>,
+of every started attached terminal, since the input of any of them reaches it,
+and gives them back when it loses the focus.
+While it has the focus, a terminal that attaches or starts gives its keys up as soon as the multi-screen learns of it:
+at once for the raw display, which tells of its start, and at the next frame for a screen that does not.
+One that detaches gets back what its application kept, so it keeps its keys when it starts again alone.</p></li>
+<li><p><a class="reference internal" href="../reference/display_modules.html#urwid.display.multi.Screen.tty_signal_keys" title="urwid.display.multi.Screen.tty_signal_keys"><code class="xref py py-meth docutils literal notranslate"><span class="pre">tty_signal_keys()</span></code></a> reads and sets the signal keys of every attached terminal,
+also inside an attached multi-screen. With <code class="docutils literal notranslate"><span class="pre">keep=True</span></code> the keys are kept for the screens attached later as well.
+A terminal that detaches, and each one at <code class="docutils literal notranslate"><span class="pre">keep=False</span></code> with no keys, stops keeping them
+and gets back the keys it had when it started.
+A call without <em>keep</em> leaves a stopped terminal alone, since another program may own it then.
+Keys the application keeps while a focused <a class="reference internal" href="../reference/widget.html#urwid.Terminal" title="urwid.Terminal"><code class="xref py py-class docutils literal notranslate"><span class="pre">Terminal</span></code></a> has them stay kept when the widget gives them back.</p></li>
+<li><p>The multi-screen sends <code class="docutils literal notranslate"><span class="pre">STARTED_SCREENS_CHANGED</span></code> after each attach and detach,
+and when the set of its started attached screens changes, also inside an attached multi-screen.</p></li>
+<li><p>The terminal features that are no part of the view reach every attached screen that has them:
+<a class="reference internal" href="../reference/display_modules.html#urwid.display.multi.Screen.set_title" title="urwid.display.multi.Screen.set_title"><code class="xref py py-meth docutils literal notranslate"><span class="pre">set_title()</span></code></a> and <a class="reference internal" href="../reference/display_modules.html#urwid.display.multi.Screen.set_progress" title="urwid.display.multi.Screen.set_progress"><code class="xref py py-meth docutils literal notranslate"><span class="pre">set_progress()</span></code></a> also reach a stopped screen
+and a screen that attaches later, while <a class="reference internal" href="../reference/display_modules.html#urwid.display.multi.Screen.bell" title="urwid.display.multi.Screen.bell"><code class="xref py py-meth docutils literal notranslate"><span class="pre">bell()</span></code></a>,
+<a class="reference internal" href="../reference/display_modules.html#urwid.display.multi.Screen.notify" title="urwid.display.multi.Screen.notify"><code class="xref py py-meth docutils literal notranslate"><span class="pre">notify()</span></code></a> and <a class="reference internal" href="../reference/display_modules.html#urwid.display.multi.Screen.copy_to_clipboard" title="urwid.display.multi.Screen.copy_to_clipboard"><code class="xref py py-meth docutils literal notranslate"><span class="pre">copy_to_clipboard()</span></code></a> reach the started ones.
+A screen that fails one of them is logged, and the others go on.</p></li>
+<li><p><a class="reference internal" href="../reference/display_modules.html#urwid.display.multi.Screen.notify_resize" title="urwid.display.multi.Screen.notify_resize"><code class="xref py py-meth docutils literal notranslate"><span class="pre">notify_resize()</span></code></a> tells every attached screen that has it of a resize,
+from any thread or from a <code class="docutils literal notranslate"><span class="pre">SIGWINCH</span></code> handler.</p></li>
+<li><p>A <a class="reference internal" href="../reference/widget.html#urwid.Terminal" title="urwid.Terminal"><code class="xref py py-class docutils literal notranslate"><span class="pre">Terminal</span></code></a> widget’s child that asks for the default colors gets those of the first attached terminal
+that knows them, see <a class="reference internal" href="../reference/display_modules.html#urwid.display.multi.Screen.terminal_default_colors" title="urwid.display.multi.Screen.terminal_default_colors"><code class="xref py py-attr docutils literal notranslate"><span class="pre">terminal_default_colors</span></code></a>.
+Another attached terminal may draw other defaults.</p></li>
+<li><p>A screen can attach when it takes its input through <code class="docutils literal notranslate"><span class="pre">hook_event_loop()</span></code>:
+the raw display, the WebSocket display and <a class="reference internal" href="../reference/testing.html#urwid.testing.ScriptedScreen" title="urwid.testing.ScriptedScreen"><code class="xref py py-class docutils literal notranslate"><span class="pre">urwid.testing.ScriptedScreen</span></code></a>.
+The curses display cannot.</p></li>
+<li><p>A WebSocket screen whose connection closed stays attached and keeps its size,
+so the code that owns the connection detaches it when the connection closes.</p></li>
+</ul>
+<p>A subclass changes the behaviour through its documented extension points:
+<a class="reference internal" href="../reference/display_modules.html#urwid.display.multi.Screen.view_origin" title="urwid.display.multi.Screen.view_origin"><code class="xref py py-meth docutils literal notranslate"><span class="pre">view_origin()</span></code></a> chooses the part of the view a smaller screen shows,
+<a class="reference internal" href="../reference/display_modules.html#urwid.display.multi.Screen.screen_failed" title="urwid.display.multi.Screen.screen_failed"><code class="xref py py-meth docutils literal notranslate"><span class="pre">screen_failed()</span></code></a> decides what happens when an attached screen fails,
+also in its own input callbacks and when it gives its size,
+and overriding <a class="reference internal" href="../reference/display_modules.html#urwid.display.multi.Screen.get_cols_rows" title="urwid.display.multi.Screen.get_cols_rows"><code class="xref py py-meth docutils literal notranslate"><span class="pre">get_cols_rows()</span></code></a> sets another view size.</p>
+<p>The <a class="reference external" href="https://github.com/urwid/urwid/blob/master/examples/websocket_tornado.py">websocket_tornado.py</a> example attaches the terminal too when it is started with <code class="docutils literal notranslate"><span class="pre">--terminal</span></code>.</p>
+</section>
 <section id="cgi-web-display-module-display-web">
 <h3>CGI Web Display Module <code class="docutils literal notranslate"><span class="pre">display.web</span></code><a class="headerlink" href="#cgi-web-display-module-display-web" title="Link to this heading">¶</a></h3>
 <p>The <a class="reference internal" href="../reference/display_modules.html#module-urwid.display.web" title="urwid.display.web"><code class="xref py py-mod docutils literal notranslate"><span class="pre">urwid.display.web</span></code></a> module lets you run your application as a CGI
@@ -687,8 +788,25 @@ They render properly in any browser that uses a monospaced font for text in <cod
 The text of an HTML screenshot is searchable and selectable in a web browser,
 and the screenshot shrinks and grows when the user changes the browser’s text size.
 <a class="reference internal" href="../reference/display_modules.html#urwid.display.canvas_to_html" title="urwid.display.canvas_to_html"><code class="xref py py-func docutils literal notranslate"><span class="pre">display.canvas_to_html()</span></code></a> writes one rendered canvas the same way, without simulated input.</p>
-<p>The screenshots in this documentation are not made with this module.
-They are taken from xterm, driven by xdotool.</p>
+</section>
+<section id="an-svg-image-of-a-canvas">
+<h3>An SVG Image of a Canvas<a class="headerlink" href="#an-svg-image-of-a-canvas" title="Link to this heading">¶</a></h3>
+<p><a class="reference internal" href="../reference/display_modules.html#urwid.display.canvas_to_svg" title="urwid.display.canvas_to_svg"><code class="xref py py-func docutils literal notranslate"><span class="pre">display.canvas_to_svg()</span></code></a> writes one rendered canvas as an SVG image, laid out as a terminal lays it out:</p>
+<ul class="simple">
+<li><p>Every character is placed in its own cell, and a wide character takes two.
+A single character is squeezed or stretched to its cells,
+so a glyph from a wider fallback font does not overlap the next one.</p></li>
+<li><p>The box-drawing characters and the block elements are drawn as shapes, so borders and bars join between rows
+whatever the font.</p></li>
+<li><p>Colors and text attributes are resolved as for <a class="reference internal" href="../reference/display_modules.html#urwid.display.canvas_to_html" title="urwid.display.canvas_to_html"><code class="xref py py-func docutils literal notranslate"><span class="pre">display.canvas_to_html()</span></code></a>,
+and the terminal’s default colors are arguments.</p></li>
+</ul>
+<p>The fonts are named, not included: the program that draws the SVG needs fonts with every character it shows,
+or draws an empty box for the characters none of them has.</p>
+<p>The screenshots in this documentation are made this way.
+<code class="docutils literal notranslate"><span class="pre">docs/tools/screenshots.py</span></code> runs each example program in a <a class="reference internal" href="../reference/widget.html#urwid.Terminal" title="urwid.Terminal"><code class="xref py py-class docutils literal notranslate"><span class="pre">Terminal</span></code></a> widget,
+sends it the keys of its <code class="docutils literal notranslate"><span class="pre">.keys</span></code> script, writes the screen with <a class="reference internal" href="../reference/display_modules.html#urwid.display.canvas_to_svg" title="urwid.display.canvas_to_svg"><code class="xref py py-func docutils literal notranslate"><span class="pre">display.canvas_to_svg()</span></code></a>,
+and draws it with resvg, which loads only the fonts the tool names and reports any character none of them has.</p>
 </section>
 <section id="lcd-display-module-display-lcd">
 <h3>LCD Display Module <code class="docutils literal notranslate"><span class="pre">display.lcd</span></code><a class="headerlink" href="#lcd-display-module-display-lcd" title="Link to this heading">¶</a></h3>
@@ -808,8 +926,10 @@ which decodes them into keys.</p>
 </li>
 <li><a class="reference internal" href="#other-display-modules">Other Display Modules</a><ul>
 <li><a class="reference internal" href="#websocket-display-module-display-websocket">WebSocket Display Module <code class="docutils literal notranslate"><span class="pre">display.websocket</span></code></a></li>
+<li><a class="reference internal" href="#several-screens-at-once-display-multi">Several Screens at Once <code class="docutils literal notranslate"><span class="pre">display.multi</span></code></a></li>
 <li><a class="reference internal" href="#cgi-web-display-module-display-web">CGI Web Display Module <code class="docutils literal notranslate"><span class="pre">display.web</span></code></a></li>
 <li><a class="reference internal" href="#screenshot-display-module-html-fragment">Screenshot Display Module <code class="docutils literal notranslate"><span class="pre">html_fragment</span></code></a></li>
+<li><a class="reference internal" href="#an-svg-image-of-a-canvas">An SVG Image of a Canvas</a></li>
 <li><a class="reference internal" href="#lcd-display-module-display-lcd">LCD Display Module <code class="docutils literal notranslate"><span class="pre">display.lcd</span></code></a></li>
 </ul>
 </li>
@@ -862,7 +982,7 @@ which decodes them into keys.</p>
         <li class="right" >
           <a href="mainloop.html" title="Main Loop"
              >previous</a> |</li>
-        <li class="nav-item nav-item-0"><a href="../index.html">Urwid 5.3.1</a> &#187;</li>
+        <li class="nav-item nav-item-0"><a href="../index.html">Urwid 5.4.0</a> &#187;</li>
           <li class="nav-item nav-item-1"><a href="index.html" >Urwid Manual</a> &#187;</li>
         <li class="nav-item nav-item-this"><a href="">Display Modules</a></li> 
       </ul>

@@ -5,12 +5,12 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Terminal Widgets &#8212; Urwid 5.3.1</title>
+    <title>Terminal Widgets &#8212; Urwid 5.4.0</title>
     <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=03e43079" />
     <link rel="stylesheet" type="text/css" href="../_static/classic.css?v=65f223dd" />
     <link rel="stylesheet" type="text/css" href="../_static/urwid_theme.css?v=de5f08c4" />
     
-    <script src="../_static/documentation_options.js?v=f8739c50"></script>
+    <script src="../_static/documentation_options.js?v=d250e987"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     
@@ -32,7 +32,7 @@
         <li class="right" >
           <a href="listbox.html" title="Lists and Scrolling"
              accesskey="P">previous</a> |</li>
-        <li class="nav-item nav-item-0"><a href="../index.html">Urwid 5.3.1</a> &#187;</li>
+        <li class="nav-item nav-item-0"><a href="../index.html">Urwid 5.4.0</a> &#187;</li>
           <li class="nav-item nav-item-1"><a href="index.html" accesskey="U">Urwid Manual</a> &#187;</li>
         <li class="nav-item nav-item-this"><a href="">Terminal Widgets</a></li> 
       </ul>
@@ -182,7 +182,10 @@ So a query of the default colors answers the colors drawn.</p></li>
 <li><p>After the child sets a cursor style with DECSCUSR, the widget draws the cursor cell itself instead of using the
 display’s cursor.
 It draws a block or a bar in reverse video, and an underline cursor underlined.
-Under <code class="docutils literal notranslate"><span class="pre">xterm-256color</span></code>, a cursor color set with OSC 12 is drawn as described above.</p></li>
+Under <code class="docutils literal notranslate"><span class="pre">xterm-256color</span></code>, a cursor color set with OSC 12 is drawn as described above.
+With <code class="docutils literal notranslate"><span class="pre">cursor_shapes=&quot;report&quot;</span></code> it leaves the cells as they are and gives its canvas the cursor in that shape,
+for a display or a writer that draws cursor shapes, such as <a class="reference internal" href="../reference/display_modules.html#urwid.display.canvas_to_svg" title="urwid.display.canvas_to_svg"><code class="xref py py-func docutils literal notranslate"><span class="pre">display.canvas_to_svg()</span></code></a>.
+The cursor color is then not drawn, since a canvas cursor has no color.</p></li>
 <li><p>These queries are answered:</p>
 <ul class="simple">
 <li><p>XTVERSION, with urwid and its version.</p></li>
@@ -401,7 +404,7 @@ The scan codes of the letters and digits are those of their place on the US layo
         <li class="right" >
           <a href="listbox.html" title="Lists and Scrolling"
              >previous</a> |</li>
-        <li class="nav-item nav-item-0"><a href="../index.html">Urwid 5.3.1</a> &#187;</li>
+        <li class="nav-item nav-item-0"><a href="../index.html">Urwid 5.4.0</a> &#187;</li>
           <li class="nav-item nav-item-1"><a href="index.html" >Urwid Manual</a> &#187;</li>
         <li class="nav-item nav-item-this"><a href="">Terminal Widgets</a></li> 
       </ul>

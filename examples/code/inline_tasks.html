@@ -5,12 +5,12 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>inline_tasks.py &#8212; Urwid 5.3.1</title>
+    <title>inline_tasks.py &#8212; Urwid 5.4.0</title>
     <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=03e43079" />
     <link rel="stylesheet" type="text/css" href="../../_static/classic.css?v=65f223dd" />
     <link rel="stylesheet" type="text/css" href="../../_static/urwid_theme.css?v=de5f08c4" />
     
-    <script src="../../_static/documentation_options.js?v=f8739c50"></script>
+    <script src="../../_static/documentation_options.js?v=d250e987"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     
@@ -32,7 +32,7 @@
         <li class="right" >
           <a href="external_editor.html" title="external_editor.py"
              accesskey="P">previous</a> |</li>
-        <li class="nav-item nav-item-0"><a href="../../index.html">Urwid 5.3.1</a> &#187;</li>
+        <li class="nav-item nav-item-0"><a href="../../index.html">Urwid 5.4.0</a> &#187;</li>
           <li class="nav-item nav-item-1"><a href="../index.html" accesskey="U">Example Programs</a> &#187;</li>
         <li class="nav-item nav-item-this"><a href="">inline_tasks.py</a></li> 
       </ul>
@@ -177,7 +177,7 @@
 <span class="linenos">130</span>    <span class="n">screen</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">display</span><span class="o">.</span><span class="n">raw</span><span class="o">.</span><span class="n">Screen</span><span class="p">(</span><span class="n">alternate_buffer</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">erase_on_exit</span><span class="o">=</span><span class="n">args</span><span class="o">.</span><span class="n">erase_on_exit</span><span class="p">)</span>
 <span class="linenos">131</span>
 <span class="linenos">132</span>    <span class="k">def</span><span class="w"> </span><span class="nf">add_tasks</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="linenos">133</span>        <span class="n">tasks</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span><span class="n">Task</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">steps</span><span class="p">)</span> <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">steps</span> <span class="ow">in</span> <span class="n">itertools</span><span class="o">.</span><span class="n">islice</span><span class="p">(</span><span class="n">kinds</span><span class="p">,</span> <span class="mi">3</span><span class="p">))</span>
+<span class="linenos">133</span>        <span class="n">tasks</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span><span class="n">itertools</span><span class="o">.</span><span class="n">starmap</span><span class="p">(</span><span class="n">Task</span><span class="p">,</span> <span class="n">itertools</span><span class="o">.</span><span class="n">islice</span><span class="p">(</span><span class="n">kinds</span><span class="p">,</span> <span class="mi">3</span><span class="p">)))</span>
 <span class="linenos">134</span>        <span class="k">for</span> <span class="n">task</span> <span class="ow">in</span> <span class="n">tasks</span><span class="p">[:</span><span class="n">RUNNING_AT_ONCE</span><span class="p">]:</span>
 <span class="linenos">135</span>            <span class="n">task</span><span class="o">.</span><span class="n">started</span> <span class="o">=</span> <span class="kc">True</span>
 <span class="linenos">136</span>
@@ -309,7 +309,7 @@
         <li class="right" >
           <a href="external_editor.html" title="external_editor.py"
              >previous</a> |</li>
-        <li class="nav-item nav-item-0"><a href="../../index.html">Urwid 5.3.1</a> &#187;</li>
+        <li class="nav-item nav-item-0"><a href="../../index.html">Urwid 5.4.0</a> &#187;</li>
           <li class="nav-item nav-item-1"><a href="../index.html" >Example Programs</a> &#187;</li>
         <li class="nav-item nav-item-this"><a href="">inline_tasks.py</a></li> 
       </ul>

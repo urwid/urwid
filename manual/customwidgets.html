@@ -5,12 +5,12 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Custom Widgets &#8212; Urwid 5.3.1</title>
+    <title>Custom Widgets &#8212; Urwid 5.4.0</title>
     <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=03e43079" />
     <link rel="stylesheet" type="text/css" href="../_static/classic.css?v=65f223dd" />
     <link rel="stylesheet" type="text/css" href="../_static/urwid_theme.css?v=de5f08c4" />
     
-    <script src="../_static/documentation_options.js?v=f8739c50"></script>
+    <script src="../_static/documentation_options.js?v=d250e987"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     
@@ -32,7 +32,7 @@
         <li class="right" >
           <a href="terminal.html" title="Terminal Widgets"
              accesskey="P">previous</a> |</li>
-        <li class="nav-item nav-item-0"><a href="../index.html">Urwid 5.3.1</a> &#187;</li>
+        <li class="nav-item nav-item-0"><a href="../index.html">Urwid 5.4.0</a> &#187;</li>
           <li class="nav-item nav-item-1"><a href="index.html" accesskey="U">Urwid Manual</a> &#187;</li>
         <li class="nav-item nav-item-this"><a href="">Custom Widgets</a></li> 
       </ul>
@@ -310,6 +310,22 @@ then this method must move the cursor to that position and return <code class="d
 </pre></div>
 </div>
 </section>
+<section id="the-area-of-the-focused-widget">
+<span id="custom-widgets-focus-area"></span><h2>The Area of the Focused Widget<a class="headerlink" href="#the-area-of-the-focused-widget" title="Link to this heading">¶</a></h2>
+<p>A canvas records where the focused widget is drawn, as <a class="reference internal" href="../reference/canvas.html#urwid.Canvas.focus_area" title="urwid.Canvas.focus_area"><code class="xref py py-attr docutils literal notranslate"><span class="pre">Canvas.focus_area</span></code></a>.
+A widget needs no code for this, and a widget without a cursor gets an area as well.
+A program can use the area to show or scroll to the focused part of a view that does not fit the screen.</p>
+<p>When a selectable widget is rendered in focus, the canvas it returns records the widget’s own area,
+unless a widget inside it recorded one already.
+The area is therefore the one of the innermost selectable widget in focus.
+This includes a widget whose class sets <code class="docutils literal notranslate"><span class="pre">ignore_focus</span></code>, such as <code class="docutils literal notranslate"><span class="pre">Text(markup,</span> <span class="pre">selectable=True)</span></code>.
+For a <a class="reference internal" href="../reference/widget.html#urwid.Button" title="urwid.Button"><code class="xref py py-class docutils literal notranslate"><span class="pre">Button</span></code></a> it is the label, without the <code class="docutils literal notranslate"><span class="pre">&lt;</span></code> and <code class="docutils literal notranslate"><span class="pre">&gt;</span></code> around it.
+A selectable container whose focus widget is not selectable, such as a <a class="reference internal" href="../reference/widget.html#urwid.ListBox" title="urwid.ListBox"><code class="xref py py-class docutils literal notranslate"><span class="pre">ListBox</span></code></a> of <a class="reference internal" href="../reference/widget.html#urwid.Text" title="urwid.Text"><code class="xref py py-class docutils literal notranslate"><span class="pre">Text</span></code></a> rows,
+gives its own area.</p>
+<p>Containers move the area with the canvas it came from, as they move the cursor.
+A trim cuts the area to the part left on the canvas, and <a class="reference internal" href="../reference/canvas.html#urwid.Canvas.focus_area" title="urwid.Canvas.focus_area"><code class="xref py py-attr docutils literal notranslate"><span class="pre">Canvas.focus_area</span></code></a> is <code class="docutils literal notranslate"><span class="pre">None</span></code>
+when nothing of it is left.</p>
+</section>
 <section id="widget-metaclass">
 <h2>Widget Metaclass<a class="headerlink" href="#widget-metaclass" title="Link to this heading">¶</a></h2>
 <p>The <a class="reference internal" href="../reference/widget.html#urwid.Widget" title="urwid.Widget"><code class="xref py py-class docutils literal notranslate"><span class="pre">Widget</span></code></a> base class has a metaclass that uses <a class="reference internal" href="../reference/meta.html#urwid.MetaSignals" title="urwid.MetaSignals"><code class="xref py py-class docutils literal notranslate"><span class="pre">MetaSignals</span></code></a>,
@@ -349,6 +365,7 @@ and raise <a class="reference internal" href="../reference/exceptions.html#urwid
 <li><a class="reference internal" href="#widgets-from-scratch">Widgets from Scratch</a></li>
 <li><a class="reference internal" href="#selectable-widgets">Selectable Widgets</a></li>
 <li><a class="reference internal" href="#widget-displaying-the-cursor">Widget Displaying the Cursor</a></li>
+<li><a class="reference internal" href="#the-area-of-the-focused-widget">The Area of the Focused Widget</a></li>
 <li><a class="reference internal" href="#widget-metaclass">Widget Metaclass</a></li>
 </ul>
 </li>
@@ -398,7 +415,7 @@ and raise <a class="reference internal" href="../reference/exceptions.html#urwid
         <li class="right" >
           <a href="terminal.html" title="Terminal Widgets"
              >previous</a> |</li>
-        <li class="nav-item nav-item-0"><a href="../index.html">Urwid 5.3.1</a> &#187;</li>
+        <li class="nav-item nav-item-0"><a href="../index.html">Urwid 5.4.0</a> &#187;</li>
           <li class="nav-item nav-item-1"><a href="index.html" >Urwid Manual</a> &#187;</li>
         <li class="nav-item nav-item-this"><a href="">Custom Widgets</a></li> 
       </ul>

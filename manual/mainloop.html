@@ -5,12 +5,12 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Main Loop &#8212; Urwid 5.3.1</title>
+    <title>Main Loop &#8212; Urwid 5.4.0</title>
     <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=03e43079" />
     <link rel="stylesheet" type="text/css" href="../_static/classic.css?v=65f223dd" />
     <link rel="stylesheet" type="text/css" href="../_static/urwid_theme.css?v=de5f08c4" />
     
-    <script src="../_static/documentation_options.js?v=f8739c50"></script>
+    <script src="../_static/documentation_options.js?v=d250e987"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     
@@ -32,7 +32,7 @@
         <li class="right" >
           <a href="architecture.html" title="Architecture"
              accesskey="P">previous</a> |</li>
-        <li class="nav-item nav-item-0"><a href="../index.html">Urwid 5.3.1</a> &#187;</li>
+        <li class="nav-item nav-item-0"><a href="../index.html">Urwid 5.4.0</a> &#187;</li>
           <li class="nav-item nav-item-1"><a href="index.html" accesskey="U">Urwid Manual</a> &#187;</li>
         <li class="nav-item nav-item-this"><a href="">Main Loop</a></li> 
       </ul>
@@ -253,6 +253,12 @@ It is the default event loop, created when none is passed to <a class="reference
 <span class="n">loop</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">MainLoop</span><span class="p">(</span><span class="n">widget</span><span class="p">,</span> <span class="n">event_loop</span><span class="o">=</span><span class="n">evl</span><span class="p">)</span>
 </pre></div>
 </div>
+<p>A loop of its own is closed when the <code class="docutils literal notranslate"><span class="pre">AsyncioEventLoop</span></code> is finalized.
+On the thread that ran it last, its pending tasks are cancelled first, as <code class="xref py py-meth docutils literal notranslate"><span class="pre">asyncio.Runner.close()</span></code> does.
+<a class="reference internal" href="../reference/main_loop.html#urwid.AsyncioEventLoop.run" title="urwid.AsyncioEventLoop.run"><code class="xref py py-meth docutils literal notranslate"><span class="pre">run()</span></code></a> returning leaves the tasks of any loop alone,
+and a loop that was passed in, or found running, is left to its owner.
+An application that is done with the event loop calls <a class="reference internal" href="../reference/main_loop.html#urwid.AsyncioEventLoop.close" title="urwid.AsyncioEventLoop.close"><code class="xref py py-meth docutils literal notranslate"><span class="pre">close()</span></code></a>
+to get the same cleanup at once, on the thread it calls it on.</p>
 <div class="admonition note">
 <p class="admonition-title">Note</p>
 <p>Run blocking work in a thread or a process with <a class="reference internal" href="../reference/main_loop.html#urwid.AsyncioEventLoop.run_in_executor" title="urwid.AsyncioEventLoop.run_in_executor"><code class="xref py py-meth docutils literal notranslate"><span class="pre">AsyncioEventLoop.run_in_executor()</span></code></a>,
@@ -362,6 +368,10 @@ It is useful for an application that depends on DBus events.</p>
 <span class="n">loop</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">MainLoop</span><span class="p">(</span><span class="n">widget</span><span class="p">,</span> <span class="n">event_loop</span><span class="o">=</span><span class="n">evl</span><span class="p">)</span>
 </pre></div>
 </div>
+<p>Outside a running asyncio loop and without an IOLoop passed in, it creates an asyncio loop of its own.
+That loop is closed when the <code class="docutils literal notranslate"><span class="pre">TornadoEventLoop</span></code> is finalized on the thread that created it.
+Its pending tasks are cancelled first, as <code class="xref py py-meth docutils literal notranslate"><span class="pre">asyncio.Runner.close()</span></code> does.
+<a class="reference internal" href="../reference/main_loop.html#urwid.TornadoEventLoop.close" title="urwid.TornadoEventLoop.close"><code class="xref py py-meth docutils literal notranslate"><span class="pre">close()</span></code></a>, called on that thread, does the same at once.</p>
 <div class="admonition note">
 <p class="admonition-title">Note</p>
 <p>Run blocking work in a thread or a process with <a class="reference internal" href="../reference/main_loop.html#urwid.TornadoEventLoop.run_in_executor" title="urwid.TornadoEventLoop.run_in_executor"><code class="xref py py-meth docutils literal notranslate"><span class="pre">TornadoEventLoop.run_in_executor()</span></code></a>,
@@ -809,7 +819,7 @@ filter:</p>
         <li class="right" >
           <a href="architecture.html" title="Architecture"
              >previous</a> |</li>
-        <li class="nav-item nav-item-0"><a href="../index.html">Urwid 5.3.1</a> &#187;</li>
+        <li class="nav-item nav-item-0"><a href="../index.html">Urwid 5.4.0</a> &#187;</li>
           <li class="nav-item nav-item-1"><a href="index.html" >Urwid Manual</a> &#187;</li>
         <li class="nav-item nav-item-this"><a href="">Main Loop</a></li> 
       </ul>

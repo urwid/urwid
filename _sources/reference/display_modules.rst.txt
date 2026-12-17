@@ -17,6 +17,7 @@ RAW display
 .. autoclass:: Screen
 
    .. automethod:: set_terminal_properties
+   .. autoproperty:: terminal_properties
    .. autoproperty:: terminal_default_colors
    .. autoproperty:: cell_size
    .. automethod:: modify_terminal_palette
@@ -30,10 +31,7 @@ RAW display
    .. automethod:: notify_resize
    .. automethod:: tty_signal_keys
 
-The terminal the screen draws for, which the ANSI text writers below take as well:
-
-.. autoclass:: TerminalProperties
-   :members:
+The terminal the screen draws for, as :class:`urwid.display.TerminalProperties` (see `ANSI text`_):
 
 .. autofunction:: detect_terminal_properties
 
@@ -57,6 +55,7 @@ Curses display
 .. module:: urwid.display.curses
 
 .. autoclass:: Screen
+    :members: terminal_properties
 
 WEB display
 -----------
@@ -64,7 +63,7 @@ WEB display
 .. module:: urwid.display.web
 
 .. autoclass:: Screen
-    :members: set_cursor_shape
+    :members: set_cursor_shape, terminal_properties
 
 .. autodata:: MAX_LINE_LENGTH
 
@@ -77,7 +76,7 @@ WebSocket display
 
 .. autoclass:: Screen
     :members: feed, close, closed, set_title, set_cursor_shape, bell, notify, copy_to_clipboard, set_progress,
-        cell_size
+        cell_size, terminal_properties
 
 .. autoclass:: Transport
     :members:
@@ -100,10 +99,26 @@ WebSocket display
 
 .. autodata:: MAX_PENDING_INPUT
 
+Several screens
+---------------
+
+.. module:: urwid.display.multi
+
+.. autoclass:: Screen
+    :members: screens, attach, detach, view_origin, screen_failed, get_cols_rows, draw_screen, erase_frame,
+        terminal_default_colors, set_title, set_progress, bell, notify, copy_to_clipboard, notify_resize,
+        tty_signal_keys
+    :inherited-members: BaseScreen
+
 ANSI text
 ---------
 
 .. currentmodule:: urwid.display
+
+The properties of the terminal the text is written for:
+
+.. autoclass:: TerminalProperties
+   :members:
 
 .. autofunction:: attr_spec_to_sgr
 
@@ -115,6 +130,11 @@ HTML text
 ---------
 
 .. autofunction:: canvas_to_html
+
+SVG image
+---------
+
+.. autofunction:: canvas_to_svg
 
 HTML fragment
 -------------

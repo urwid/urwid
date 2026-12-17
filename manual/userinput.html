@@ -5,12 +5,12 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>User Input &#8212; Urwid 5.3.1</title>
+    <title>User Input &#8212; Urwid 5.4.0</title>
     <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=03e43079" />
     <link rel="stylesheet" type="text/css" href="../_static/classic.css?v=65f223dd" />
     <link rel="stylesheet" type="text/css" href="../_static/urwid_theme.css?v=de5f08c4" />
     
-    <script src="../_static/documentation_options.js?v=f8739c50"></script>
+    <script src="../_static/documentation_options.js?v=d250e987"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     
@@ -32,7 +32,7 @@
         <li class="right" >
           <a href="customwidgets.html" title="Custom Widgets"
              accesskey="P">previous</a> |</li>
-        <li class="nav-item nav-item-0"><a href="../index.html">Urwid 5.3.1</a> &#187;</li>
+        <li class="nav-item nav-item-0"><a href="../index.html">Urwid 5.4.0</a> &#187;</li>
           <li class="nav-item nav-item-1"><a href="index.html" accesskey="U">Urwid Manual</a> &#187;</li>
         <li class="nav-item nav-item-this"><a href="">User Input</a></li> 
       </ul>
@@ -724,10 +724,15 @@ another widget. A widget that has to know when its drag ends calls
 <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.subscribe_mouse_release" title="urwid.MainLoop.subscribe_mouse_release"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.subscribe_mouse_release()</span></code></a> from its <code class="docutils literal notranslate"><span class="pre">mouse_event</span></code> for the
 press. The callback is called once: after the release is dispatched, before the
 next press when the terminal did not report the release, or with <code class="docutils literal notranslate"><span class="pre">None</span></code> when
-the loop stops or is paused. The widget tells a release over itself from one
+the loop stops or is paused and at <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.end_mouse_drag" title="urwid.MainLoop.end_mouse_drag"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.end_mouse_drag()</span></code></a>.
+Under a <a class="reference internal" href="../reference/display_modules.html#urwid.display.multi.Screen" title="urwid.display.multi.Screen"><code class="xref py py-class docutils literal notranslate"><span class="pre">display.multi.Screen</span></code></a>, every unfinished drag ends with <code class="docutils literal notranslate"><span class="pre">None</span></code>
+when an attached screen a drag may have started on stops or is detached.
+The widget tells a release over itself from one
 elsewhere by whether its own <code class="docutils literal notranslate"><span class="pre">mouse_event</span></code> received it.
 Only a press or a release of the button that started the drag ends it, so a click of another button or a wheel
 step does not.
+A wheel step starts no drag: <a class="reference internal" href="../reference/main_loop.html#urwid.MainLoop.subscribe_mouse_release" title="urwid.MainLoop.subscribe_mouse_release"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.subscribe_mouse_release()</span></code></a> returns <code class="docutils literal notranslate"><span class="pre">False</span></code> for its press,
+since a terminal reports no release for the wheel.
 A release of button 0 ends every drag, since it does not say which button was released.
 In X10 mouse reports, such a release includes the release of a second button.
 On the FreeBSD console, it includes the release sent after a wheel step.</p>
@@ -851,7 +856,7 @@ Not every terminal answers: xterm does only when its <code class="docutils liter
         <li class="right" >
           <a href="customwidgets.html" title="Custom Widgets"
              >previous</a> |</li>
-        <li class="nav-item nav-item-0"><a href="../index.html">Urwid 5.3.1</a> &#187;</li>
+        <li class="nav-item nav-item-0"><a href="../index.html">Urwid 5.4.0</a> &#187;</li>
           <li class="nav-item nav-item-1"><a href="index.html" >Urwid Manual</a> &#187;</li>
         <li class="nav-item nav-item-this"><a href="">User Input</a></li> 
       </ul>

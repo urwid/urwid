@@ -5,12 +5,12 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Display Attributes &#8212; Urwid 5.3.1</title>
+    <title>Display Attributes &#8212; Urwid 5.4.0</title>
     <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=03e43079" />
     <link rel="stylesheet" type="text/css" href="../_static/classic.css?v=65f223dd" />
     <link rel="stylesheet" type="text/css" href="../_static/urwid_theme.css?v=de5f08c4" />
     
-    <script src="../_static/documentation_options.js?v=f8739c50"></script>
+    <script src="../_static/documentation_options.js?v=d250e987"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     
@@ -32,7 +32,7 @@
         <li class="right" >
           <a href="encodings.html" title="Encodings Supported"
              accesskey="P">previous</a> |</li>
-        <li class="nav-item nav-item-0"><a href="../index.html">Urwid 5.3.1</a> &#187;</li>
+        <li class="nav-item nav-item-0"><a href="../index.html">Urwid 5.4.0</a> &#187;</li>
           <li class="nav-item nav-item-1"><a href="index.html" accesskey="U">Urwid Manual</a> &#187;</li>
         <li class="nav-item nav-item-this"><a href="">Display Attributes</a></li> 
       </ul>
@@ -207,8 +207,11 @@ converted to the colors of a terminal.</p></li>
 with the palette given as a mapping of names to <a class="reference internal" href="../reference/attrspec.html#urwid.AttrSpec" title="urwid.AttrSpec"><code class="xref py py-class docutils literal notranslate"><span class="pre">AttrSpec</span></code></a>, or with the palette of a screen.</p></li>
 <li><p><a class="reference internal" href="../reference/display_modules.html#urwid.display.canvas_to_ansi" title="urwid.display.canvas_to_ansi"><code class="xref py py-func docutils literal notranslate"><span class="pre">canvas_to_ansi()</span></code></a> writes the rows of a rendered canvas as lines, with the palette of a screen.</p></li>
 </ul>
-<p>Each takes the terminal as a <a class="reference internal" href="../reference/display_modules.html#urwid.display.raw.TerminalProperties" title="urwid.display.raw.TerminalProperties"><code class="xref py py-class docutils literal notranslate"><span class="pre">TerminalProperties</span></code></a>, which
-<a class="reference internal" href="../reference/display_modules.html#urwid.display.raw.detect_terminal_properties" title="urwid.display.raw.detect_terminal_properties"><code class="xref py py-func docutils literal notranslate"><span class="pre">detect_terminal_properties()</span></code></a> reads from <code class="docutils literal notranslate"><span class="pre">TERM</span></code> and the environment by default:</p>
+<p>Each takes the terminal as a <a class="reference internal" href="../reference/display_modules.html#urwid.display.TerminalProperties" title="urwid.display.TerminalProperties"><code class="xref py py-class docutils literal notranslate"><span class="pre">TerminalProperties</span></code></a>, which
+<a class="reference internal" href="../reference/display_modules.html#urwid.display.raw.detect_terminal_properties" title="urwid.display.raw.detect_terminal_properties"><code class="xref py py-func docutils literal notranslate"><span class="pre">detect_terminal_properties()</span></code></a> reads from <code class="docutils literal notranslate"><span class="pre">TERM</span></code> and the environment by default.
+To write text as a screen draws it, pass that screen’s own <code class="docutils literal notranslate"><span class="pre">terminal_properties</span></code>.
+The raw, curses, web and WebSocket screens have one, which describes what the screen draws.
+For the curses screen it is the closest a terminal comes to its color pairs.</p>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">urwid</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">palette</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"error"</span><span class="p">:</span> <span class="n">urwid</span><span class="o">.</span><span class="n">AttrSpec</span><span class="p">(</span><span class="s2">"dark red,bold"</span><span class="p">,</span> <span class="s2">"default"</span><span class="p">)}</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">urwid</span><span class="o">.</span><span class="n">display</span><span class="o">.</span><span class="n">markup_to_ansi</span><span class="p">([</span><span class="s2">"status: "</span><span class="p">,</span> <span class="p">(</span><span class="s2">"error"</span><span class="p">,</span> <span class="s2">"failed"</span><span class="p">)],</span> <span class="n">palette</span><span class="o">=</span><span class="n">palette</span><span class="p">))</span>
@@ -944,7 +947,7 @@ edit boxes).</p>
         <li class="right" >
           <a href="encodings.html" title="Encodings Supported"
              >previous</a> |</li>
-        <li class="nav-item nav-item-0"><a href="../index.html">Urwid 5.3.1</a> &#187;</li>
+        <li class="nav-item nav-item-0"><a href="../index.html">Urwid 5.4.0</a> &#187;</li>
           <li class="nav-item nav-item-1"><a href="index.html" >Urwid Manual</a> &#187;</li>
         <li class="nav-item nav-item-this"><a href="">Display Attributes</a></li> 
       </ul>

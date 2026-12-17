@@ -522,6 +522,14 @@ Instead, a small adapter written for the server library you use connects one
   and closes the connection when that raises
   :exc:`display.websocket.InvalidMessageError`.
 * It calls :meth:`MainLoop.stop` when the connection closes.
+* It counts the messages its library has not written yet.
+  At a high mark it calls :meth:`display.websocket.Screen.pause_writing`,
+  and at a low mark :meth:`display.websocket.Screen.resume_writing`.
+  While paused, the screen keeps only its newest frame.
+  At the resume it sends that frame, built against what the page shows.
+  A slow page or a burst of draws then gives fewer frames instead of a growing queue.
+  The title and the progress wait for the resume as well.
+  The bell, a notification and a clipboard copy are sent at once.
 
 The screen is at most :data:`display.websocket.MAX_COLS` columns by
 :data:`display.websocket.MAX_ROWS` rows, 223 each by default, the largest size
@@ -596,6 +604,105 @@ in place, a limit on failed logins, and a :class:`GuardedEventLoop` per session.
 .. _websocket_tornado.py: https://github.com/urwid/urwid/blob/master/examples/websocket_tornado.py
 
 
+.. _multi-display:
+
+Several Screens at Once ``display.multi``
+-----------------------------------------
+
+A :class:`MainLoop` has one screen.
+:class:`display.multi.Screen` is a screen that draws the same view on every screen attached to it,
+so one application can be shown in a terminal and in browser pages at once.
+There is one widget tree and one focus, and any attached screen can give input.
+
+.. code-block:: python
+
+    screen = urwid.display.multi.Screen()
+    screen.attach(urwid.display.raw.Screen())
+    loop = urwid.MainLoop(widget, palette, screen=screen)
+    # later, for each WebSocket connection:
+    screen.attach(urwid.display.websocket.Screen(transport))
+
+* Screens attach and detach while the main loop runs.
+  A screen is attached to one multi-screen at a time, nested ones included,
+  and an attach that would put a multi-screen inside itself is refused.
+  A screen that attaches gets the palette, is started, and is drawn with the current frame at once.
+* The view has the smallest number of columns and of rows of the attached screens that are started.
+  A screen that reports 0 columns or 0 rows, such as a terminal without a window size, is left out and not drawn.
+  Once it reports a size, it counts again and is drawn from the next frame on.
+  A larger screen shows the view at the top left and middle dots in the rest, as tmux does.
+  The dot is ``.`` where the target encoding has no middle dot, and the ``fill`` argument sets another character.
+* A screen attached with ``attach(screen, ignore_size=True)`` never changes the view's size,
+  as a tmux client with ``ignore-size``.
+  A viewer next to an operator's terminal then does not shrink the view.
+  It is drawn and read like any other screen.
+  Its own resize only changes how it is drawn.
+* A screen attached with ``attach(screen, read_only=True)`` only watches, as a tmux client with ``read-only``.
+  It is drawn like any other screen.
+  Its own resize counts.
+  Its keys, mouse events and raw key codes are dropped.
+  Its mouse tracking is switched off, so a watcher's terminal keeps its own text selection.
+  The two flags are independent: a watcher that must not change the view's size gets both.
+  While a focused :class:`Terminal` holds the signal keys of the attached terminals, it holds a watcher's too.
+  Otherwise the signal keys of a watcher's terminal are the caller's set-up.
+* An attached screen that its owner stops, for example to hand that terminal to another program,
+  is left out until it is started again. The other screens go on.
+  When a mouse drag may have started on that screen, every unfinished drag ends, as at :meth:`MainLoop.paused`:
+  each :meth:`MainLoop.subscribe_mouse_release` callback is called with ``None``.
+  An application that hands over a screen whose input does not pass through the multi-screen
+  calls :meth:`MainLoop.end_mouse_drag` itself.
+  While no screen that sets the view's size is started with a size, the view keeps the size it had,
+  so the view is not laid out again at another size.
+* An attached multi-screen sets the view's size with the size its own screens set.
+  While none of them sets a size, it is left out of the view's size and is drawn at the view's size.
+  A subclass that overrides :meth:`~display.multi.Screen.get_cols_rows` sets the size that method returns.
+* :meth:`MainLoop.paused` and :meth:`MainLoop.pause` erase the frame of each started screen
+  that draws in the normal buffer, as they do for such a screen alone, before they stop them all.
+* The input of all screens reaches the main loop in the order it arrives.
+  A mouse event is read in the part of the view the screen shows,
+  and :exc:`ExitMainLoop` raised for a key of any screen ends the main loop.
+* The main loop learns of a resize when the view's size changes, and only then:
+  a larger screen that grows, or a screen that attaches without shrinking the view, does not make it lay out again.
+  The resize comes before the input that follows it, so that input is handled at the new size.
+  A mouse event that follows it is dropped, as on the raw display, because it was aimed at a frame of the old size.
+* A focused :class:`Terminal` widget turns off the signal keys, such as :kbd:`Ctrl+C`,
+  of every started attached terminal, since the input of any of them reaches it,
+  and gives them back when it loses the focus.
+  While it has the focus, a terminal that attaches or starts gives its keys up as soon as the multi-screen learns of it:
+  at once for the raw display, which tells of its start, and at the next frame for a screen that does not.
+  One that detaches gets back what its application kept, so it keeps its keys when it starts again alone.
+* :meth:`~display.multi.Screen.tty_signal_keys` reads and sets the signal keys of every attached terminal,
+  also inside an attached multi-screen. With ``keep=True`` the keys are kept for the screens attached later as well.
+  A terminal that detaches, and each one at ``keep=False`` with no keys, stops keeping them
+  and gets back the keys it had when it started.
+  A call without *keep* leaves a stopped terminal alone, since another program may own it then.
+  Keys the application keeps while a focused :class:`Terminal` has them stay kept when the widget gives them back.
+* The multi-screen sends ``STARTED_SCREENS_CHANGED`` after each attach and detach,
+  and when the set of its started attached screens changes, also inside an attached multi-screen.
+* The terminal features that are no part of the view reach every attached screen that has them:
+  :meth:`~display.multi.Screen.set_title` and :meth:`~display.multi.Screen.set_progress` also reach a stopped screen
+  and a screen that attaches later, while :meth:`~display.multi.Screen.bell`,
+  :meth:`~display.multi.Screen.notify` and :meth:`~display.multi.Screen.copy_to_clipboard` reach the started ones.
+  A screen that fails one of them is logged, and the others go on.
+* :meth:`~display.multi.Screen.notify_resize` tells every attached screen that has it of a resize,
+  from any thread or from a ``SIGWINCH`` handler.
+* A :class:`Terminal` widget's child that asks for the default colors gets those of the first attached terminal
+  that knows them, see :attr:`~display.multi.Screen.terminal_default_colors`.
+  Another attached terminal may draw other defaults.
+* A screen can attach when it takes its input through ``hook_event_loop()``:
+  the raw display, the WebSocket display and :class:`urwid.testing.ScriptedScreen`.
+  The curses display cannot.
+* A WebSocket screen whose connection closed stays attached and keeps its size,
+  so the code that owns the connection detaches it when the connection closes.
+
+A subclass changes the behaviour through its documented extension points:
+:meth:`~display.multi.Screen.view_origin` chooses the part of the view a smaller screen shows,
+:meth:`~display.multi.Screen.screen_failed` decides what happens when an attached screen fails,
+also in its own input callbacks and when it gives its size,
+and overriding :meth:`~display.multi.Screen.get_cols_rows` sets another view size.
+
+The websocket_tornado.py_ example attaches the terminal too when it is started with ``--terminal``.
+
+
 CGI Web Display Module ``display.web``
 --------------------------------------
 
@@ -624,8 +731,26 @@ The text of an HTML screenshot is searchable and selectable in a web browser,
 and the screenshot shrinks and grows when the user changes the browser's text size.
 :func:`display.canvas_to_html` writes one rendered canvas the same way, without simulated input.
 
-The screenshots in this documentation are not made with this module.
-They are taken from xterm, driven by xdotool.
+An SVG Image of a Canvas
+------------------------
+
+:func:`display.canvas_to_svg` writes one rendered canvas as an SVG image, laid out as a terminal lays it out:
+
+* Every character is placed in its own cell, and a wide character takes two.
+  A single character is squeezed or stretched to its cells,
+  so a glyph from a wider fallback font does not overlap the next one.
+* The box-drawing characters and the block elements are drawn as shapes, so borders and bars join between rows
+  whatever the font.
+* Colors and text attributes are resolved as for :func:`display.canvas_to_html`,
+  and the terminal's default colors are arguments.
+
+The fonts are named, not included: the program that draws the SVG needs fonts with every character it shows,
+or draws an empty box for the characters none of them has.
+
+The screenshots in this documentation are made this way.
+``docs/tools/screenshots.py`` runs each example program in a :class:`Terminal` widget,
+sends it the keys of its ``.keys`` script, writes the screen with :func:`display.canvas_to_svg`,
+and draws it with resvg, which loads only the fonts the tool names and reports any character none of them has.
 
 
 LCD Display Module ``display.lcd``

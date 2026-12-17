@@ -5,12 +5,12 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Display Modules &#8212; Urwid 5.3.1</title>
+    <title>Display Modules &#8212; Urwid 5.4.0</title>
     <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=03e43079" />
     <link rel="stylesheet" type="text/css" href="../_static/classic.css?v=65f223dd" />
     <link rel="stylesheet" type="text/css" href="../_static/urwid_theme.css?v=de5f08c4" />
     
-    <script src="../_static/documentation_options.js?v=f8739c50"></script>
+    <script src="../_static/documentation_options.js?v=d250e987"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     
@@ -32,7 +32,7 @@
         <li class="right" >
           <a href="widget.html" title="Widget Classes"
              accesskey="P">previous</a> |</li>
-        <li class="nav-item nav-item-0"><a href="../index.html">Urwid 5.3.1</a> &#187;</li>
+        <li class="nav-item nav-item-0"><a href="../index.html">Urwid 5.4.0</a> &#187;</li>
           <li class="nav-item nav-item-1"><a href="index.html" accesskey="U">Urwid Reference</a> &#187;</li>
         <li class="nav-item nav-item-this"><a href="">Display Modules</a></li> 
       </ul>
@@ -464,6 +464,25 @@ queries no longer change it.</p>
 </dd></dl>
 
 <dl class="py property">
+<dt class="sig sig-object py" id="urwid.display.raw.Screen.terminal_properties">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">terminal_properties</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference internal" href="#urwid.display.TerminalProperties" title="urwid.display.common._terminal_properties.TerminalProperties"><span class="pre">TerminalProperties</span></a></span><a class="headerlink" href="#urwid.display.raw.Screen.terminal_properties" title="Link to this definition">¶</a></dt>
+<dd><p>The properties of the terminal the screen draws for.</p>
+<p>Before the start they are what the environment and the terminfo entry say.
+<a class="reference internal" href="#urwid.display.raw.Screen.set_terminal_properties" title="urwid.display.raw.Screen.set_terminal_properties"><code class="xref py py-meth docutils literal notranslate"><span class="pre">set_terminal_properties()</span></code></a>, an assigned field attribute such as <code class="xref py py-attr docutils literal notranslate"><span class="pre">colors</span></code>,
+and the terminal’s replies after the start change them.
+The object is frozen and the screen replaces it on every change,
+so a value read is a record of that moment: a frame written with it keeps the colors it was drawn in.
+Pass it to <a class="reference internal" href="#urwid.display.canvas_to_ansi" title="urwid.display.canvas_to_ansi"><code class="xref py py-func docutils literal notranslate"><span class="pre">urwid.display.canvas_to_ansi()</span></code></a> to write text as this screen draws it.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">io</span><span class="o">,</span><span class="w"> </span><span class="nn">urwid</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">screen</span> <span class="o">=</span> <span class="n">urwid</span><span class="o">.</span><span class="n">display</span><span class="o">.</span><span class="n">raw</span><span class="o">.</span><span class="n">Screen</span><span class="p">(</span><span class="nb">input</span><span class="o">=</span><span class="n">io</span><span class="o">.</span><span class="n">StringIO</span><span class="p">(),</span> <span class="n">output</span><span class="o">=</span><span class="n">io</span><span class="o">.</span><span class="n">StringIO</span><span class="p">())</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">screen</span><span class="o">.</span><span class="n">set_terminal_properties</span><span class="p">(</span><span class="n">colors</span><span class="o">=</span><span class="mi">256</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">screen</span><span class="o">.</span><span class="n">terminal_properties</span><span class="o">.</span><span class="n">colors</span>
+<span class="go">256</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="py property">
 <dt class="sig sig-object py" id="urwid.display.raw.Screen.terminal_default_colors">
 <span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">terminal_default_colors</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#urwid.display.raw.Screen.terminal_default_colors" title="Link to this definition">¶</a></dt>
 <dd><p>Return the terminal’s default foreground and background colors.</p>
@@ -653,7 +672,11 @@ a space goes before text that starts as a ConEmu subcommand such as <code class=
 <p>The query and the version request go with the capability queries,
 which a screen whose application set both terminal properties does not send.</p>
 <p>A terminal without the sequence ignores it, as xterm, VTE, Alacritty and urxvt do.
-tmux and screen drop it.
+Under tmux, known by its version reply or, without a reply, by <code class="docutils literal notranslate"><span class="pre">TERM</span></code>,
+the sequence goes inside tmux’s passthrough (<code class="docutils literal notranslate"><span class="pre">DCS</span> <span class="pre">tmux;</span></code>).
+tmux forwards it to the terminal around it only with its <code class="docutils literal notranslate"><span class="pre">allow-passthrough</span></code> option on.
+tmux answers the queries itself, so kitty’s OSC 99 is not chosen there.
+screen drops the sequence.
 Control characters are removed from the title and the body, and <code class="docutils literal notranslate"><span class="pre">;</span></code> from the title of OSC 777,
 where it would end the title.
 So is any character the terminal’s encoding writes as a control byte, or cannot write.
@@ -857,24 +880,10 @@ an unclaimed one is cancelled, and a claimed one ends in the main thread without
 
 </dd></dl>
 
-<p>The terminal the screen draws for, which the ANSI text writers below take as well:</p>
-<dl class="py class">
-<dt class="sig sig-object py" id="urwid.display.raw.TerminalProperties">
-<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">urwid.display.raw.</span></span><span class="sig-name descname"><span class="pre">TerminalProperties</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">colors</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Literal</span><span class="p"><span class="pre">[</span></span><span class="m"><span class="pre">1</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="m"><span class="pre">16</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="m"><span class="pre">88</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="m"><span class="pre">256</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="m"><span class="pre">16777216</span></span><span class="p"><span class="pre">]</span></span></span></em>, <em class="sig-param"><span class="n"><span class="pre">has_underline</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">fg_bright_is_bold</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">bg_bright_is_blink</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">back_color_erase</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">underline_styles</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">hyperlinks</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">fbterm_colors</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#urwid.display.raw.TerminalProperties" title="Link to this definition">¶</a></dt>
-<dd><p>The properties of a terminal that a raw screen draws with.</p>
-<p><a class="reference internal" href="#urwid.display.raw.detect_terminal_properties" title="urwid.display.raw.detect_terminal_properties"><code class="xref py py-func docutils literal notranslate"><span class="pre">detect_terminal_properties()</span></code></a> takes them from TERM, its terminfo entry and the environment; it never turns
-on <code class="xref py py-attr docutils literal notranslate"><span class="pre">hyperlinks</span></code>, since no query for OSC 8 support exists.</p>
-<dl class="py attribute">
-<dt class="sig sig-object py" id="urwid.display.raw.TerminalProperties.fbterm_colors">
-<span class="sig-name descname"><span class="pre">fbterm_colors</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">bool</span></span><a class="headerlink" href="#urwid.display.raw.TerminalProperties.fbterm_colors" title="Link to this definition">¶</a></dt>
-<dd><p>the terminal takes palette colors from fbterm’s own <code class="docutils literal notranslate"><span class="pre">CSI</span> <span class="pre">1;n</span> <span class="pre">}</span></code> and <code class="docutils literal notranslate"><span class="pre">CSI</span> <span class="pre">2;n</span> <span class="pre">}</span></code> and draws no true color</p>
-</dd></dl>
-
-</dd></dl>
-
+<p>The terminal the screen draws for, as <a class="reference internal" href="#urwid.display.TerminalProperties" title="urwid.display.TerminalProperties"><code class="xref py py-class docutils literal notranslate"><span class="pre">urwid.display.TerminalProperties</span></code></a> (see <a class="reference internal" href="#ansi-text">ANSI text</a>):</p>
 <dl class="py function">
 <dt class="sig sig-object py" id="urwid.display.raw.detect_terminal_properties">
-<span class="sig-prename descclassname"><span class="pre">urwid.display.raw.</span></span><span class="sig-name descname"><span class="pre">detect_terminal_properties</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">term</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">environ</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Mapping</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">str</span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">windows_version</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">int</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">int</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">int</span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference internal" href="#urwid.display.raw.TerminalProperties" title="urwid.display.raw.TerminalProperties"><span class="pre">TerminalProperties</span></a></span></span><a class="headerlink" href="#urwid.display.raw.detect_terminal_properties" title="Link to this definition">¶</a></dt>
+<span class="sig-prename descclassname"><span class="pre">urwid.display.raw.</span></span><span class="sig-name descname"><span class="pre">detect_terminal_properties</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">term</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">environ</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Mapping</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">str</span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">windows_version</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">int</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">int</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">int</span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference internal" href="#urwid.display.TerminalProperties" title="urwid.display.TerminalProperties"><span class="pre">TerminalProperties</span></a></span></span><a class="headerlink" href="#urwid.display.raw.detect_terminal_properties" title="Link to this definition">¶</a></dt>
 <dd><p>Detect raw-display capabilities from TERM, its terminfo entry and the colour settings in the environment.</p>
 <p>The colour count comes from <code class="xref py py-func docutils literal notranslate"><span class="pre">detect_term_colors()</span></code>.
 TERM names are matched by family, so <code class="docutils literal notranslate"><span class="pre">screen.xterm-256color</span></code> is treated as both screen and xterm.</p>
@@ -1202,6 +1211,25 @@ click events along with keystrokes.</p>
 </dl>
 </dd></dl>
 
+<dl class="py property">
+<dt class="sig sig-object py" id="urwid.display.curses.Screen.terminal_properties">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">terminal_properties</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference internal" href="#urwid.display.TerminalProperties" title="urwid.display.common._terminal_properties.TerminalProperties"><span class="pre">TerminalProperties</span></a></span><a class="headerlink" href="#urwid.display.curses.Screen.terminal_properties" title="Link to this definition">¶</a></dt>
+<dd><p>The properties ANSI text is written with to come closest to what the screen draws.</p>
+<p>With colors the screen draws the 8 colors of its color pairs.
+The value then gives 16 colors with the bright foreground drawn bold, as for any 8-color terminal.
+Without colors it gives 1 color.
+curses reports the colors at the start, so a read before the start gives 1 color.
+Underline is drawn.
+Underline styles and hyperlinks are not.
+The object is built at each read and is frozen, so a value read is a record of that moment.</p>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>The screen draws a bright foreground or background as its basic color, and adds no bold.
+Text written with this value draws a bright foreground bold and a bright background bright,
+so it differs from the screen there.</p>
+</div>
+</dd></dl>
+
 <dl class="py method">
 <dt class="sig sig-object py" id="urwid.display.curses.Screen.tty_signal_keys">
 <span class="sig-name descname"><span class="pre">tty_signal_keys</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">intr</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Literal</span><span class="p"><span class="pre">[</span></span><span class="s"><span class="pre">'undefined'</span></span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">int</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">bytes</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">quit</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Literal</span><span class="p"><span class="pre">[</span></span><span class="s"><span class="pre">'undefined'</span></span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">int</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">bytes</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">start</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Literal</span><span class="p"><span class="pre">[</span></span><span class="s"><span class="pre">'undefined'</span></span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">int</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">bytes</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">stop</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Literal</span><span class="p"><span class="pre">[</span></span><span class="s"><span class="pre">'undefined'</span></span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">int</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">bytes</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">susp</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Literal</span><span class="p"><span class="pre">[</span></span><span class="s"><span class="pre">'undefined'</span></span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">int</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">bytes</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">fileno</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">keep</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">bytes</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">bytes</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">bytes</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">bytes</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">bytes</span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span></span><a class="headerlink" href="#urwid.display.curses.Screen.tty_signal_keys" title="Link to this definition">¶</a></dt>
@@ -1331,7 +1359,8 @@ Any other exception from an input handler or a redraw, and <a class="reference i
 stops the event loop,
 and with it every session it runs, unless the main loop runs on a <a class="reference internal" href="main_loop.html#urwid.GuardedEventLoop" title="urwid.GuardedEventLoop"><code class="xref py py-class docutils literal notranslate"><span class="pre">GuardedEventLoop</span></code></a>
 whose handler calls <a class="reference internal" href="#urwid.display.websocket.Screen.close" title="urwid.display.websocket.Screen.close"><code class="xref py py-meth docutils literal notranslate"><span class="pre">close()</span></code></a>.</p>
-<p>Call every method from the thread that runs the event loop.</p>
+<p>Call every method from the thread that runs the event loop.
+An adapter whose server library runs on another thread hands its calls over with the event loop’s thread-safe call.</p>
 <div class="admonition important">
 <p class="admonition-title">Important</p>
 <p>Do not use <a class="reference internal" href="main_loop.html#urwid.MainLoop.paused" title="urwid.MainLoop.paused"><code class="xref py py-meth docutils literal notranslate"><span class="pre">paused()</span></code></a> with this screen: there is no terminal to hand over.</p>
@@ -1413,7 +1442,8 @@ Otherwise nothing is copied.</p>
 <dt class="sig sig-object py" id="urwid.display.websocket.Screen.draw_screen">
 <span class="sig-name descname"><span class="pre">draw_screen</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">size</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">int</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">int</span><span class="p"><span class="pre">]</span></span></span></em>, <em class="sig-param"><span class="n"><span class="pre">canvas</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="canvas.html#urwid.Canvas" title="urwid.Canvas"><span class="pre">Canvas</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">None</span></span></span><a class="headerlink" href="#urwid.display.websocket.Screen.draw_screen" title="Link to this definition">¶</a></dt>
 <dd><p>Send the rows of <em>canvas</em> that the page does not show yet.</p>
-<p>Nothing is sent once the session is closed.</p>
+<p>Nothing is sent once the session is closed.
+While writing is paused, <em>canvas</em> is kept instead, in place of the one kept before.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Raises<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>ValueError</strong> – <em>canvas</em> does not have the number of rows given by <em>size</em>.</p>
@@ -1516,6 +1546,33 @@ Without the permission nothing is shown.</p>
 </dd></dl>
 
 <dl class="py method">
+<dt class="sig sig-object py" id="urwid.display.websocket.Screen.pause_writing">
+<span class="sig-name descname"><span class="pre">pause_writing</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">None</span></span></span><a class="headerlink" href="#urwid.display.websocket.Screen.pause_writing" title="Link to this definition">¶</a></dt>
+<dd><p>Keep the frames instead of sending them, until <a class="reference internal" href="#urwid.display.websocket.Screen.resume_writing" title="urwid.display.websocket.Screen.resume_writing"><code class="xref py py-meth docutils literal notranslate"><span class="pre">resume_writing()</span></code></a>.</p>
+<p>An adapter calls it when the messages its library has not written yet pass a high mark.
+Only the newest frame is kept.
+A title or a progress set while paused is sent at the resume.
+The bell, a notification and a clipboard copy are still sent.
+A second call in a row does nothing.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="urwid.display.websocket.Screen.resume_writing">
+<span class="sig-name descname"><span class="pre">resume_writing</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">None</span></span></span><a class="headerlink" href="#urwid.display.websocket.Screen.resume_writing" title="Link to this definition">¶</a></dt>
+<dd><p>Send frames again, and what was held while paused.</p>
+<p>An adapter calls it when the messages its library has not written yet fall below a low mark.
+The title and the progress changed while paused are sent first.
+The kept frame is then rendered against what the page shows and sent at once.
+Nothing is sent for a screen that is stopped or closed.
+A second call in a row does nothing.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>ValueError</strong> – the kept canvas no longer has the number of rows of its size.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
 <dt class="sig sig-object py" id="urwid.display.websocket.Screen.set_mouse_tracking">
 <span class="sig-name descname"><span class="pre">set_mouse_tracking</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">enable</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">True</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">None</span></span></span><a class="headerlink" href="#urwid.display.websocket.Screen.set_mouse_tracking" title="Link to this definition">¶</a></dt>
 <dd><p>Pass the mouse events the page sends to the main loop, or drop them.</p>
@@ -1586,7 +1643,9 @@ The page also shows that title again once the connection closes.</p>
 <dt class="sig sig-object py" id="urwid.display.websocket.Transport.send">
 <span class="sig-name descname"><span class="pre">send</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">text</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">None</span></span></span><a class="headerlink" href="#urwid.display.websocket.Transport.send" title="Link to this definition">¶</a></dt>
 <dd><p>Send <em>text</em> to the page as one text message, without blocking.</p>
-<p>It may drop the text when the connection is already closing.</p>
+<p>It may drop the text when the connection is already closing.
+It does not drop a frame while the connection stays open, since the next frame may refer to its rows.
+An adapter whose messages wait to be written calls <a class="reference internal" href="#urwid.display.websocket.Screen.pause_writing" title="urwid.display.websocket.Screen.pause_writing"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Screen.pause_writing()</span></code></a> instead.</p>
 </dd></dl>
 
 </dd></dl>
@@ -1671,15 +1730,468 @@ and does not report the mouse beyond it.</p>
 </dd></dl>
 
 </section>
+<section id="module-urwid.display.multi">
+<span id="several-screens"></span><h2>Several screens<a class="headerlink" href="#module-urwid.display.multi" title="Link to this heading">¶</a></h2>
+<dl class="py class">
+<dt class="sig sig-object py" id="urwid.display.multi.Screen">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">urwid.display.multi.</span></span><span class="sig-name descname"><span class="pre">Screen</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">size</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">int</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">int</span><span class="p"><span class="pre">]</span></span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">(80,</span> <span class="pre">24)</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">fill</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#urwid.display.multi.Screen" title="Link to this definition">¶</a></dt>
+<dd><p>Screen that draws one view on every screen attached to it, and merges their input.</p>
+<p><a class="reference internal" href="main_loop.html#urwid.MainLoop" title="urwid.MainLoop"><code class="xref py py-class docutils literal notranslate"><span class="pre">MainLoop</span></code></a> uses it as its one screen.
+Every attached screen shows the same view, and any of them can give input.
+Screens attach and detach while the main loop runs.
+A screen is attached to one multi-screen at a time, and no multi-screen holds itself at any depth.</p>
+<ul class="simple">
+<li><p>The view has the smallest size of the attached screens that are started,
+except those attached with <code class="docutils literal notranslate"><span class="pre">ignore_size</span></code>.
+While no screen that sets the size is started with a size, the view keeps its size.</p></li>
+<li><p>An attached multi-screen none of whose own screens sets its size is left out of that size,
+unless it overrides <a class="reference internal" href="#urwid.display.multi.Screen.get_cols_rows" title="urwid.display.multi.Screen.get_cols_rows"><code class="xref py py-meth docutils literal notranslate"><span class="pre">get_cols_rows()</span></code></a>.
+It is then drawn at the view’s size.</p></li>
+<li><p>A screen that reports 0 columns or 0 rows is left out of that size and not drawn, until it reports a size.</p></li>
+<li><p>A screen of that size gets the same canvas.</p></li>
+<li><p>A larger screen shows the view at the top left and the fill character in the rest.</p></li>
+<li><p>A smaller screen shows the part of the view <a class="reference internal" href="#urwid.display.multi.Screen.view_origin" title="urwid.display.multi.Screen.view_origin"><code class="xref py py-meth docutils literal notranslate"><span class="pre">view_origin()</span></code></a> chooses.
+A cursor outside that part is not shown, and a mouse event is moved by the part’s corner.</p></li>
+<li><p>An attached screen that is stopped on its own is left out until it is started again.</p></li>
+</ul>
+<p>A screen can attach when it takes its input through <code class="docutils literal notranslate"><span class="pre">hook_event_loop()</span></code>,
+as the raw, WebSocket and LCD screens and <a class="reference internal" href="testing.html#urwid.testing.ScriptedScreen" title="urwid.testing.ScriptedScreen"><code class="xref py py-class docutils literal notranslate"><span class="pre">urwid.testing.ScriptedScreen</span></code></a> do.
+The curses screen cannot.
+A screen attached with <code class="docutils literal notranslate"><span class="pre">read_only</span></code> is drawn, and its keys and mouse events are dropped.
+A WebSocket screen whose page is gone stays attached and keeps its size:
+the owner of its transport detaches it when the connection closes.</p>
+<p>Every method is called on the thread that runs the event loop, except <a class="reference internal" href="#urwid.display.multi.Screen.notify_resize" title="urwid.display.multi.Screen.notify_resize"><code class="xref py py-meth docutils literal notranslate"><span class="pre">notify_resize()</span></code></a>.</p>
+<p>The supported ways to extend it in a subclass:</p>
+<ul class="simple">
+<li><p>override <a class="reference internal" href="#urwid.display.multi.Screen.draw_screen" title="urwid.display.multi.Screen.draw_screen"><code class="xref py py-meth docutils literal notranslate"><span class="pre">draw_screen()</span></code></a> to act on every frame before the screens are drawn;</p></li>
+<li><p>override <a class="reference internal" href="#urwid.display.multi.Screen.get_cols_rows" title="urwid.display.multi.Screen.get_cols_rows"><code class="xref py py-meth docutils literal notranslate"><span class="pre">get_cols_rows()</span></code></a> for another view size, such as a minimum;</p></li>
+<li><p>override <a class="reference internal" href="#urwid.display.multi.Screen.view_origin" title="urwid.display.multi.Screen.view_origin"><code class="xref py py-meth docutils literal notranslate"><span class="pre">view_origin()</span></code></a> to choose the part of the view a smaller screen shows;</p></li>
+<li><p>override <a class="reference internal" href="#urwid.display.multi.Screen.screen_failed" title="urwid.display.multi.Screen.screen_failed"><code class="xref py py-meth docutils literal notranslate"><span class="pre">screen_failed()</span></code></a> for a policy on a failing screen;</p></li>
+<li><p>read <a class="reference internal" href="#urwid.display.multi.Screen.screens" title="urwid.display.multi.Screen.screens"><code class="xref py py-attr docutils literal notranslate"><span class="pre">screens</span></code></a>.</p></li>
+</ul>
+<p>It sends <code class="docutils literal notranslate"><span class="pre">MOUSE_DRAG_INTERRUPTED</span></code>, with no arguments, when a screen an unfinished mouse drag may have started on
+stops or is detached, also inside an attached multi-screen.
+<a class="reference internal" href="main_loop.html#urwid.MainLoop" title="urwid.MainLoop"><code class="xref py py-class docutils literal notranslate"><span class="pre">MainLoop</span></code></a> then ends every unfinished drag.
+It sends <code class="docutils literal notranslate"><span class="pre">STARTED_SCREENS_CHANGED</span></code>, with no arguments, after each attach and detach,
+and when the set of its started attached screens changes, also inside an attached multi-screen.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">urwid</span><span class="w"> </span><span class="kn">import</span> <span class="n">Filler</span><span class="p">,</span> <span class="n">MainLoop</span><span class="p">,</span> <span class="n">Text</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">urwid.testing</span><span class="w"> </span><span class="kn">import</span> <span class="n">ScriptedScreen</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">multi</span> <span class="o">=</span> <span class="n">Screen</span><span class="p">(</span><span class="n">fill</span><span class="o">=</span><span class="s2">"."</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">wide</span><span class="p">,</span> <span class="n">narrow</span> <span class="o">=</span> <span class="n">ScriptedScreen</span><span class="p">(</span><span class="n">size</span><span class="o">=</span><span class="p">(</span><span class="mi">8</span><span class="p">,</span> <span class="mi">2</span><span class="p">),</span> <span class="n">inputs</span><span class="o">=</span><span class="kc">None</span><span class="p">),</span> <span class="n">ScriptedScreen</span><span class="p">(</span><span class="n">size</span><span class="o">=</span><span class="p">(</span><span class="mi">6</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span> <span class="n">inputs</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">multi</span><span class="o">.</span><span class="n">attach</span><span class="p">(</span><span class="n">wide</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">multi</span><span class="o">.</span><span class="n">attach</span><span class="p">(</span><span class="n">narrow</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">loop</span> <span class="o">=</span> <span class="n">MainLoop</span><span class="p">(</span><span class="n">Filler</span><span class="p">(</span><span class="n">Text</span><span class="p">(</span><span class="s2">"hello world"</span><span class="p">),</span> <span class="n">valign</span><span class="o">=</span><span class="s2">"top"</span><span class="p">),</span> <span class="n">screen</span><span class="o">=</span><span class="n">multi</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="k">with</span> <span class="n">loop</span><span class="o">.</span><span class="n">start</span><span class="p">():</span>
+<span class="gp">... </span>    <span class="n">loop</span><span class="o">.</span><span class="n">draw_screen</span><span class="p">()</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">wide</span><span class="o">.</span><span class="n">last_text</span><span class="p">,</span> <span class="n">narrow</span><span class="o">.</span><span class="n">last_text</span>
+<span class="go">(['hello ..', '........'], ['hello '])</span>
+</pre></div>
+</div>
+<p>Create a screen with no screen attached.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>size</strong> – <code class="docutils literal notranslate"><span class="pre">(cols,</span> <span class="pre">rows)</span></code> of the view until a started attached screen sets it,
+as <a class="reference internal" href="#urwid.display.multi.Screen.get_cols_rows" title="urwid.display.multi.Screen.get_cols_rows"><code class="xref py py-meth docutils literal notranslate"><span class="pre">get_cols_rows()</span></code></a> describes.</p></li>
+<li><p><strong>fill</strong> – the one-column character drawn outside the view on a larger screen;
+<code class="docutils literal notranslate"><span class="pre">None</span></code> for the middle dot, or <code class="docutils literal notranslate"><span class="pre">&quot;.&quot;</span></code> where urwid’s target encoding cannot encode it.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Raises<span class="colon">:</span></dt>
+<dd class="field-even"><p><strong>ValueError</strong> – <em>fill</em> is not exactly one column wide.</p>
+</dd>
+</dl>
+<dl class="py method">
+<dt class="sig sig-object py" id="urwid.display.multi.Screen.attach">
+<span class="sig-name descname"><span class="pre">attach</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">screen</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#urwid.BaseScreen" title="urwid.display.common._screen.BaseScreen"><span class="pre">BaseScreen</span></a></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">ignore_size</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">read_only</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">None</span></span></span><a class="headerlink" href="#urwid.display.multi.Screen.attach" title="Link to this definition">¶</a></dt>
+<dd><p>Attach <em>screen</em>, so that it shows the view.</p>
+<p>It gets the whole palette; entries it had before stay.
+It gets the last title and progress set, as <a class="reference internal" href="#urwid.display.multi.Screen.set_title" title="urwid.display.multi.Screen.set_title"><code class="xref py py-meth docutils literal notranslate"><span class="pre">set_title()</span></code></a> and <a class="reference internal" href="#urwid.display.multi.Screen.set_progress" title="urwid.display.multi.Screen.set_progress"><code class="xref py py-meth docutils literal notranslate"><span class="pre">set_progress()</span></code></a> describe;
+a failure there is logged, and the attach goes on.
+It shows the view from the next frame on.
+It gets the signal keys kept with <a class="reference internal" href="#urwid.display.multi.Screen.tty_signal_keys" title="urwid.display.multi.Screen.tty_signal_keys"><code class="xref py py-meth docutils literal notranslate"><span class="pre">tty_signal_keys()</span></code></a>.
+Its input reaches the main loop, unless <em>read_only</em> is given.
+While this screen is started, <em>screen</em> is started too and drawn with the last frame at once.
+The main loop learns of the view’s size when the attach changes it.
+A failure on <em>screen</em> goes to <a class="reference internal" href="#urwid.display.multi.Screen.screen_failed" title="urwid.display.multi.Screen.screen_failed"><code class="xref py py-meth docutils literal notranslate"><span class="pre">screen_failed()</span></code></a>; <em>screen</em> stays attached.</p>
+<p>With <em>ignore_size</em>, <em>screen</em> never changes the view’s size, as a tmux client with <code class="docutils literal notranslate"><span class="pre">ignore-size</span></code>.
+It is drawn and read like any other attached screen.</p>
+<p>With <em>read_only</em>, <em>screen</em> only watches, as a tmux client with <code class="docutils literal notranslate"><span class="pre">read-only</span></code>.
+Its keys, mouse events and raw key codes are dropped.
+Its mouse tracking is switched off at the attach and whenever this screen starts it.
+It is also switched off when <em>screen</em> tells of a start of its own, as the raw display does.
+Its own resize is handled as for any attached screen.
+While a focused <a class="reference internal" href="widget.html#urwid.Terminal" title="urwid.Terminal"><code class="xref py py-class docutils literal notranslate"><span class="pre">Terminal</span></code></a> holds the signal keys of the attached terminals, it holds them
+on <em>screen</em> too.
+Such a key then arrives as input and is dropped.
+Otherwise the signal keys of a watching terminal are the caller’s set-up.</p>
+<p>Each flag holds until <em>screen</em> is detached.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>ValueError</strong> – <em>screen</em> is attached already, to this or to another multi-screen.
+Also raised when <em>screen</em> is this screen, or a multi-screen that holds it at any depth.</p></li>
+<li><p><strong>TypeError</strong> – <em>screen</em> takes no input through <code class="docutils literal notranslate"><span class="pre">hook_event_loop()</span></code>, as the curses screen.</p></li>
+<li><p><strong>Exception</strong> – the failure to set the signal keys kept with <a class="reference internal" href="#urwid.display.multi.Screen.tty_signal_keys" title="urwid.display.multi.Screen.tty_signal_keys"><code class="xref py py-meth docutils literal notranslate"><span class="pre">tty_signal_keys()</span></code></a>, or to start or draw
+<em>screen</em>, which <a class="reference internal" href="#urwid.display.multi.Screen.screen_failed" title="urwid.display.multi.Screen.screen_failed"><code class="xref py py-meth docutils literal notranslate"><span class="pre">screen_failed()</span></code></a> raises again by default.</p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="urwid.display.multi.Screen.bell">
+<span class="sig-name descname"><span class="pre">bell</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">None</span></span></span><a class="headerlink" href="#urwid.display.multi.Screen.bell" title="Link to this definition">¶</a></dt>
+<dd><p>Ring the bell of every started attached screen that has one.</p>
+<p>A screen that fails to ring it is logged as an error, and the other screens still ring.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="urwid.display.multi.Screen.clear">
+<span class="sig-name descname"><span class="pre">clear</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">None</span></span></span><a class="headerlink" href="#urwid.display.multi.Screen.clear" title="Link to this definition">¶</a></dt>
+<dd><p>Make every attached screen draw its whole frame again at the next draw.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="urwid.display.multi.Screen.copy_to_clipboard">
+<span class="sig-name descname"><span class="pre">copy_to_clipboard</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">text</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">None</span></span></span><a class="headerlink" href="#urwid.display.multi.Screen.copy_to_clipboard" title="Link to this definition">¶</a></dt>
+<dd><p>Copy <em>text</em> to the clipboard through every started attached screen that can.</p>
+<p>A screen that fails to copy it is logged as an error, and the other screens still copy it.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="urwid.display.multi.Screen.detach">
+<span class="sig-name descname"><span class="pre">detach</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">screen</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#urwid.BaseScreen" title="urwid.display.common._screen.BaseScreen"><span class="pre">BaseScreen</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">None</span></span></span><a class="headerlink" href="#urwid.display.multi.Screen.detach" title="Link to this definition">¶</a></dt>
+<dd><p>Detach <em>screen</em>, which stops showing the view.</p>
+<p>Its input is no longer read, and it is stopped.
+The signal keys kept through this screen are released on it, as <a class="reference internal" href="#urwid.display.multi.Screen.tty_signal_keys" title="urwid.display.multi.Screen.tty_signal_keys"><code class="xref py py-meth docutils literal notranslate"><span class="pre">tty_signal_keys()</span></code></a> describes.
+The main loop learns of the view’s size when the detach changes it.
+It keeps its palette.
+A screen whose failed stop <a class="reference internal" href="#urwid.display.multi.Screen.screen_failed" title="urwid.display.multi.Screen.screen_failed"><code class="xref py py-meth docutils literal notranslate"><span class="pre">screen_failed()</span></code></a> is handling is not stopped again.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>ValueError</strong> – <em>screen</em> is not attached.</p></li>
+<li><p><strong>Exception</strong> – whatever releasing the signal keys kept through this screen or stopping <em>screen</em> raises,
+once it is detached; it is stopped also when the release fails.</p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="urwid.display.multi.Screen.draw_screen">
+<span class="sig-name descname"><span class="pre">draw_screen</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">size</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">int</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">int</span><span class="p"><span class="pre">]</span></span></span></em>, <em class="sig-param"><span class="n"><span class="pre">canvas</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="canvas.html#urwid.Canvas" title="urwid.Canvas"><span class="pre">Canvas</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">None</span></span></span><a class="headerlink" href="#urwid.display.multi.Screen.draw_screen" title="Link to this definition">¶</a></dt>
+<dd><p>Draw <em>canvas</em>, the view, on every attached screen that is started, fitted to that screen’s size.</p>
+<p>A screen that reports 0 columns or 0 rows is not drawn.
+It is drawn again from the first frame after it reports a size.
+A failure on a screen goes to <a class="reference internal" href="#urwid.display.multi.Screen.screen_failed" title="urwid.display.multi.Screen.screen_failed"><code class="xref py py-meth docutils literal notranslate"><span class="pre">screen_failed()</span></code></a>.
+When the view’s size now differs from <em>size</em>, as after an attached screen was started on its own,
+the new size is reported to the main loop.</p>
+<div class="admonition important">
+<p class="admonition-title">Important</p>
+<p>An override calls <code class="docutils literal notranslate"><span class="pre">super().draw_screen()</span></code>.
+This method records the last frame, which the resize reports and the screens attached later depend on.
+Without it, no <code class="docutils literal notranslate"><span class="pre">&quot;window</span> <span class="pre">resize&quot;</span></code> reaches the main loop.</p>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>Exception</strong> – the failure to draw a screen, which <a class="reference internal" href="#urwid.display.multi.Screen.screen_failed" title="urwid.display.multi.Screen.screen_failed"><code class="xref py py-meth docutils literal notranslate"><span class="pre">screen_failed()</span></code></a> raises again by default.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="urwid.display.multi.Screen.erase_frame">
+<span class="sig-name descname"><span class="pre">erase_frame</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">None</span></span></span><a class="headerlink" href="#urwid.display.multi.Screen.erase_frame" title="Link to this definition">¶</a></dt>
+<dd><p>Erase the frame of every attached screen that is started and has <code class="docutils literal notranslate"><span class="pre">erase_frame()</span></code>.</p>
+<p>A screen that draws in the normal buffer, such as the raw display without the alternate buffer,
+then leaves its terminal as it was before the frame, ready to be handed to another program.
+A failure on a screen goes to <a class="reference internal" href="#urwid.display.multi.Screen.screen_failed" title="urwid.display.multi.Screen.screen_failed"><code class="xref py py-meth docutils literal notranslate"><span class="pre">screen_failed()</span></code></a>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>Exception</strong> – the failure to erase a screen’s frame, which <a class="reference internal" href="#urwid.display.multi.Screen.screen_failed" title="urwid.display.multi.Screen.screen_failed"><code class="xref py py-meth docutils literal notranslate"><span class="pre">screen_failed()</span></code></a> raises again by default.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="urwid.display.multi.Screen.get_cols_rows">
+<span class="sig-name descname"><span class="pre">get_cols_rows</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">int</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">int</span><span class="p"><span class="pre">]</span></span></span></span><a class="headerlink" href="#urwid.display.multi.Screen.get_cols_rows" title="Link to this definition">¶</a></dt>
+<dd><p>Return the view’s <code class="docutils literal notranslate"><span class="pre">(cols,</span> <span class="pre">rows)</span></code>.</p>
+<p>They are the smallest columns and rows of the attached screens that are started,
+except those attached with <code class="docutils literal notranslate"><span class="pre">ignore_size</span></code>.
+A screen that reports 0 columns or 0 rows, such as a terminal without a window size, is left out.
+An attached multi-screen is left out while none of its own screens sets its size,
+unless it overrides this method.
+With none left, the view keeps the size the main loop last learned:
+the size of the last <code class="docutils literal notranslate"><span class="pre">&quot;window</span> <span class="pre">resize&quot;</span></code> passed since the last frame, or else the size of that frame.
+Before the first frame, it is the size this screen was made with.
+A screen that fails to give its size goes to <a class="reference internal" href="#urwid.display.multi.Screen.screen_failed" title="urwid.display.multi.Screen.screen_failed"><code class="xref py py-meth docutils literal notranslate"><span class="pre">screen_failed()</span></code></a>, and is left out when that returns.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>Exception</strong> – the failure to read a screen’s size, which <a class="reference internal" href="#urwid.display.multi.Screen.screen_failed" title="urwid.display.multi.Screen.screen_failed"><code class="xref py py-meth docutils literal notranslate"><span class="pre">screen_failed()</span></code></a> raises again by default.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="urwid.display.multi.Screen.get_input">
+<span class="sig-name descname"><span class="pre">get_input</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">raw_keys</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">list</span><span class="p"><span class="pre">[</span></span><span class="pre">_Input</span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">list</span><span class="p"><span class="pre">[</span></span><span class="pre">_Input</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">list</span><span class="p"><span class="pre">[</span></span><span class="pre">int</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span></span></span><a class="headerlink" href="#urwid.display.multi.Screen.get_input" title="Link to this definition">¶</a></dt>
+<dd><p>Return no input: the input of the attached screens comes through <a class="reference internal" href="#urwid.display.multi.Screen.hook_event_loop" title="urwid.display.multi.Screen.hook_event_loop"><code class="xref py py-meth docutils literal notranslate"><span class="pre">hook_event_loop()</span></code></a> only.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="urwid.display.multi.Screen.hook_event_loop">
+<span class="sig-name descname"><span class="pre">hook_event_loop</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">event_loop</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">EventLoop</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">callback</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">_InputCallback</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">None</span></span></span><a class="headerlink" href="#urwid.display.multi.Screen.hook_event_loop" title="Link to this definition">¶</a></dt>
+<dd><p>Hand the input of every attached screen to <em>callback</em>, each screen through <em>event_loop</em>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>event_loop</strong> – the event loop the main loop runs on.</p></li>
+<li><p><strong>callback</strong> – takes the keys and mouse events of one batch, and its raw key codes.</p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="urwid.display.multi.Screen.notify">
+<span class="sig-name descname"><span class="pre">notify</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">title</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">body</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">''</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">None</span></span></span><a class="headerlink" href="#urwid.display.multi.Screen.notify" title="Link to this definition">¶</a></dt>
+<dd><p>Show a desktop notification with <em>title</em> and <em>body</em> through every started attached screen that can.</p>
+<p>A screen that fails to show it is logged as an error, and the other screens still show it.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="urwid.display.multi.Screen.notify_resize">
+<span class="sig-name descname"><span class="pre">notify_resize</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">None</span></span></span><a class="headerlink" href="#urwid.display.multi.Screen.notify_resize" title="Link to this definition">¶</a></dt>
+<dd><p>Tell every attached screen that has <code class="docutils literal notranslate"><span class="pre">notify_resize()</span></code> that its terminal’s size may have changed.</p>
+<p>Call it from any thread or from a signal handler, such as the program’s own <code class="docutils literal notranslate"><span class="pre">SIGWINCH</span></code> handler.
+It only calls those screens’ <code class="docutils literal notranslate"><span class="pre">notify_resize()</span></code>, which record the resize for their own input loop.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="urwid.display.multi.Screen.register_palette">
+<span class="sig-name descname"><span class="pre">register_palette</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">palette</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Iterable</span><span class="p"><span class="pre">[</span></span><span class="pre">_PaletteEntry</span><span class="p"><span class="pre">]</span></span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">replace</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">None</span></span></span><a class="headerlink" href="#urwid.display.multi.Screen.register_palette" title="Link to this definition">¶</a></dt>
+<dd><p>Register palette entries here and on every attached screen, as <code class="xref py py-meth docutils literal notranslate"><span class="pre">BaseScreen.register_palette()</span></code>.</p>
+<p>The entries registered before an invalid one reach the attached screens too.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>ScreenError</strong> – an entry is invalid, as for <code class="xref py py-meth docutils literal notranslate"><span class="pre">BaseScreen.register_palette()</span></code>.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="urwid.display.multi.Screen.register_palette_entry">
+<span class="sig-name descname"><span class="pre">register_palette_entry</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Hashable</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">*</span></span><span class="n"><span class="pre">args</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Any</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Any</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">None</span></span></span><a class="headerlink" href="#urwid.display.multi.Screen.register_palette_entry" title="Link to this definition">¶</a></dt>
+<dd><p>Register a palette entry here and on every attached screen, as <code class="xref py py-meth docutils literal notranslate"><span class="pre">BaseScreen.register_palette_entry()</span></code>.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="urwid.display.multi.Screen.remove_palette_entry">
+<span class="sig-name descname"><span class="pre">remove_palette_entry</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Hashable</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">None</span></span></span><a class="headerlink" href="#urwid.display.multi.Screen.remove_palette_entry" title="Link to this definition">¶</a></dt>
+<dd><p>Remove a palette entry here and on the attached screens that have it.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>ScreenError</strong> – no entry is registered as <em>name</em> here.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="urwid.display.multi.Screen.screen_failed">
+<span class="sig-name descname"><span class="pre">screen_failed</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">screen</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#urwid.BaseScreen" title="urwid.display.common._screen.BaseScreen"><span class="pre">BaseScreen</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">exc</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Exception</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">None</span></span></span><a class="headerlink" href="#urwid.display.multi.Screen.screen_failed" title="Link to this definition">¶</a></dt>
+<dd><p>Handle <em>exc</em>, raised by the attached <em>screen</em>.</p>
+<p>It is raised while <em>screen</em> is started, drawn, erased or stopped, while it gives its size,
+or by a callback it registered with the event loop, such as the one that reads its input.</p>
+<p>The default raises <em>exc</em> again, as a single screen would.
+A subclass may detach <em>screen</em> and return: the other screens are then still served.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>Exception</strong> – <em>exc</em>, by default.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="urwid.display.multi.Screen.screens">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">screens</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><a class="reference internal" href="#urwid.BaseScreen" title="urwid.display.common._screen.BaseScreen"><span class="pre">BaseScreen</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="p"><span class="pre">...</span></span><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#urwid.display.multi.Screen.screens" title="Link to this definition">¶</a></dt>
+<dd><p>Return the attached screens, in the order they were attached.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="urwid.display.multi.Screen.set_input_timeouts">
+<span class="sig-name descname"><span class="pre">set_input_timeouts</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="o"><span class="pre">*</span></span><span class="n"><span class="pre">args</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Any</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Any</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">None</span></span></span><a class="headerlink" href="#urwid.display.multi.Screen.set_input_timeouts" title="Link to this definition">¶</a></dt>
+<dd><p>Set the input timeouts of the attached screens that have them.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="urwid.display.multi.Screen.set_mouse_tracking">
+<span class="sig-name descname"><span class="pre">set_mouse_tracking</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">enable</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">True</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">None</span></span></span><a class="headerlink" href="#urwid.display.multi.Screen.set_mouse_tracking" title="Link to this definition">¶</a></dt>
+<dd><p>Set the mouse tracking of every attached screen, and of the screens attached later.</p>
+<p>A screen attached with <code class="docutils literal notranslate"><span class="pre">read_only</span></code> keeps its mouse tracking off.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="urwid.display.multi.Screen.set_progress">
+<span class="sig-name descname"><span class="pre">set_progress</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">state</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">ProgressState</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">percent</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">0</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">None</span></span></span><a class="headerlink" href="#urwid.display.multi.Screen.set_progress" title="Link to this definition">¶</a></dt>
+<dd><p>Show the progress of a task on every attached screen that shows one.</p>
+<p>Each screen that has <code class="docutils literal notranslate"><span class="pre">set_progress()</span></code> gets it, whether started or not, and a screen that attaches later
+gets the last progress set, None included.
+A screen that fails to show it is logged as an error, and the other screens still get it.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>state</strong> – <code class="docutils literal notranslate"><span class="pre">&quot;normal&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;error&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">&quot;paused&quot;</span></code> with <em>percent</em>, <code class="docutils literal notranslate"><span class="pre">&quot;indeterminate&quot;</span></code> for a task whose
+progress is not known, or None to remove the progress.</p></li>
+<li><p><strong>percent</strong> – how much of the task is done, from 0 to 100; <code class="docutils literal notranslate"><span class="pre">&quot;indeterminate&quot;</span></code> and None ignore it.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Raises<span class="colon">:</span></dt>
+<dd class="field-even"><ul class="simple">
+<li><p><strong>TypeError</strong> – <em>percent</em> is not an integer, for a state that takes it.</p></li>
+<li><p><strong>ValueError</strong> – <em>percent</em> is outside 0 to 100, for a state that takes it.
+Also raised when <em>state</em> is none of the states.</p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="urwid.display.multi.Screen.set_title">
+<span class="sig-name descname"><span class="pre">set_title</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">title</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">None</span></span></span><a class="headerlink" href="#urwid.display.multi.Screen.set_title" title="Link to this definition">¶</a></dt>
+<dd><p>Set the title on every attached screen that shows one.</p>
+<p>Each screen that has <code class="docutils literal notranslate"><span class="pre">set_title()</span></code> gets it, whether started or not, and a screen that attaches later
+gets the last title set, None included.
+A screen that fails to set it is logged as an error, and the other screens still get it.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>title</strong> – the title, or None to give each screen back the title it had before.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="urwid.display.multi.Screen.signal_handler_setter">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">signal_handler_setter</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">Callable</span><span class="p"><span class="pre">[</span></span><span class="p"><span class="pre">...</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">Any</span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#urwid.display.multi.Screen.signal_handler_setter" title="Link to this definition">¶</a></dt>
+<dd><p>Return the function the attached screens set their signal handlers with.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="urwid.display.multi.Screen.start">
+<span class="sig-name descname"><span class="pre">start</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="o"><span class="pre">*</span></span><span class="n"><span class="pre">args</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Any</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Any</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">StoppingContext</span></span></span><a class="headerlink" href="#urwid.display.multi.Screen.start" title="Link to this definition">¶</a></dt>
+<dd><p>Start this screen and every attached screen, as <code class="xref py py-meth docutils literal notranslate"><span class="pre">BaseScreen.start()</span></code>.</p>
+<p>Each attached screen starts with the arguments its own last start recorded.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>TypeError</strong> – arguments were given, which would mean something else to each screen.
+Nothing is recorded, so a later start without arguments is not refused.</p></li>
+<li><p><strong>Exception</strong> – the failure to start a screen, which <a class="reference internal" href="#urwid.display.multi.Screen.screen_failed" title="urwid.display.multi.Screen.screen_failed"><code class="xref py py-meth docutils literal notranslate"><span class="pre">screen_failed()</span></code></a> raises again by default.</p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="urwid.display.multi.Screen.terminal_default_colors">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">terminal_default_colors</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#urwid.display.multi.Screen.terminal_default_colors" title="Link to this definition">¶</a></dt>
+<dd><p>Return the default foreground and background colors of the first attached terminal that knows them.</p>
+<p>The pair comes whole from the first screen in the order of <a class="reference internal" href="#urwid.display.multi.Screen.screens" title="urwid.display.multi.Screen.screens"><code class="xref py py-attr docutils literal notranslate"><span class="pre">screens</span></code></a>
+that is started, has <code class="docutils literal notranslate"><span class="pre">terminal_default_colors</span></code> and knows at least one of the two.
+Without one, both are None.
+They are the defaults of that one terminal.
+Another attached terminal may draw other defaults.
+They are read anew on each access, as the screens learn them from their terminals’ replies.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="urwid.display.multi.Screen.tty_signal_keys">
+<span class="sig-name descname"><span class="pre">tty_signal_keys</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">intr</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Literal</span><span class="p"><span class="pre">[</span></span><span class="s"><span class="pre">'undefined'</span></span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">int</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">bytes</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">quit</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Literal</span><span class="p"><span class="pre">[</span></span><span class="s"><span class="pre">'undefined'</span></span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">int</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">bytes</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">start</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Literal</span><span class="p"><span class="pre">[</span></span><span class="s"><span class="pre">'undefined'</span></span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">int</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">bytes</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">stop</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Literal</span><span class="p"><span class="pre">[</span></span><span class="s"><span class="pre">'undefined'</span></span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">int</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">bytes</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">susp</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Literal</span><span class="p"><span class="pre">[</span></span><span class="s"><span class="pre">'undefined'</span></span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">int</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">bytes</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">keep</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">dict</span><span class="p"><span class="pre">[</span></span><span class="pre">RealTerminal</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">bytes</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">bytes</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">bytes</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">bytes</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">bytes</span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span><span class="p"><span class="pre">]</span></span></span></span><a class="headerlink" href="#urwid.display.multi.Screen.tty_signal_keys" title="Link to this definition">¶</a></dt>
+<dd><p>Read and/or set the signal keys of every terminal attached at any depth.</p>
+<p>Each attached terminal gets the call as <code class="xref py py-meth docutils literal notranslate"><span class="pre">RealTerminal.tty_signal_keys()</span></code> describes,
+and an attached multi-screen passes it on to its own.
+A call without <em>keep</em> leaves a stopped terminal as it is, since another program may own it.
+With <code class="docutils literal notranslate"><span class="pre">keep=True</span></code> the keys are kept for the screens attached later too.
+<code class="docutils literal notranslate"><span class="pre">keep=False</span></code> with keys sets them and stops keeping them.
+<code class="docutils literal notranslate"><span class="pre">keep=False</span></code> with no keys, and a detach, stop keeping every key kept through this screen,
+and a running terminal gets the values it had when it started.
+An attached multi-screen then releases every key it keeps, also those kept on it directly.
+Every terminal gets the call before a failure is raised.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p>the keys of each started terminal before the call, <code class="docutils literal notranslate"><span class="pre">None</span></code> for one on no tty.</p>
+</dd>
+<dt class="field-even">Raises<span class="colon">:</span></dt>
+<dd class="field-even"><ul class="simple">
+<li><p><strong>Exception</strong> – the failure of the one terminal that failed, such as <code class="docutils literal notranslate"><span class="pre">termios.error</span></code>.</p></li>
+<li><p><strong>ExceptionGroup</strong> – the failures, when more than one terminal failed.</p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="urwid.display.multi.Screen.unhook_event_loop">
+<span class="sig-name descname"><span class="pre">unhook_event_loop</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">event_loop</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">EventLoop</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">None</span></span></span><a class="headerlink" href="#urwid.display.multi.Screen.unhook_event_loop" title="Link to this definition">¶</a></dt>
+<dd><p>Stop reading the input of the attached screens.</p>
+<p>A size report and an end of the main loop that are still pending are dropped.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="urwid.display.multi.Screen.view_origin">
+<span class="sig-name descname"><span class="pre">view_origin</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">screen</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#urwid.BaseScreen" title="urwid.BaseScreen"><span class="pre">BaseScreen</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">screen_size</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">int</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">int</span><span class="p"><span class="pre">]</span></span></span></em>, <em class="sig-param"><span class="n"><span class="pre">size</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">int</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">int</span><span class="p"><span class="pre">]</span></span></span></em>, <em class="sig-param"><span class="n"><span class="pre">canvas</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="canvas.html#urwid.Canvas" title="urwid.Canvas"><span class="pre">Canvas</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">int</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">int</span><span class="p"><span class="pre">]</span></span></span></span><a class="headerlink" href="#urwid.display.multi.Screen.view_origin" title="Link to this definition">¶</a></dt>
+<dd><p>Return the top left corner of the part of the view that a screen smaller than the view shows.</p>
+<p>The default is the top left corner of the view.
+A subclass may follow the cursor or <a class="reference internal" href="canvas.html#urwid.Canvas.focus_area" title="urwid.Canvas.focus_area"><code class="xref py py-attr docutils literal notranslate"><span class="pre">focus_area</span></code></a> instead.
+The corner returned is moved inside the view.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>screen</strong> – the attached screen being drawn.</p></li>
+<li><p><strong>screen_size</strong> – its <code class="docutils literal notranslate"><span class="pre">(cols,</span> <span class="pre">rows)</span></code>; at least one is smaller than the view’s.</p></li>
+<li><p><strong>size</strong> – the view’s <code class="docutils literal notranslate"><span class="pre">(cols,</span> <span class="pre">rows)</span></code>.</p></li>
+<li><p><strong>canvas</strong> – the view.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p><code class="docutils literal notranslate"><span class="pre">(left,</span> <span class="pre">top)</span></code> in the view’s columns and rows.</p>
+</dd>
+</dl>
+</dd></dl>
+
+</dd></dl>
+
+</section>
 <section id="ansi-text">
 <h2>ANSI text<a class="headerlink" href="#ansi-text" title="Link to this heading">¶</a></h2>
+<p>The properties of the terminal the text is written for:</p>
+<dl class="py class">
+<dt class="sig sig-object py" id="urwid.display.TerminalProperties">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">urwid.display.</span></span><span class="sig-name descname"><span class="pre">TerminalProperties</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">colors</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Literal</span><span class="p"><span class="pre">[</span></span><span class="m"><span class="pre">1</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="m"><span class="pre">16</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="m"><span class="pre">88</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="m"><span class="pre">256</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="m"><span class="pre">16777216</span></span><span class="p"><span class="pre">]</span></span></span></em>, <em class="sig-param"><span class="n"><span class="pre">has_underline</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">fg_bright_is_bold</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">bg_bright_is_blink</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">back_color_erase</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">underline_styles</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">hyperlinks</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">fbterm_colors</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#urwid.display.TerminalProperties" title="Link to this definition">¶</a></dt>
+<dd><p>The properties of a terminal.</p>
+<p>They decide how text is written for the terminal.
+A raw screen draws with the properties of its terminal.
+The raw, curses, web and WebSocket screens give theirs as <code class="docutils literal notranslate"><span class="pre">terminal_properties</span></code>,
+and <a class="reference internal" href="#urwid.display.canvas_to_ansi" title="urwid.display.canvas_to_ansi"><code class="xref py py-func docutils literal notranslate"><span class="pre">canvas_to_ansi()</span></code></a> and the other ANSI writers take them.
+<a class="reference internal" href="#urwid.display.raw.detect_terminal_properties" title="urwid.display.raw.detect_terminal_properties"><code class="xref py py-func docutils literal notranslate"><span class="pre">detect_terminal_properties()</span></code></a> takes them from TERM, its terminfo entry and the environment;
+it never turns on <code class="xref py py-attr docutils literal notranslate"><span class="pre">hyperlinks</span></code>, since no query for OSC 8 support exists.</p>
+<dl class="py attribute">
+<dt class="sig sig-object py" id="urwid.display.TerminalProperties.fbterm_colors">
+<span class="sig-name descname"><span class="pre">fbterm_colors</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">bool</span></span><a class="headerlink" href="#urwid.display.TerminalProperties.fbterm_colors" title="Link to this definition">¶</a></dt>
+<dd><p>the terminal takes palette colors from fbterm’s own <code class="docutils literal notranslate"><span class="pre">CSI</span> <span class="pre">1;n</span> <span class="pre">}</span></code> and <code class="docutils literal notranslate"><span class="pre">CSI</span> <span class="pre">2;n</span> <span class="pre">}</span></code> and draws no true color</p>
+</dd></dl>
+
+</dd></dl>
+
 <dl class="py function">
 <dt class="sig sig-object py" id="urwid.display.attr_spec_to_sgr">
-<span class="sig-prename descclassname"><span class="pre">urwid.display.</span></span><span class="sig-name descname"><span class="pre">attr_spec_to_sgr</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">aspec</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="attrspec.html#urwid.AttrSpec" title="urwid.display.common._attr_spec.AttrSpec"><span class="pre">AttrSpec</span></a></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">properties</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#urwid.display.raw.TerminalProperties" title="urwid.display._raw_display_base._detection.TerminalProperties"><span class="pre">TerminalProperties</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">str</span></span></span><a class="headerlink" href="#urwid.display.attr_spec_to_sgr" title="Link to this definition">¶</a></dt>
+<span class="sig-prename descclassname"><span class="pre">urwid.display.</span></span><span class="sig-name descname"><span class="pre">attr_spec_to_sgr</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">aspec</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="attrspec.html#urwid.AttrSpec" title="urwid.display.common._attr_spec.AttrSpec"><span class="pre">AttrSpec</span></a></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">properties</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#urwid.display.TerminalProperties" title="urwid.display.common._terminal_properties.TerminalProperties"><span class="pre">TerminalProperties</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">str</span></span></span><a class="headerlink" href="#urwid.display.attr_spec_to_sgr" title="Link to this definition">¶</a></dt>
 <dd><p>Return the escape sequence that draws text with <em>aspec</em> on a terminal with <em>properties</em>.</p>
 <p>The sequence starts with a reset, so it does not depend on what was written before it.
 The colors are first converted to the number of colors <em>properties</em> gives.
-With <a class="reference internal" href="#urwid.display.raw.TerminalProperties.fbterm_colors" title="urwid.display.raw.TerminalProperties.fbterm_colors"><code class="xref py py-attr docutils literal notranslate"><span class="pre">fbterm_colors</span></code></a>, a color is written as fbterm’s own sequence,
+With <a class="reference internal" href="#urwid.display.TerminalProperties.fbterm_colors" title="urwid.display.TerminalProperties.fbterm_colors"><code class="xref py py-attr docutils literal notranslate"><span class="pre">fbterm_colors</span></code></a>, a color is written as fbterm’s own sequence,
 in at most 256 colors.
 The hyperlink of <em>aspec</em> is not part of the sequence.</p>
 <dl class="field-list simple">
@@ -1691,7 +2203,7 @@ The hyperlink of <em>aspec</em> is not part of the sequence.</p>
 </dd>
 </dl>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">urwid</span><span class="w"> </span><span class="kn">import</span> <span class="n">AttrSpec</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">urwid.display.raw</span><span class="w"> </span><span class="kn">import</span> <span class="n">TerminalProperties</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">urwid.display</span><span class="w"> </span><span class="kn">import</span> <span class="n">TerminalProperties</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">xterm</span> <span class="o">=</span> <span class="n">TerminalProperties</span><span class="p">(</span>
 <span class="gp">... </span>    <span class="n">colors</span><span class="o">=</span><span class="mi">256</span><span class="p">,</span> <span class="n">has_underline</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">fg_bright_is_bold</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">bg_bright_is_blink</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">back_color_erase</span><span class="o">=</span><span class="kc">True</span>
 <span class="gp">... </span><span class="p">)</span>
@@ -1705,7 +2217,7 @@ The hyperlink of <em>aspec</em> is not part of the sequence.</p>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="urwid.display.markup_to_ansi">
-<span class="sig-prename descclassname"><span class="pre">urwid.display.</span></span><span class="sig-name descname"><span class="pre">markup_to_ansi</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">markup</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">bytes</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">Hashable</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">Any</span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">list</span><span class="p"><span class="pre">[</span></span><span class="pre">Any</span><span class="p"><span class="pre">]</span></span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">palette</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Mapping</span><span class="p"><span class="pre">[</span></span><span class="pre">Hashable</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference internal" href="attrspec.html#urwid.AttrSpec" title="urwid.AttrSpec"><span class="pre">AttrSpec</span></a><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">properties</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#urwid.display.raw.TerminalProperties" title="urwid.display.raw.TerminalProperties"><span class="pre">TerminalProperties</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">screen</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#urwid.BaseScreen" title="urwid.BaseScreen"><span class="pre">BaseScreen</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">str</span></span></span><a class="headerlink" href="#urwid.display.markup_to_ansi" title="Link to this definition">¶</a></dt>
+<span class="sig-prename descclassname"><span class="pre">urwid.display.</span></span><span class="sig-name descname"><span class="pre">markup_to_ansi</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">markup</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">bytes</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">Hashable</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">Any</span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">list</span><span class="p"><span class="pre">[</span></span><span class="pre">Any</span><span class="p"><span class="pre">]</span></span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">palette</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Mapping</span><span class="p"><span class="pre">[</span></span><span class="pre">Hashable</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference internal" href="attrspec.html#urwid.AttrSpec" title="urwid.AttrSpec"><span class="pre">AttrSpec</span></a><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">properties</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#urwid.display.TerminalProperties" title="urwid.display.TerminalProperties"><span class="pre">TerminalProperties</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">screen</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#urwid.BaseScreen" title="urwid.BaseScreen"><span class="pre">BaseScreen</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">str</span></span></span><a class="headerlink" href="#urwid.display.markup_to_ansi" title="Link to this definition">¶</a></dt>
 <dd><p>Return text <em>markup</em> as ANSI text, with the escape sequences that draw its attributes.</p>
 <p>Each display attribute of the markup is resolved as a screen resolves a canvas run:</p>
 <ul class="simple">
@@ -1735,7 +2247,7 @@ layers is used, as <a class="reference internal" href="#urwid.display.canvas_to_
 </dd>
 </dl>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">urwid</span><span class="w"> </span><span class="kn">import</span> <span class="n">AttrSpec</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">urwid.display.raw</span><span class="w"> </span><span class="kn">import</span> <span class="n">TerminalProperties</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">urwid.display</span><span class="w"> </span><span class="kn">import</span> <span class="n">TerminalProperties</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">xterm</span> <span class="o">=</span> <span class="n">TerminalProperties</span><span class="p">(</span>
 <span class="gp">... </span>    <span class="n">colors</span><span class="o">=</span><span class="mi">16</span><span class="p">,</span> <span class="n">has_underline</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">fg_bright_is_bold</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">bg_bright_is_blink</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">back_color_erase</span><span class="o">=</span><span class="kc">True</span>
 <span class="gp">... </span><span class="p">)</span>
@@ -1749,7 +2261,7 @@ layers is used, as <a class="reference internal" href="#urwid.display.canvas_to_
 
 <dl class="py function">
 <dt class="sig sig-object py" id="urwid.display.canvas_to_ansi">
-<span class="sig-prename descclassname"><span class="pre">urwid.display.</span></span><span class="sig-name descname"><span class="pre">canvas_to_ansi</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">canvas</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="canvas.html#urwid.Canvas" title="urwid.Canvas"><span class="pre">Canvas</span></a></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">screen</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#urwid.BaseScreen" title="urwid.BaseScreen"><span class="pre">BaseScreen</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">properties</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#urwid.display.raw.TerminalProperties" title="urwid.display.raw.TerminalProperties"><span class="pre">TerminalProperties</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">colors</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Literal</span><span class="p"><span class="pre">[</span></span><span class="m"><span class="pre">1</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="m"><span class="pre">16</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="m"><span class="pre">88</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="m"><span class="pre">256</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="m"><span class="pre">16777216</span></span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">str</span></span></span><a class="headerlink" href="#urwid.display.canvas_to_ansi" title="Link to this definition">¶</a></dt>
+<span class="sig-prename descclassname"><span class="pre">urwid.display.</span></span><span class="sig-name descname"><span class="pre">canvas_to_ansi</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">canvas</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="canvas.html#urwid.Canvas" title="urwid.Canvas"><span class="pre">Canvas</span></a></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">screen</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#urwid.BaseScreen" title="urwid.BaseScreen"><span class="pre">BaseScreen</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">properties</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#urwid.display.TerminalProperties" title="urwid.display.TerminalProperties"><span class="pre">TerminalProperties</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">colors</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Literal</span><span class="p"><span class="pre">[</span></span><span class="m"><span class="pre">1</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="m"><span class="pre">16</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="m"><span class="pre">88</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="m"><span class="pre">256</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="m"><span class="pre">16777216</span></span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">str</span></span></span><a class="headerlink" href="#urwid.display.canvas_to_ansi" title="Link to this definition">¶</a></dt>
 <dd><p>Return the rows of <em>canvas</em> as lines of ANSI text, each ending with a line feed.</p>
 <p>The text is what a terminal shows after printing it from the current position, as <code class="docutils literal notranslate"><span class="pre">cat</span></code> of a colored file does:
 there is no cursor movement and no alternate character set, and each line ends with the default attributes.
@@ -1772,7 +2284,7 @@ canvas marks to be written unchanged.</p>
 </dd>
 </dl>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">urwid</span><span class="w"> </span><span class="kn">import</span> <span class="n">Text</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">urwid.display.raw</span><span class="w"> </span><span class="kn">import</span> <span class="n">TerminalProperties</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">urwid.display</span><span class="w"> </span><span class="kn">import</span> <span class="n">TerminalProperties</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">xterm</span> <span class="o">=</span> <span class="n">TerminalProperties</span><span class="p">(</span>
 <span class="gp">... </span>    <span class="n">colors</span><span class="o">=</span><span class="mi">256</span><span class="p">,</span> <span class="n">has_underline</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">fg_bright_is_bold</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">bg_bright_is_blink</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">back_color_erase</span><span class="o">=</span><span class="kc">True</span>
 <span class="gp">... </span><span class="p">)</span>
@@ -1811,6 +2323,58 @@ The C0 control characters, 0x00 to 0x1F, are replaced with <code class="docutils
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">urwid</span><span class="w"> </span><span class="kn">import</span> <span class="n">AttrSpec</span><span class="p">,</span> <span class="n">Text</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">canvas_to_html</span><span class="p">(</span><span class="n">Text</span><span class="p">((</span><span class="n">AttrSpec</span><span class="p">(</span><span class="s2">"dark red"</span><span class="p">,</span> <span class="s2">"black"</span><span class="p">),</span> <span class="s2">"hi"</span><span class="p">))</span><span class="o">.</span><span class="n">render</span><span class="p">((</span><span class="mi">2</span><span class="p">,)))</span>
 <span class="go">'&lt;pre&gt;&lt;span style="color:#cd0000;background:#000000"&gt;hi&lt;/span&gt;\n&lt;/pre&gt;'</span>
+</pre></div>
+</div>
+</dd></dl>
+
+</section>
+<section id="svg-image">
+<h2>SVG image<a class="headerlink" href="#svg-image" title="Link to this heading">¶</a></h2>
+<dl class="py function">
+<dt class="sig sig-object py" id="urwid.display.canvas_to_svg">
+<span class="sig-prename descclassname"><span class="pre">urwid.display.</span></span><span class="sig-name descname"><span class="pre">canvas_to_svg</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">canvas</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="canvas.html#urwid.Canvas" title="urwid.Canvas"><span class="pre">Canvas</span></a></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">screen</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#urwid.BaseScreen" title="urwid.BaseScreen"><span class="pre">BaseScreen</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">colors</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Literal</span><span class="p"><span class="pre">[</span></span><span class="m"><span class="pre">1</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="m"><span class="pre">16</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="m"><span class="pre">88</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="m"><span class="pre">256</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="m"><span class="pre">16777216</span></span><span class="p"><span class="pre">]</span></span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">16</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">cell_width</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">10</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">cell_height</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">20</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">font_family</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">&quot;'DejaVu</span> <span class="pre">Sans</span> <span class="pre">Mono',</span> <span class="pre">'Noto</span> <span class="pre">Sans</span> <span class="pre">Mono',</span> <span class="pre">'Noto</span> <span class="pre">Sans</span> <span class="pre">Mono</span> <span class="pre">CJK</span> <span class="pre">SC',</span> <span class="pre">'Noto</span> <span class="pre">Color</span> <span class="pre">Emoji',</span> <span class="pre">'Noto</span> <span class="pre">Sans</span> <span class="pre">Symbols2',</span> <span class="pre">monospace&quot;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">foreground</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">'#000000'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">background</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">'#e5e5e5'</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">str</span></span></span><a class="headerlink" href="#urwid.display.canvas_to_svg" title="Link to this definition">¶</a></dt>
+<dd><p>Return <em>canvas</em> as an SVG document that draws it as a terminal would, on a grid of cells.</p>
+<p>Each grapheme cluster is placed at its own column,
+and a single character is squeezed or stretched to the width of the cells it takes,
+so a glyph from any font stays in its cells: a wide character takes two.
+A cluster of several code points, such as a letter with a combining mark, is placed and left to the font.
+A missing glyph cannot be found here: the program that draws the SVG needs fonts with every character.
+The box-drawing characters and the block elements, U+2500 to U+259F, are drawn as shapes, so borders join.
+DEC special graphics runs are drawn as the Unicode characters they stand for.
+Controls are replaced with <code class="docutils literal notranslate"><span class="pre">?</span></code>.</p>
+<p>The attributes of a run are resolved as <a class="reference internal" href="#urwid.display.canvas_to_html" title="urwid.display.canvas_to_html"><code class="xref py py-func docutils literal notranslate"><span class="pre">canvas_to_html()</span></code></a> resolves them.
+The default colors are <em>foreground</em> and <em>background</em>.
+The cursor of the canvas is drawn in the shape the canvas asks for, steady:
+a block, or the display’s default shape, swaps the foreground and background of its cell,
+and a bar or an underline is a line in the color of the cell’s text.
+A hyperlink with a scheme a browser may follow becomes a link.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>canvas</strong> – the canvas to write, as rendered by a widget.</p></li>
+<li><p><strong>screen</strong> – the screen whose palette the attributes of <em>canvas</em> name.</p></li>
+<li><p><strong>colors</strong> – which of the specifications of a palette entry is used, by the number of colors it is for.</p></li>
+<li><p><strong>cell_width</strong> – the width of a cell, in SVG user units.</p></li>
+<li><p><strong>cell_height</strong> – the height of a cell, in SVG user units.</p></li>
+<li><p><strong>font_family</strong> – the CSS font family list the text is drawn with.</p></li>
+<li><p><strong>foreground</strong> – the default foreground color, as <code class="docutils literal notranslate"><span class="pre">#rrggbb</span></code>.</p></li>
+<li><p><strong>background</strong> – the default background color, as <code class="docutils literal notranslate"><span class="pre">#rrggbb</span></code>.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Raises<span class="colon">:</span></dt>
+<dd class="field-even"><p><strong>ValueError</strong> – <em>colors</em> is not 1, 16, 88, 256 or 2**24.
+A cell size is not positive.
+A default color is not <code class="docutils literal notranslate"><span class="pre">#rrggbb</span></code>.</p>
+</dd>
+</dl>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">urwid</span><span class="w"> </span><span class="kn">import</span> <span class="n">Text</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">svg</span> <span class="o">=</span> <span class="n">canvas_to_svg</span><span class="p">(</span><span class="n">Text</span><span class="p">(</span><span class="s2">"hi"</span><span class="p">)</span><span class="o">.</span><span class="n">render</span><span class="p">((</span><span class="mi">2</span><span class="p">,)),</span> <span class="n">cell_width</span><span class="o">=</span><span class="mi">8</span><span class="p">,</span> <span class="n">cell_height</span><span class="o">=</span><span class="mi">16</span><span class="p">,</span> <span class="n">font_family</span><span class="o">=</span><span class="s2">"monospace"</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">svg</span><span class="p">)</span>
+<span class="go">&lt;svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16"</span>
+<span class="go"> font-family="monospace" font-size="13.333" xml:space="preserve"&gt;</span>
+<span class="go">&lt;rect width="16" height="16" fill="#e5e5e5"/&gt;</span>
+<span class="go">&lt;g fill="#000000"&gt;&lt;text x="0" y="12.613" textLength="16" lengthAdjust="spacingAndGlyphs"&gt;hi&lt;/text&gt;&lt;/g&gt;</span>
+<span class="go">&lt;/svg&gt;</span>
 </pre></div>
 </div>
 </dd></dl>
@@ -2705,6 +3269,7 @@ A program with roles of its own adds them with <code class="xref py py-meth docu
 <li><a class="reference internal" href="#module-urwid.display.raw">RAW display</a><ul>
 <li><a class="reference internal" href="#urwid.display.raw.Screen"><code class="docutils literal notranslate"><span class="pre">Screen</span></code></a><ul>
 <li><a class="reference internal" href="#urwid.display.raw.Screen.set_terminal_properties"><code class="docutils literal notranslate"><span class="pre">Screen.set_terminal_properties()</span></code></a></li>
+<li><a class="reference internal" href="#urwid.display.raw.Screen.terminal_properties"><code class="docutils literal notranslate"><span class="pre">Screen.terminal_properties</span></code></a></li>
 <li><a class="reference internal" href="#urwid.display.raw.Screen.terminal_default_colors"><code class="docutils literal notranslate"><span class="pre">Screen.terminal_default_colors</span></code></a></li>
 <li><a class="reference internal" href="#urwid.display.raw.Screen.cell_size"><code class="docutils literal notranslate"><span class="pre">Screen.cell_size</span></code></a></li>
 <li><a class="reference internal" href="#urwid.display.raw.Screen.modify_terminal_palette"><code class="docutils literal notranslate"><span class="pre">Screen.modify_terminal_palette()</span></code></a></li>
@@ -2729,10 +3294,6 @@ A program with roles of its own adds them with <code class="xref py py-meth docu
 <li><a class="reference internal" href="#urwid.display.raw.Screen.stop"><code class="docutils literal notranslate"><span class="pre">Screen.stop()</span></code></a></li>
 <li><a class="reference internal" href="#urwid.display.raw.Screen.stop_sequence"><code class="docutils literal notranslate"><span class="pre">Screen.stop_sequence()</span></code></a></li>
 <li><a class="reference internal" href="#urwid.display.raw.Screen.unhook_event_loop"><code class="docutils literal notranslate"><span class="pre">Screen.unhook_event_loop()</span></code></a></li>
-</ul>
-</li>
-<li><a class="reference internal" href="#urwid.display.raw.TerminalProperties"><code class="docutils literal notranslate"><span class="pre">TerminalProperties</span></code></a><ul>
-<li><a class="reference internal" href="#urwid.display.raw.TerminalProperties.fbterm_colors"><code class="docutils literal notranslate"><span class="pre">TerminalProperties.fbterm_colors</span></code></a></li>
 </ul>
 </li>
 <li><a class="reference internal" href="#urwid.display.raw.detect_terminal_properties"><code class="docutils literal notranslate"><span class="pre">detect_terminal_properties()</span></code></a></li>
@@ -2771,6 +3332,7 @@ A program with roles of its own adds them with <code class="xref py py-meth docu
 <li><a class="reference internal" href="#urwid.display.curses.Screen.get_input"><code class="docutils literal notranslate"><span class="pre">Screen.get_input()</span></code></a></li>
 <li><a class="reference internal" href="#urwid.display.curses.Screen.set_input_timeouts"><code class="docutils literal notranslate"><span class="pre">Screen.set_input_timeouts()</span></code></a></li>
 <li><a class="reference internal" href="#urwid.display.curses.Screen.set_mouse_tracking"><code class="docutils literal notranslate"><span class="pre">Screen.set_mouse_tracking()</span></code></a></li>
+<li><a class="reference internal" href="#urwid.display.curses.Screen.terminal_properties"><code class="docutils literal notranslate"><span class="pre">Screen.terminal_properties</span></code></a></li>
 <li><a class="reference internal" href="#urwid.display.curses.Screen.tty_signal_keys"><code class="docutils literal notranslate"><span class="pre">Screen.tty_signal_keys()</span></code></a></li>
 </ul>
 </li>
@@ -2807,6 +3369,8 @@ A program with roles of its own adds them with <code class="xref py py-meth docu
 <li><a class="reference internal" href="#urwid.display.websocket.Screen.get_cols_rows"><code class="docutils literal notranslate"><span class="pre">Screen.get_cols_rows()</span></code></a></li>
 <li><a class="reference internal" href="#urwid.display.websocket.Screen.hook_event_loop"><code class="docutils literal notranslate"><span class="pre">Screen.hook_event_loop()</span></code></a></li>
 <li><a class="reference internal" href="#urwid.display.websocket.Screen.notify"><code class="docutils literal notranslate"><span class="pre">Screen.notify()</span></code></a></li>
+<li><a class="reference internal" href="#urwid.display.websocket.Screen.pause_writing"><code class="docutils literal notranslate"><span class="pre">Screen.pause_writing()</span></code></a></li>
+<li><a class="reference internal" href="#urwid.display.websocket.Screen.resume_writing"><code class="docutils literal notranslate"><span class="pre">Screen.resume_writing()</span></code></a></li>
 <li><a class="reference internal" href="#urwid.display.websocket.Screen.set_mouse_tracking"><code class="docutils literal notranslate"><span class="pre">Screen.set_mouse_tracking()</span></code></a></li>
 <li><a class="reference internal" href="#urwid.display.websocket.Screen.set_progress"><code class="docutils literal notranslate"><span class="pre">Screen.set_progress()</span></code></a></li>
 <li><a class="reference internal" href="#urwid.display.websocket.Screen.set_title"><code class="docutils literal notranslate"><span class="pre">Screen.set_title()</span></code></a></li>
@@ -2831,7 +3395,44 @@ A program with roles of its own adds them with <code class="xref py py-meth docu
 <li><a class="reference internal" href="#urwid.display.websocket.MAX_PENDING_INPUT"><code class="docutils literal notranslate"><span class="pre">MAX_PENDING_INPUT</span></code></a></li>
 </ul>
 </li>
+<li><a class="reference internal" href="#module-urwid.display.multi">Several screens</a><ul>
+<li><a class="reference internal" href="#urwid.display.multi.Screen"><code class="docutils literal notranslate"><span class="pre">Screen</span></code></a><ul>
+<li><a class="reference internal" href="#urwid.display.multi.Screen.attach"><code class="docutils literal notranslate"><span class="pre">Screen.attach()</span></code></a></li>
+<li><a class="reference internal" href="#urwid.display.multi.Screen.bell"><code class="docutils literal notranslate"><span class="pre">Screen.bell()</span></code></a></li>
+<li><a class="reference internal" href="#urwid.display.multi.Screen.clear"><code class="docutils literal notranslate"><span class="pre">Screen.clear()</span></code></a></li>
+<li><a class="reference internal" href="#urwid.display.multi.Screen.copy_to_clipboard"><code class="docutils literal notranslate"><span class="pre">Screen.copy_to_clipboard()</span></code></a></li>
+<li><a class="reference internal" href="#urwid.display.multi.Screen.detach"><code class="docutils literal notranslate"><span class="pre">Screen.detach()</span></code></a></li>
+<li><a class="reference internal" href="#urwid.display.multi.Screen.draw_screen"><code class="docutils literal notranslate"><span class="pre">Screen.draw_screen()</span></code></a></li>
+<li><a class="reference internal" href="#urwid.display.multi.Screen.erase_frame"><code class="docutils literal notranslate"><span class="pre">Screen.erase_frame()</span></code></a></li>
+<li><a class="reference internal" href="#urwid.display.multi.Screen.get_cols_rows"><code class="docutils literal notranslate"><span class="pre">Screen.get_cols_rows()</span></code></a></li>
+<li><a class="reference internal" href="#urwid.display.multi.Screen.get_input"><code class="docutils literal notranslate"><span class="pre">Screen.get_input()</span></code></a></li>
+<li><a class="reference internal" href="#urwid.display.multi.Screen.hook_event_loop"><code class="docutils literal notranslate"><span class="pre">Screen.hook_event_loop()</span></code></a></li>
+<li><a class="reference internal" href="#urwid.display.multi.Screen.notify"><code class="docutils literal notranslate"><span class="pre">Screen.notify()</span></code></a></li>
+<li><a class="reference internal" href="#urwid.display.multi.Screen.notify_resize"><code class="docutils literal notranslate"><span class="pre">Screen.notify_resize()</span></code></a></li>
+<li><a class="reference internal" href="#urwid.display.multi.Screen.register_palette"><code class="docutils literal notranslate"><span class="pre">Screen.register_palette()</span></code></a></li>
+<li><a class="reference internal" href="#urwid.display.multi.Screen.register_palette_entry"><code class="docutils literal notranslate"><span class="pre">Screen.register_palette_entry()</span></code></a></li>
+<li><a class="reference internal" href="#urwid.display.multi.Screen.remove_palette_entry"><code class="docutils literal notranslate"><span class="pre">Screen.remove_palette_entry()</span></code></a></li>
+<li><a class="reference internal" href="#urwid.display.multi.Screen.screen_failed"><code class="docutils literal notranslate"><span class="pre">Screen.screen_failed()</span></code></a></li>
+<li><a class="reference internal" href="#urwid.display.multi.Screen.screens"><code class="docutils literal notranslate"><span class="pre">Screen.screens</span></code></a></li>
+<li><a class="reference internal" href="#urwid.display.multi.Screen.set_input_timeouts"><code class="docutils literal notranslate"><span class="pre">Screen.set_input_timeouts()</span></code></a></li>
+<li><a class="reference internal" href="#urwid.display.multi.Screen.set_mouse_tracking"><code class="docutils literal notranslate"><span class="pre">Screen.set_mouse_tracking()</span></code></a></li>
+<li><a class="reference internal" href="#urwid.display.multi.Screen.set_progress"><code class="docutils literal notranslate"><span class="pre">Screen.set_progress()</span></code></a></li>
+<li><a class="reference internal" href="#urwid.display.multi.Screen.set_title"><code class="docutils literal notranslate"><span class="pre">Screen.set_title()</span></code></a></li>
+<li><a class="reference internal" href="#urwid.display.multi.Screen.signal_handler_setter"><code class="docutils literal notranslate"><span class="pre">Screen.signal_handler_setter</span></code></a></li>
+<li><a class="reference internal" href="#urwid.display.multi.Screen.start"><code class="docutils literal notranslate"><span class="pre">Screen.start()</span></code></a></li>
+<li><a class="reference internal" href="#urwid.display.multi.Screen.terminal_default_colors"><code class="docutils literal notranslate"><span class="pre">Screen.terminal_default_colors</span></code></a></li>
+<li><a class="reference internal" href="#urwid.display.multi.Screen.tty_signal_keys"><code class="docutils literal notranslate"><span class="pre">Screen.tty_signal_keys()</span></code></a></li>
+<li><a class="reference internal" href="#urwid.display.multi.Screen.unhook_event_loop"><code class="docutils literal notranslate"><span class="pre">Screen.unhook_event_loop()</span></code></a></li>
+<li><a class="reference internal" href="#urwid.display.multi.Screen.view_origin"><code class="docutils literal notranslate"><span class="pre">Screen.view_origin()</span></code></a></li>
+</ul>
+</li>
+</ul>
+</li>
 <li><a class="reference internal" href="#ansi-text">ANSI text</a><ul>
+<li><a class="reference internal" href="#urwid.display.TerminalProperties"><code class="docutils literal notranslate"><span class="pre">TerminalProperties</span></code></a><ul>
+<li><a class="reference internal" href="#urwid.display.TerminalProperties.fbterm_colors"><code class="docutils literal notranslate"><span class="pre">TerminalProperties.fbterm_colors</span></code></a></li>
+</ul>
+</li>
 <li><a class="reference internal" href="#urwid.display.attr_spec_to_sgr"><code class="docutils literal notranslate"><span class="pre">attr_spec_to_sgr()</span></code></a></li>
 <li><a class="reference internal" href="#urwid.display.markup_to_ansi"><code class="docutils literal notranslate"><span class="pre">markup_to_ansi()</span></code></a></li>
 <li><a class="reference internal" href="#urwid.display.canvas_to_ansi"><code class="docutils literal notranslate"><span class="pre">canvas_to_ansi()</span></code></a></li>
@@ -2839,6 +3440,10 @@ A program with roles of its own adds them with <code class="xref py py-meth docu
 </li>
 <li><a class="reference internal" href="#html-text">HTML text</a><ul>
 <li><a class="reference internal" href="#urwid.display.canvas_to_html"><code class="docutils literal notranslate"><span class="pre">canvas_to_html()</span></code></a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#svg-image">SVG image</a><ul>
+<li><a class="reference internal" href="#urwid.display.canvas_to_svg"><code class="docutils literal notranslate"><span class="pre">canvas_to_svg()</span></code></a></li>
 </ul>
 </li>
 <li><a class="reference internal" href="#module-urwid.display.html_fragment">HTML fragment</a><ul>
@@ -2994,7 +3599,7 @@ A program with roles of its own adds them with <code class="xref py py-meth docu
         <li class="right" >
           <a href="widget.html" title="Widget Classes"
              >previous</a> |</li>
-        <li class="nav-item nav-item-0"><a href="../index.html">Urwid 5.3.1</a> &#187;</li>
+        <li class="nav-item nav-item-0"><a href="../index.html">Urwid 5.4.0</a> &#187;</li>
           <li class="nav-item nav-item-1"><a href="index.html" >Urwid Reference</a> &#187;</li>
         <li class="nav-item nav-item-this"><a href="">Display Modules</a></li> 
       </ul>

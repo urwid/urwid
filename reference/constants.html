@@ -5,12 +5,12 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Constants &#8212; Urwid 5.3.1</title>
+    <title>Constants &#8212; Urwid 5.4.0</title>
     <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=03e43079" />
     <link rel="stylesheet" type="text/css" href="../_static/classic.css?v=65f223dd" />
     <link rel="stylesheet" type="text/css" href="../_static/urwid_theme.css?v=de5f08c4" />
     
-    <script src="../_static/documentation_options.js?v=f8739c50"></script>
+    <script src="../_static/documentation_options.js?v=d250e987"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     
@@ -32,7 +32,7 @@
         <li class="right" >
           <a href="command_map.html" title="Command Map"
              accesskey="P">previous</a> |</li>
-        <li class="nav-item nav-item-0"><a href="../index.html">Urwid 5.3.1</a> &#187;</li>
+        <li class="nav-item nav-item-0"><a href="../index.html">Urwid 5.4.0</a> &#187;</li>
           <li class="nav-item nav-item-1"><a href="index.html" accesskey="U">Urwid Reference</a> &#187;</li>
         <li class="nav-item nav-item-this"><a href="">Constants</a></li> 
       </ul>
@@ -445,6 +445,24 @@ has changed.  <a class="reference internal" href="main_loop.html#urwid.MainLoop"
 the file descriptors being watched by its event loop.</p>
 </dd></dl>
 
+<dl class="py data">
+<dt class="sig sig-object py" id="urwid.display.multi.STARTED_SCREENS_CHANGED">
+<span class="sig-prename descclassname"><span class="pre">display.multi.</span></span><span class="sig-name descname"><span class="pre">STARTED_SCREENS_CHANGED</span></span><span class="property"><span class="w"> </span><span class="pre">=</span> <span class="pre">'started</span> <span class="pre">screens</span> <span class="pre">changed'</span></span><a class="headerlink" href="#urwid.display.multi.STARTED_SCREENS_CHANGED" title="Link to this definition">¶</a></dt>
+<dd><p>sent by <a class="reference internal" href="display_modules.html#urwid.display.multi.Screen" title="urwid.display.multi.Screen"><code class="xref py py-class docutils literal notranslate"><span class="pre">display.multi.Screen</span></code></a>, with no arguments, after each attach and detach,
+and when the set of its started attached screens changes,
+also inside an attached multi-screen.
+A focused <a class="reference internal" href="widget.html#urwid.Terminal" title="urwid.Terminal"><code class="xref py py-class docutils literal notranslate"><span class="pre">Terminal</span></code></a> widget under it follows the terminals that start and are detached.</p>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="urwid.display.multi.MOUSE_DRAG_INTERRUPTED">
+<span class="sig-prename descclassname"><span class="pre">display.multi.</span></span><span class="sig-name descname"><span class="pre">MOUSE_DRAG_INTERRUPTED</span></span><span class="property"><span class="w"> </span><span class="pre">=</span> <span class="pre">'mouse</span> <span class="pre">drag</span> <span class="pre">interrupted'</span></span><a class="headerlink" href="#urwid.display.multi.MOUSE_DRAG_INTERRUPTED" title="Link to this definition">¶</a></dt>
+<dd><p>sent by <a class="reference internal" href="display_modules.html#urwid.display.multi.Screen" title="urwid.display.multi.Screen"><code class="xref py py-class docutils literal notranslate"><span class="pre">display.multi.Screen</span></code></a>, with no arguments,
+when an attached screen an unfinished mouse drag may have started on stops or is detached,
+also inside an attached multi-screen.
+<a class="reference internal" href="main_loop.html#urwid.MainLoop" title="urwid.MainLoop"><code class="xref py py-class docutils literal notranslate"><span class="pre">MainLoop</span></code></a> handles this signal with <a class="reference internal" href="main_loop.html#urwid.MainLoop.end_mouse_drag" title="urwid.MainLoop.end_mouse_drag"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MainLoop.end_mouse_drag()</span></code></a>, which ends every unfinished drag.</p>
+</dd></dl>
+
 </section>
 <section id="command-names">
 <h2>Command Names<a class="headerlink" href="#command-names" title="Link to this heading">¶</a></h2>
@@ -637,6 +655,8 @@ or <a class="reference internal" href="widget.html#urwid.RadioButton" title="urw
 <li><a class="reference internal" href="#signal-names">Signal Names</a><ul>
 <li><a class="reference internal" href="#urwid.UPDATE_PALETTE_ENTRY"><code class="docutils literal notranslate"><span class="pre">UPDATE_PALETTE_ENTRY</span></code></a></li>
 <li><a class="reference internal" href="#urwid.display.common.INPUT_DESCRIPTORS_CHANGED"><code class="docutils literal notranslate"><span class="pre">display.common.INPUT_DESCRIPTORS_CHANGED</span></code></a></li>
+<li><a class="reference internal" href="#urwid.display.multi.STARTED_SCREENS_CHANGED"><code class="docutils literal notranslate"><span class="pre">display.multi.STARTED_SCREENS_CHANGED</span></code></a></li>
+<li><a class="reference internal" href="#urwid.display.multi.MOUSE_DRAG_INTERRUPTED"><code class="docutils literal notranslate"><span class="pre">display.multi.MOUSE_DRAG_INTERRUPTED</span></code></a></li>
 </ul>
 </li>
 <li><a class="reference internal" href="#command-names">Command Names</a><ul>
@@ -700,7 +720,7 @@ or <a class="reference internal" href="widget.html#urwid.RadioButton" title="urw
         <li class="right" >
           <a href="command_map.html" title="Command Map"
              >previous</a> |</li>
-        <li class="nav-item nav-item-0"><a href="../index.html">Urwid 5.3.1</a> &#187;</li>
+        <li class="nav-item nav-item-0"><a href="../index.html">Urwid 5.4.0</a> &#187;</li>
           <li class="nav-item nav-item-1"><a href="index.html" >Urwid Reference</a> &#187;</li>
         <li class="nav-item nav-item-this"><a href="">Constants</a></li> 
       </ul>

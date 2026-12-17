@@ -5,12 +5,12 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>MainLoop and Event Loops &#8212; Urwid 5.3.1</title>
+    <title>MainLoop and Event Loops &#8212; Urwid 5.4.0</title>
     <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=03e43079" />
     <link rel="stylesheet" type="text/css" href="../_static/classic.css?v=65f223dd" />
     <link rel="stylesheet" type="text/css" href="../_static/urwid_theme.css?v=de5f08c4" />
     
-    <script src="../_static/documentation_options.js?v=f8739c50"></script>
+    <script src="../_static/documentation_options.js?v=d250e987"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     
@@ -32,7 +32,7 @@
         <li class="right" >
           <a href="index.html" title="Urwid Reference"
              accesskey="P">previous</a> |</li>
-        <li class="nav-item nav-item-0"><a href="../index.html">Urwid 5.3.1</a> &#187;</li>
+        <li class="nav-item nav-item-0"><a href="../index.html">Urwid 5.4.0</a> &#187;</li>
           <li class="nav-item nav-item-1"><a href="index.html" accesskey="U">Urwid Reference</a> &#187;</li>
         <li class="nav-item nav-item-this"><a href="">MainLoop and Event Loops</a></li> 
       </ul>
@@ -158,6 +158,26 @@ call this method yourself to repaint the screen, or <a class="reference internal
 Another thread hands the work over with <a class="reference internal" href="#urwid.MainLoop.call_from_thread" title="urwid.MainLoop.call_from_thread"><code class="xref py py-meth docutils literal notranslate"><span class="pre">call_from_thread()</span></code></a> instead.</p>
 </div>
 <p>The widgets render with this loop as the running loop, also when the loop is not started.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="urwid.MainLoop.end_mouse_drag">
+<span class="sig-name descname"><span class="pre">end_mouse_drag</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">None</span></span></span><a class="headerlink" href="#urwid.MainLoop.end_mouse_drag" title="Link to this definition">¶</a></dt>
+<dd><p>End the unfinished mouse drag.</p>
+<p>The loop does so itself when it stops or hands the terminal over,
+and when a screen that gathers the input of other screens, such as <a class="reference internal" href="display_modules.html#urwid.display.multi.Screen" title="urwid.display.multi.Screen"><code class="xref py py-class docutils literal notranslate"><span class="pre">display.multi.Screen</span></code></a>,
+loses the screen the drag started on.
+Call it when the input of the screen the drag started on goes away without the loop stopping,
+such as when that one screen is handed to another program.
+Each <a class="reference internal" href="#urwid.MainLoop.subscribe_mouse_release" title="urwid.MainLoop.subscribe_mouse_release"><code class="xref py py-meth docutils literal notranslate"><span class="pre">subscribe_mouse_release()</span></code></a> callback is called with <code class="docutils literal notranslate"><span class="pre">None</span></code>, also when one before it raises.
+The first exception a callback raised is raised once all are called, and each later one is logged.
+A handler that ends the drag while a press is dispatched leaves nothing to end later:
+a later handler of that press can no longer subscribe.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>BaseException</strong> – the first exception a callback raised.</p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="py method">
@@ -536,9 +556,10 @@ or of <a class="reference internal" href="constants.html#urwid.MouseButton.UNKNO
 <li><p>the next press of that button, when the terminal did not report the release,
 before that press is dispatched;</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">None</span></code>, when the loop stops, by <a class="reference internal" href="#urwid.MainLoop.stop" title="urwid.MainLoop.stop"><code class="xref py py-meth docutils literal notranslate"><span class="pre">stop()</span></code></a> or at the end of <a class="reference internal" href="#urwid.MainLoop.run" title="urwid.MainLoop.run"><code class="xref py py-meth docutils literal notranslate"><span class="pre">run()</span></code></a>,
-and on entry to <a class="reference internal" href="#urwid.MainLoop.paused" title="urwid.MainLoop.paused"><code class="xref py py-meth docutils literal notranslate"><span class="pre">paused()</span></code></a>.</p></li>
+on entry to <a class="reference internal" href="#urwid.MainLoop.paused" title="urwid.MainLoop.paused"><code class="xref py py-meth docutils literal notranslate"><span class="pre">paused()</span></code></a>, and at <a class="reference internal" href="#urwid.MainLoop.end_mouse_drag" title="urwid.MainLoop.end_mouse_drag"><code class="xref py py-meth docutils literal notranslate"><span class="pre">end_mouse_drag()</span></code></a>.</p></li>
 </ul>
 <p>A press or a release of another button, such as a wheel step or a click of a second button, does not end it.
+A wheel step starts no drag, since a terminal reports no release for it.
 Events that <em>input_filter</em> drops do not end a drag.
 A bound method is held through a weak reference, so a widget removed during a drag is not kept alive.
 A bound method of an object that cannot be weakly referenced, and any other callable, is held strongly
@@ -546,8 +567,8 @@ until the drag ends.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Returns<span class="colon">:</span></dt>
 <dd class="field-odd"><p><code class="docutils literal notranslate"><span class="pre">True</span></code> if the callback was subscribed,
-<code class="docutils literal notranslate"><span class="pre">False</span></code> if this loop is not dispatching a <code class="docutils literal notranslate"><span class="pre">&quot;mouse</span> <span class="pre">press&quot;</span></code> in the calling thread,
-since that is the one event that starts a drag.</p>
+<code class="docutils literal notranslate"><span class="pre">False</span></code> if this loop is not dispatching a <code class="docutils literal notranslate"><span class="pre">&quot;mouse</span> <span class="pre">press&quot;</span></code> of a button other than the wheel
+in the calling thread, since that is the one event that starts a drag.</p>
 </dd>
 </dl>
 </dd></dl>
@@ -824,6 +845,22 @@ an <code class="docutils literal notranslate"><span class="pre">asyncio.Task</sp
 <li><p><strong>seconds</strong> – time in seconds to wait before calling callback</p></li>
 <li><p><strong>callback</strong> – function to call from event loop</p></li>
 </ul>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="urwid.AsyncioEventLoop.close">
+<span class="sig-name descname"><span class="pre">close</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">None</span></span></span><a class="headerlink" href="#urwid.AsyncioEventLoop.close" title="Link to this definition">¶</a></dt>
+<dd><p>Close the asyncio loop this instance created, on the calling thread.</p>
+<p><code class="docutils literal notranslate"><span class="pre">Runner.close()</span></code> cancels its pending tasks and runs them until they finish,
+finalizes its async generators and waits for the jobs of its default executor.
+The finalizer does that only on the thread that ran the loop last.
+A loop that was passed in, or found running, is left to its owner.
+A second call does nothing.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>RuntimeError</strong> – the loop is running, or another asyncio loop is running in this thread.</p>
 </dd>
 </dl>
 </dd></dl>
@@ -1231,6 +1268,21 @@ wrapped. The instance owns it, and <code class="xref py py-meth docutils literal
 </dd></dl>
 
 <dl class="py method">
+<dt class="sig sig-object py" id="urwid.TornadoEventLoop.close">
+<span class="sig-name descname"><span class="pre">close</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">None</span></span></span><a class="headerlink" href="#urwid.TornadoEventLoop.close" title="Link to this definition">¶</a></dt>
+<dd><p>Close the asyncio loop this instance created, as the finalizer does, but where it is called.</p>
+<p>Its pending tasks are cancelled and run until they finish first, as <code class="xref py py-meth docutils literal notranslate"><span class="pre">asyncio.Runner.close()</span></code> does.
+A loop that was passed in, or found running, is left to its owner.
+A second call does nothing.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>RuntimeError</strong> – called on a thread other than the one the loop was made current on,
+or the loop is running, or another asyncio loop is running in this thread.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
 <dt class="sig sig-object py" id="urwid.TornadoEventLoop.enter_idle">
 <span class="sig-name descname"><span class="pre">enter_idle</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">callback</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Callable</span><span class="p"><span class="pre">[</span></span><span class="p"><span class="pre">[</span></span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">Any</span><span class="p"><span class="pre">]</span></span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">int</span></span></span><a class="headerlink" href="#urwid.TornadoEventLoop.enter_idle" title="Link to this definition">¶</a></dt>
 <dd><p>Add a callback for entering idle.</p>
@@ -1541,6 +1593,12 @@ such as <a class="reference internal" href="display_modules.html#urwid.display.w
 </dd></dl>
 
 <dl class="py method">
+<dt class="sig sig-object py" id="urwid.GuardedEventLoop.close">
+<span class="sig-name descname"><span class="pre">close</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">None</span></span></span><a class="headerlink" href="#urwid.GuardedEventLoop.close" title="Link to this definition">¶</a></dt>
+<dd><p>Close the wrapped event loop.</p>
+</dd></dl>
+
+<dl class="py method">
 <dt class="sig sig-object py" id="urwid.GuardedEventLoop.enter_idle">
 <span class="sig-name descname"><span class="pre">enter_idle</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">callback</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Callable</span><span class="p"><span class="pre">[</span></span><span class="p"><span class="pre">[</span></span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">Any</span><span class="p"><span class="pre">]</span></span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">Any</span></span></span><a class="headerlink" href="#urwid.GuardedEventLoop.enter_idle" title="Link to this definition">¶</a></dt>
 <dd><p>Call <em>callback</em> whenever the wrapped loop enters idle.</p>
@@ -1647,6 +1705,7 @@ such as <a class="reference internal" href="display_modules.html#urwid.display.w
 <li><a class="reference internal" href="#urwid.MainLoop.event_loop"><code class="docutils literal notranslate"><span class="pre">MainLoop.event_loop</span></code></a></li>
 <li><a class="reference internal" href="#urwid.MainLoop.call_from_thread"><code class="docutils literal notranslate"><span class="pre">MainLoop.call_from_thread()</span></code></a></li>
 <li><a class="reference internal" href="#urwid.MainLoop.draw_screen"><code class="docutils literal notranslate"><span class="pre">MainLoop.draw_screen()</span></code></a></li>
+<li><a class="reference internal" href="#urwid.MainLoop.end_mouse_drag"><code class="docutils literal notranslate"><span class="pre">MainLoop.end_mouse_drag()</span></code></a></li>
 <li><a class="reference internal" href="#urwid.MainLoop.entering_idle"><code class="docutils literal notranslate"><span class="pre">MainLoop.entering_idle()</span></code></a></li>
 <li><a class="reference internal" href="#urwid.MainLoop.input_filter"><code class="docutils literal notranslate"><span class="pre">MainLoop.input_filter()</span></code></a></li>
 <li><a class="reference internal" href="#urwid.MainLoop.pause"><code class="docutils literal notranslate"><span class="pre">MainLoop.pause()</span></code></a></li>
@@ -1695,6 +1754,7 @@ such as <a class="reference internal" href="display_modules.html#urwid.display.w
 <li><a class="reference internal" href="#asyncioeventloop">AsyncioEventLoop</a><ul>
 <li><a class="reference internal" href="#urwid.AsyncioEventLoop"><code class="docutils literal notranslate"><span class="pre">AsyncioEventLoop</span></code></a><ul>
 <li><a class="reference internal" href="#urwid.AsyncioEventLoop.alarm"><code class="docutils literal notranslate"><span class="pre">AsyncioEventLoop.alarm()</span></code></a></li>
+<li><a class="reference internal" href="#urwid.AsyncioEventLoop.close"><code class="docutils literal notranslate"><span class="pre">AsyncioEventLoop.close()</span></code></a></li>
 <li><a class="reference internal" href="#urwid.AsyncioEventLoop.enter_idle"><code class="docutils literal notranslate"><span class="pre">AsyncioEventLoop.enter_idle()</span></code></a></li>
 <li><a class="reference internal" href="#urwid.AsyncioEventLoop.remove_alarm"><code class="docutils literal notranslate"><span class="pre">AsyncioEventLoop.remove_alarm()</span></code></a></li>
 <li><a class="reference internal" href="#urwid.AsyncioEventLoop.remove_enter_idle"><code class="docutils literal notranslate"><span class="pre">AsyncioEventLoop.remove_enter_idle()</span></code></a></li>
@@ -1740,6 +1800,7 @@ such as <a class="reference internal" href="display_modules.html#urwid.display.w
 <li><a class="reference internal" href="#tornadoeventloop">TornadoEventLoop</a><ul>
 <li><a class="reference internal" href="#urwid.TornadoEventLoop"><code class="docutils literal notranslate"><span class="pre">TornadoEventLoop</span></code></a><ul>
 <li><a class="reference internal" href="#urwid.TornadoEventLoop.alarm"><code class="docutils literal notranslate"><span class="pre">TornadoEventLoop.alarm()</span></code></a></li>
+<li><a class="reference internal" href="#urwid.TornadoEventLoop.close"><code class="docutils literal notranslate"><span class="pre">TornadoEventLoop.close()</span></code></a></li>
 <li><a class="reference internal" href="#urwid.TornadoEventLoop.enter_idle"><code class="docutils literal notranslate"><span class="pre">TornadoEventLoop.enter_idle()</span></code></a></li>
 <li><a class="reference internal" href="#urwid.TornadoEventLoop.handle_exit"><code class="docutils literal notranslate"><span class="pre">TornadoEventLoop.handle_exit()</span></code></a></li>
 <li><a class="reference internal" href="#urwid.TornadoEventLoop.remove_alarm"><code class="docutils literal notranslate"><span class="pre">TornadoEventLoop.remove_alarm()</span></code></a></li>
@@ -1771,6 +1832,7 @@ such as <a class="reference internal" href="display_modules.html#urwid.display.w
 <li><a class="reference internal" href="#guardedeventloop">GuardedEventLoop</a><ul>
 <li><a class="reference internal" href="#urwid.GuardedEventLoop"><code class="docutils literal notranslate"><span class="pre">GuardedEventLoop</span></code></a><ul>
 <li><a class="reference internal" href="#urwid.GuardedEventLoop.alarm"><code class="docutils literal notranslate"><span class="pre">GuardedEventLoop.alarm()</span></code></a></li>
+<li><a class="reference internal" href="#urwid.GuardedEventLoop.close"><code class="docutils literal notranslate"><span class="pre">GuardedEventLoop.close()</span></code></a></li>
 <li><a class="reference internal" href="#urwid.GuardedEventLoop.enter_idle"><code class="docutils literal notranslate"><span class="pre">GuardedEventLoop.enter_idle()</span></code></a></li>
 <li><a class="reference internal" href="#urwid.GuardedEventLoop.loop"><code class="docutils literal notranslate"><span class="pre">GuardedEventLoop.loop</span></code></a></li>
 <li><a class="reference internal" href="#urwid.GuardedEventLoop.remove_alarm"><code class="docutils literal notranslate"><span class="pre">GuardedEventLoop.remove_alarm()</span></code></a></li>
@@ -1832,7 +1894,7 @@ such as <a class="reference internal" href="display_modules.html#urwid.display.w
         <li class="right" >
           <a href="index.html" title="Urwid Reference"
              >previous</a> |</li>
-        <li class="nav-item nav-item-0"><a href="../index.html">Urwid 5.3.1</a> &#187;</li>
+        <li class="nav-item nav-item-0"><a href="../index.html">Urwid 5.4.0</a> &#187;</li>
           <li class="nav-item nav-item-1"><a href="index.html" >Urwid Reference</a> &#187;</li>
         <li class="nav-item nav-item-this"><a href="">MainLoop and Event Loops</a></li> 
       </ul>
