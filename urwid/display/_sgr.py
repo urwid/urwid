@@ -343,9 +343,10 @@ def sgi_params_to_attrspec(
         'default' for the terminal default, 'inherit' for the color of the enclosing attribute.
         With 'inherit', SGR 22/23/24/25/27/29/55 turn their settings off ('no-bold') rather than leaving them to the
         enclosing attribute, and SGR 0 leaves every setting to it again.
-    :param bright_is_bold: whether bold also selects the bright variant of a basic foreground when the attribute
-        uses only the 16 basic colors, as on a terminal that draws bold text in bright colors; if false, bold stays
-        a setting of its own.
+    :param bright_is_bold: whether bold also selects the bright variant of a foreground SGR 30-37 set,
+        as on a terminal that draws bold text in bright colors, whatever the other colors are.
+        A palette entry SGR 38;5 set stays as it is, as in xterm.
+        If false, bold stays a setting of its own.
     :returns: the resulting :class:`~urwid.AttrSpec`, or ``None`` for "no attributes".
 
     >>> sgi_params_to_attrspec([31], None)
@@ -472,18 +473,8 @@ def sgi_params_to_attrspec(
             attributes.clear()
             turned_off.clear()
 
-    # the color mode of the channels left set, not of a color a later parameter replaced or reset
-    fg_index = fg_index and fg is not None
-    bg_index = bg_index and bg is not None
-    if (fg_rgb and fg is not None) or (bg_rgb and bg is not None) or underline_color.kind is _depth.Kind.RGB:
-        colors = 16777216  # 2 ** 24
-    elif fg_index or bg_index or underline_color.kind is _depth.Kind.INDEX_256:
-        colors = 256
-    else:
-        colors = 16
-
     brightened = False
-    if bright_is_bold and "bold" in attributes and colors == 16 and fg is not None and fg < 8:
+    if bright_is_bold and "bold" in attributes and not (fg_rgb or fg_index) and fg is not None and fg < 8:
         fg += 8
         brightened = True
 
@@ -514,13 +505,9 @@ def sgi_params_to_attrspec(
     ):
         return None
 
-    # the settings, parsed once; the colors are set as channels, so no color mode changes them
-    settings = AttrSpec(
-        ",".join((unset_color, *sorted(attributes))),
-        unset_color,
-        16777216 if colors == 16777216 else 256,  # 2 ** 24
-        hyperlink=hyperlink,
-    )
+    # the settings, parsed once; the colors are set as channels, so no color mode changes them,
+    # and an RGB channel left set makes the result a true color specification
+    settings = AttrSpec(",".join((unset_color, *sorted(attributes))), unset_color, hyperlink=hyperlink)
     return _depth.replace_channels(
         settings,
         foreground=foreground,

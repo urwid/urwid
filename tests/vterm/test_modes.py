@@ -163,7 +163,7 @@ class TermModesTest(TermTestBase):
 
         replies = bytes(self.pty.from_widget)
         before, probed, after = re.findall(rb"\x1bP1\$r([0-9;:]*m)\x1b\\", replies)
-        self.assertEqual(b"0;1;4;33;48;2;135;175;215m", probed)
+        self.assertEqual(b"0;1;4;93;48;2;135;175;215m", probed)
         self.assertEqual(before, after)
         self.assertTrue(replies.endswith(b"\x1b[3;5R"), replies)
 
