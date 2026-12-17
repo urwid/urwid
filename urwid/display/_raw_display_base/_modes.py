@@ -49,6 +49,7 @@ from urwid.display._raw_display_base._detection import (
     _is_linux_console,
     _properties_from_capabilities,
     _rejects_osc,
+    _term_families,
     _underline_styles_from_version,
 )
 from urwid.display.common import (
@@ -475,6 +476,7 @@ class _ModesScreen(_AttributesScreen):  # pylint: disable=abstract-method  # a p
                     if "p=?" in metadata:
                         self._notification_sequence = "osc99"
                 case ("terminal version", str() as version):
+                    self._notification_through_tmux = version.startswith("tmux ")
                     if version.startswith("iTerm2") and self._notification_sequence == "osc777":
                         self._notification_sequence = "osc9"
                     self._raise_terminal_properties(
@@ -1365,7 +1367,11 @@ class _ModesScreen(_AttributesScreen):  # pylint: disable=abstract-method  # a p
         which a screen whose application set both terminal properties does not send.
 
         A terminal without the sequence ignores it, as xterm, VTE, Alacritty and urxvt do.
-        tmux and screen drop it.
+        Under tmux, known by its version reply or, without a reply, by ``TERM``,
+        the sequence goes inside tmux's passthrough (``DCS tmux;``).
+        tmux forwards it to the terminal around it only with its ``allow-passthrough`` option on.
+        tmux answers the queries itself, so kitty's OSC 99 is not chosen there.
+        screen drops the sequence.
         Control characters are removed from the title and the body, and ``;`` from the title of OSC 777,
         where it would end the title.
         So is any character the terminal's encoding writes as a control byte, or cannot write.
@@ -1409,5 +1415,11 @@ class _ModesScreen(_AttributesScreen):  # pylint: disable=abstract-method  # a p
                 sequence = f"{escape.OSC}777;notify;{title.replace(';', '')};{body}{escape.ST}"
             case _:
                 typing.assert_never(self._notification_sequence)
+        through_tmux = self._notification_through_tmux
+        if through_tmux is None:
+            through_tmux = "tmux" in _term_families(self.term)
+        if through_tmux:
+            # tmux passes the content of DCS tmux; on, with each ESC in it doubled
+            sequence = f"{escape.DCS}tmux;{sequence.replace(escape.ESC, escape.ESC * 2)}{escape.ST}"
         self.write(sequence)
         self.flush()

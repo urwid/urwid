@@ -286,6 +286,7 @@ class _ScreenBase(BaseScreen, RealTerminal):
         "_mouse_pixels_requested",
         "_mouse_tracking_enabled",
         "_notification_sequence",
+        "_notification_through_tmux",
         "_notifications_sent",
         "_origin_requests",
         "_origin_requests_lost",
@@ -514,6 +515,9 @@ class _ScreenBase(BaseScreen, RealTerminal):
         self._notification_sequence: Literal["osc99", "osc9", "osc777"] = (
             "osc9" if os.environ.get("TERM_PROGRAM") == "iTerm.app" else "osc777"
         )
+        # whether the terminal's version reply named tmux, so notify() wraps its sequence in tmux's passthrough;
+        # None until a reply came, and TERM decides meanwhile
+        self._notification_through_tmux: bool | None = None
         # the notifications sent with OSC 99, which numbers each one, so a new one does not replace the last
         self._notifications_sent = 0
         # the terminal properties the application set, which no terminal reply changes
