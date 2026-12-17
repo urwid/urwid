@@ -34,7 +34,7 @@ def _attr_map_dict(attr_map: _AttrMapLike) -> dict[Hashable, Hashable]:
 
     :raises AttrMapError: a key or value of the mapping is not hashable.
     """
-    mapping = dict(attr_map) if isinstance(attr_map, Mapping) else {None: attr_map}
+    mapping: dict[Hashable, Hashable] = dict(attr_map) if isinstance(attr_map, Mapping) else {None: attr_map}
     for from_attr, to_attr in mapping.items():
         if not isinstance(from_attr, Hashable) or not isinstance(to_attr, Hashable):
             raise AttrMapError(f"{from_attr!r}:{to_attr!r} attribute mapping is invalid. Attributes must be hashable")
