@@ -86,10 +86,12 @@ class ANSITextTest(unittest.TestCase):
         self.assertEqual("first\nsecond\nthird", text_widget.text)
 
     def test_progress_bar_redraw_produces_single_row(self) -> None:
-        widget = urwid.ANSIText("progress: 10%\rprogress: 20%\rprogress: 100%")
-        self.assertEqual("progress: 100%", widget.text)
-        self.assertNotIn("\n", widget.text)
-        self.assertEqual(1, len(widget.render((30,)).text))
+        for one_line in (False, True):
+            with self.subTest(one_line=one_line):
+                widget = urwid.ANSIText("progress: 10%\rprogress: 20%\rprogress: 100%", one_line=one_line)
+                self.assertEqual("progress: 100%", widget.text)
+                self.assertNotIn("\n", widget.text)
+                self.assertEqual(1, len(widget.render((30,)).text))
 
     def test_vertical_cursor_movement_resolves_across_rows(self) -> None:
         widget = urwid.ANSIText("AB\n12\x1b[1EX")
