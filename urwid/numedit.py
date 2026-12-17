@@ -160,14 +160,12 @@ class NumEdit(Edit):
             restored = self._command_map[key] in {Command.UNDO, Command.REDO}
             if not unhandled and not restored and self._trim_leading_zeros:
                 # trim leading zeros after the sign, but keep the zero of "0" and "0.5"
-                sign = int(self._text().startswith("-"))
-                while (
-                    self.edit_pos > sign
-                    and self._text()[sign : sign + 1] == "0"
-                    and self.edit_text[sign + 1 : sign + 2].isalnum()
-                ):
+                text = self._text()
+                sign = int(text.startswith("-"))
+                while self.edit_pos > sign and text[sign : sign + 1] == "0" and text[sign + 1 : sign + 2].isalnum():
                     self.set_edit_pos(self.edit_pos - 1)
                     self.set_edit_text(self.edit_text[:sign] + self.edit_text[sign + 1 :])
+                    text = text[:sign] + text[sign + 1 :]
 
         return unhandled
 
