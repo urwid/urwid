@@ -2,6 +2,56 @@
 Changelog
 ---------
 
+Urwid 5.4.0
+============
+
+2026-12-17
+
+New features 🗹
++++++++++++++++
+
+Display multiplexer
+^^^^^^^^^^^^^^^^^^^
+* Add ``urwid.display.multi.Screen``, which shows one main loop, with one widget tree and one focus, on several screens at once, such as the terminal the application started in and browser pages. Screens attach and detach while the loop runs. The view has the smallest size of the started screens: a larger screen shows a fill around it, a smaller one the part ``view_origin()`` chooses. The input of all screens reaches the main loop in the order it arrives, and ``screen_failed()`` decides what a failing screen does, so one broken terminal does not end the loop for the others. ``examples/websocket_tornado.py --terminal`` runs one application in its terminal and in every connected page by @penguinolog in https://github.com/urwid/urwid/pull/1909 and https://github.com/urwid/urwid/pull/1918
+* ``attach(ignore_size=True)`` attaches a screen that never changes the view's size, and ``attach(read_only=True)`` one that shows the view and gives no input, as the ``ignore-size`` and ``read-only`` clients of tmux do. A multi-screen can be attached to another one, and a screen is attached to one multi-screen at a time by @penguinolog in https://github.com/urwid/urwid/pull/1915 and https://github.com/urwid/urwid/pull/1916
+* The title, progress, bell, notifications, clipboard, ``notify_resize()``, ``erase_frame()`` and ``terminal_default_colors`` reach the attached screens by @penguinolog in https://github.com/urwid/urwid/pull/1911 and https://github.com/urwid/urwid/pull/1913
+* A focused ``Terminal`` widget takes the signal keys of every attached terminal, also of one that attaches later, and ``multi.Screen.tty_signal_keys()`` reads and sets them for the application by @penguinolog in https://github.com/urwid/urwid/pull/1912, https://github.com/urwid/urwid/pull/1914 and https://github.com/urwid/urwid/pull/1919
+* Add ``MainLoop.end_mouse_drag()`` and the ``MOUSE_DRAG_INTERRUPTED`` signal, which end a drag when the screen it started on stops or detaches by @penguinolog in https://github.com/urwid/urwid/pull/1918
+
+Displays
+^^^^^^^^
+* Add ``terminal_properties`` to the raw, curses, web and WebSocket screens: the ``TerminalProperties`` to write ANSI text with, so it looks as the screen draws it. ``TerminalProperties`` is exported from ``urwid.display`` by @penguinolog in https://github.com/urwid/urwid/pull/1905
+* Add ``urwid.display.canvas_to_svg()``, which draws a rendered canvas as an SVG image of terminal cells, with box-drawing characters drawn as shapes. The documentation screenshots are taken with it, without X by @penguinolog in https://github.com/urwid/urwid/pull/1910
+* Add ``pause_writing()`` and ``resume_writing()`` to the WebSocket screen, so a slow page gets fewer frames instead of a growing queue by @penguinolog in https://github.com/urwid/urwid/pull/1917
+
+Canvases and the ``Terminal`` widget
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+* Add ``Canvas.focus_area``, the area of the focused selectable widget, also for widgets without a cursor by @penguinolog in https://github.com/urwid/urwid/pull/1903
+* The ``Terminal`` widget sends keys in xterm's modifyOtherKeys form, levels 1 and 2, to a child that asks for it, so ``ctrl enter`` no longer arrives as Enter by @penguinolog in https://github.com/urwid/urwid/pull/1919
+* Add ``Terminal(cursor_shapes="report")``, which leaves the cells as written and reports the child's cursor shape through ``Canvas.cursor_shape`` by @penguinolog in https://github.com/urwid/urwid/pull/1910
+
+Event loops
+^^^^^^^^^^^
+* Add ``EventLoop.close()``. ``AsyncioEventLoop`` and ``TornadoEventLoop`` clean up an asyncio loop urwid created when and on the thread the application chooses by @penguinolog in https://github.com/urwid/urwid/pull/1908
+
+Deprecations ⚡
++++++++++++++++
+* ``MainLoop._end_mouse_drag()``, use ``end_mouse_drag()``, and ``RealTerminal._restore_kept_signal_keys()``, which will be removed in 6.0 by @penguinolog in https://github.com/urwid/urwid/pull/1918 and https://github.com/urwid/urwid/pull/1919
+
+Bug fixes 🕷
+++++++++++++
+* A mouse wheel step starts no drag: ``subscribe_mouse_release()`` returns ``False`` while a wheel press is dispatched, since a terminal reports no release for it by @penguinolog in https://github.com/urwid/urwid/pull/1918
+* ``AsyncioEventLoop`` and ``TornadoEventLoop``: a callback that fails outside urwid's run, on a loop the application passed in, goes to the loop's exception handler instead of stopping the application's loop, and ``ExitMainLoop`` is ignored there. A callback task that fails as ``run()`` stops fails that run instead of the next one. ``TornadoEventLoop`` cancels the pending tasks of a loop it created before closing it by @penguinolog in https://github.com/urwid/urwid/pull/1907 and https://github.com/urwid/urwid/pull/1908
+* Web displays: assigning ``colors`` changes the colours drawn, and faint dims the text instead of the cell background by @penguinolog in https://github.com/urwid/urwid/pull/1905
+* Raw display: a text area size reply of 0 by 0 pixels, as urwid's ``Terminal`` sends, is no longer delivered as an unknown key by @penguinolog in https://github.com/urwid/urwid/pull/1910
+* ``Terminal.wait_and_feed()`` returns at once after the session ended instead of raising by @penguinolog in https://github.com/urwid/urwid/pull/1910
+* A fixed widget that returns the shared ``blank_canvas`` from ``render()`` raises ``CanvasError`` instead of breaking the next render by @penguinolog in https://github.com/urwid/urwid/pull/1903
+* ``FloatEdit``: a ``bool`` default raises ``ValueError``, and a negative default needs ``allow_negative=True``, as in ``IntegerEdit`` by @dylanpulver in https://github.com/urwid/urwid/pull/1904
+* ``AnsiParser(one_line=True)`` and ``ANSIText(one_line=True)``: a bare ``\r`` moves to column 0 of the same line, as on a terminal, instead of ending the line, so progress output shows its final state by @penguinolog in https://github.com/urwid/urwid/pull/1920
+* ``ANSIText`` and the ``Terminal`` widget: a 256-colour or 24-bit colour that a later SGR parameter replaces no longer decides how the colours left are read. A basic colour stays basic beside a 256-colour one, bold brightens a basic foreground again, and the ``Terminal`` widget reports such an attribute to DECRQSS as it was set by @dylanpulver in https://github.com/urwid/urwid/pull/1921
+* ``Terminal`` widget: a foreground SGR 90-97 set stays bright when bold ends or a palette colour follows, and bold brightens SGR 30-37 beside a 256-colour or 24-bit background or underline colour, as in xterm by @penguinolog in https://github.com/urwid/urwid/pull/1922
+* ``raw.Screen.notify()`` inside tmux: the notification goes through tmux passthrough, which tmux forwards while its ``allow-passthrough`` option is on, when the terminal's version reply or, without a reply, ``TERM`` names tmux by @penguinolog in https://github.com/urwid/urwid/pull/1924
+
 Urwid 5.3.1
 ============
 
