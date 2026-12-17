@@ -385,6 +385,16 @@ class TermResponsesTest(TermTestBase):
                 b"\x1bP1$r0;1;2;3;4;5;7;9;53;91;44m\x1b\\",
             ),
             (
+                "DECRQSS reports SGR 91 after bold ends, and the colour bold brightened as set",
+                rf"\e[91;1m\e[22m\eP$qm{ST}\e[31;1m\e[22m\eP$qm{ST}",
+                b"\x1bP1$r0;91m\x1b\\\x1bP1$r0;31m\x1b\\",
+            ),
+            (
+                "DECRQSS after a hyperlink and the end of bold reports SGR 91, and the colour bold brightened as set",
+                rf"\e[91;1m\e]8;;http://x{ST}\e[22m\eP$qm{ST}\e[0;31;1m\e]8;;http://x{ST}\e[22m\eP$qm{ST}",
+                b"\x1bP1$r0;91m\x1b\\\x1bP1$r0;31m\x1b\\",
+            ),
+            (
                 "DECRQSS reports a 256-colour SGR",
                 rf"\e[38;5;100;48;5;7m\eP$qm{ST}",
                 b"\x1bP1$r0;38;5;100;48;5;7m\x1b\\",

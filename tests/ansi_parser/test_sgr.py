@@ -276,6 +276,18 @@ class SgiParamsToAttrspecTest(unittest.TestCase):
                 AttrSpec("light red,bold,underline", "default"),
             ),
             ("default: bold brightening goes with bold", "default", [[1, 31], [22]], AttrSpec("dark red", "default")),
+            (
+                "default: SGR 91 stays bright when bold ends",
+                "default",
+                [[91, 1], [22]],
+                AttrSpec("light red", "default"),
+            ),
+            (
+                "default: SGR 92 stays bright beside a later palette background",
+                "default",
+                [[92, 1], [48, 5, 93]],
+                AttrSpec("light green,bold", "h93"),
+            ),
             ("default: italics kept across a color", "default", [[3], [31]], AttrSpec("dark red,italics", "default")),
             (
                 "default: strikethrough kept across a color",
@@ -291,6 +303,12 @@ class SgiParamsToAttrspecTest(unittest.TestCase):
                 "inherit",
                 [[31, 1], [22]],
                 AttrSpec("dark red,no-bold,no-faint", "inherit"),
+            ),
+            (
+                "inherit: SGR 91 stays bright when bold ends",
+                "inherit",
+                [[91, 1], [22]],
+                AttrSpec("light red,no-bold,no-faint", "inherit"),
             ),
             (
                 "inherit: SGR 1 turns bold on again",

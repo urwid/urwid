@@ -388,15 +388,16 @@ def sgi_params_to_attrspec(
             if part.startswith(_SETTING_OFF_PREFIX)
         )
 
-        # an 88-color entry above 15 is no 256-color entry, so it is taken as its RGB value
-        previous_fg, previous_bg, _previous_line = (_depth.promote(channel) for channel in _depth.channels(previous))
+        # an 88-color entry above 15 is no 256-color entry, so it is taken as its RGB value;
+        # the bold brightening applied below is undone, so it is reapplied or dropped with the new bold state,
+        # while a bright color SGR 90-97 set stays
+        previous_fg, previous_bg, _previous_line = (
+            _depth.promote(channel) for channel in _depth.channels(previous, bold_undone=True)
+        )
         unset_kinds = {_depth.Kind.DEFAULT, _depth.Kind.INHERIT}
         fg = None if previous_fg.kind in unset_kinds else previous_fg.number
         fg_rgb = previous_fg.kind is _depth.Kind.RGB
         fg_index = previous_fg.kind is _depth.Kind.INDEX_256
-        # undo the bold brightening applied below, so it can be reapplied or dropped with the new bold state
-        if bright_is_bold and fg is not None and fg >= 8 and previous.colors == 16 and "bold" in attributes:
-            fg -= 8
 
         bg = None if previous_bg.kind in unset_kinds else previous_bg.number
         bg_rgb = previous_bg.kind is _depth.Kind.RGB
@@ -481,8 +482,10 @@ def sgi_params_to_attrspec(
     else:
         colors = 16
 
+    brightened = False
     if bright_is_bold and "bold" in attributes and colors == 16 and fg is not None and fg < 8:
         fg += 8
+        brightened = True
 
     def _channel(req_color: int | None, rgb: bool, index: bool) -> _depth.Channel:
         if req_color is None:
@@ -518,4 +521,10 @@ def sgi_params_to_attrspec(
         16777216 if colors == 16777216 else 256,  # 2 ** 24
         hyperlink=hyperlink,
     )
-    return _depth.replace_channels(settings, foreground=foreground, background=background, underline=underline_color)
+    return _depth.replace_channels(
+        settings,
+        foreground=foreground,
+        background=background,
+        underline=underline_color,
+        bold_brightened=brightened,
+    )

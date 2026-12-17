@@ -18,6 +18,7 @@ from urwid.ansi_parser import (
     parse_ansi_line,
     parse_ansi_text,
     resolve_osc_hyperlink,
+    sgi_params_to_attrspec,
 )
 from urwid.display import NO_HYPERLINK, AttrSpec, Hyperlink
 from urwid.util import rle_len
@@ -637,6 +638,16 @@ class HyperlinkTest(unittest.TestCase):
             AttrSpec("default", "default", underline_color="light red"),
             attrspec_with_hyperlink(colored, None, unset_color="default"),
         )
+
+    def test_attrspec_with_hyperlink_keeps_bold_brightening(self) -> None:
+        """Keep whether bold brightened the foreground, so SGR 22 after the link darkens only that color again."""
+        for params, expected in (([31, 1], "dark red"), ([91, 1], "light red")):
+            with self.subTest(params=params):
+                linked = attrspec_with_hyperlink(sgi_params_to_attrspec(params, None), self.LINK, unset_color="default")
+                self.assertEqual(
+                    AttrSpec(expected, "default", hyperlink=self.LINK),
+                    sgi_params_to_attrspec([22], linked),
+                )
 
     def test_attrspec_with_hyperlink_keeps_the_color_mode(self) -> None:
         """Keep the color mode the attribute was made for, also when its colors need fewer."""

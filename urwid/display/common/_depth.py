@@ -36,6 +36,8 @@ from urwid.display.common._attr_spec import (
     _BG_INHERIT,
     _BG_SHIFT,
     _BG_TRUE_COLOR,
+    _BOLD,
+    _BOLD_BRIGHTENED,
     _COLOR_BASIC,
     _COLOR_DEFAULT,
     _COLOR_HIGH,
@@ -50,6 +52,7 @@ from urwid.display.common._attr_spec import (
     _HIGH_TRUE_COLOR,
     _SETTINGS_MASK,
     AttrSpec,
+    _Keep,
 )
 from urwid.display.common._colors import (
     _BASIC_COLOR_VALUES,
@@ -143,11 +146,15 @@ def _color_channel(kind_bits: int, number: int, *, basic: int, high: int, true: 
     return DEFAULT_CHANNEL
 
 
-def channels(spec: AttrSpec) -> tuple[Channel, Channel, Channel]:
+def channels(spec: AttrSpec, *, bold_undone: bool = False) -> tuple[Channel, Channel, Channel]:
     """Return the foreground, background and underline color channels of *spec*.
 
     The underline channel is :data:`INHERIT_CHANNEL` when *spec* takes it from the enclosing attribute,
     and :data:`DEFAULT_CHANNEL` when it draws the underline in the text color.
+
+    :param spec: the specification to read.
+    :param bold_undone: return a foreground that bold brightened as the basic color before the brightening,
+        as SGR 30-37 set it.
 
     >>> channels(AttrSpec("h196", "#102030", 2**24, underline_color="dark red"))
     (Channel(kind=<Kind.INDEX_256: 5>, number=196), Channel(kind=<Kind.RGB: 6>, number=1056816), \
@@ -166,6 +173,8 @@ Channel(kind=<Kind.BASIC: 3>, number=1))
             true=_FG_TRUE_COLOR,
             mode_88=mode_88,
         )
+        if bold_undone and value & _BOLD_BRIGHTENED:
+            foreground = Channel(Kind.BASIC, foreground.number - _BRIGHT_START)
     if value & _BG_INHERIT:
         background = INHERIT_CHANNEL
     else:
@@ -235,6 +244,8 @@ def build(
     Any other set of channels takes *mode*, the mode the result is declared in.
     An 88-color entry beside an RGB channel or a 256-color entry is promoted first, as :func:`promote` does,
     and so is every 88-color entry when *mode* is not 88.
+    The record in *settings* that bold brightened the foreground is kept while the foreground is still a bright basic
+    color and bold is still set.
 
     :param foreground: the foreground channel.
     :param background: the background channel.
@@ -255,6 +266,9 @@ def build(
     elif mode == 88 and Kind.INDEX_256 in kinds:
         mode = 256
     value = settings & _SETTINGS_MASK
+    if settings & _BOLD and foreground.kind is Kind.BASIC and foreground.number >= _BRIGHT_START:
+        # the record that bold brightened the foreground holds only while both are still there
+        value |= settings & _BOLD_BRIGHTENED
     value |= _HIGH_88_COLOR * (mode == 88) | _HIGH_TRUE_COLOR * (mode == 16777216)
     value |= _encoded(foreground, basic=_FG_BASIC_COLOR, high=_FG_HIGH_COLOR, true=_FG_TRUE_COLOR, inherit=_FG_INHERIT)
     value |= _encoded(
@@ -315,8 +329,10 @@ def replace_channels(
     foreground: Channel | None = None,
     background: Channel | None = None,
     underline: Channel | None = None,
+    hyperlink: Hyperlink | Literal[_Keep.KEEP] | None = _Keep.KEEP,
+    bold_brightened: bool | None = None,
 ) -> AttrSpec:
-    """Return *spec* with the named channels replaced, and every other channel, setting and link kept.
+    """Return *spec* with the named channels and link replaced, and every other channel and setting kept.
 
     A channel given as ``None`` is kept with its kind and number.
     No description is parsed, so the given colors are exact whatever the mode of *spec*:
@@ -332,17 +348,23 @@ def replace_channels(
     :param foreground: the new foreground channel.
     :param background: the new background channel.
     :param underline: the new underline channel; :data:`INHERIT_CHANNEL` takes the enclosing one.
+    :param hyperlink: the new hyperlink; ``None`` takes the enclosing one.
+    :param bold_brightened: whether bold brightened the new foreground, as SGR 1 over SGR 30-37 does;
+        ``None`` keeps the record of *spec*, which holds while the foreground stays a bright basic color with bold.
     :raises ValueError: a channel's number is outside the range of its kind.
     """
     if spec is None:
         spec = AttrSpec(DEFAULT, DEFAULT)
     kept_foreground, kept_background, kept_underline = channels(spec)
+    settings = spec._value
+    if bold_brightened is not None:
+        settings = (settings & ~_BOLD_BRIGHTENED) | (_BOLD_BRIGHTENED * bold_brightened)
     return build(
         kept_foreground if foreground is None else foreground,
         kept_background if background is None else background,
         kept_underline if underline is None else underline,
-        settings=spec._value,
-        hyperlink=spec.hyperlink,
+        settings=settings,
+        hyperlink=spec.hyperlink if hyperlink is _Keep.KEEP else hyperlink,
         mode=declared_mode(spec),
     )
 
