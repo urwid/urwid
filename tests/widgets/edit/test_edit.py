@@ -47,6 +47,18 @@ class EditBasicsTest(unittest.TestCase):
         self.assertEqual(urwid.testing.render_text(edit, (10,)), ["pw: ######"])
         self.assertIsNone(urwid.Edit().mask)
 
+    def test_mask_bytes_caption(self) -> None:
+        """A str mask hides the text of an Edit with a bytes caption."""
+        edit = urwid.Edit(b"pw: ", b"secret", mask="*")
+        self.assertEqual(edit.get_text(), (b"pw: ******", []))
+        self.assertEqual(urwid.testing.render_text(edit, (10,)), ["pw: ******"])
+        edit.keypress((10,), "backspace")
+        self.assertEqual(edit.edit_text, b"secre")
+        self.assertEqual(urwid.testing.render_text(edit, (10,)), ["pw: ***** "])
+        edit.set_mask("#")
+        self.assertEqual(edit.mask, "#")
+        self.assertEqual(urwid.testing.render_text(edit, (10,)), ["pw: ##### "])
+
     def test_get_text_masked(self) -> None:
         e = urwid.Edit("pw:", "secret", mask="*")
         self.assertEqual(e.get_text(), ("pw:******", []))
