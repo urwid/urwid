@@ -221,7 +221,7 @@ class _EditText(_EditCompletionState):
         """Return the caption followed by the edit text, masked when :attr:`mask` is set."""
         if self._mask is None:
             return self._caption + self._edit_text  # type: ignore[operator]  # type normalised
-        return self._caption + (self._mask * len(self._edit_text))  # type: ignore[operator]
+        return self._caption + (self._normalize_to_caption(self._mask) * len(self._edit_text))  # type: ignore[operator]
 
     def _padded_caption_attrib(self) -> list[tuple[Hashable, int]]:
         """Return the caption attributes, with a run of ``None`` up to the end of the caption."""
