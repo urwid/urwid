@@ -88,10 +88,12 @@ class NumEdit(Edit):
             self._trim_leading_zeros = trimLeadingZeros
 
     def valid_char(self, ch: str) -> bool:
-        """Return true for allowed characters."""
+        """Return true for allowed characters, refusing one typed before the minus sign."""
         if len(ch) == 1:
             if ch.upper() in self._allowed:
-                return True
+                # the key goes before the character at stop, and replaces the selected or overwritten text before it
+                stop = self.highlight[1] if self.highlight else self.edit_pos + self.overwrite
+                return not self._allow_negative or self._text()[stop : stop + 1] != "-"
 
             return self._allow_negative and ch == "-" and self.edit_pos == 0 and "-" not in self._text()
         return False
