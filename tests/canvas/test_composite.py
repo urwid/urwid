@@ -350,6 +350,20 @@ class CompositeCanvasTrimTest(unittest.TestCase):
                 trim(canv)
                 self.assertEqual(expected, canv.cursor)
 
+    def test_side_trim_drops_a_cursor_outside_the_kept_columns(self) -> None:
+        for description, cursor, left, right, expected in (
+            ("left of a left cut", (0, 1), -1, 0, None),
+            ("right of a right cut", (3, 1), 0, -1, None),
+            ("cut on both sides", (3, 1), -1, -1, None),
+            ("inside the kept columns", (2, 1), -1, -1, (1, 1)),
+            ("pad on one side, cut on the other", (0, 1), 2, -1, (2, 1)),
+        ):
+            with self.subTest(description):
+                canv = urwid.CompositeCanvas(urwid.SolidCanvas(" ", 4, 3))
+                canv.cursor = cursor
+                canv.pad_trim_left_right(left, right)
+                self.assertEqual(expected, canv.cursor)
+
     def test_trims_cut_the_focus_area(self) -> None:
         """Each trim cuts the area to the part left on the canvas, and a pad moves it."""
         for description, area, trim, expected in (
