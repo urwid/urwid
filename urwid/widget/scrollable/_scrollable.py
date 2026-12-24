@@ -525,9 +525,9 @@ class Scrollable(WidgetDecoration[WrappedScrollWidget]):
         elif action == SCROLL_LINE_DOWN:
             trim_top += 1
         elif action == SCROLL_PAGE_UP:
-            trim_top -= maxrow - 1
+            trim_top -= max(1, maxrow - 1)
         elif action == SCROLL_PAGE_DOWN:
-            trim_top += maxrow - 1
+            trim_top += max(1, maxrow - 1)
         elif action == SCROLL_TO_TOP:
             trim_top = 0
         elif action == SCROLL_TO_END:
@@ -539,7 +539,8 @@ class Scrollable(WidgetDecoration[WrappedScrollWidget]):
             _curscol, cursrow = cursor
             trim_top = min(max(trim_top, cursrow - maxrow + 1), cursrow)
 
-        return max(0, min(rows - maxrow, trim_top))
+        # a view without rows keeps one row to trim from the end: a canvas cannot be trimmed whole from the top
+        return max(0, min(rows - max(1, maxrow), trim_top))
 
     def _resolve_trim_left(self, maxcol: int, cols: int, cursor: tuple[int, int] | None) -> int:
         """Return the columns to hide left of the view, with a moved cursor scrolled into view.

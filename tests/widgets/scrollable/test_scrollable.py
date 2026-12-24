@@ -497,6 +497,25 @@ class TestScrollable(unittest.TestCase):
                 urwid.testing.click(widget, size, 0, 1)
                 self.assertEqual([(0, 1)], content.seen)
 
+    def test_page_keys_scroll_a_single_row_view(self) -> None:
+        """A page of a view of one row is one row, as with page_keys="cursor"."""
+        widget = urwid.Scrollable(urwid.Text("a\nb\nc"))
+        size = (1, 1)
+        for key, expected in (("page down", "b"), ("page down", "c"), ("page up", "b"), ("page up", "a")):
+            with self.subTest(key=key, expected=expected):
+                self.assertIsNone(widget.keypress(size, key))
+                self.assertEqual([expected], urwid.testing.render_text(widget, size))
+        self.assertEqual("page up", widget.keypress(size, "page up"))
+
+    def test_scroll_keys_in_a_view_without_rows(self) -> None:
+        """A container can leave the view no rows, such as an Overlay with a small relative height."""
+        for key in ("up", "down", "page up", "page down", "home", "end"):
+            with self.subTest(key=key):
+                widget = urwid.Scrollable(urwid.Text("a\nb\nc"))
+                widget.keypress((1, 0), key)
+                self.assertEqual(0, widget.render((1, 0), True).rows())
+                self.assertEqual(1, widget.render((1, 1), True).rows())
+
 
 class TestScrollablePageCursor(unittest.TestCase):
     """page_keys="cursor": the page keys move the cursor by a page, and the view with it."""
