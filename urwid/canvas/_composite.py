@@ -327,6 +327,8 @@ class CompositeCanvas(Canvas):
         self.coords = self.translate_coords(left, 0)
         self.shards = shards
         if left < 0 or right < 0:
+            if (cursor := self.get_cursor()) is not None and not 0 <= cursor[0] < self.cols():
+                self.cursor = None
             self._cut_focus_area()
 
     def pad_trim_top_bottom(self, top: int, bottom: int) -> None:
