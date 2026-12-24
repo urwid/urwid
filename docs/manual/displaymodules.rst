@@ -305,11 +305,6 @@ Limits besides those in :ref:`raw-screen-buffer`:
   the rows the earlier frame had, so that frame stays visible.
   A terminal that wrapped those rows again at the new width can leave the shell's prompt a few rows away from
   where the frame now ends.
-- tmux copies a screen that is erased whole into its history, while its option ``scroll-on-clear`` is on,
-  which is its default.
-  A frame that starts on the first row, as a frame as tall as the terminal and every frame after a width change do,
-  is erased whole: before :meth:`~urwid.display.raw.Screen.print_above`, at a hand-over, and at the stop with
-  ``erase_on_exit``. A copy of the frame then stays in tmux's history.
 - The normal buffer was checked in xterm, kitty, Alacritty, tmux, VTE, Konsole, xterm.js and the Linux console.
   It was not checked on the Windows screen or in the terminals of macOS.
 

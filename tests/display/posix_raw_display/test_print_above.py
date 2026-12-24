@@ -41,6 +41,30 @@ class TestPrintAbove(unittest.TestCase):
                 self.assertIn(two, terminal.styled_rows)
                 self.assertNotIn(two - 1, terminal.styled_rows)
 
+    def test_erase_from_the_first_row_leaves_no_copy_in_the_history(self) -> None:
+        """A frame on the terminal's first row is erased without an erase of the whole screen.
+
+        tmux copies a screen that is erased whole into its history.
+        """
+        height = 4
+        for frame in ("abc", "a"):
+            with self.subTest(frame=frame):
+                terminal = LineTerminal([], height, 10, scroll_on_clear=True)
+                s = normal_buffer_screen(self, terminal, erase_on_exit=True)
+                draw_letters(s, frame, 10, height)
+
+                for number in range(3):
+                    s.print_above(f"line {number}")
+                    draw_letters(s, frame, 10, height)
+
+                lines = [f"line {number}" for number in range(3)]
+                shown = [*terminal.history, *terminal.text]
+                self.assertEqual([*lines, *(letter * 10 for letter in frame)], [row for row in shown if row])
+
+                s.stop()
+                shown = [*terminal.history, *terminal.text]
+                self.assertEqual(lines, [row for row in shown if row])
+
     def test_print_above_writes_control_characters_as_question_marks(self) -> None:
         """A control character in the text cannot move the cursor or start a sequence; tab and line feed are kept."""
         terminal = LineTerminal(["shell"], 10, 20)
