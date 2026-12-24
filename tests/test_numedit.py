@@ -341,6 +341,41 @@ class FloatEditDecimalSeparatorInputTest(unittest.TestCase):
                 self.assertEqual(Decimal("1.2"), edit.value())
 
 
+class NumEditKeyBeforeSignTest(unittest.TestCase):
+    def test_key_before_the_minus_sign_is_refused(self):
+        for caption, edit_type, number, keys in (
+            ("", IntegerEdit, int, "30"),
+            (b"", IntegerEdit, int, "30"),
+            ("", FloatEdit, float, "30."),
+        ):
+            for key in keys:
+                with self.subTest(caption=caption, widget=edit_type.__name__, key=key):
+                    edit = edit_type(caption, "-5", allow_negative=True)
+                    text = edit.edit_text
+                    edit.keypress((10,), "home")
+                    self.assertEqual(key, edit.keypress((10,), key))
+                    self.assertEqual((text, 0), (edit.edit_text, edit.edit_pos))
+                    self.assertEqual(Decimal(-5), edit.value())
+                    self.assertEqual(-5, number(edit))
+
+    def test_key_after_or_instead_of_the_minus_sign_is_typed(self):
+        edit = IntegerEdit(default="-5", allow_negative=True)
+        edit.set_edit_pos(1)
+        self.assertIsNone(edit.keypress((10,), "3"))
+        self.assertEqual("-35", edit.edit_text)
+
+        edit.set_edit_pos(0)
+        edit.highlight = (0, 2)
+        self.assertIsNone(edit.keypress((10,), "4"))
+        self.assertEqual("45", edit.edit_text)
+
+        edit = IntegerEdit(default="-5", allow_negative=True)
+        edit.overwrite = True
+        edit.set_edit_pos(0)
+        self.assertIsNone(edit.keypress((10,), "3"))
+        self.assertEqual("35", edit.edit_text)
+
+
 class PartialNumberValueTest(unittest.TestCase):
     """A sign or decimal separator typed before any digit holds no number yet, like empty text."""
 
