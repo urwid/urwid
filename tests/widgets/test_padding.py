@@ -410,8 +410,11 @@ class PaddingTest(unittest.TestCase):
         for align, cursor_position in ((urwid.LEFT, 15), (urwid.RIGHT, 0)):
             with self.subTest(align):
                 icon = urwid.SelectableIcon("abcdefghijklmnop", cursor_position=cursor_position)
-                canvas = urwid.Padding(icon, align=align, width="clip").render((10,), focus=True)
-                self.assertIsNone(canvas.cursor)
+                widget = urwid.Padding(icon, align=align, width="clip")
+                self.assertIsNone(widget.render((10,), focus=True).cursor)
+                self.assertIsNone(widget.get_cursor_coords((10,)))
+                # ListBox raises if the two disagree
+                urwid.ListBox([widget]).render((10, 2), focus=True)
 
     def test_render_empty_widget_no_size_raises(self) -> None:
         class EmptyFixed(urwid.Widget):
