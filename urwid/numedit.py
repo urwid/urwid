@@ -458,20 +458,20 @@ class FloatEdit(NumEdit):
 
     def valid_char(self, ch: str) -> bool:
         """Return true for allowed characters, refusing a second decimal separator."""
-        if ch == self._decimal_separator and ch in self.edit_text:
+        if ch == self._decimal_separator and ch in self._text():
             return False
         return super().valid_char(ch)
 
     def _valid_insert(self, text: str | bytes, result_text: str | bytes) -> bool:
         """Return whether *result_text* is allowed characters with at most one decimal separator."""
-        return typing.cast("str", result_text).count(self._decimal_separator) <= 1 and super()._valid_insert(
-            text, result_text
-        )
+        if isinstance(result_text, bytes):
+            result_text = result_text.decode("ascii", "replace")
+        return result_text.count(self._decimal_separator) <= 1 and super()._valid_insert(text, result_text)
 
     def value(self) -> decimal.Decimal | None:
         """Return the numeric value of self.edit_text."""
         if self._has_number():
-            normalized = decimal.Decimal(self.edit_text.replace(self._decimal_separator, "."))
+            normalized = decimal.Decimal(self._text().replace(self._decimal_separator, "."))
             if self.significance is not None:
                 normalized_tuple = normalized.as_tuple()
                 significance_tuple = self.significance.as_tuple()
@@ -503,5 +503,5 @@ class FloatEdit(NumEdit):
         >>> assert float(e) == -4.2
         """
         if self._has_number():
-            return float(self.edit_text.replace(self._decimal_separator, "."))
+            return float(self._text().replace(self._decimal_separator, "."))
         return 0.0
