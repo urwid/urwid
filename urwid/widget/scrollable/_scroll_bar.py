@@ -204,16 +204,6 @@ class ScrollBar(WidgetDecoration[WrappedScrollableWidget]):
         self._thumb_focus_attr = thumb_focus_attr
         self._marker_dim_attr = marker_dim_attr
         self._press = _PressTracker()
-        self._original_widget_size = (0, 0)
-        self._rendered_size: tuple[int, int] | None = None  # size of the last render, which set the size above
-
-    def _render_original(
-        self,
-        size: tuple[int, int],
-        focus: bool = False,
-    ) -> Canvas:
-        self._original_widget_size = size
-        return self._original_widget.render(size, focus)
 
     def _base_size(
         self,
@@ -355,17 +345,16 @@ class ScrollBar(WidgetDecoration[WrappedScrollableWidget]):
         flow = len(size) == 1
         no_bar = self._visible is False or self._flow_without_bar(size)
         size = self._box_size(size, focus)
-        self._rendered_size = size
         if no_bar:
-            return self._render_original(size, focus)
+            return self._original_widget.render(size, focus)
 
         # The wrapped widget is rendered once per frame, at the width the bar leaves or at the full width:
         # a widget that remembers the size of its last render, such as Scrollable, sees one size per frame.
         layout = self._scrollbar_layout(size, focus, shows_all=flow)
         if layout is None:
             # Canvas fits without scrolling - no scrollbar needed
-            return self._render_original(size, focus)
-        ow_canv = self._render_original(layout.ow_size, focus)
+            return self._original_widget.render(size, focus)
+        ow_canv = self._original_widget.render(layout.ow_size, focus)
         # The render applies a pending scroll action, which moves the thumb.
         # Whether the bar is drawn is not decided again: the scroll position does not change it.
         # A pending ListBox focus change that the render applies can change it for a child whose rows depend on focus;
@@ -480,11 +469,14 @@ class ScrollBar(WidgetDecoration[WrappedScrollableWidget]):
 
     def _focused_original_geometry(self, size: tuple[int] | tuple[int, int]) -> tuple[tuple[int, int], int]:
         """Return the size the wrapped widget is rendered at in focus within *size*, and the column it starts at."""
-        ow_size = self._original_widget_size
+        flow = len(size) == 1
         box_size = self._box_size(size, True)
-        if box_size != self._rendered_size:
-            # Not rendered at this size yet: before the first render, or after a resize.
-            layout = None if self._flow_without_bar(size) else self._scrollbar_layout(box_size, True)
+        if self._visible is False or self._flow_without_bar(size):
+            ow_size = box_size
+        elif self._visible is True:
+            ow_size = (max(0, box_size[0] - self._scrollbar_width), box_size[1])
+        else:
+            layout = self._scrollbar_layout(box_size, True, shows_all=flow)
             ow_size = box_size if layout is None else layout.ow_size
         if self._scrollbar_side == SCROLLBAR_LEFT:
             return ow_size, box_size[0] - ow_size[0]
@@ -584,7 +576,6 @@ class ScrollBar(WidgetDecoration[WrappedScrollableWidget]):
         size = self._box_size(size, focus)
         ow = self._original_widget
         ow_base = self._find_scrolling_base()
-        ow_size = self._original_widget_size
         supports_scroll = _scrolls_by_scrollpos(ow_base)
         on_scrollbar = False
         ow_col = col
@@ -592,6 +583,7 @@ class ScrollBar(WidgetDecoration[WrappedScrollableWidget]):
         # The geometry is needed before the event is passed on: the wrapped widget cannot tell
         # that a column belongs to the scrollbar, and would answer a click that is not its own.
         layout = None if no_bar else self._scrollbar_layout(size, focus, shows_all=flow)
+        ow_size = size if layout is None else layout.ow_size
         if layout is not None:
             if self._scrollbar_side == SCROLLBAR_LEFT:
                 on_scrollbar = col < layout.sb_width
