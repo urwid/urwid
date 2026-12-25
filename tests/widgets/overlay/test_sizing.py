@@ -428,6 +428,18 @@ class OverlayShrinkToFitTest(OverlayTestBase):
         ovl = urwid.Overlay(FixedCursorSolidFill("*"), urwid.SolidFill("#"), urwid.CENTER, 5, urwid.MIDDLE, 5)
         self.assertEqual((0, 4), ovl.get_cursor_coords((5, 5)))
 
+    def test_no_cursor_in_clipped_rows(self) -> None:
+        """A cursor in the rows cut off a top widget taller than the overlay is not reported."""
+        edit = urwid.Edit("", "a\nb\nc\nd", multiline=True)
+        ovl = urwid.Overlay(edit, urwid.SolidFill("#"), urwid.LEFT, 5, urwid.TOP, urwid.PACK)
+        for edit_pos, expected in ((2, (0, 1)), (4, None), (6, None)):
+            with self.subTest(edit_pos=edit_pos):
+                edit.edit_pos = edit_pos
+                self.assertEqual(expected, ovl.render((5, 2), focus=True).cursor)
+                self.assertEqual(expected, ovl.get_cursor_coords((5, 2)))
+                # ListBox raises if the two disagree
+                urwid.ListBox([urwid.BoxAdapter(ovl, 2)]).render((5, 4), focus=True)
+
     def test_calculate_padding_filler_raises_for_zero_height_fixed(self) -> None:
         ovl = urwid.Overlay(ZeroHeightFixed(), urwid.SolidFill("#"), urwid.CENTER, None, urwid.MIDDLE, None)
         with self.assertRaises(overlay_mod.OverlayError):

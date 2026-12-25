@@ -1106,6 +1106,8 @@ class Pile(
                 if i > 0:
                     y += sum(heights[:i])
 
+                if len(size) == 2 and y >= size[1]:  # clipped off, as on the canvas
+                    return None
                 return x, y
 
         return None

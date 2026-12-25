@@ -297,6 +297,18 @@ class PileContentsTest(PileTestBase):
             pile = urwid.Pile([NoCoordsText("x")])
             self.assertIsNone(pile.get_cursor_coords((10,)))
 
+    def test_no_cursor_in_clipped_rows(self) -> None:
+        """A cursor below the last row of a box size is not reported, as it is not on the canvas."""
+        edit = urwid.Edit("", "a\nb\nc\nd", multiline=True)
+        pile = urwid.Pile([("pack", edit), urwid.SolidFill()])
+        for edit_pos, expected in ((2, (0, 1)), (4, None), (6, None)):
+            with self.subTest(edit_pos=edit_pos):
+                edit.edit_pos = edit_pos
+                self.assertEqual(expected, pile.render((5, 2), focus=True).cursor)
+                self.assertEqual(expected, pile.get_cursor_coords((5, 2)))
+                # ListBox raises if the two disagree
+                urwid.ListBox([urwid.BoxAdapter(pile, 2)]).render((5, 4), focus=True)
+
     def test_keypress_not_selectable_falls_through_to_candidates(self) -> None:
         """When no child is selectable, up/down still scans candidates before returning the key unchanged."""
         pile = urwid.Pile([urwid.Text("a"), urwid.Text("b")])

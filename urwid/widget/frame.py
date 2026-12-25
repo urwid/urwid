@@ -812,7 +812,6 @@ class Frame(
 
     def get_cursor_coords(self, size: tuple[int, int] | tuple[int]) -> tuple[int, int] | None:
         """Return the cursor coordinates of the focus widget."""
-        maxcol = size[0]
         hrows, footer_top, body_size = self._layout(size, focus=True)
         header: AbstractFlowWidget | None = self._header
         footer: AbstractFlowWidget | None = self._footer
@@ -821,7 +820,7 @@ class Frame(
             if header is None or not header.selectable() or not hasattr(header, "get_cursor_coords"):
                 return None
             row_adjust = 0
-            coords = header.get_cursor_coords((maxcol,))
+            coords = self._edge_cursor_coords(header, VAlign.TOP, size, hrows)
         elif self.focus_part == "body":
             if not self.body.selectable() or not hasattr(self.body, "get_cursor_coords"):
                 return None
@@ -831,13 +830,26 @@ class Frame(
             if footer is None or not footer.selectable() or not hasattr(footer, "get_cursor_coords"):
                 return None
             row_adjust = footer_top
-            coords = footer.get_cursor_coords((maxcol,))
+            coords = self._edge_cursor_coords(footer, VAlign.BOTTOM, size, size[-1] - footer_top)
 
         if coords is None:
             return None
 
         x, y = coords
         return x, y + row_adjust
+
+    @staticmethod
+    def _edge_cursor_coords(
+        part: AbstractFlowWidget,
+        valign: Literal[VAlign.TOP, VAlign.BOTTOM],
+        size: tuple[int, int] | tuple[int],
+        shown: int,
+    ) -> tuple[int, int] | None:
+        """Return the cursor of the header or footer in the *shown* rows that :meth:`render` draws of it."""
+        maxcol = size[0]
+        if len(size) == 2 and shown < part.rows((maxcol,), True):
+            return Filler(part, valign).get_cursor_coords((maxcol, shown)) if shown else None
+        return part.get_cursor_coords((maxcol,))  # type: ignore[attr-defined,no-any-return]
 
     def __iter__(self) -> Iterator[Literal["header", "body", "footer"]]:
         """Return an iterator over the positions in this Frame top to bottom."""
