@@ -454,6 +454,38 @@ class TestScrollBarListBox(unittest.TestCase):
         self.assertTrue(widget.mouse_event(size, "mouse press", 1, 7, 0, True))
         self.assertEqual("item 0 ^", widget.render(size).decoded_text[0])
 
+    def test_mouse_event_before_first_render_and_after_resize(self) -> None:
+        """Clicks reach the wrapped ListBox at the current size before the first render and after a resize."""
+        boxes = [urwid.CheckBox(f"b{idx}") for idx in range(10)]
+        listbox = urwid.ListBox(urwid.SimpleFocusListWalker(boxes), flow=True)
+        widget = urwid.ScrollBar(listbox)
+
+        self.assertTrue(widget.mouse_event((10, 4), "mouse press", 1, 1, 1, True))
+        self.assertEqual(1, listbox.focus_position)
+        self.assertTrue(boxes[1].state)
+
+        widget.render((10, 3), focus=True)
+        self.assertTrue(widget.mouse_event((10, 8), "mouse press", 1, 1, 6, True))
+        self.assertEqual(6, listbox.focus_position)
+        self.assertTrue(boxes[6].state)
+
+        listbox.focus_position = 0
+        widget.render((10, 2), focus=True)
+        self.assertTrue(widget.mouse_event((10,), "mouse press", 1, 1, 4, True))
+        self.assertEqual(4, listbox.focus_position)
+        self.assertTrue(boxes[4].state)
+
+    def test_get_cursor_coords_after_content_overflow_at_same_size(self) -> None:
+        """Cursor coordinates account for a newly needed left scrollbar before the next render."""
+        walker = urwid.SimpleFocusListWalker([urwid.Edit("", "ab")])
+        widget = urwid.ScrollBar(urwid.ListBox(walker), side="left")
+        size = (10, 2)
+        self.assertEqual((2, 0), widget.render(size, focus=True).cursor)
+
+        walker.extend(urwid.Edit("", f"x{idx}") for idx in range(4))
+        self.assertEqual((3, 0), widget.get_cursor_coords(size))
+        self.assertEqual((3, 0), widget.render(size, focus=True).cursor)
+
 
 class TestScrollBarFlowSize(unittest.TestCase):
     """ScrollBar rendered at a flow size; its sizing is BOX unless the wrapped ListBox has flow set."""

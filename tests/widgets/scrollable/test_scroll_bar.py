@@ -822,6 +822,63 @@ class TestScrollBarScrollable(unittest.TestCase):
                 content.set_text("\n".join("abcdefg"))
                 self.assertEqual("a", widget.render(size, focus=True).decoded_text[0].strip(" █"))
 
+    def test_mouse_wheel_before_first_render_and_after_resize(self) -> None:
+        """Wheel events use the current size before the first render and after a resize."""
+        short = urwid.Scrollable(urwid.Text("short"))
+        widget = urwid.ScrollBar(short)
+        self.assertTrue(widget.mouse_event((10, 5), "mouse press", 5, 1, 0, False))
+        self.assertEqual(0, short.get_scrollpos())
+
+        tall = urwid.Scrollable(urwid.Text("\n".join("abcdefg")))
+        tall_bar = urwid.ScrollBar(tall)
+        for _ in range(10):
+            self.assertTrue(tall_bar.mouse_event((10, 3), "mouse press", 5, 1, 0, False))
+        self.assertEqual(4, tall.get_scrollpos())
+
+        tall_bar.render((10, 3))
+        tall.set_scrollpos(0)
+        self.assertTrue(tall_bar.mouse_event((10, 7), "mouse press", 5, 1, 0, False))
+        self.assertEqual(0, tall.get_scrollpos())
+
+    def test_mouse_event_uses_current_size_after_visibility_change(self) -> None:
+        """Changing visibility updates the size passed to the wrapped widget before the next render."""
+        seen: list[tuple[tuple[int, int], int, int]] = []
+
+        class SizeRecorder(urwid.Scrollable):
+            def mouse_event(self, size, event, button, col, row, focus):
+                seen.append((size, col, row))
+                return super().mouse_event(size, event, button, col, row, focus)
+
+        widget = urwid.ScrollBar(SizeRecorder(urwid.Text("0123456789")), visible=True)
+        widget.render((10, 3))
+        widget.visible = False
+        widget.mouse_event((10, 3), "mouse press", 1, 9, 0, True)
+        self.assertEqual([((10, 3), 9, 0)], seen)
+
+    def test_focused_geometry_updates_when_bar_changes_at_same_size(self) -> None:
+        """Cursor coordinates reflect visibility, width, and content overflow changes before the next render."""
+        edit = urwid.Edit("", "abc", multiline=True)
+        widget = urwid.ScrollBar(urwid.Scrollable(edit), side="left", visible=True)
+        size = (10, 2)
+        self.assertEqual((4, 0), widget.render(size, focus=True).cursor)
+        self.assertEqual((4, 0), widget.get_cursor_coords(size))
+
+        widget.visible = False
+        self.assertEqual((3, 0), widget.get_cursor_coords(size))
+        self.assertEqual((3, 0), widget.render(size, focus=True).cursor)
+
+        widget.visible = True
+        widget.scrollbar_width = 3
+        self.assertEqual((6, 0), widget.get_cursor_coords(size))
+        self.assertEqual((6, 0), widget.render(size, focus=True).cursor)
+
+        widget.scrollbar_width = 1
+        widget.visible = None
+        self.assertEqual((3, 0), widget.render(size, focus=True).cursor)
+        edit.set_edit_text("a\nb\nc", edit_pos=5)
+        self.assertEqual((2, 1), widget.get_cursor_coords(size))
+        self.assertEqual((2, 1), widget.render(size, focus=True).cursor)
+
 
 class TestScrollBarAttrMap(unittest.TestCase):
     def test_basic(self):
