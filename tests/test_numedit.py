@@ -160,6 +160,38 @@ class IntegerEditBytesCaptionTest(unittest.TestCase):
                 self.assertEqual(expected, edit.edit_text)
 
 
+class FloatEditBytesCaptionTest(unittest.TestCase):
+    def test_typing_and_value_with_bytes_caption(self):
+        for caption in ("", b""):
+            for default, separator, allow_negative, keys, expected, value, as_float in (
+                ("1.5", ".", False, ("end", "2"), "1.52", Decimal("1.5"), 1.52),
+                (None, ".", False, ("1", ".", "5"), "1.5", Decimal("1.5"), 1.5),
+                (None, ",", False, ("1", ",", "2"), "1,2", Decimal("1.2"), 1.2),
+                (None, ".", True, ("-", "1", ".", "2", "5"), "-1.25", Decimal("-1.25"), -1.25),
+            ):
+                with self.subTest(caption=caption, separator=separator, keys=keys):
+                    edit = FloatEdit(caption, default, decimal_separator=separator, allow_negative=allow_negative)
+                    for key in keys:
+                        edit.keypress((10,), key)
+                    typed_expected = expected.encode("ascii") if isinstance(caption, bytes) else expected
+                    self.assertEqual(typed_expected, edit.edit_text)
+                    self.assertEqual(value, edit.value())
+                    self.assertEqual(as_float, float(edit))
+
+    def test_second_separator_is_refused_with_bytes_caption(self):
+        for caption in ("", b""):
+            for separator in (".", ","):
+                with self.subTest(caption=caption, separator=separator):
+                    text = "1" + separator + "5"
+                    edit = FloatEdit(caption, text, decimal_separator=separator)
+                    self.assertFalse(edit.valid_char(separator))
+                    self.assertEqual(separator, edit.keypress((10,), separator))
+                    expected = text.encode("ascii") if isinstance(caption, bytes) else text
+                    self.assertEqual(expected, edit.edit_text)
+                    self.assertEqual(Decimal("1.5"), edit.value())
+                    self.assertEqual(1.5, float(edit))
+
+
 class FloatEditNoPreservePrecicionTest(unittest.TestCase):
     def test(self):
         # "1" is just an int, and "1." a forced float 1.0 with a trimmed end
