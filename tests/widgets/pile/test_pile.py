@@ -169,6 +169,11 @@ class PileContentsTest(PileTestBase):
         self.assertEqual(((), (), ()), pile.get_rows_sizes(()))
         self.assertEqual(((5,), (3,), ()), pile.get_rows_sizes((5, 3)))
 
+    def test_pack_empty_contents(self) -> None:
+        """An empty Pile is not a fixed widget: pack() without a size raises PileError, as Columns does."""
+        with self.assertRaisesRegex(urwid.PileError, "No widgets providing width information"):
+            urwid.Pile([]).pack()
+
     def test_fixed_rows_sizes_errors(self) -> None:
         with self.subTest("PACK with BOX-only widget"), self.assertRaises(urwid.PileError):
             urwid.Pile(((urwid.PACK, urwid.SolidFill("#")),)).get_rows_sizes(())

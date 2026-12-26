@@ -1026,6 +1026,8 @@ class Pile(
         if size:
             return super().pack(size, focus)
         widths, heights, _ = self.get_rows_sizes(size, focus)
+        if not widths:
+            raise PileError("No widgets providing width information")
         return (max(widths), sum(heights))
 
     def get_item_rows(self, size: tuple[int] | tuple[int, int], focus: bool) -> list[int]:
