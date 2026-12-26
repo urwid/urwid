@@ -276,8 +276,12 @@ class GridFlow(
         """Set every cell to *width* screen columns, keeping the focus position.
 
         :param width: the new width of each cell
-        :raises IndexError: the GridFlow is empty.
         """
+        if not self.contents:
+            # No focus to keep; the new width applies to cells added later.
+            self._cell_width = width
+            self._invalidate()
+            return
         focus_position = self.focus_position
         self.contents = [(w, (WHSettings.GIVEN, width)) for (w, options) in self.contents]
         self.focus_position = focus_position
