@@ -45,6 +45,25 @@ class InputEscapeSequenceParserTest(unittest.TestCase):
                 ):
                     escape.process_keyqueue(list(sequence[:length]), more_available=True)
 
+    def test_rxvt_modified_cursor_keys(self):
+        """Cursor keys from rxvt: SS3 a-d with Ctrl and CSI a-d with Shift."""
+        for letter, key in zip("abcd", ("up", "down", "right", "left"), strict=True):
+            for prefix, modifier in (("O", "ctrl "), ("[", "shift ")):
+                with self.subTest(key=modifier + key):
+                    actual, rest = escape.process_keyqueue([27, *f"{prefix}{letter}".encode()], more_available=False)
+                    self.assertListEqual([modifier + key], actual)
+                    self.assertListEqual([], rest)
+
+    def test_rxvt_modified_editing_keys(self):
+        """Editing keys from rxvt end with $ for Shift, ^ for Ctrl and @ for both."""
+        keys = zip("235678", ("insert", "delete", "page up", "page down", "home", "end"), strict=True)
+        for digit, key in keys:
+            for symbol, modifier in (("$", "shift "), ("^", "ctrl "), ("@", "shift ctrl ")):
+                with self.subTest(key=modifier + key):
+                    actual, rest = escape.process_keyqueue([27, *f"[{digit}{symbol}".encode()], more_available=False)
+                    self.assertListEqual([modifier + key], actual)
+                    self.assertListEqual([], rest)
+
     def test_bare_escape(self):
         codes = [27]
         expected = ["esc"]
