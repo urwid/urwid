@@ -255,14 +255,16 @@ input_sequences: list[tuple[str, str]] = [
     ("OM", "enter"),
     ("[200~", "begin paste"),
     ("[201~", "end paste"),
+    # rxvt: the cursor keys with Ctrl are SS3 a-d and with Shift CSI a-d
     *(
         (prefix + letter, modifier + key)
-        for prefix, modifier in zip("O[", ("meta ", "shift "), strict=True)
+        for prefix, modifier in zip("O[", ("ctrl ", "shift "), strict=True)
         for letter, key in zip("abcd", ("up", "down", "right", "left"), strict=True)
     ),
+    # rxvt: the editing keys end in $ with Shift, ^ with Ctrl and @ with both
     *(
         (f"[{digit}{symbol}", modifier + key)
-        for modifier, symbol in zip(("shift ", "meta "), "$^", strict=True)
+        for modifier, symbol in zip(("shift ", "ctrl ", "shift ctrl "), "$^@", strict=True)
         for digit, key in zip("235678", ("insert", "delete", "page up", "page down", "home", "end"), strict=True)
     ),
     *((f"O{ord('p') + n:c}", str(n)) for n in range(10)),
