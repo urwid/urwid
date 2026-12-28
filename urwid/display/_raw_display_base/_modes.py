@@ -989,7 +989,17 @@ class _ModesScreen(_AttributesScreen):  # pylint: disable=abstract-method  # a p
         cols, rows = size if size is not None and min(size) > 0 else self._read_cols_rows()
         if cols != self._frame_terminal_cols:
             return self._scroll_visible_rows_sequence(rows), True
-        return escape.CURSOR_HOME_COL + escape.move_cursor_up(self._cy) + escape.ERASE_IN_DISPLAY_BELOW, False
+        # The first row is erased on its own, and the rows below it from the second column.
+        # An erase from the first column of the terminal's first row erases the whole screen,
+        # which tmux copies into its history first (its option scroll-on-clear).
+        return (
+            escape.CURSOR_HOME_COL
+            + escape.move_cursor_up(self._cy)
+            + escape.ERASE_IN_LINE_RIGHT
+            + escape.move_cursor_right(1)
+            + escape.ERASE_IN_DISPLAY_BELOW
+            + escape.CURSOR_HOME_COL
+        ), False
 
     @staticmethod
     def _scroll_visible_rows_sequence(rows: int) -> str:

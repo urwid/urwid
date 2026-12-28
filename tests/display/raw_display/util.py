@@ -50,6 +50,8 @@ class LineTerminal:
     :param height: the number of rows of the terminal.
     :param cols: the columns of the terminal.
     :param reverse_wrap: a BS in the first column moves to the last column of the row above, as kitty does.
+    :param scroll_on_clear: an ED from the first column of the first row copies the rows down to the last one with text
+        into the history, as tmux does.
     """
 
     _CSI = re.compile(r"\x1b\[([0-9;:?>=<]*)([ -/]*)([@-~])")
@@ -57,7 +59,15 @@ class LineTerminal:
     # SGR parameters after which the attributes are the default ones
     _DEFAULT_SGR: typing.Final = frozenset(("", "0", "39", "49"))
 
-    def __init__(self, rows: list[str], height: int, cols: int, *, reverse_wrap: bool = False) -> None:
+    def __init__(
+        self,
+        rows: list[str],
+        height: int,
+        cols: int,
+        *,
+        reverse_wrap: bool = False,
+        scroll_on_clear: bool = False,
+    ) -> None:
         self.cols = cols
         self.screen = [list(row.ljust(cols)) for row in rows] + [[" "] * cols for _ in range(height - len(rows))]
         # per cell, whether it was written or erased with attributes other than the default ones
@@ -67,6 +77,7 @@ class LineTerminal:
         self.row = len(rows)
         self.col = 0
         self.reverse_wrap = reverse_wrap
+        self.scroll_on_clear = scroll_on_clear
         self.style = False
         # the replies the terminal sent, in the order of the requests
         self.replies: list[str] = []
@@ -134,6 +145,9 @@ class LineTerminal:
             elif final == "n" and params == "6":
                 self.replies.append(f"\x1b[{self.row + 1};{self.col + 1}R")
             elif final in {"J", "K"} and params in {"", "0"}:
+                if final == "J" and self.scroll_on_clear and not self.row and not self.col:
+                    text = "\n".join(self.text).rstrip("\n")
+                    self.history += text.split("\n") if text else []
                 self.screen[self.row][self.col :] = [" "] * (self.cols - self.col)
                 self.styled[self.row][self.col :] = [self.style] * (self.cols - self.col)
                 # ED goes on to the rows below
