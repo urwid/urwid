@@ -221,6 +221,29 @@ class TerminalOutputTest(unittest.TestCase):
                 self.assertEqual([b"one", b"two", b"three"], _text(output, (8, 3)))
                 self.assertEqual([], events)
 
+    def test_zero_size_cursor_matches_the_canvas(self) -> None:
+        """A zero-sized terminal has no cursor but keeps its previous screen."""
+        output, events = _recording(size=(8, 3))
+        output.write("ready")
+        for size in ((0, 3), (8, 0), (0, 0)):
+            with self.subTest(size=size):
+                self.assertIsNone(output.get_cursor_coords(size))
+                self.assertIsNone(output.render(size, focus=True).cursor)
+        self.assertEqual((5, 0), output.get_cursor_coords((8, 3)))
+        self.assertEqual((5, 0), output.render((8, 3), focus=True).cursor)
+        self.assertEqual([b"ready", b"", b""], _text(output, (8, 3)))
+        self.assertEqual([], events)
+
+    def test_zero_width_terminal_in_list_box(self) -> None:
+        """A focused output area does not prevent a collapsed list box from rendering."""
+        output, _events = _recording(size=(8, 3))
+        output.write("ready")
+        list_box = urwid.ListBox([urwid.BoxAdapter(output, 3)])
+        canvas = list_box.render((0, 4), focus=True)
+        self.assertEqual((0, 4), (canvas.cols(), canvas.rows()))
+        self.assertIsNone(canvas.cursor)
+        self.assertEqual((5, 0), list_box.render((8, 4), focus=True).cursor)
+
     def test_mode_change_inside_one_string(self) -> None:
         """Encode each character for the mode the text before it selected, wherever the string is split."""
         texts = (

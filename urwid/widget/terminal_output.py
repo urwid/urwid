@@ -195,7 +195,7 @@ class TerminalOutput(Widget):
         """
         columns, rows = size
         term = self._term
-        if not term.modes.visible_cursor:
+        if columns <= 0 or rows <= 0 or not term.modes.visible_cursor:
             return None
         x = max(0, min(term.term_cursor[0], columns - 1))
         y = max(0, min(term.term_cursor[1], rows - 1))
