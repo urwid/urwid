@@ -21,13 +21,25 @@ class BoxAdapterError(WidgetError):
     """BoxAdapter related errors."""
 
 
+def _check_height(height: int) -> None:
+    """Reject a height that is not a non-negative integer.
+
+    :raises TypeError: *height* is not an integer.
+    :raises ValueError: *height* is negative.
+    """
+    if not isinstance(height, int):
+        raise TypeError(f"height must be an integer, got {height!r}")
+    if height < 0:
+        raise ValueError(f"height must not be negative, got {height!r}")
+
+
 class BoxAdapter(WidgetDecoration[WrappedWidget]):
     """Adapter for using a box widget where a flow widget would usually go."""
 
     no_cache: typing.ClassVar[list[str]] = ["rows"]
 
     #: Number of rows given to the box widget.
-    height = _InvalidatingAttribute[int]()
+    height = _InvalidatingAttribute[int](validate=_check_height)
 
     def __init__(self, box_widget: WrappedWidget, height: int) -> None:
         """
@@ -36,6 +48,8 @@ class BoxAdapter(WidgetDecoration[WrappedWidget]):
         :param box_widget: box widget to wrap
         :param height: number of rows for box widget
         :raises BoxAdapterError: *box_widget* is not a BOX widget.
+        :raises TypeError: *height* is not an integer.
+        :raises ValueError: *height* is negative.
 
         >>> from urwid import SolidFill
         >>> BoxAdapter(SolidFill("x"), 5)  # 5-rows of x's
