@@ -22,6 +22,14 @@ class GridFlowTest(unittest.TestCase):
             with self.subTest(name):
                 assert_attribute_redraws(self, make, (4,), name, value)
 
+    def test_cell_width_on_empty(self) -> None:
+        """Setting ``cell_width`` on an empty GridFlow applies to cells added later."""
+        grid = urwid.GridFlow([], cell_width=1, h_sep=1, v_sep=0, align=urwid.LEFT)
+        grid.cell_width = 3
+        self.assertEqual(3, grid.cell_width)
+        grid.contents.append((urwid.Text("ab"), grid.options()))
+        self.assertEqual([b"ab "], grid.render((3,)).text)
+
     def test_fixed(self):
         grid = urwid.GridFlow(
             (urwid.Button(tag, align=urwid.CENTER) for tag in ("OK", "Cancel", "Help")),
