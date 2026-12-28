@@ -814,6 +814,20 @@ class FrameShortBoxTest(unittest.TestCase):
         self.assertIn(("min_body_rows", 2, 0), list(frame.__rich_repr__()))
         self.assertIn(("trim_first", "footer", "header"), list(frame.__rich_repr__()))
 
+    def test_cursor_in_trimmed_header_and_footer(self) -> None:
+        """The reported cursor is the one drawn when the header or footer is taller than the frame."""
+        for part in ("header", "footer"):
+            edit = urwid.Edit("", "a\nb\nc\nd", multiline=True)
+            frame = urwid.Frame(urwid.SolidFill(), **{part: edit}, focus_part=part)
+            for edit_pos in (0, 2, 4, 6):
+                with self.subTest(part=part, edit_pos=edit_pos):
+                    edit.edit_pos = edit_pos
+                    canvas = frame.render((5, 2), focus=True)
+                    self.assertIsNotNone(canvas.cursor)
+                    self.assertEqual(canvas.cursor, frame.get_cursor_coords((5, 2)))
+                    # ListBox raises if the two disagree
+                    urwid.ListBox([urwid.BoxAdapter(frame, 2)]).render((5, 4), focus=True)
+
 
 class ReducesToFrame:
     """Reduces to a ``Frame`` with the given state, which copies restore as pickles do."""

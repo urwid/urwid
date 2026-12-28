@@ -975,14 +975,15 @@ class Overlay(
         real_size = self.pack(size, True)
         maxrow = real_size[1]
         left, right, top, bottom = self.calculate_padding_filler(real_size, True)
-        coords: tuple[int, int] | None = self.top_w.get_cursor_coords(
-            self.top_w_size(real_size, left, right, top, bottom)
-        )
+        top_w_size = self.top_w_size(real_size, left, right, top, bottom)
+        coords: tuple[int, int] | None = self.top_w.get_cursor_coords(top_w_size)
         if coords is None:
             return None
         x, y = coords
-        if y >= maxrow:  # required??
-            y = maxrow - 1
+        if len(top_w_size) == 2:
+            y = min(y, top_w_size[1] - 1)
+        if not 0 <= y + top < maxrow:  # clipped off, as on the canvas
+            return None
         return x + left, y + top
 
     def calculate_padding_filler(
