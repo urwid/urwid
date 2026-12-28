@@ -539,6 +539,8 @@ class Padding(WidgetDecoration[WrappedWidget], typing.Generic[WrappedWidget]):
 
         if (coords := self._original_widget.get_cursor_coords(maxvals)) is not None:
             x, y = coords
+            if size and not 0 <= x + left < size[0]:  # clipped off, as on the canvas
+                return None
             return x + left, y
 
         return None
