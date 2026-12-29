@@ -90,12 +90,12 @@ class NumEdit(Edit):
     def valid_char(self, ch: str) -> bool:
         """Return true for allowed characters, refusing one typed before the minus sign."""
         if len(ch) == 1:
+            # The key replaces the selection or the character under the cursor in overwrite mode.
+            start, stop = self.highlight or (self.edit_pos, self.edit_pos + self.overwrite)
             if ch.upper() in self._allowed:
-                # the key goes before the character at stop, and replaces the selected or overwritten text before it
-                stop = self.highlight[1] if self.highlight else self.edit_pos + self.overwrite
                 return not self._allow_negative or self._text()[stop : stop + 1] != "-"
 
-            return self._allow_negative and ch == "-" and self.edit_pos == 0 and "-" not in self._text()
+            return self._allow_negative and ch == "-" and start == 0 and "-" not in self._text()[stop:]
         return False
 
     def _text(self) -> str:
