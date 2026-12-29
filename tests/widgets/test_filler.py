@@ -679,3 +679,10 @@ class FillerTest(unittest.TestCase):
 
     def test_squish(self):
         urwid.testing.check_box_sizing(urwid.Filler(urwid.Text("hello")))
+
+
+class FillerNegativeHeightTest(unittest.TestCase):
+    def test_negative_height_rejected(self) -> None:
+        for height in (-5, ("relative", -10)):
+            with self.subTest(height=height), self.assertRaises(urwid.FillerError):
+                urwid.Filler(urwid.Text("hi"), height=height)  # type: ignore[arg-type]
