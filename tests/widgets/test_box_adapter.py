@@ -36,6 +36,20 @@ class BoxAdapterTest(unittest.TestCase):
         with self.assertRaises(urwid.widget.box_adapter.BoxAdapterError):
             urwid.BoxAdapter(urwid.Text("flow widget"), 5)
 
+    def test_negative_height_rejected(self) -> None:
+        with self.assertRaises(ValueError):
+            urwid.BoxAdapter(urwid.SolidFill("x"), -1)
+
+        adapter = urwid.BoxAdapter(urwid.SolidFill("x"), 3)
+        with self.assertRaises(ValueError):
+            adapter.height = -1
+        self.assertEqual(adapter.height, 3)
+
+    def test_non_integer_height_rejected(self) -> None:
+        for height in (2.5, "3", None):
+            with self.subTest(height=height), self.assertRaises(TypeError):
+                urwid.BoxAdapter(urwid.SolidFill("x"), height)  # type: ignore[arg-type]
+
     def test_repr(self) -> None:
         adapter = urwid.BoxAdapter(urwid.SolidFill("x"), 5)
         self.assertIn("height=5", repr(adapter))
