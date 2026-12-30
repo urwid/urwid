@@ -524,3 +524,17 @@ class ColumnsWidthsTest(ColumnsTestBase):
         ):
             with self.subTest(description):
                 self.assert_column_widths(expected, mixed, (cols,), description)
+
+    def test_rows_of_empty_columns(self) -> None:
+        """rows() is the number of rows that render() draws, also when all the visible columns have none."""
+        empty = urwid.Pile([])
+        for description, widget, expected in (
+            ("all columns empty", urwid.Columns([empty, urwid.BoxAdapter(urwid.SolidFill("#"), 0)]), 0),
+            ("one column empty", urwid.Columns([empty, urwid.Text("a")]), 1),
+            ("box column beside an empty one", urwid.Columns([empty, urwid.SolidFill("#")], box_columns=[1]), 0),
+            ("no columns", urwid.Columns([]), 1),
+            ("no visible column", urwid.Columns([(0, urwid.Text("a"))]), 1),
+        ):
+            with self.subTest(description):
+                self.assertEqual(expected, widget.rows((10,)))
+                self.assertEqual(expected, widget.render((10,)).rows())

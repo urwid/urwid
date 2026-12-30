@@ -1340,9 +1340,11 @@ class Columns(
 
         see :meth:`Widget.rows` for details
         """
-        _, heights, _ = self.get_column_sizes(size, focus)
-        if heights:
-            return max(1, *heights)
+        widths, heights, _ = self.get_column_sizes(size, focus)
+        # Without a visible column, render() draws one blank row.
+        # The columns that are visible can all be empty, like a Pile without contents: no rows then.
+        if any(width > 0 for width in widths):
+            return max(heights)
         return 1
 
     def keypress(
