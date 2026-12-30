@@ -604,3 +604,10 @@ class PaddingTest(unittest.TestCase):
                 0,
                 0,
             )
+
+
+class PaddingNegativeWidthTest(unittest.TestCase):
+    def test_negative_width_rejected(self) -> None:
+        for width in (-5, ("relative", -10)):
+            with self.subTest(width=width), self.assertRaises(urwid.PaddingError):
+                urwid.Padding(urwid.Text("hi"), width=width)  # type: ignore[arg-type]

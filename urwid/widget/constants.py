@@ -338,11 +338,13 @@ def normalize_width(
     if width in {WHSettings.CLIP, WHSettings.PACK}:
         return (typing.cast("Literal[WHSettings.CLIP, WHSettings.PACK]", WHSettings(width)), None)
 
-    if isinstance(width, int):
+    if isinstance(width, int) and width >= 0:
         return (WHSettings.GIVEN, width)
 
     if isinstance(width, tuple) and len(width) == 2 and width[0] in {WHSettings.RELATIVE, WHSettings.WEIGHT}:
         width_type, width_amount = width
+        if not _is_valid_amount(width_amount):
+            raise err(f"width amount must not be negative, got {width_amount!r}")
         return typing.cast(
             "tuple[Literal[WHSettings.RELATIVE], int] | tuple[Literal[WHSettings.WEIGHT], int | float]",
             (WHSettings(width_type), width_amount),
@@ -480,12 +482,14 @@ def normalize_height(
         return (WHSettings.PACK, None)
 
     if isinstance(height, tuple) and len(height) == 2 and height[0] in {WHSettings.RELATIVE, WHSettings.WEIGHT}:
+        if not _is_valid_amount(height[1]):
+            raise err(f"height amount must not be negative, got {height[1]!r}")
         return typing.cast(
             "tuple[Literal[WHSettings.RELATIVE], int] | tuple[Literal[WHSettings.WEIGHT], int | float]",
             (WHSettings(height[0]), height[1]),
         )
 
-    if isinstance(height, int):
+    if isinstance(height, int) and height >= 0:
         return (WHSettings.GIVEN, height)
 
     raise err(
