@@ -342,6 +342,22 @@ class FloatEditDecimalSeparatorInputTest(unittest.TestCase):
 
 
 class NumEditKeyBeforeSignTest(unittest.TestCase):
+    def test_overwrite_negative_number(self):
+        edit = IntegerEdit(default="-12", allow_negative=True)
+        edit.overwrite = True
+        edit.set_edit_pos(0)
+        for key in "-34":
+            edit.keypress((10,), key)
+        self.assertEqual("-34", edit.edit_text)
+
+    def test_replace_selected_number_with_negative(self):
+        edit = IntegerEdit(default="-12", allow_negative=True)
+        edit.set_edit_pos(3)
+        edit.highlight = (0, 3)
+        for key in "-34":
+            edit.keypress((10,), key)
+        self.assertEqual("-34", edit.edit_text)
+
     def test_key_before_the_minus_sign_is_refused(self):
         for caption, edit_type, number, keys in (
             ("", IntegerEdit, int, "30"),
