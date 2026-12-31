@@ -100,6 +100,10 @@ class Divider(Widget):
         >>> Divider("x", 1, 2)
         <Divider flow widget 'x' bottom=2 top=1>
         """
+        if top < 0:
+            raise ValueError(f"top must not be negative, got {top!r}")
+        if bottom < 0:
+            raise ValueError(f"bottom must not be negative, got {bottom!r}")
         super().__init__()
         self.div_char = div_char
         self.top = top
