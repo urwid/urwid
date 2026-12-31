@@ -673,6 +673,21 @@ class FillerTest(unittest.TestCase):
 
         self.assertFalse(widget.mouse_event((10, 5), "mouse press", 1, 2, 2, True))
 
+    def test_cursor_without_rows(self) -> None:
+        """A Filler drawn at a height of 0 has no row to show the cursor on."""
+        for valign in ("top", "middle", "bottom"):
+            for top, bottom in ((0, 0), (1, 0), (0, 1)):
+                with self.subTest(valign=valign, top=top, bottom=bottom):
+                    widget = urwid.Filler(urwid.Edit(edit_text="a"), valign, top=top, bottom=bottom)
+
+                    self.assertIsNone(widget.render((10, 0), True).cursor)
+                    self.assertIsNone(widget.get_cursor_coords((10, 0)))
+
+    def test_box_adapter_without_rows_in_a_focused_listbox(self) -> None:
+        listbox = urwid.ListBox([urwid.BoxAdapter(urwid.Filler(urwid.Edit(edit_text="a")), 0), urwid.Text("b")])
+
+        self.assertEqual(("b   ", "    "), listbox.render((4, 2), True).decoded_text)
+
     def test_calculate_top_bottom_filler_relative_valign_requires_amount(self) -> None:
         with self.assertRaises(TypeError):
             urwid.widget.calculate_top_bottom_filler(10, urwid.RELATIVE, None, urwid.GIVEN, 5, None, 0, 0)

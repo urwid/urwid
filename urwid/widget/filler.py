@@ -338,7 +338,7 @@ class Filler(WidgetDecoration[WrappedWidget]):
     def get_cursor_coords(self, size: tuple[int, int] | tuple[int]) -> tuple[int, int] | None:
         """Return cursor coords from self.original_widget if any."""
         maxcol, maxrow = self.pack(size, True)
-        if not hasattr(self._original_widget, "get_cursor_coords"):
+        if maxrow <= 0 or not hasattr(self._original_widget, "get_cursor_coords"):
             return None
 
         top, bottom = self.filler_values(size, True)
