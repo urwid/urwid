@@ -215,6 +215,19 @@ class EditBasicsTest(unittest.TestCase):
         e.keypress((20,), "tab")
         self.assertEqual(e.edit_text, "abc     ")
 
+    def test_keypress_tab_expanded_from_selection_start(self) -> None:
+        e = urwid.Edit("", "abc", allow_tab=True, allow_select=True, edit_pos=1)
+        e.keypress((20,), "shift right")
+        e.keypress((20,), "tab")
+        self.assertEqual(e.edit_text, "a       c")
+        self.assertEqual(e.edit_pos, 8)
+
+    def test_keypress_tab_replacing_multiline_selection(self) -> None:
+        e = urwid.Edit("", "中文\nx", multiline=True, allow_tab=True)
+        e.highlight = (2, 4)
+        e.keypress((20,), "tab")
+        self.assertEqual(e.edit_text, "中文    ")
+
     def test_keypress_tab_expanded_by_rendered_width(self) -> None:
         # "中文" is 2 characters, but 4 screen columns
         e = urwid.Edit("", "中文", allow_tab=True)
