@@ -44,3 +44,8 @@ class DividerTest(unittest.TestCase):
             ["    ", "────", "    "],
             [line.decode("utf-8") for line in divider.render((4,)).text],
         )
+
+    def test_negative_top_bottom_rejected(self) -> None:
+        for kwargs in ({"top": -1}, {"bottom": -1}, {"top": -1, "bottom": -2}):
+            with self.subTest(kwargs), self.assertRaisesRegex(ValueError, "must not be negative"):
+                urwid.Divider("-", **kwargs)
