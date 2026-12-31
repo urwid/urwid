@@ -190,6 +190,8 @@ class _EditKeys(_EditRender):
             layout = self._w.layout
             if not isinstance(layout, text_layout.StandardTextLayout):
                 layout = text_layout.default_layout  # a custom layout has no tab stops
+            if self.highlight is not None:
+                pos = self.highlight[0]
             text = self._edit_text
             tab, nl = ("\t", "\n") if isinstance(text, str) else (b"\t", b"\n")
             column = 0
