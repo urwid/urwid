@@ -358,3 +358,7 @@ class LineBoxTest(unittest.TestCase):
         self.assertIs(first, box.render((5,)))
         box.original_widget = urwid.Text("b")
         self.assertIsNot(first, box.render((5,)))
+
+    def test_empty_widget_in_a_listbox(self) -> None:
+        listbox = urwid.ListBox([urwid.LineBox(urwid.Pile([])), urwid.Text("a")])
+        self.assertEqual(("┌──┐", "└──┘", "a   "), listbox.render((4, 3)).decoded_text)
