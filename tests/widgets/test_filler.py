@@ -701,3 +701,20 @@ class FillerNegativeHeightTest(unittest.TestCase):
         for height in (-5, ("relative", -10)):
             with self.subTest(height=height), self.assertRaises(urwid.FillerError):
                 urwid.Filler(urwid.Text("hi"), height=height)  # type: ignore[arg-type]
+
+    def test_negative_margins_rejected(self) -> None:
+        for kwargs in ({"top": -1}, {"bottom": -1}):
+            with self.subTest(kwargs=kwargs), self.assertRaisesRegex(ValueError, "must not be negative"):
+                urwid.Filler(urwid.Text("hi"), **kwargs)
+        with self.assertRaisesRegex(ValueError, "must not be negative"):
+            urwid.Filler(urwid.Text("hi"), height=("relative", 50), min_height=-1)
+        for valign, height in ((("fixed top", -1), None), (("fixed top", 1), ("fixed bottom", -1))):
+            with self.subTest(valign=valign, height=height), self.assertRaisesRegex(ValueError, "must not be negative"):
+                urwid.Filler(urwid.Text("hi"), valign, height)  # type: ignore[arg-type]
+
+    def test_negative_margin_assignment_rejected(self) -> None:
+        filler = urwid.Filler(urwid.Text("hi"), top=1, bottom=1)
+        for name in ("top", "bottom", "min_height"):
+            with self.subTest(name=name), self.assertRaisesRegex(ValueError, "must not be negative"):
+                setattr(filler, name, -1)
+        self.assertEqual((filler.top, filler.bottom, filler.min_height), (1, 1, None))
