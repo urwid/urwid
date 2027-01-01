@@ -590,14 +590,16 @@ class Padding(WidgetDecoration[WrappedWidget], typing.Generic[WrappedWidget]):
 
         left, right = self.padding_values(size, focus)
         if size:
-            maxcol = size[0]
-            if col < left or col >= maxcol - right:
-                return False
-            maxvals = (maxcol - left - right, *size[1:])
+            maxvals = (size[0] - left - right, *size[1:])
         else:
             maxvals = self._original_fixed_render_size(focus=focus)
 
-        return self._original_widget.mouse_event(maxvals, event, button, col - left, row, focus)
+        width = maxvals[0] if maxvals else self._original_widget.pack((), focus)[0]
+        col -= left
+        if not 0 <= col < width:
+            return False
+
+        return self._original_widget.mouse_event(maxvals, event, button, col, row, focus)
 
     def get_pref_col(
         self,
