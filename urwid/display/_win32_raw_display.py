@@ -769,8 +769,11 @@ class ReadInputThread(threading.Thread):
             chars: list[str] = []
             for inp in input_records[:count]:
                 if inp.EventType == key_event:
-                    if inp.Event.KeyEvent.bKeyDown:
-                        chars.append(inp.Event.KeyEvent.uChar.UnicodeChar)
+                    key = inp.Event.KeyEvent
+                    # The release of Alt carries the character of an Alt code. The console also passes on typed or
+                    # pasted symbols that are not on the keyboard layout, such as an emoji, as Alt codes.
+                    if key.bKeyDown or key.wVirtualKeyCode == _win32.VK_MENU:
+                        chars.append(key.uChar.UnicodeChar)
                 elif inp.EventType == resize_event:
                     # The keys typed before the resize are sent first, so the input loop sees them before it.
                     send_text(chars)

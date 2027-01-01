@@ -37,11 +37,12 @@ except ImportError:  # the console API is bound through ctypes.windll, which exi
     _win32 = _win32_raw_display = None
 
 
-def _key_record(char: str) -> typing.Any:
-    """Build a key-down console input record for one UTF-16 code unit."""
+def _key_record(char: str, virtual_key: int = 0, *, down: bool = True) -> typing.Any:
+    """Build a console input record of a key press, or of a release, for one UTF-16 code unit."""
     record = _win32.INPUT_RECORD()
     record.EventType = _win32.EventType.KEY_EVENT
-    record.Event.KeyEvent.bKeyDown = 1
+    record.Event.KeyEvent.bKeyDown = down
+    record.Event.KeyEvent.wVirtualKeyCode = virtual_key
     record.Event.KeyEvent.uChar.UnicodeChar = char
     return record
 
@@ -231,6 +232,27 @@ class TestReadInputThread(unittest.TestCase):
     def test_lone_surrogate_and_phantom_nul_do_not_stop_the_reader(self):
         """A half of a pair with no other half is replaced, and modifier-key NUL input is dropped."""
         self.assertEqual(["�x".encode(), b"y"], self._run_reads(["\ude00", "\x00", "x"], ["y"]))
+
+    def test_release_of_alt_sends_the_character_it_carries(self) -> None:
+        """Send the character an Alt code gives on the release of Alt, and nothing for the release of another key."""
+
+        def alt_code(char: str) -> list[typing.Any]:
+            return [
+                _key_record("\x00", _win32.VK_MENU),
+                _key_record("\x00", 0x61),  # 1 on the numeric keypad, which gives no character
+                _key_record("\x00", 0x61, down=False),
+                _key_record(char, _win32.VK_MENU, down=False),
+            ]
+
+        for label, batches, expected in (
+            ("one character", (["a", *alt_code("\u20ac"), "b"],), ["a\u20acb".encode()]),
+            ("surrogate pair", ([*alt_code("\ud83d"), *alt_code("\ude00")],), ["\U0001f600".encode()]),
+            ("surrogate pair over two reads", (alt_code("\ud83d"), alt_code("\ude00")), ["\U0001f600".encode()]),
+            ("Alt without a character", (alt_code("\x00"),), []),
+            ("release of a letter key", (["a", _key_record("a", ord("A"), down=False)],), [b"a"]),
+        ):
+            with self.subTest(label):
+                self.assertEqual(expected, self._run_reads(*batches))
 
     def test_failed_read_ends_the_reader(self):
         """A failing console read ends the thread instead of looping over stale records."""

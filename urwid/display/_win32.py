@@ -207,6 +207,9 @@ class EventType(enum.IntFlag):
     FOCUS_EVENT = 0x0010
 
 
+# https://learn.microsoft.com/en-us/windows/win32/inputdev/virtual-key-codes
+VK_MENU = 0x12  # the Alt key
+
 # https://docs.microsoft.com/de-de/windows/console/getstdhandle
 GetStdHandle = windll.kernel32.GetStdHandle
 GetStdHandle.argtypes = [DWORD]
