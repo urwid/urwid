@@ -543,6 +543,16 @@ class PaddingTest(unittest.TestCase):
         widget = urwid.Padding(urwid.Button("OK"), left=3, right=3)
         self.assertTrue(widget.mouse_event((10,), "mouse press", 1, 4, 0, True))
 
+    def test_mouse_event_fixed_margins(self) -> None:
+        """Clicks in the padding of a fixed widget must not press the button."""
+        for width in (urwid.PACK, 6, (urwid.RELATIVE, 80)):
+            with self.subTest(width=width):
+                widget = urwid.Padding(urwid.Button("OK"), width=width, left=2, right=2)
+                self.assertFalse(widget.mouse_event((), "mouse press", 1, 1, 0, True))
+                self.assertTrue(widget.mouse_event((), "mouse press", 1, 2, 0, True))
+                self.assertTrue(widget.mouse_event((), "mouse press", 1, 7, 0, True))
+                self.assertFalse(widget.mouse_event((), "mouse press", 1, 8, 0, True))
+
     def test_mouse_event_no_size(self) -> None:
         """Without a size the click column is shifted by the padding."""
         for description, sizing, kwargs, expected_col in (
