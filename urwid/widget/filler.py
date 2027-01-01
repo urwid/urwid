@@ -53,15 +53,33 @@ class FillerWarning(WidgetWarning):
     """Filler related warnings."""
 
 
+def _check_rows(name: str) -> typing.Callable[[int], None]:
+    """Return a validator rejecting a row count that is not a non-negative integer."""
+
+    def check(rows: int) -> None:
+        if not isinstance(rows, int):
+            raise TypeError(f"{name} must be an integer, got {rows!r}")
+        if rows < 0:
+            raise ValueError(f"{name} must not be negative, got {rows!r}")
+
+    return check
+
+
+def _check_min_height(min_height: int | None) -> None:
+    """Reject a minimum height that is neither ``None`` nor a non-negative integer."""
+    if min_height is not None:
+        _check_rows("min_height")(min_height)
+
+
 class Filler(WidgetDecoration[WrappedWidget]):
     """Box widget decoration that vertically aligns a flow or box widget within the available space."""
 
     #: Number of blank rows above the body.
-    top = _InvalidatingAttribute[int]()
+    top = _InvalidatingAttribute[int](validate=_check_rows("top"))
     #: Number of blank rows below the body.
-    bottom = _InvalidatingAttribute[int]()
+    bottom = _InvalidatingAttribute[int](validate=_check_rows("bottom"))
     #: Minimum height of the body for a relative height, or ``None`` for no minimum.
-    min_height = _InvalidatingAttribute[int | None]()
+    min_height = _InvalidatingAttribute[int | None](validate=_check_min_height)
     #: Render a ``'pack'`` body taller than the rows available as a box at those rows.
     shrink_to_fit = _InvalidatingAttribute[bool](default=False)
 

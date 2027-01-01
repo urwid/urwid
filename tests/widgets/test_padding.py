@@ -611,3 +611,18 @@ class PaddingNegativeWidthTest(unittest.TestCase):
         for width in (-5, ("relative", -10)):
             with self.subTest(width=width), self.assertRaises(urwid.PaddingError):
                 urwid.Padding(urwid.Text("hi"), width=width)  # type: ignore[arg-type]
+
+    def test_negative_margins_rejected(self) -> None:
+        for kwargs in ({"left": -1}, {"right": -1}, {"min_width": -1}):
+            with self.subTest(kwargs=kwargs), self.assertRaisesRegex(ValueError, "must not be negative"):
+                urwid.Padding(urwid.Text("hi"), **kwargs)
+        for align, width in ((("fixed left", -1), None), ("left", ("fixed right", -1))):
+            with self.subTest(align=align, width=width), self.assertRaisesRegex(ValueError, "must not be negative"):
+                urwid.Padding(urwid.Text("hi"), align, width)  # type: ignore[arg-type]
+
+    def test_negative_margin_assignment_rejected(self) -> None:
+        padding = urwid.Padding(urwid.Text("hi"), left=1, right=1)
+        for name in ("left", "right", "min_width"):
+            with self.subTest(name=name), self.assertRaisesRegex(ValueError, "must not be negative"):
+                setattr(padding, name, -1)
+        self.assertEqual((padding.left, padding.right, padding.min_width), (1, 1, None))

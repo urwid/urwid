@@ -46,15 +46,33 @@ class _PaddingRowsError(PaddingError, AttributeError):
     """
 
 
+def _check_columns(name: str) -> typing.Callable[[int], None]:
+    """Return a validator rejecting a column count that is not a non-negative integer."""
+
+    def check(columns: int) -> None:
+        if not isinstance(columns, int):
+            raise TypeError(f"{name} must be an integer, got {columns!r}")
+        if columns < 0:
+            raise ValueError(f"{name} must not be negative, got {columns!r}")
+
+    return check
+
+
+def _check_min_width(min_width: int | None) -> None:
+    """Reject a minimum width that is neither ``None`` nor a non-negative integer."""
+    if min_width is not None:
+        _check_columns("min_width")(min_width)
+
+
 class Padding(WidgetDecoration[WrappedWidget], typing.Generic[WrappedWidget]):
     """Decoration that adds blank columns to the left and/or right of a wrapped widget."""
 
     #: Number of columns of padding on the left.
-    left = _InvalidatingAttribute[int]()
+    left = _InvalidatingAttribute[int](validate=_check_columns("left"))
     #: Number of columns of padding on the right.
-    right = _InvalidatingAttribute[int]()
+    right = _InvalidatingAttribute[int](validate=_check_columns("right"))
     #: Minimum width of the wrapped widget, or ``None`` for no minimum.
-    min_width = _InvalidatingAttribute[int | None]()
+    min_width = _InvalidatingAttribute[int | None](validate=_check_min_width)
 
     def __init__(
         self,
