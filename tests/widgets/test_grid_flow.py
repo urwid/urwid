@@ -816,6 +816,32 @@ class GridFlowTest(unittest.TestCase):
         self.assertEqual(1, grid.focus_position)
 
 
+class GridFlowPackTest(unittest.TestCase):
+    """`pack((maxcol,))` measures the cells at that width, whatever was laid out before."""
+
+    @staticmethod
+    def _grid() -> urwid.GridFlow:
+        return urwid.GridFlow([urwid.Button(text) for text in ("one", "two", "three", "four")], 9, 1, 0, "left")
+
+    def test_rows_before_any_other_layout(self) -> None:
+        for maxcol in (9, 10, 19, 29, 39, 50):
+            with self.subTest(maxcol=maxcol):
+                self.assertEqual((maxcol, self._grid().render((maxcol,)).rows()), self._grid().pack((maxcol,)))
+
+    def test_rows_after_a_layout_at_another_width(self) -> None:
+        grid = self._grid()
+        self.assertEqual(1, grid.render((39,)).rows())
+        self.assertEqual((10, 4), grid.pack((10,)))
+
+    def test_packed_padding_in_list_box(self) -> None:
+        """A ListBox raises when the rows it was given differ from the rows drawn."""
+        list_box = urwid.ListBox([urwid.Padding(self._grid(), width="pack"), urwid.Text("below")])
+        self.assertEqual(
+            ["< one   >", "< two   >", "< three >", "< four  >", "below"],
+            [line.rstrip() for line in list_box.render((10, 5)).decoded_text],
+        )
+
+
 class FramedGridFlow(urwid.GridFlow):
     """GridFlow whose display widget is wrapped in a LineBox."""
 
