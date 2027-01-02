@@ -597,6 +597,7 @@ class GridFlow(
     ) -> tuple[int, int]:
         """Return the number of screen columns and rows this widget requires."""
         if size:
+            self.get_display_widget(size)
             return super().pack(size, focus)
         cols, _widths = self._layout(())
         return cols, self.rows((cols,), focus)
